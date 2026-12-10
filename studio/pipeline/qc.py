@@ -38,8 +38,19 @@ def mmss(t):
 
 def style_cfg(style):
     f = STYLES / (style or "") / "engine.toml"
-    cut = tomllib.loads(f.read_text(encoding="utf-8")).get("cut", {}) if style and f.is_file() else {}
-    return {"hold_max": cut.get("hold_max", 2.5), "shot_max": cut.get("shot_max")}
+    eng = tomllib.loads(f.read_text(encoding="utf-8")) if style and f.is_file() else {}
+    cut = eng.get("cut", {})
+    return {"hold_max": cut.get("hold_max", 2.5), "shot_max": cut.get("shot_max"), "paper": (eng.get("paper") or {}).get("bg")}
+
+
+def _rgb(c):
+    c = c.strip().lstrip("#")
+    if len(c) == 3:
+        c = "".join(x * 2 for x in c)
+    try:
+        return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4)) if len(c) == 6 else None
+    except ValueError:
+        return None
 
 
 _CHARSETS = {}
@@ -164,6 +175,25 @@ def plan_checks(P, cfg):
                 add("fail", "拖动", "整片没有一次 drag 编辑操作（B9 要求至少一次真正的拖动）")
             if all(x["max_pens"] <= 1 and not x["overflow"] and not x["ops_bad"] for x in res):
                 add("ok", "一支笔", f"{len(res)} 个白板镜头：全程一支笔，操作目标都已画完，没有超时")
+    # 纸面画风（B1 / B2 / B5）：分层镜头的底色要是画风包的纸色（[paper] bg），不是纯白、米黄或别的颜色
+    paper = cfg.get("paper")
+    if paper:
+        want, bad = _rgb(paper), 0
+        n = 0
+        for s in shots:
+            spec = s["_spec"]
+            if spec["template"] != "layers":
+                continue
+            n += 1
+            bg = spec["params"].get("bg")
+            got = _rgb(bg) if isinstance(bg, str) and bg.startswith("#") else None
+            if isinstance(bg, str) and not bg.startswith("#"):
+                continue   # 整张背景图：人看
+            if got is None or max(abs(a - b) for a, b in zip(got, want)) > 6:
+                bad += 1
+                add("fail", "纸面底色", f"底色是 {bg or '没写（默认色）'}，画风要求纸色 {paper}（写 bg = \"{paper}\"）", s["id"])
+        if n and not bad:
+            add("ok", "纸面底色", f"{n} 个分层镜头都是纸色 {paper}")
     return out
 
 
