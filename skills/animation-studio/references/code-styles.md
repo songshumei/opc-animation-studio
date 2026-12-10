@@ -6,7 +6,7 @@
 2. `styles/<id>/zh-CN/production-spec.md`、`styles/<id>/zh-CN/acceptance.md`、`styles/<id>/engine.toml`
 
 （英文项目读同名的 `en/` 目录。）
-3. 要生图的画风再读 `styles/<id>/anchor.md`：出图提示词原样带上锚点
+3. 要生图的画风再读 `styles/<id>/anchor.md`：出图提示词原样带上锚点；画风包里有 `ref/` 参考图的，出图时一定当图片附上（只靠文字会画偏）
 
 用户说「这个项目用 B9 白板画风」时：在 `project.toml` 的 `[defaults]` 写上 `style_pack = "b9-whiteboard"`，告诉用户以后的分镜按这个画风写。
 
