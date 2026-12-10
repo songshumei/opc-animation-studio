@@ -16,6 +16,7 @@ Linux / macOS 的 studio/tools/*.sh 和 Windows 的 *.bat 都只是调用这里�
 from __future__ import annotations
 
 import gzip
+import json
 import os
 import shutil
 import subprocess
@@ -201,6 +202,7 @@ def setup(args):
             shutil.copytree(ROOT / "library", WS / "library")
         if (ROOT / "demo").is_dir():
             shutil.copytree(ROOT / "demo", WS / "projects", dirs_exist_ok=True)
+            note_demos({d.name for d in (ROOT / "demo").iterdir() if d.is_dir()})
         git = which("git")
         run([git, "init", "-q"], cwd=WS, check=True)
         run([git, "add", "-A"], cwd=WS, check=True)
@@ -209,10 +211,37 @@ def setup(args):
         say(f"已建工作区 {WS}")
     else:
         say("工作区已经存在，不动")
+        add_new_demos()
 
     say("== 构建网页")
     build_web([])
     say("装好了。启动：" + ("双击桌面快捷方式或 studio\\tools\\start-studio.bat" if WINDOWS else "studio/tools/start.sh"))
+
+
+DEMOS_SEEN = LOCAL / "var" / "demos.json"   # example projects this install has already been given
+
+
+def note_demos(names):
+    DEMOS_SEEN.parent.mkdir(parents=True, exist_ok=True)
+    DEMOS_SEEN.write_text(json.dumps(sorted(names), ensure_ascii=False), encoding="utf-8")
+
+
+def add_new_demos():
+    """Example projects added in a later version (e.g. the English one) go into an existing workspace once.
+    One the user deleted is not put back. Installs from before this list existed started with demo-zhou."""
+    src, dst = ROOT / "demo", WS / "projects"
+    if not src.is_dir() or not dst.is_dir():
+        return
+    seen = set(json.loads(DEMOS_SEEN.read_text(encoding="utf-8"))) if DEMOS_SEEN.exists() else {"demo-zhou"}
+    new = []
+    for d in sorted(x for x in src.iterdir() if x.is_dir() and x.name not in seen):
+        if not (dst / d.name).exists():
+            shutil.copytree(d, dst / d.name)
+            new.append(d.name)
+        seen.add(d.name)
+    note_demos(seen)
+    if new:
+        say("加了新的示例项目：" + "、".join(new) + "（在「版本」里提交就会存进工作区）")
 
 
 # ---------------------------------------------------------------- web
@@ -319,6 +348,7 @@ def start(args):
     if not VPY.exists():
         die("还没安装：先运行一次安装命令（见 README「安装」）")
     stop([], quiet=True)
+    add_new_demos()
     if not (STUDIO / "web" / "dist" / "index.html").exists():
         build_web([])
     LOG.parent.mkdir(parents=True, exist_ok=True)
