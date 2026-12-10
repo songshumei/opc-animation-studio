@@ -24,5 +24,5 @@ Read `_common/en/production-spec.md` first. This page only lists what is specifi
 ## In the studio
 - Template `layers`: the paper as background (`bg = "#FDFDFC"`), each character pose a transparent PNG (`image` layer, `states` to change pose, `blend = 0~4`).
 - Or the `puppet`: a drawn head (several expressions in `heads`) + body, limbs as thin code lines (`lw` about 3–4, `hand = "round"`).
-- Big text with a `text` layer (`font = "hand"` is LXGW WenKai, `write = true` writes it character by character).
+- Big text with a `text` layer (`font = "LXGW WenKai"` is the handwriting font, `write = true` writes it character by character).
 - Arrows and circles of emphasis with `shape` (`draw` draws them out bit by bit).

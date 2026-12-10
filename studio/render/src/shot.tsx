@@ -14,7 +14,7 @@ export type ShotSpec = {
   params: any;
   overlays: any[];
   freeze?: number;
-  grade?: {leak?: number};
+  grade?: false | {leak?: number};   // false: no film grade (paper / flat style packs)
   subtitle?: {text: string; from: number; to: number; who?: string; ask?: boolean; idiom?: string; idiom_src?: string; say_x?: number}; // shot-local frames; who = speaker if not the narrator
   subtitles?: {text: string; from: number; to: number; who?: string; ask?: boolean; idiom?: string; idiom_src?: string; say_x?: number}[]; // every line the shot carries (its own + lines without shots after it)
   hud?: HudState;
@@ -75,7 +75,7 @@ export const ShotView: React.FC<{spec: ShotSpec}> = ({spec}) => {
             {frozen ? <Freeze frame={spec.draft ? Math.floor(spec.freeze! / 2) : spec.freeze!}>{scene}</Freeze> : scene}
           </Camera>
         </AbsoluteFill>
-        {!spec.template.startsWith('stick') && spec.template !== 'whiteboard' && spec.template !== 'pixel' && <Grade f={f} leak={spec.grade?.leak ?? 1} />}{/* 火柴人、白板 are flat: no film grade */}
+        {!spec.template.startsWith('stick') && spec.template !== 'whiteboard' && spec.template !== 'pixel' && spec.grade !== false && <Grade f={f} leak={spec.grade?.leak ?? 1} />}{/* 火柴人、白板 are flat: no film grade */}
         {(spec.overlays ?? []).map((o: any, i: number) => {
           // 出处 (source) sits centred up top: under a speech bubble when one is showing, and not at all while an idiom card
           // (which names its own book) is up

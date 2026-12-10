@@ -307,6 +307,9 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
     ep, out = P.dir, P.out
     script, shots = load(ep)
     meta, style = project.episode_meta(proj, script)  # episode settings, else the project's [defaults]
+    pack = meta.get("style_pack") or project.load(proj)["defaults"].get("style_pack")
+    pack_engine = ROOT / "styles" / str(pack) / "engine.toml"
+    pack_grade = tomllib.loads(pack_engine.read_text(encoding="utf-8")).get("grade", True) if pack and pack_engine.is_file() else True
     P.version_missing_lines, P.version_missing_text = [], []
     if version:
         script, shots, P.version_missing_lines, P.version_missing_text = language_version(proj, script, shots, version)
@@ -486,6 +489,8 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
                 "subtitle": sub, "subtitles": subs, "hud": hud}
         if "freeze" in s:
             spec["freeze"] = s["freeze"]
+        if s.get("grade", pack_grade) is False:   # no film grade (vignette, light leak, grain): paper and flat styles
+            spec["grade"] = False
         for e in s.get("sfx", []):
             sfx_events.append((e["name"], s["_from"] + round(s["_dur"] * e.get("at", 0)), e.get("volume", 0.55)))
         fp_full = sha([spec, ch(template)])

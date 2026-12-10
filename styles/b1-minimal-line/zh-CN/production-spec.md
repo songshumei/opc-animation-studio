@@ -24,5 +24,5 @@
 ## 在工作室里怎么做
 - 模板 `layers`：纸面作底色（`bg = "#FDFDFC"`），角色每个姿势是一张透明 PNG（`image` 层，用 `states` 换姿势，`blend = 0~4`）。
 - 也可以用 `puppet` 纸偶：画好的头（多表情 `heads`）+ 身体，四肢用代码细线（`lw` 约 3–4，`hand = "round"`）。
-- 大字用 `text` 层（`font = "hand"` 时是霞鹜文楷，`write = true` 逐字写出）。
+- 大字用 `text` 层（`font = "LXGW WenKai"` 是霞鹜文楷，`write = true` 逐字写出）。
 - 箭头、圈重点用 `shape`（`draw` 一点点画出来）。

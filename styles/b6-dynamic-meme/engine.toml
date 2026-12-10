@@ -1,4 +1,5 @@
 template = "layers"
+grade = false              # no film grade (vignette, warm light leak, grain): flat paper look
 preferred_ratio = "9:16"
 [world]
 overscan = 1.6             # 宽场景相对画面宽度
