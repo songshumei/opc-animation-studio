@@ -522,6 +522,38 @@ def make_intro(img, out, w=1920, h=1080):
     return out
 
 
+LUFS, TRUE_PEAK = -14.0, -1.5      # loudness target of the exported episode (what video sites normalise to)
+
+
+def _loudness(f, chain=""):
+    """Integrated loudness and true peak of an audio file, after an optional filter chain."""
+    r = subprocess.run([FFMPEG, "-hide_banner", "-nostats", "-i", str(f), "-vn", "-af", chain + f"loudnorm=I={LUFS}:TP={TRUE_PEAK}:print_format=json",
+                        "-f", "null", "-"], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    e = r.stderr
+    m = json.loads(e[e.rindex("{"):e.rindex("}") + 1])
+    return float(m["input_i"]), float(m["input_tp"])
+
+
+def louder(mix, audio):
+    """Bring the mix to LUFS with a plain gain plus a peak limiter, then encode AAC.
+    One-pass loudnorm undershoots (-16.8 instead of -14 on ep01) and two-pass linear loudnorm gives up when the peaks
+    are already near the ceiling, so: measure, set the gain, limit the few peaks that go over, measure again (a few rounds
+    on the lossless mix; the limiter leaves room for the overshoot AAC adds)."""
+    chain = lambda g: f"volume={g:.2f}dB,alimiter=limit=0.7:attack=2:release=50:level=false,"
+    i0, _ = _loudness(mix)
+    g = 0.0
+    if i0 > -70:                                    # silence stays silence
+        g = LUFS - i0
+        for _ in range(6):
+            i, _tp = _loudness(mix, chain(g))
+            if abs(LUFS - i) <= 0.2:
+                break
+            g += (LUFS - i) * 1.4
+    subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", str(mix), "-af", chain(g).rstrip(","), "-ar", "48000", "-c:a", "aac", "-b:a", "192k", str(audio)], check=True)
+    i, tp = _loudness(audio)
+    print(f"响度 {i0:.1f} → {i:.1f} LUFS（目标 {LUFS:.0f}），峰值 {tp:.1f} dBTP")
+
+
 def assemble(P, seg=None):
     """Concatenate every clip and mix narration, sound effects and music. Returns the output path or None.
     seg: only that segment -> exports/<p>/<e>/seg-<seg>[-nosub].mp4 (its own narration, sfx and the music from that point)."""
@@ -562,9 +594,11 @@ def assemble(P, seg=None):
         filters.append(f"[{n}:a]volume={meta.get('bgm_volume', 0.08)},aresample=48000[a{n}]")
         labels.append(f"[a{n}]")
     dur_s = (t1 - t0 + pre) / FPS
-    graph = ";".join(filters) + f";{''.join(labels)}amix=inputs={len(labels)}:normalize=0:duration=longest,atrim=0:{dur_s:.3f},loudnorm=I=-14:TP=-1.5:LRA=11[mix]"
-    audio = out / f"audio{tag}.m4a"
-    subprocess.run([FFMPEG, "-y", "-loglevel", "error", *inputs, "-filter_complex", graph, "-map", "[mix]", "-ar", "48000", "-c:a", "aac", "-b:a", "192k", str(audio)], check=True)
+    graph = ";".join(filters) + f";{''.join(labels)}amix=inputs={len(labels)}:normalize=0:duration=longest,atrim=0:{dur_s:.3f}[mix]"
+    mix, audio = out / f"_mix{tag}.wav", out / f"audio{tag}.m4a"
+    subprocess.run([FFMPEG, "-y", "-loglevel", "error", *inputs, "-filter_complex", graph, "-map", "[mix]", "-ar", "48000", "-c:a", "pcm_f32le", str(mix)], check=True)
+    louder(mix, audio)
+    mix.unlink(missing_ok=True)
     if P.draft:
         final = out / "ep-draft.mp4"
     else:

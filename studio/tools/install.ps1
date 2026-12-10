@@ -1,6 +1,6 @@
 ﻿# Animation Studio 一键安装（Windows 10 / 11）。在「开始」菜单搜 PowerShell，打开后粘贴：
 #
-#   powershell -ExecutionPolicy Bypass -c "iwr -useb https://raw.githubusercontent.com/songshumei/animation-studio/main/studio/tools/install.ps1 -OutFile $env:TEMP\css-install.ps1; & $env:TEMP\css-install.ps1"
+#   powershell -ExecutionPolicy Bypass -c "iwr -useb https://raw.githubusercontent.com/songshumei/opc-animation-studio/main/studio/tools/install.ps1 -OutFile $env:TEMP\css-install.ps1; & $env:TEMP\css-install.ps1"
 #
 # 装到 %USERPROFILE%\animation-studio（想换地方：先 $env:CSS_DIR='D:\别的\路径'）。不需要管理员权限，不改系统：
 # 电脑上已有合适版本的 Python（3.11+）、Node（20+）、git 就直接用；缺的或太旧的才自动装，只装在这个文件夹里。
@@ -10,7 +10,7 @@ $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is very slow with
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $env:PYTHONUTF8 = '1'; $env:PYTHONIOENCODING = 'utf-8'
 
-$Repo   = if ($env:CSS_REPO)    { $env:CSS_REPO }    else { 'songshumei/animation-studio' }
+$Repo   = if ($env:CSS_REPO)    { $env:CSS_REPO }    else { 'songshumei/opc-animation-studio' }
 $Branch = if ($env:CSS_BRANCH)  { $env:CSS_BRANCH }  else { 'main' }
 $GitUrl = if ($env:CSS_GIT_URL) { $env:CSS_GIT_URL } else { "https://github.com/$Repo.git" }
 $Dir    = if ($env:CSS_DIR)     { $env:CSS_DIR.TrimEnd('\') } else { Join-Path $HOME 'animation-studio' }

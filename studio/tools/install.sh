@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Animation Studio 一键安装（Linux、macOS；Windows 在 WSL 里运行）：
 #
-#   curl -fsSL https://raw.githubusercontent.com/songshumei/animation-studio/main/studio/tools/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/songshumei/opc-animation-studio/main/studio/tools/install.sh | bash
 #
 # 装到 ~/animation-studio（想换地方：CSS_DIR=/别的/路径）。不需要管理员密码，不改系统：
 # 电脑上已有合适版本的 Python（3.11+）、Node（20+）、git 就直接用；缺的或太旧的才自动装，只装在这个文件夹里。再运行一次 = 更新到最新版，你的内容（workspace/）不动。
 set -euo pipefail
 
-REPO="${CSS_REPO:-songshumei/animation-studio}"
+REPO="${CSS_REPO:-songshumei/opc-animation-studio}"
 BRANCH="${CSS_BRANCH:-main}"
 GIT_URL="${CSS_GIT_URL:-https://github.com/$REPO.git}"
 DIR="${CSS_DIR:-$HOME/animation-studio}"

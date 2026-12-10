@@ -22,7 +22,7 @@ AI 辅助、把一个题材做成**一集一集的动画短片**的网页工作�
 **Windows 10 / 11**：在「开始」菜单搜「PowerShell」打开，粘贴下面这一句回车：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -c "iwr -useb https://raw.githubusercontent.com/songshumei/animation-studio/main/studio/tools/install.ps1 -OutFile $env:TEMP\css-install.ps1; & $env:TEMP\css-install.ps1"
+powershell -ExecutionPolicy Bypass -c "iwr -useb https://raw.githubusercontent.com/songshumei/opc-animation-studio/main/studio/tools/install.ps1 -OutFile $env:TEMP\css-install.ps1; & $env:TEMP\css-install.ps1"
 ```
 
 装好后桌面上会多一个 **「动画工作室」**，以后双击它就启动。安装文件夹（`%USERPROFILE%\animation-studio`）里还有 `studio\tools\stop-studio.bat`（停止）和 `studio\tools\update-studio.bat`（更新）。
@@ -30,7 +30,7 @@ powershell -ExecutionPolicy Bypass -c "iwr -useb https://raw.githubusercontent.c
 **macOS、Linux**：打开「终端」，粘贴这一句回车：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/songshumei/animation-studio/main/studio/tools/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/songshumei/opc-animation-studio/main/studio/tools/install.sh | bash
 ```
 
 以后启动运行 `~/animation-studio/studio/tools/start.sh`，停止运行 `studio/tools/stop.sh`。

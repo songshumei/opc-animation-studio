@@ -24,7 +24,7 @@ An AI-assisted web studio for making **animated series, one episode at a time**:
 **Windows 10 / 11**: search the Start menu for "PowerShell", open it, paste this line and press Enter:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -c "iwr -useb https://raw.githubusercontent.com/songshumei/animation-studio/main/studio/tools/install.ps1 -OutFile $env:TEMP\css-install.ps1; & $env:TEMP\css-install.ps1"
+powershell -ExecutionPolicy Bypass -c "iwr -useb https://raw.githubusercontent.com/songshumei/opc-animation-studio/main/studio/tools/install.ps1 -OutFile $env:TEMP\css-install.ps1; & $env:TEMP\css-install.ps1"
 ```
 
 Afterwards there is a **Animation Studio** shortcut on the desktop; double-click it to start. The install folder (`%USERPROFILE%\animation-studio`) also has `studio\tools\stop-studio.bat` and `studio\tools\update-studio.bat`.
@@ -32,7 +32,7 @@ Afterwards there is a **Animation Studio** shortcut on the desktop; double-click
 **macOS, Linux**: open a terminal, paste this line and press Enter:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/songshumei/animation-studio/main/studio/tools/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/songshumei/opc-animation-studio/main/studio/tools/install.sh | bash
 ```
 
 From then on start it with `~/animation-studio/studio/tools/start.sh` and stop it with `studio/tools/stop.sh`.
