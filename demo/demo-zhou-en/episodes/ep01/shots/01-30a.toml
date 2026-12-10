@@ -1,0 +1,41 @@
+# Shot 01-30a | line 01-30: Their surname was Ji. Black suits, hair in topknots. They started out with three things: blood ties, oaths, and fists
+
+line = "01-30"
+transition = "fade"
+template = "stick"
+
+[camera]
+zoom = [1.0, 1.06]
+
+[params]
+q = true
+bg = "hall"
+props = [
+  {kind = "banner", x = 960, y = 300, s = 0.9, text = "Ji"},
+  {kind = "plaque", x = 960, y = 90, text = "HQ", at = 0.58},
+  {kind = "table", x = 960, y = 780, w = 1560},
+]
+actors = [
+  {name = "Zhou", look = "boss", x = -150, y = 830, s = 1.15, z = 2000, acts = [{at = 0.0, to = 960, move = 0.14}, {at = 0.15, face = "smug"}, {at = 0.62, face = "happy", pose = "cheer"}, {at = 0.72, pose = "stand", face = "smug"}]},
+  {name = "Lu", x = -120, y = 840, s = 1.0, acts = [{at = 0.12, to = 330, move = 0.16}, {at = 0.3, face = "happy"}, {at = 0.78, pose = "bow"}]},
+  {name = "Wei", x = -120, y = 840, s = 1.0, acts = [{at = 0.18, to = 520, move = 0.14}, {at = 0.34, face = "happy"}, {at = 0.8, pose = "bow"}]},
+  {name = "Jin", x = -120, y = 840, s = 1.0, acts = [{at = 0.24, to = 710, move = 0.12}, {at = 0.38, face = "plain"}, {at = 0.82, pose = "bow"}]},
+  {name = "Yan", x = 2040, y = 840, s = 1.0, dir = -1, acts = [{at = 0.12, to = 1590, move = 0.16}, {at = 0.3, face = "happy"}, {at = 0.78, pose = "bow"}]},
+  {name = "Cai", x = 2040, y = 840, s = 1.0, dir = -1, acts = [{at = 0.18, to = 1400, move = 0.14}, {at = 0.34, face = "plain"}, {at = 0.8, pose = "bow"}]},
+  {name = "Cao", x = 2040, y = 840, s = 1.0, dir = -1, acts = [{at = 0.24, to = 1210, move = 0.12}, {at = 0.38, face = "happy"}, {at = 0.82, pose = "bow"}]},
+]
+fx = [
+  {at = 0.58, kind = "bang", x = 1180, y = 110, s = 0.6, len = 0.08},
+]
+
+[board]
+agreed = true
+agreed_by = "Example"
+
+[[sfx]]
+name = "pop"
+at = 0.58
+
+[[sfx]]
+name = "ding"
+at = 0.8

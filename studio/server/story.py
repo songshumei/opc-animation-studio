@@ -11,7 +11,7 @@ from .config import PROJECTS
 CN = "一二三四五六七八九十"
 EP_HEAD = re.compile(r"^[一二三四五六七八九十]+、.+?（约\s*\d+\s*秒）")
 GEN_NOTE = "> 这一章由工作台根据 `episodes/{ep}/script.toml` 自动生成：要改，请在工作台里改这一集的段。"
-KEYS = {"main": ("系列主线",), "links": ("衔接", "伏笔")}
+KEYS = {"main": ("系列主线", "Series arc"), "links": ("衔接", "伏笔", "Between episodes")}
 
 
 def path(p):

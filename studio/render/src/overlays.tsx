@@ -1,7 +1,7 @@
 import React from 'react';
 import {AbsoluteFill, Img, interpolate, spring, staticFile, useVideoConfig} from 'remotion';
 import {C, FONT, SERIF, prog, rnd, FPS} from './theme';
-import {splitSubtitle, pieceWeight} from './subsplit';
+import {splitSubtitle, pieceWeight, isLatin} from './subsplit';
 
 type O = any;
 
@@ -189,7 +189,7 @@ export const Subtitle: React.FC<{text: string; f: number; from: number; to: numb
   return (
     <div style={{position: 'absolute', left: 0, right: 0, bottom: 56, display: 'flex', justifyContent: 'center'}}>
       <div style={{fontFamily: FONT, fontSize: 44, fontWeight: 700, color: C.white, textAlign: 'center', lineHeight: 1.45, whiteSpace: 'nowrap',
-        letterSpacing: 1, background: 'rgba(0,0,0,.55)', borderRadius: 14, padding: '4px 28px',
+        letterSpacing: isLatin(text) ? 0 : 1, background: 'rgba(0,0,0,.55)', borderRadius: 14, padding: '4px 28px',
         WebkitTextStroke: '6px #000', paintOrder: 'stroke fill', textShadow: '0 2px 4px rgba(0,0,0,.6)'}}>
         {marked(subtitleText(pieces[i]))}
       </div>
@@ -207,7 +207,7 @@ export const AskCard: React.FC<{text: string; f: number; from: number; to: numbe
   const s = spring({frame: f - from, fps, config: {damping: 14, mass: 0.7}});
   return (
     <AbsoluteFill style={{background: `rgba(6,9,20,${0.62 * k})`, display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: k}}>
-      <div style={{fontFamily: SERIF, fontSize: 92, fontWeight: 800, color: C.white, textAlign: 'center', maxWidth: 1560, lineHeight: 1.3, letterSpacing: 4,
+      <div style={{fontFamily: SERIF, fontSize: 92, fontWeight: 800, color: C.white, textAlign: 'center', maxWidth: 1560, lineHeight: 1.3, letterSpacing: isLatin(text) ? 1 : 4,
         transform: `scale(${0.86 + 0.14 * s})`, textShadow: '0 4px 30px rgba(0,0,0,.8)'}}>
         {marked(text.replace(/【|】/g, ''))}
         <div style={{width: 120 * s, height: 6, background: C.gold, margin: '34px auto 0', borderRadius: 3}} />

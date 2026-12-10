@@ -1,0 +1,30 @@
+# Shot 01-33q | line 01-33: In the end the boss lost control, and couldn't even hold on to HQ
+
+line = "01-33"
+transition = "cut"
+template = "stick"
+
+[camera]
+zoom = [1.0, 1.1]
+shakeAt = 0.46
+
+[params]
+q = true
+bg = "palace"
+actors = [
+  {name = "Boss", x = 960, y = 900, s = 1.1, acts = [{at = 0, pose = "headhold", face = "shock"}, {at = 0.5, pose = "fall", face = "dead"}], look = "boss", acc = ["cape"]},
+]
+fx = [
+  {at = 0.1, kind = "cloud", x = 960, y = 200, s = 1.6, len = 0.85},
+  {at = 0.45, kind = "bang", x = 960, y = 380, s = 1.4, len = 0.12},
+  {at = 0.5, kind = "puff", x = 640, y = 560, len = 0.4},
+  {at = 0.52, kind = "puff", x = 1280, y = 560, len = 0.4},
+]
+
+[board]
+agreed = true
+agreed_by = "Example"
+
+[[sfx]]
+name = "boom"
+at = 0.46

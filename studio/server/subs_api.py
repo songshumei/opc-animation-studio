@@ -2,7 +2,8 @@
 
   GET /api/episodes/<p>/<e>/subtitles            -> {count, missing: {en: [line ids without a translation]}, nosub_url, nosub_time}
   GET /api/episodes/<p>/<e>/subtitles.srt?lang=zh|en
-zh = the line text (【】 marks dropped), en = the line's `en` field in script.toml. Long lines are cut into several cues
+The series' own language comes from the line text (【】 marks dropped); the other one from the line's translation
+field (`en` in a Chinese series, `zh` in an English one). Long lines are cut into several cues
 (at punctuation, time shared by length), so each cue stays within two short lines on screen.
 """
 import re
@@ -16,11 +17,17 @@ from . import workspace
 from .config import episode_dir
 
 import build  # noqa: E402  (studio/pipeline)
+import project as projcfg  # noqa: E402
 from paths import episode_export  # noqa: E402
 
 router = APIRouter()
 FPS = 30
 LIMIT = {"zh": 22, "en": 84}   # characters per cue (en: two lines of ~42)
+
+
+def _main(p):
+    """The series' language: its line text is in this language."""
+    return projcfg.load(p).get("lang", "zh")
 
 
 def _lines(p, e):
@@ -89,13 +96,14 @@ def _intro(P):
 
 def _cues(p, e, lang):
     P = build.plan(p, e)
+    main = _main(p)
     off = _intro(P)
     cues = []
     for l in _lines(p, e):
         tm = P.timing.get(l["id"])
         if not tm:
             continue
-        text = l.get("en", "").strip() if lang == "en" else re.sub(r"[【】]", "", l["text"]).strip()
+        text = re.sub(r"[【】]", "", l["text"]).strip() if lang == main else l.get(lang, "").strip()
         if not text:
             continue
         a, b = tm["from"] + off, tm["from"] + off + tm["speech"] + 6
@@ -113,7 +121,8 @@ def _cues(p, e, lang):
 def subs_info(p: str, e: str):
     ls = _lines(p, e)
     f = episode_export(p, e) / "ep-nosub.mp4"
-    return {"count": len(ls), "missing": {"en": [l["id"] for l in ls if not l.get("en", "").strip()]},
+    main = _main(p)
+    return {"count": len(ls), "main": main, "missing": {"en": [l["id"] for l in ls if not l.get("en", "").strip()]} if main == "zh" else {},
             "nosub_url": f"/files/exports/{p}/{e}/ep-nosub.mp4" if f.exists() else None,
             "nosub_time": time.strftime("%m-%d %H:%M", time.localtime(f.stat().st_mtime)) if f.exists() else None}
 
@@ -136,7 +145,7 @@ def subs_srt(p: str, e: str, lang: str = "zh"):
         raise HTTPException(400, "只有 zh（中文）和 en（英文）")
     cues = _cues(p, e, lang)
     if not cues:
-        raise HTTPException(400, "没有可以导出的字幕" + ("（还没有英文译文）" if lang == "en" else ""))
+        raise HTTPException(400, "没有可以导出的字幕" + ("" if lang == _main(p) else "（还没有英文译文）" if lang == "en" else "（还没有中文译文）"))
     body = "\n".join(f"{i}\n{_ts(a)} --> {_ts(b)}\n{t}\n" for i, (a, b, t) in enumerate(cues, 1))
     name = f"{p}-{e}.{ 'zh-Hans' if lang == 'zh' else 'en'}.srt"
     return Response(("﻿" if lang == "zh" else "") + body, media_type="application/x-subrip; charset=utf-8",

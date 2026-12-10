@@ -1,0 +1,27 @@
+# Shot 01-2a | line 01-31: At first, everyone listened to the boss
+
+line = "01-31"
+transition = "cut"
+template = "stick"
+
+[camera]
+zoom = [1.0, 1.06]
+
+[params]
+q = true
+bg = "palace"
+actors = [
+  {name = "Boss", x = 960, y = 528, s = 0.85, acts = [{at = 0, face = "plain"}, {at = 0.25, pose = "point", face = "smug"}, {at = 0.65, pose = "cheer", face = "happy"}], look = "boss", acc = ["cape"]},
+  {name = "Branch head", x = 420, y = 930, s = 0.85, tag = true, acts = [{at = 0, face = "happy"}, {at = 0.3, pose = "pray"}], look = "bun"},
+  {name = "", x = 720, y = 930, s = 0.85, tag = false, acts = [{at = 0, face = "happy"}, {at = 0.33, pose = "pray"}], look = "bun"},
+  {name = "", x = 1200, y = 930, s = 0.85, tag = false, acts = [{at = 0, face = "happy"}, {at = 0.36, pose = "pray"}], look = "bun"},
+  {name = "", x = 1500, y = 930, s = 0.85, tag = false, acts = [{at = 0, face = "happy"}, {at = 0.39, pose = "pray"}], look = "bun"},
+]
+
+[board]
+agreed = true
+agreed_by = "Example"
+
+[[sfx]]
+name = "ding"
+at = 0.3

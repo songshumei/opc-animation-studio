@@ -1,0 +1,35 @@
+# Shot 01-1a | line 01-1: Three thousand years ago, one crew managed to hang on for 【800 years】
+
+line = "01-1"
+transition = "fade"
+template = "stick"
+
+[camera]
+zoom = [1.08, 1.0]
+
+[params]
+q = true
+bg = "paper"
+props = [
+  {kind = "board", x = 1460, y = 980, text = "1046 – 256 BCE", at = 0.45, s = 1.1},
+  {kind = "star", x = 1680, y = 420, at = 0.55, s = 0.8},
+]
+actors = [
+  {name = "Boss", x = -160, y = 960, s = 1.2, acts = [{at = 0, to = 760, move = 0.3, face = "smug"}, {at = 0.32, pose = "fist"}, {at = 0.5, pose = "point", face = "happy"}, {at = 0.75, pose = "stand", face = "smug"}], look = "boss", acc = ["cape", "shades", "chain"]},
+]
+
+[board]
+agreed = true
+agreed_by = "Example"
+
+[[sfx]]
+name = "whoosh"
+at = 0.05
+
+[[sfx]]
+name = "pop"
+at = 0.45
+
+[[sfx]]
+name = "ding"
+at = 0.55

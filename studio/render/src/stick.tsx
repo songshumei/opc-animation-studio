@@ -26,6 +26,7 @@
 import React from 'react';
 import {AbsoluteFill, Easing, interpolate} from 'remotion';
 import {FONT, SceneProps} from './theme';
+import {isLatin} from './subsplit';
 
 const INK = '#2b2b33';
 const GROUND = 860; // 地面线（各背景的地平线都在这里）
@@ -1002,7 +1003,7 @@ const propArt = (p: Prop, f: number): React.ReactNode => {
       </g>)}</g>;
     }
     case 'board': { // 牌子 on a post; also the countdown board
-      const txt = p.text ?? '', fs = txt.length > 6 ? 46 : 64, bw = Math.max(240, txt.length * fs + 80);
+      const txt = p.text ?? '', fs = txt.length > 6 ? 46 : 64, bw = Math.max(240, txt.length * fs * (isLatin(txt) ? 0.58 : 1) + 80); // Latin letters are about half as wide
       return <g stroke={INK} strokeWidth={5} strokeLinejoin="round">
         <rect x={-10} y={-260} width={20} height={260} fill="#8a5a33" />
         <rect x={-bw / 2} y={-400} width={bw} height={150} rx={12} fill={p.color ?? '#f6ecd9'} />
@@ -1188,7 +1189,7 @@ const PropView: React.FC<{p: Prop; f: number; dur: number; gf?: number}> = ({p, 
     </g>);
     case 'banner': return g(<g stroke={INK} strokeWidth={5}>
       <rect x={-90} y={-130} width={180} height={230} fill="#1f1f27" />
-      <text x={0} y={40} textAnchor="middle" fontSize={150} fontWeight={900} fill="#f2c443" stroke="none" style={{fontFamily: '"Noto Serif SC", serif'}}>{p.text ?? '姬'}</text>
+      <text x={0} y={40} textAnchor="middle" fontSize={isLatin(p.text ?? '姬') ? Math.min(150, Math.round(240 / (p.text ?? '').length)) : 150} fontWeight={900} fill="#f2c443" stroke="none" style={{fontFamily: '"Noto Serif SC", serif'}}>{p.text ?? '姬'}</text>
     </g>);
     case 'plaque': return g(<g>
       <rect x={-(p.text ?? '').length * 30 - 30} y={-42} width={(p.text ?? '').length * 60 + 60} height={84} rx={10} fill="#2b2b33" stroke="#d9a63a" strokeWidth={6} />

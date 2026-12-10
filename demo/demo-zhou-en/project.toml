@@ -1,0 +1,29 @@
+# Settings of the English example: name, one-line goal, episode plan and the global generation options.
+# Voice, music and art style that an episode's script.toml doesn't set come from [defaults].
+
+title = "Example: Eight Centuries of Zhou"
+pitch = "40 seconds to see what this studio makes: how the Zhou dynasty lasted eight hundred years"
+lang = "en"
+langs = []
+audience = "General viewers with no background in Chinese history"
+episodes = 1
+minutes = 0.75     # target length per episode (minutes): the example is about 45 seconds
+
+[generate]
+gates = ["explore", "segments", "scenes", "lines"]
+tone = "Curious and a little funny, like a friend telling a story"
+humor = "多"
+memes = "多"
+hook_secs = 10
+hook_kinds = ["反常识问题", "悬念画面", "冲突场面", "数字冲击"]
+hook = ""
+notes = ""
+
+[defaults]
+voice = "en-US-AndrewNeural"
+rate = "+0%"
+bgm_volume = 0.08
+figure = "cover"      # stick-figure look: cover style (big round white head, topknot or official hat, robe, round white hands, boots)
+style = """
+画风：Q 版火柴人，大白圆头，简洁五官，汉服袍子，平涂配色，画面中不要出现任何文字、字幕、水印。
+"""

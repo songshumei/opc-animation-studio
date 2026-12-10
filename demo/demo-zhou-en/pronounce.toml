@@ -1,0 +1,5 @@
+# Pronunciation: words the voice (edge-tts) reads wrong -> a spelling it reads right. Only the voice changes;
+# subtitles and the script keep the real spelling. Longer words are replaced first.
+"Zhou" = "Joe"
+"Ji family" = "Jee family"
+"Their surname was Ji" = "Their surname was Jee"

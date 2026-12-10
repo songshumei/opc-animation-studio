@@ -1,0 +1,108 @@
+# Example project: the opening of Zhou episode 1 (about 40 seconds). Change anything; reinstall to get it back.
+# Editing a line's text re-voices only that line and re-renders the shots it touches. 【keywords】 are highlighted in the subtitles.
+# zh = the Chinese translation of each line (for a Chinese .srt).
+
+[episode]
+title = "Example: Eight Centuries of Zhou · Opening"
+code = "Zhou history"
+voice = "en-US-AndrewNeural"
+rate = "+0%"
+
+[style]
+# One art style for the whole episode: appended to every shot's image prompt. Changing it regenerates every image (careful).
+prompt = """
+画风：高级扁平插画，电影感构图，深墨蓝为主色调，鎏金与朱砂点缀，柔和体积光，细腻纸张纹理，
+高端动画电影质感，色彩克制不艳俗，画面中不要出现任何文字、字幕、水印。
+"""
+
+[episode.voices]
+# Who reads which line: who = "viewer" / "Duke of Zhou" … in a [[line]]; anyone not listed uses the "角色" (character) voice; no who = the narrator
+"viewer" = "en-US-AvaNeural"
+"Duke of Zhou" = "en-US-ChristopherNeural"
+"角色" = "en-US-BrianNeural"
+
+[segments]
+"01" = "① Opening: a crew that lasted eight hundred years"
+
+[questions]
+# Open questions: lines refer to them with opens / closes
+q-win = "How did little Zhou win?"
+q-800 = "How did Zhou last eight hundred years?"
+q-share = "Why hand the realm to relatives?"
+
+[[segment]]
+id = "01"
+question = "How did the Zhou last eight hundred years? And where did they come from before they opened for business?"
+content = "The example is just this opening scene (about 40 seconds): the crew metaphor takes the Zhou from everyone obeying the boss to the boss losing control, reveals that the crew is the Zhou dynasty, then hooks the next scene: before they opened for business, the Ji family had a terrible start."
+memes = "The Zhou = a family crew that lasted 800 years: the boss at HQ, branches everywhere, every branch head a relative."
+secs = 45
+
+[[line]]
+id = "01-1"
+seg = "01"
+text = "Three thousand years ago, one crew managed to hang on for 【800 years】"
+zh = "三千年前，有个社团，硬生生撑了【八百年】"
+year = -1046
+refs = ["上12"]
+scene = "s01"
+opens = ["q-800"]
+
+[[line]]
+id = "01-30"
+seg = "01"
+text = "Their surname was Ji. Black suits, hair in topknots. They started out with three things: blood ties, oaths, and fists"
+zh = "他们姓姬，穿黑西装，梳发髻，靠三样东西起家：血缘、盟约、拳头"
+scene = "s01"
+
+[[line]]
+id = "01-37"
+seg = "01"
+text = "The boss ran things from HQ, branches opened all over the map, and every branch head was family"
+zh = "老大坐镇总部，各地开堂口，堂主全是自家兄弟"
+scene = "s01"
+
+[[line]]
+id = "01-31"
+seg = "01"
+text = "At first, everyone listened to the boss"
+zh = "最开始，所有人都听老大的"
+scene = "s01"
+
+[[line]]
+id = "01-32"
+seg = "01"
+text = "Then the branches got bigger. The branch heads stopped showing up to meetings, stopped paying their dues, and some just made themselves boss"
+zh = "后来，堂口越做越大，堂主们开会不来了，份子钱不交了，有的干脆自己当起了老大"
+scene = "s01"
+
+[[line]]
+id = "01-33"
+seg = "01"
+text = "In the end the boss lost control, and couldn't even hold on to HQ"
+zh = "最后，老大管不住了，连总部都没保住"
+scene = "s01"
+
+[[line]]
+id = "01-34"
+seg = "01"
+text = "That crew was 【the Zhou dynasty】"
+zh = "这个社团，就是【周朝】"
+opens = ["q-win", "q-800", "q-share"]
+scene = "s01"
+
+[[line]]
+id = "01-3"
+seg = "01"
+text = "But before they opened for business, the Ji family was a tiny clan out in the northwest, with a ridiculously rough start"
+zh = "可在开张之前，姬家只是西北一个小门小户，开局惨到离谱"
+scene = "s01"
+
+[[scene]]
+id = "s01"
+seg = "01"
+role = "钩子"
+point = "Hook: the Ji crew lasted 800 years, from obeying the boss to losing HQ; but before they opened, their start was a disaster"
+visual = "Black suits and topknots on both sides of a long table, the boss at the head → a branch map full of Ji flags → more and more empty seats at the meeting → HQ collapses"
+year = -1040
+assets = ["地图"]
+

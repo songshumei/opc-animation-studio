@@ -224,7 +224,7 @@ function ExportList({p, e}: {p: string; e: Episode}) {
   const s = useStore();
   const base = `/api/episodes/${encodeURIComponent(p)}/${encodeURIComponent(e.id)}`;
   const [files, setFiles] = useState<Record<string, {url: string; time: string; mb: number}> | null>(null);
-  const [subs, setSubs] = useState<{count: number} | null>(null);
+  const [subs, setSubs] = useState<{count: number; main?: string} | null>(null);
   const ended = s.jobs.filter((j) => j.kind === 'export' && j.project === p && j.episode === e.id && j.state === 'done').length;
   useEffect(() => {
     api.get(`${base}/exports`).then((x) => setFiles(x.files)).catch(errToast);
@@ -255,7 +255,7 @@ function ExportList({p, e}: {p: string; e: Episode}) {
         <div className="pw-set-row">
           <span className="pw-fk">{tx('字幕文件（YouTube CC）')}</span>
           <div className="pw-set-v" style={{display: 'flex', gap: 12}}>
-            <a className="btn secondary" href={`${base}/subtitles.srt?lang=zh`}><i className="codicon codicon-cloud-download" /> {tx('中文 .srt')}</a>
+            {subs.main !== 'en' && <a className="btn secondary" href={`${base}/subtitles.srt?lang=zh`}><i className="codicon codicon-cloud-download" /> {tx('中文 .srt')}</a>}
             <a className="btn secondary" href={`${base}/subtitles.srt?lang=en`}><i className="codicon codicon-cloud-download" /> {tx('英文 .srt')}</a>
           </div>
         </div>
@@ -348,11 +348,12 @@ async function youtubeEp(p: string, e: Episode) {
   let info: any;
   try { info = await api.get(`${base}/subtitles`); } catch (err) { return errToast(err); }
   const miss: string[] = info.missing?.en ?? [];
+  const enMain = info.main === 'en';   // an English series: its own text is the English subtitle
   const v = await choose(tx('YouTube 版'), tx('YouTube 上发一条视频，字幕用 CC：\n') +
-    tx('· 中文字幕 .srt（{0} 条）\n· 英文字幕 .srt{1}\n', info.count, miss.length ? `（还有 ${miss.length} 句没译：${miss.slice(0, 8).join('、')}${miss.length > 8 ? '…' : ''}，先补上再下载）` : '（齐了）') +
-    tx('· 不带中文字幕的视频：{0}。导出要把每个镜头再渲染一遍（对话气泡和大字提问保留），CPU 上要很久。', info.nosub_url ? '已经导出过（' + info.nosub_time + '），在 exports 文件夹 ep-nosub.mp4' : '还没导出'),
-    [{label: tx('关闭'), value: '', kind: 'secondary'}, {label: tx('下载中文字幕'), value: 'zh', kind: 'secondary'},
-     ...(miss.length ? [] : [{label: tx('下载英文字幕'), value: 'en', kind: 'secondary' as const}]),
+    (enMain ? tx('· 英文字幕 .srt（{0} 条）\n', info.count) : tx('· 中文字幕 .srt（{0} 条）\n· 英文字幕 .srt{1}\n', info.count, miss.length ? `（还有 ${miss.length} 句没译：${miss.slice(0, 8).join('、')}${miss.length > 8 ? '…' : ''}，先补上再下载）` : '（齐了）')) +
+    tx(enMain ? '· 不带字幕的视频：{0}。导出要把每个镜头再渲染一遍（对话气泡和大字提问保留），CPU 上要很久。' : '· 不带中文字幕的视频：{0}。导出要把每个镜头再渲染一遍（对话气泡和大字提问保留），CPU 上要很久。', info.nosub_url ? '已经导出过（' + info.nosub_time + '），在 exports 文件夹 ep-nosub.mp4' : '还没导出'),
+    [{label: tx('关闭'), value: '', kind: 'secondary'}, ...(enMain ? [] : [{label: tx('下载中文字幕'), value: 'zh', kind: 'secondary' as const}]),
+     ...(miss.length && !enMain ? [] : [{label: tx('下载英文字幕'), value: 'en', kind: 'secondary' as const}]),
      ...(info.nosub_url ? [{label: tx('下载无字幕视频'), value: 'dl', kind: 'secondary' as const}] : []),
      {label: info.nosub_url ? tx('重新导出无字幕视频') : tx('导出无字幕视频'), value: 'export'}]);
   if (v === 'zh' || v === 'en') location.href = `${base}/subtitles.srt?lang=${v}`;

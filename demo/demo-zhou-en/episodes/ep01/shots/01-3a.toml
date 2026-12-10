@@ -1,0 +1,36 @@
+# Shot 01-3a | line 01-3: But before they opened for business, the Ji family was a tiny clan out in the northwest, with a ridiculously rough start
+
+line = "01-3"
+transition = "fade"
+template = "stick"
+
+[camera]
+zoom = [1.15, 1.0]
+
+[params]
+q = true
+bg = "plain"
+props = [
+  {kind = "house", x = 1240, y = 960, s = 0.8},
+  {kind = "flag", x = 1460, y = 980, text = "Ji", color = "#8a8f9e", s = 0.7},
+]
+actors = [
+  {name = "The Ji clan", x = 760, y = 960, s = 0.95, acts = [{at = 0, face = "plain"}, {at = 0.35, face = "sad", pose = "sad"}, {at = 0.6, pose = "facepalm", face = "sad"}], look = "bun"},
+]
+fx = [
+  {at = 0.3, kind = "lines", x = 1500, y = 700, len = 0.3},
+  {at = 0.62, kind = "sweat", x = 830, y = 640, len = 0.35},
+]
+
+[board]
+agreed = true
+agreed_by = "Example"
+
+[[overlays]]
+type = "stamp"
+text = "Northwest · today's Shaanxi"
+at = 0.2
+
+[[sfx]]
+name = "whoosh"
+at = 0.3

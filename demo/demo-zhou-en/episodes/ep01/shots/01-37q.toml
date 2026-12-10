@@ -1,0 +1,36 @@
+# Shot 01-37q | line 01-37: The boss ran things from HQ, branches opened all over the map, and every branch head was family
+
+line = "01-37"
+transition = "cut"
+template = "stick"
+
+[camera]
+zoom = [1.0, 1.06]
+
+[params]
+q = true
+bg = "paper"
+props = [
+  {kind = "mapboard", x = 960, y = 1000, w = 1000, marks = [{x = 0.4, y = 0.45, text = "HQ", at = 0.05, color = "#d9a63a"}, {x = 0.72, y = 0.35, text = "Lu", at = 0.3}, {x = 0.6, y = 0.28, text = "Wei", at = 0.38}, {x = 0.52, y = 0.18, text = "Jin", at = 0.46}, {x = 0.78, y = 0.12, text = "Yan", at = 0.54}, {x = 0.66, y = 0.6, text = "Cai", at = 0.62}]},
+]
+actors = [
+  {name = "Boss", x = 240, y = 960, s = 1.05, acts = [{at = 0, pose = "point", face = "smug"}, {at = 0.7, pose = "stand", face = "happy"}], look = "boss", acc = ["cape"]},
+  {name = "Branch head", x = 1620, y = 960, s = 0.9, dir = -1, acts = [{at = 0, face = "happy"}, {at = 0.72, pose = "gong"}], look = "bun"},
+  {name = "Branch head", x = 1780, y = 960, s = 0.9, dir = -1, tag = false, acts = [{at = 0, face = "happy"}, {at = 0.76, pose = "gong"}], look = "bun"},
+]
+
+[board]
+agreed = true
+agreed_by = "Example"
+
+[[sfx]]
+name = "pop"
+at = 0.3
+
+[[sfx]]
+name = "pop"
+at = 0.46
+
+[[sfx]]
+name = "pop"
+at = 0.62

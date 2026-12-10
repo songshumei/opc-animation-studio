@@ -1,0 +1,32 @@
+# Shot 01-34q | line 01-34: That crew was 【the Zhou dynasty】
+
+line = "01-34"
+transition = "flash"
+template = "stick"
+
+[camera]
+zoom = [1.12, 1.0]
+
+[params]
+q = true
+bg = "paper"
+props = [
+  {kind = "banner", x = 960, y = 400, at = 0.15, s = 1.3, text = "Zhou"},
+  {kind = "star", x = 560, y = 380, at = 0.35},
+  {kind = "star", x = 1360, y = 380, at = 0.4},
+]
+actors = [
+  {name = "Boss", x = 960, y = 920, s = 1.05, acts = [{at = 0, pose = "fall", face = "dead"}, {at = 0.2, pose = "cheer", face = "happy"}, {at = 0.55, pose = "point", face = "smug"}], look = "boss", acc = ["cape", "shades"]},
+]
+
+[board]
+agreed = true
+agreed_by = "Example"
+
+[[sfx]]
+name = "boom"
+at = 0.15
+
+[[sfx]]
+name = "ding"
+at = 0.35
