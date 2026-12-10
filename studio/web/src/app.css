@@ -111,6 +111,10 @@
 
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; overflow: hidden; }
+/* interface size (status bar): the whole page is zoomed; body keeps filling the window */
+body { zoom: var(--ui-zoom, 1); height: calc(100vh / var(--ui-zoom, 1)); }
+.sb-select { appearance: none; -webkit-appearance: none; font-size: 12px; }
+.sb-select option { color: var(--fg); background: var(--bg); }
 body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
        font-size: 13px; color: var(--fg); background: var(--bg); }
 button { font: inherit; color: inherit; }
@@ -121,7 +125,7 @@ input, textarea, select { font: inherit; }
 kbd { font-family: inherit; font-size: 11px; background: var(--kbd-bg); border-radius: 3px; padding: 1px 5px; }
 
 /* ---------- workbench ---------- */
-#wb { display: grid; height: 100vh; grid-template-columns: 48px var(--sidebar-w, 290px) 4px 1fr; grid-template-rows: 1fr 22px;
+#wb { display: grid; height: 100%; grid-template-columns: 48px var(--sidebar-w, 290px) 4px 1fr; grid-template-rows: 1fr 22px;
       grid-template-areas: "ab side sash main" "status status status status"; }
 #wb.sidebar-hidden { grid-template-columns: 48px 0 0 1fr; }
 #wb.sidebar-hidden #sidebar, #wb.sidebar-hidden #sash { display: none; }

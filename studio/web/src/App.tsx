@@ -7,6 +7,7 @@ import {AssetsPanel, AssetTab, Workbench, Workshop} from './lazy';
 import {Files, Jobs, jobLabel, Projects} from './views/Sidebar';
 import {DiffTab, Versions} from './views/Versions';
 import {FloatingChat, useChat} from './views/Chat';
+import {px, uiZoom, setZoom, SCALES} from './scale';
 import {tx, LANG, setLang} from './i18n';
 
 /** 帮助：repo docs/<lang>/user-guide.md (zh-CN or en, the interface language; a button switches), pictures in docs/img/<lang> (served at /files/docs). */
@@ -38,7 +39,7 @@ function Nav({onPicked}: {onPicked: () => void}) {
   const drag = (e: React.MouseEvent) => {
     const y0 = e.clientY, h0 = h;
     let last = h0;
-    const move = (m: MouseEvent) => setH((last = Math.max(80, Math.min(600, h0 + m.clientY - y0))));
+    const move = (m: MouseEvent) => setH((last = Math.max(80, Math.min(600, h0 + px(m.clientY - y0)))));
     const up = () => (window.removeEventListener('mousemove', move), window.removeEventListener('mouseup', up), localStorage.setItem('nav-proj-h', String(last)));
     window.addEventListener('mousemove', move);
     window.addEventListener('mouseup', up);
@@ -138,6 +139,7 @@ export function App() {
       seen.current[j.id] = j.state;
     }
   }, [s.jobs]);
+  const [zoomV, setZoomV] = useState(uiZoom());
   const toggleTheme = () => {
     const n = theme === 'light' ? 'dark' : 'light';
     document.documentElement.dataset.theme = n;
@@ -146,7 +148,7 @@ export function App() {
   };
   const dragSash = (e: React.MouseEvent) => {
     const x0 = e.clientX, w0 = width;
-    const move = (m: MouseEvent) => setWidth(Math.max(200, Math.min(600, w0 + m.clientX - x0)));
+    const move = (m: MouseEvent) => setWidth(Math.max(200, Math.min(600, w0 + px(m.clientX - x0))));
     const up = () => (window.removeEventListener('mousemove', move), window.removeEventListener('mouseup', up), localStorage.setItem('sidebar-w', String(width)));
     window.addEventListener('mousemove', move);
     window.addEventListener('mouseup', up);
@@ -195,7 +197,7 @@ export function App() {
             {t.tabs.map((tab) => (
               <div key={tab.key} className={`tab ${tab.key === t.active ? 'active' : ''} ${t.dirty[tab.key] ? 'dirty' : ''}`}
                 onClick={() => activate(tab.key)} onMouseDown={(e) => e.button === 1 && (e.preventDefault(), closeTab(tab.key))}
-                onContextMenu={(e) => (e.preventDefault(), setTabMenu({x: e.clientX, y: e.clientY, key: tab.key}))} title={tx('右键：关闭其他 / 关闭右侧 / 全部关闭')}>
+                onContextMenu={(e) => (e.preventDefault(), setTabMenu({x: px(e.clientX), y: px(e.clientY), key: tab.key}))} title={tx('右键：关闭其他 / 关闭右侧 / 全部关闭')}>
                 <i className={`codicon ${tab.kind === 'workbench' ? 'codicon-layout' : tab.kind === 'diff' ? 'codicon-diff' : tab.kind === 'asset' ? 'codicon-package' : tab.kind === 'workshop' ? 'codicon-person-add' : 'codicon-file'}`} />
                 <span className="title">{tab.kind === 'workbench' ? s.projects.find((p) => p.id === tab.project)?.title ?? tab.title : tab.title}</span>
                 <span className="close" onClick={(e) => (e.stopPropagation(), closeTab(tab.key))}><i className="codicon codicon-close" /></span>
@@ -260,6 +262,9 @@ export function App() {
           </button>
           <span className="sb-item"><i className="codicon codicon-account" />{tx(s.me?.display ?? '')}</span>
           <button className="sb-item" onClick={toggleTheme} title={tx('切换深色 / 浅色')}><i className="codicon codicon-color-mode" /></button>
+          <select className="sb-item sb-select" value={String(zoomV)} title={tx('界面大小（字体、按钮一起缩放；高分辨率屏幕调大）')} onChange={(e) => (setZoom(+e.target.value), setZoomV(+e.target.value))}>
+            {SCALES.map((z) => <option key={z} value={String(z)}>{tx('字号 {0}%', Math.round(z * 100))}</option>)}
+          </select>
           <button className="sb-item" onClick={() => setLang(LANG === 'en' ? 'zh-CN' : 'en')} title={tx('界面语言')}><i className="codicon codicon-globe" />{LANG === 'en' ? '中文' : 'English'}</button>
         </div>
       </footer>

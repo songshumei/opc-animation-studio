@@ -408,7 +408,7 @@ function SegBar({ep, cur, onPick}: {ep: Episode; cur?: Scene; onPick: (s: Scene)
 
 function SceneInfo({sc, kmap, ep}: {sc: Scene; kmap: Record<string, KItem>; ep: Episode}) {
   const opens = sc.lines.flatMap((l) => l.opens.map((q) => ({q, at: l.from, k: '抛出'})));
-  const closes = sc.lines.flatMap((l) => l.closes.map((q) => ({q, at: l.from, k: tx('解开')})));
+  const closes = sc.lines.flatMap((l) => l.closes.map((q) => ({q, at: l.from, k: '解开'})));
   return (
     <div className="pw-sinfo">
       <div className="pw-sinfo-h">{tx('第 {0} 场', sc.no)} <span className={`pw-role r-${sc.role}`}>{sc.role}</span> <span className="dim">{fmt(sc.from)}–{fmt(sc.to)}</span></div>

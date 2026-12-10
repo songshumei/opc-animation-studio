@@ -11,6 +11,7 @@ import {SeriesSettings} from './Settings';
 import {CoverSettings} from './Cover';
 import {FlowChart} from '../views/Flow';
 import {Episode, fmt, KItem, Scene, Segment, Series, yearLabel} from './model';
+import {px} from '../scale';
 import {tx} from '../i18n';
 
 type Sel = {ep: string; scene?: string; line?: string; shot?: string} | null;
@@ -405,7 +406,7 @@ function TodoChip({e, scenes, pickShot}: {e: any; scenes: Scene[]; pickShot?: an
     <span className="pw-todo" ref={ref} onClick={(ev) => ev.stopPropagation()}>
       <span className="pw-st stale-n" role="button" onClick={(ev) => {
         const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
-        setAt({right: window.innerWidth - r.right, top: r.bottom + 4});
+        setAt({right: px(window.innerWidth - r.right), top: px(r.bottom) + 4});
         setOpen(!open);
       }} title={tx('点开看要处理什么')}>{n} {tx('镜待处理 ▾')}</span>
       {open && ReactDOM.createPortal(
@@ -770,7 +771,7 @@ function BoardTable({e, sc, kmap, isOpen, sel, pickLine, pickShot, ops, act}: an
   const drag = (ev: React.PointerEvent) => {
     ev.preventDefault(); ev.stopPropagation();
     const x0 = ev.clientX, w0 = col.w;
-    const move = (m: PointerEvent) => setCol({open: true, w: Math.max(240, Math.min(900, w0 - (m.clientX - x0)))});
+    const move = (m: PointerEvent) => setCol({open: true, w: Math.max(240, Math.min(900, w0 - px(m.clientX - x0)))});
     const up = () => (window.removeEventListener('pointermove', move), window.removeEventListener('pointerup', up));
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
   };

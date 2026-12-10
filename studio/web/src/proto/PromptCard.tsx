@@ -17,7 +17,7 @@ export type Vocab = Record<string, {dims: Dim[]; segments: Seg[]; presets?: {cat
 
 /** The 三视图 (turnaround sheet) prompt for a character's appearance; style / background / ratio are the last ones used in the 角色工坊. */
 export type SheetPick = {style: string; bg: string; ratio: string};
-export const sheetPick = (): SheetPick => ({style: tx('扁平讲解动画'), bg: tx('浅灰'), ratio: '16:9', ...JSON.parse(localStorage.getItem('ws-sheet') || '{}')});
+export const sheetPick = (): SheetPick => ({style: '扁平讲解动画', bg: '浅灰', ratio: '16:9', ...JSON.parse(localStorage.getItem('ws-sheet') || '{}')});
 export function sheetPrompt(S: Sheet, look: {cn: string; en: string}, p: SheetPick) {
   const f = (xs: Sheet['styles'], v: string) => xs.find((x) => x.v === v) ?? xs[0] ?? {v: '', cn: '', en: ''};
   const st = f(S.styles, p.style), bg = f(S.backgrounds, p.bg), ra = f(S.ratios, p.ratio);
@@ -195,7 +195,7 @@ export function PromptPanel({a: a0, lib}: {a: AssetRow; lib: Lib}) {
           <button className="btn secondary" onClick={() => setLocks({})}>{tx('全解锁')}</button>
         </>}
         {V?.sheet && <button className="btn" onClick={() => openWorkshop(a.id, a.name)} title={tx('在角色工坊里换原型、人种、画风，再存回这张卡')}>{tx('🎭 在角色工坊里改')}</button>}
-        <button className="btn secondary" onClick={derive} title={tx('复制这张卡的维度和提示词，建一张新卡，再重掷没锁住的维度')}>{tx('⑂ 派生相似')}{a.kind}</button>
+        <button className="btn secondary" onClick={derive} title={tx('复制这张卡的维度和提示词，建一张新卡，再重掷没锁住的维度')}>{tx('⑂ 派生相似')}{tx(a.kind)}</button>
         <span className="spacer" />
         {parent && <span className="dim">{tx('派生自')} <a onClick={() => openAsset(parent.id, parent.name)}>{parent.name}</a></span>}
         {kids.length > 0 && <span className="dim">{tx('· 派生出')} {kids.map((k) => <a key={k.id} onClick={() => openAsset(k.id, k.name)}>{k.name} </a>)}</span>}
@@ -208,7 +208,7 @@ export function PromptPanel({a: a0, lib}: {a: AssetRow; lib: Lib}) {
               const custom = val && !d.options.some((o) => o.v === val);
               return (
                 <React.Fragment key={d.key}>
-                  <label>{d.key}</label>
+                  <label>{tx(d.key)}</label>
                   <select className="text" value={custom ? '__custom' : val} onChange={async (e) => {
                     let v = e.target.value;
                     if (v === '__custom') {
@@ -219,7 +219,7 @@ export function PromptPanel({a: a0, lib}: {a: AssetRow; lib: Lib}) {
                     setDims({...dims, [d.key]: v});
                   }}>
                     <option value="">{tx('（不选）')}</option>
-                    {d.options.map((o) => <option key={o.v} value={o.v}>{o.v}</option>)}
+                    {d.options.map((o) => <option key={o.v} value={o.v}>{tx(o.v)}</option>)}
                     <option value="__custom">{custom ? tx('自填：{0}', val) : tx('自填…')}</option>
                   </select>
                   <button className={`icon-btn pc-lock ${locks[d.key] ? 'on' : ''}`} title={locks[d.key] ? tx('已锁住：重掷时不变') : tx('锁住')} onClick={() => setLocks({...locks, [d.key]: !locks[d.key]})}>

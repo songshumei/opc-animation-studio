@@ -8,7 +8,7 @@ import {assetsChanged} from '../api';
 import {ask, confirmBox, errToast, openAsset, toast, copyText} from '../ui';
 import {currentProject, useLibrary} from './Assets';
 import {autoTags, compose, FEMALE, MALE, pick, sheetPick, sheetPrompt, useVocab, type Role, type SheetPick} from './PromptCard';
-import {tx} from '../i18n';
+import {tx, LANG} from '../i18n';
 
 const KIND = '角色';
 const RAND = '__rand';
@@ -23,7 +23,7 @@ export function Workshop({id}: {id?: string}) {
 
   const [sp, setSp] = useState<SheetPick>(sheetPick);
   useEffect(() => localStorage.setItem('ws-sheet', JSON.stringify(sp)), [sp]);
-  const [eth, setEth] = useState<string>(() => localStorage.getItem('ws-eth') || tx('东亚'));
+  const [eth, setEth] = useState<string>(() => localStorage.getItem('ws-eth') || '东亚');
   useEffect(() => localStorage.setItem('ws-eth', eth), [eth]);
   const [cat, setCat] = useState(0);
   const [dims, setDims] = useState<Record<string, string>>({});
@@ -111,7 +111,7 @@ export function Workshop({id}: {id?: string}) {
   };
 
   const Chips = ({items, value, on}: {items: {v: string}[]; value: string; on: (v: string) => void}) => (
-    <div className="ws-chips">{items.map((x) => <button key={x.v} className={`ws-chip ${value === x.v ? 'on' : ''}`} onClick={() => on(x.v)}>{x.v === RAND ? tx('🎲 随机') : x.v}</button>)}</div>
+    <div className="ws-chips">{items.map((x) => <button key={x.v} className={`ws-chip ${value === x.v ? 'on' : ''}`} onClick={() => on(x.v)}>{x.v === RAND ? tx('🎲 随机') : tx(x.v)}</button>)}</div>
   );
 
   return (
@@ -137,12 +137,12 @@ export function Workshop({id}: {id?: string}) {
         <div className="ws-sechead"><b>{tx('③ 角色原型')}</b><span className="dim">{tx('点一张卡片 = 定下身份和关键特征，其余细节随机')}</span><span className="spacer" />
           <button className="btn" onClick={allRandom}>{tx('🎲 完全随机一键出')}</button></div>
         <div className="ws-cats">
-          {V.presets?.map((c, i) => <button key={c.cat} className={`ws-cat ${cat === i ? 'on' : ''}`} onClick={() => setCat(i)}>{c.emo} {c.cat}</button>)}
+          {V.presets?.map((c, i) => <button key={c.cat} className={`ws-cat ${cat === i ? 'on' : ''}`} onClick={() => setCat(i)}>{c.emo} {tx(c.cat)}</button>)}
         </div>
         <div className="ws-roles">
           {V.presets?.[cat]?.roles.map((r) => (
             <button key={r.name} className={`ws-role ${dims['角色原型'] === r.name ? 'on' : ''}`} onClick={() => clickRole(r)}>
-              <div className="emo">{r.emo}</div><div className="nm">{r.name}</div><div className="ds">{r.cn}</div>
+              <div className="emo">{r.emo}</div><div className="nm">{tx(r.name)}</div><div className="ds">{LANG === 'en' && r.en ? r.en : r.cn}</div>
             </button>))}
         </div>
       </div>
@@ -155,10 +155,10 @@ export function Workshop({id}: {id?: string}) {
             const val = dims[d.key] ?? '';
             return (
               <div key={d.key} className={`ws-dim ${fixed.has(d.key) ? 'fixed' : ''}`}>
-                <label title={fixed.has(d.key) ? tx('这一项是原型卡片定的') : ''}>{d.key}</label>
+                <label title={fixed.has(d.key) ? tx('这一项是原型卡片定的') : ''}>{tx(d.key)}</label>
                 <select className="text" value={d.options.some((o) => o.v === val) ? val : ''} onChange={(e) => setDims({...dims, [d.key]: e.target.value})}>
                   <option value="">{tx('（不选）')}</option>
-                  {d.options.map((o) => <option key={o.v} value={o.v}>{o.v}</option>)}
+                  {d.options.map((o) => <option key={o.v} value={o.v}>{tx(o.v)}</option>)}
                 </select>
                 <button className={`icon-btn pc-lock ${locks[d.key] ? 'on' : ''}`} title={locks[d.key] ? tx('已锁住') : tx('锁住')} onClick={() => setLocks({...locks, [d.key]: !locks[d.key]})}>
                   <i className={`codicon codicon-${locks[d.key] ? 'lock' : 'unlock'}`} /></button>

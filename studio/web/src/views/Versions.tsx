@@ -3,6 +3,7 @@ import React, {useEffect, useState} from 'react';
 import {api} from '../api';
 import {DiffView} from '../lazy';
 import {confirmBox, errToast, openTab, toast, useStore, useTabs} from '../ui';
+import {px} from '../scale';
 import {tx} from '../i18n';
 
 type Change = {path: string; status: string; group: string; label: string; project: string | null; text: boolean};
@@ -109,7 +110,7 @@ export function Versions() {
     e.preventDefault();
     const y0 = e.clientY, h0 = chH;
     let last = h0;
-    const move = (m: MouseEvent) => setChH((last = Math.max(60, Math.min(window.innerHeight - 200, h0 + m.clientY - y0))));
+    const move = (m: MouseEvent) => setChH((last = Math.max(60, Math.min(px(window.innerHeight) - 200, h0 + px(m.clientY - y0)))));
     const up = () => (window.removeEventListener('mousemove', move), window.removeEventListener('mouseup', up), localStorage.setItem('vc-changes-h', String(last)));
     window.addEventListener('mousemove', move);
     window.addEventListener('mouseup', up);

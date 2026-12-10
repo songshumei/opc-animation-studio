@@ -59,6 +59,8 @@ Steps marked with a 🛡 shield are **gates**: when the AI finishes one, it stop
 
 **The status bar at the bottom**: the right side shows what the computer is busy with (e.g. "Export episode · Render 37/314"); click it to open the job queue.
 
+**Text too small?** The **Size** menu in the status bar scales the whole interface (90%–200%); on high-resolution screens try 125% or 150%.
+
 **No save button to look for**: click any text in the workbench to edit it; it saves by itself. **Ctrl+Z undoes, Ctrl+Shift+Z redoes.**
 
 ---

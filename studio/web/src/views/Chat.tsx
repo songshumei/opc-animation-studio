@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {api, store, subscribe} from '../api';
 import {errToast, tabs, useStore, useTabs, wbWhere} from '../ui';
+import {px} from '../scale';
 import {tx} from '../i18n';
 
 // role: 'user', or the AI side ('ai'; older messages may carry another name)
@@ -222,11 +223,12 @@ export function FloatingChat({onClose}: {onClose: () => void}) {
       return null;
     }
   };
-  const [box, setBox] = useState<{x: number; y: number; w: number; h: number}>(() => load() ?? {x: window.innerWidth - 460, y: 80, w: 420, h: Math.min(640, window.innerHeight - 140)});
+  const [box, setBox] = useState<{x: number; y: number; w: number; h: number}>(() => load() ?? {x: px(window.innerWidth) - 460, y: 80, w: 420, h: Math.min(640, px(window.innerHeight) - 140)});
   const ref = useRef<HTMLDivElement>(null);
   const keep = (b: typeof box) => {
-    const w = Math.min(b.w, window.innerWidth - 20), h = Math.min(b.h, window.innerHeight - 40);
-    return {w, h, x: Math.max(0, Math.min(b.x, window.innerWidth - 80)), y: Math.max(0, Math.min(b.y, window.innerHeight - 40))};
+    const W = px(window.innerWidth), H = px(window.innerHeight);   // page pixels (the UI may be zoomed)
+    const w = Math.min(b.w, W - 20), h = Math.min(b.h, H - 40);
+    return {w, h, x: Math.max(0, Math.min(b.x, W - 80)), y: Math.max(0, Math.min(b.y, H - 40))};
   };
   useEffect(() => localStorage.setItem('chat-float', JSON.stringify(box)), [box]);
   useEffect(() => {
@@ -245,7 +247,7 @@ export function FloatingChat({onClose}: {onClose: () => void}) {
     if (!(e.target as HTMLElement).closest('.view-title') || e.button !== 0) return;
     e.preventDefault();
     const x0 = e.clientX, y0 = e.clientY, b0 = box;
-    const move = (m: MouseEvent) => setBox(keep({...b0, x: b0.x + m.clientX - x0, y: b0.y + m.clientY - y0}));
+    const move = (m: MouseEvent) => setBox(keep({...b0, x: b0.x + px(m.clientX - x0), y: b0.y + px(m.clientY - y0)}));
     const up = () => (window.removeEventListener('mousemove', move), window.removeEventListener('mouseup', up));
     window.addEventListener('mousemove', move);
     window.addEventListener('mouseup', up);
