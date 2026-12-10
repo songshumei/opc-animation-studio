@@ -22,7 +22,7 @@ Read `_common/en/production-spec.md` first. This page only lists what is specifi
 - Local animation (hands, head, the held object) has contact and weight; full-frame push and pull alone doesn't count.
 
 ## In the studio
-- Template `layers`: the paper as background (`bg = "#FDFDFC"`), each character pose a transparent PNG (`image` layer, `states` to change pose, `blend = 0~4`).
-- Or the `puppet`: a drawn head (several expressions in `heads`) + body, limbs as thin code lines (`lw` about 3–4, `hand = "round"`).
+- Template `layers`, the paper as background (`bg = "#FDFDFC"`).
+- **Characters: prefer the `puppet`**: AI-drawn heads (several expressions in `heads`, see `anchor.md`) + a single-line body and limbs drawn by code (`lw` about 3.5, `hand = "round"`, `handR` about 6). About 4–4.5 heads tall: at `s = 2.6` a head picture `w` of about 64. Whole-pose PNGs (`image` layers) only for actions code cannot draw: swapping pictures and sliding them does not make a person move.
 - Big text with a `text` layer (`font = "LXGW WenKai"` is the handwriting font, `write = true` writes it character by character).
 - Arrows and circles of emphasis with `shape` (`draw` draws them out bit by bit).
