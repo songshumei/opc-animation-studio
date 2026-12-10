@@ -86,8 +86,6 @@ camera = {keys = [{at = 0, x = 160, y = 90, zoom = 1}, {at = 0.35, x = 175, y = 
 
 分层镜头默认叠一层电影调色（暗角、暖色漏光、颗粒）。纸面和扁平画风（B1、B2、B3、B5、B6）的画风包 `engine.toml` 写了 `grade = false`，自动不叠；单个镜头也可以在镜头文件顶层写 `grade = false` 关掉。
 
-人物要真的动（走、弯腰、伸手），用 `puppet`：AI 只画头，一张图并排画几个表情，`python3 studio/tools/split_sheet.py 图.png studio/render/public/gen/<项目> calm laugh shock talk` 切成 `head-<表情>.png`，写进 `heads`；`acts` 里的 `face` 用这些名字，`talk = true` 时在 `talk` 头和当前头之间切换。
-
 同一个角色换姿势、但两张图画布大小不同时，不要用 `states`（它沿用同一个宽度），改成两层：第一层 `until = 换的时刻`，第二层 `at = 换的时刻`，各自按人物实际高度设 `w`。注意 TOML 的 `{…}` 行内表格**不能换行**，一层写一行。人物换姿势用 `states`，物质变化用 `material`，揭开用 `reveal`。
 
 ```toml
