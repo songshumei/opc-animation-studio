@@ -1,0 +1,21 @@
+template = "layers"
+[paper]
+bg = "#FDFDFC"
+grid = { step = 64, color = "rgba(76,90,105,.036)", width = 0.8 }
+[ink]
+line = "#1c1c1c"
+accents = ["#e9b949", "#c8433a", "#5c9a5b", "#2b3a55"]
+[character]
+kind = "image-or-puppet"   # 整姿势 PNG，或 puppet（画好的头 + 代码细线四肢）
+lw = 3.5
+hand = "round"
+head_body_ratio = 4.25
+[text]
+font = "hand"              # 霞鹜文楷
+[caption]
+font = "sans-600"
+size = 34                  # 1280 宽设计平面，横屏
+lines = 1
+[cut]
+transition = "cut"
+hold_max = 2.5

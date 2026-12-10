@@ -1,0 +1,72 @@
+# Animation Studio
+
+[中文说明](README.zh-CN.md)
+
+An AI-assisted web studio for making **animated series, one episode at a time**: **you set the direction and approve each step, an AI writes the script and the storyboard, and your own computer voices, animates and exports the finished film.**
+
+![The workbench](docs/img/shots.png)
+
+> The web interface and the AI's writing are in Chinese for now; the documentation is in English and Chinese.
+
+## What it does
+
+- **From research to finished film**: knowledge map → series storyline → segments and scenes → narration → storyboard → shot-by-shot approval → export. The AI drafts each step; nothing moves on until you click "approve".
+- **Finished films, no video platform needed**: voice, animation, subtitles, music and sound effects are all made on your own computer, for free.
+- **See changes right away**: edit a line and it is re-voiced automatically; seconds later you hear and see it in the preview.
+- **Ready for YouTube**: export a version without burnt-in subtitles, plus Chinese and English `.srt` files, in one click.
+- **Automatic QC after export**: stalled pictures, white flashes, repeated compositions, missing glyphs, loudness and length are listed for you to check.
+- **Ten art styles**: Q-style stick figures by default, plus nine B1–B9 styles such as minimal line, retro TV, pixel theater and whiteboard (see `styles/`). Stick figures, whiteboard, pixel and retro TV are drawn by the computer, with no image generation.
+- **Characters stay consistent**: characters, scenes and props are asset cards that every shot refers to. The character workshop builds looks and turnaround prompts by clicking.
+- **No surprise costs**: only image generation and AI polishing cost money, and a dialog asks every time.
+
+## Install (once)
+
+**Windows 10 / 11**: search the Start menu for "PowerShell", open it, paste this line and press Enter:
+
+```powershell
+powershell -ExecutionPolicy Bypass -c "iwr -useb https://raw.githubusercontent.com/songshumei/animation-studio/main/install.ps1 -OutFile $env:TEMP\css-install.ps1; & $env:TEMP\css-install.ps1"
+```
+
+Afterwards there is a **Animation Studio** shortcut on the desktop; double-click it to start. The install folder (`%USERPROFILE%\animation-studio`) also has `stop-studio.bat` and `update-studio.bat`.
+
+**macOS, Linux**: open a terminal, paste this line and press Enter:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/songshumei/animation-studio/main/install.sh | bash
+```
+
+From then on start it with `~/animation-studio/studio/tools/start.sh` and stop it with `studio/tools/stop.sh`.
+
+Both installers set up everything themselves and open the browser when done. No admin password, no changes to the system: Python (3.11+), Node (20+) and git already on the computer are used as they are; only missing ones are installed, inside the install folder. The first install downloads a few hundred MB.
+
+- Update: run the install command again (on Windows you can also double-click `update-studio.bat`). Your content in `workspace/` is never touched.
+- Installed earlier and want the example project: copy `demo/demo-zhou` from the install folder into `workspace/projects/`.
+- To open it from other computers on your network: set `STUDIO_HOST` in `local.env` to this computer's LAN address; login is then required (create accounts with `studio/tools/set-password.sh`; on Windows run `.venv\Scripts\python studio\tools\studio.py set-password <name>` in the install folder).
+- Keys for image generation and AI polishing go in `.env` in the install folder; everything else works without them.
+- On first start Windows Firewall may ask whether Python may use the network: click "Cancel" if you only use it on this computer, "Allow" for your LAN.
+
+## Five-minute start
+
+1. **Look at the example**: in the web page, open **「示例：周朝八百年」 (Example: 800 years of Zhou)** under Projects on the left. It is a 45-second opening with narration, voice and storyboard already written. Press ▶ in the preview on the right, then use the toolbar's "expand to a level" → "shots" to see the picture for every line.
+2. **Bring the AI online**: the web page's AI chat is answered by an AI coding assistant on your computer. Open the `animation-studio` folder with it and say **「上线网页对话」** ("go online for the web chat"). When the chat shows "AI online" you're set.
+3. **Make your own**: Projects → "+ New project", then tell the AI chat "make a knowledge map for this project". Whenever you're unsure what's next, click "Production flow" on the series row of the workbench and look at "Next step".
+
+The full steps, where every button is and an FAQ: the **❓ Help** button at the bottom left of the web page, or the [user guide](docs/en/user-guide.md) ([中文](docs/zh-CN/user-guide.md)).
+
+## Folders
+
+```
+docs/        user guide (en/, zh-CN/; the web page's Help shows it) and its screenshots (img/)
+install.sh / install.ps1   one-line install (macOS, Linux / Windows); *.bat start, stop and update on Windows
+demo/        example project (copied into the workspace on first install)
+studio/      the platform: server (FastAPI), web (React), pipeline (voice, render, QC), render (Remotion), tools
+skills/      AI assistant skills: script structure, storyboard, styles, sound design, checklists (read by the AI coding assistant)
+styles/      style packs, one folder per style (anchor, engine parameters, en/ and zh-CN/ production spec and acceptance criteria)
+library/     shared data (each new workspace starts from a copy): vocabularies, writing guides, place names, fonts, sound catalog
+workspace/   your own content (created at install, its own git repository, not part of this one)
+```
+
+## License
+
+MIT, see `LICENSE`. Third-party parts (sound effects, fonts, Remotion, map data, style sources) are listed in `NOTICE.md`.
+Note: Remotion, used for rendering, has its own license: free for individuals and teams of up to 3, larger companies need to buy one.

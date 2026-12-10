@@ -1,0 +1,33 @@
+# 镜头 01-2a ｜ 旁白 01-31：最开始，所有人都听老大的
+#
+# 导演备注：【景别】全景，从台阶下往上摇
+# 【画面】宫殿外景：老大站在大台阶顶上一抬手，台阶下一排堂主齐刷刷跪拜
+# 【笑点】跪拜整齐得像排练过，老大美滋滋地举双手
+# 【道具】宫殿背景
+# 【屏幕文字】无
+
+line = "01-31"
+transition = "cut"
+template = "stick"
+
+[camera]
+zoom = [1.0, 1.06]
+
+[params]
+q = true
+bg = "palace"
+actors = [
+  {name = "老大", x = 960, y = 528, s = 0.85, acts = [{at = 0, face = "plain"}, {at = 0.25, pose = "point", face = "smug"}, {at = 0.65, pose = "cheer", face = "happy"}], look = "boss", acc = ["cape"]},
+  {name = "堂主", x = 420, y = 930, s = 0.85, tag = true, acts = [{at = 0, face = "happy"}, {at = 0.3, pose = "pray"}], look = "bun"},
+  {name = "", x = 720, y = 930, s = 0.85, tag = false, acts = [{at = 0, face = "happy"}, {at = 0.33, pose = "pray"}], look = "bun"},
+  {name = "", x = 1200, y = 930, s = 0.85, tag = false, acts = [{at = 0, face = "happy"}, {at = 0.36, pose = "pray"}], look = "bun"},
+  {name = "", x = 1500, y = 930, s = 0.85, tag = false, acts = [{at = 0, face = "happy"}, {at = 0.39, pose = "pray"}], look = "bun"},
+]
+
+[board]
+agreed = true
+agreed_by = "示例"
+
+[[sfx]]
+name = "ding"
+at = 0.3

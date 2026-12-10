@@ -1,0 +1,9 @@
+name = "角色解说"
+name_en = "Avatar Explainer"
+code = "B5"
+intro = "右下角是你的头像主讲人，左边舞台上一群火柴人用夸张道具、视觉比喻和物理喜剧把道理演出来"
+suits = ["观点解说", "误区盘点", "心理与行为", "个人品牌频道"]
+route = "local"
+template = "layers"
+needs_art = true   # 主讲人头像需要图（复杂形象、真人必须生图或用已有图），左边舞台可以代码画
+ratios = ["16:9", "9:16"]

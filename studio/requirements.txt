@@ -1,0 +1,10 @@
+# Python packages for the server (studio/server) and the pipeline (studio/pipeline)
+fastapi>=0.115
+uvicorn[standard]>=0.30
+tomlkit>=0.13
+edge-tts>=7.0
+imageio-ffmpeg>=0.5
+numpy>=2.0
+fonttools[woff]>=4.50   # qc.py：读字体的字符表，查缺字（.woff2 要 brotli）
+pillow>=11.0
+py7zr>=0.22   # only to unpack two .7z sound packs (sound_library.py fetch)

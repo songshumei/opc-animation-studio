@@ -1,0 +1,18 @@
+template = "layers"
+preferred_ratio = "9:16"
+[world]
+overscan = 1.6             # 宽场景相对画面宽度
+[character]
+kind = "puppet-or-image"
+lw = 7                     # 跟参考的四肢粗细一致，不往细里漂
+[caption]
+font = "archivo-black"     # 中文用粗黑体
+size = 47                  # 720x1280
+fill = "#FFFFFF"
+stroke = { color = "#171319", width = 4 }
+baseline = 914
+band = [864, 951]
+lines = 1
+[cut]
+transition = "cut"
+hold_max = 2.5

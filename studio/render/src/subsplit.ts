@@ -1,0 +1,103 @@
+/**
+ * Subtitles are always ONE line: a long narration line is cut into pieces of at most SUB_MAX characters,
+ * at punctuation where possible and never inside 【】《》“”「」（）, and the pieces follow each other in time
+ * in proportion to their length (plus a little for each pause mark), roughly matching the voice.
+ */
+export const SUB_MAX = 22;
+const OPEN = '【《“「（(', CLOSE = '】》”」）)';
+const PAUSE: Record<string, number> = {'，': 1.5, '、': 1, '：': 1.5, '；': 2, '。': 2.5, '！': 2.5, '？': 2.5, ',': 1.5, '.': 2.5, '!': 2.5, '?': 2.5, ';': 2};
+const isMark = (c: string) => c === '【' || c === '】';
+/** visible length: markup brackets don't count */
+export const visLen = (s: string) => [...s].filter((c) => !isMark(c)).length;
+
+/** depth[i] > 0 when position i (between chars i-1 and i) is inside a bracket pair */
+const depths = (cs: string[]) => {
+  const d: number[] = [0];
+  let k = 0;
+  for (const c of cs) {
+    if (OPEN.includes(c)) k++;
+    else if (CLOSE.includes(c)) k = Math.max(0, k - 1);
+    d.push(k);
+  }
+  return d;
+};
+
+/** Cut a clause with no usable punctuation into near-equal pieces, nudging cuts out of brackets. */
+const cutEven = (s: string, max = SUB_MAX): string[] => {
+  const cs = [...s];
+  const n = Math.ceil(visLen(s) / max);
+  if (n <= 1) return [s];
+  const d = depths(cs);
+  const out: string[] = [];
+  let start = 0;
+  for (let i = 1; i < n; i++) {
+    const want = Math.round((cs.length * i) / n);
+    let best = -1;
+    for (let off = 0; off < cs.length; off++) {
+      for (const p of [want - off, want + off]) {
+        if (p > start && p < cs.length && d[p] === 0 && visLen(cs.slice(start, p).join('')) <= max) { best = p; break; }
+      }
+      if (best > 0) break;
+    }
+    if (best < 0) best = Math.min(cs.length - 1, start + max); // a bracket longer than a line: cut anyway
+    out.push(cs.slice(start, best).join(''));
+    start = best;
+  }
+  out.push(cs.slice(start).join(''));
+  return out.filter(Boolean);
+};
+
+export const splitSubtitle = (text: string): string[] => {
+  const cs = [...text.trim()];
+  const d = depths(cs);
+  // clauses end after a pause mark that is not inside brackets (a closing 】 right after it stays with it)
+  const clauses: string[] = [];
+  let cur = '';
+  cs.forEach((c, i) => {
+    cur += c;
+    const next = cs[i + 1];
+    if (PAUSE[c] && d[i + 1] === 0 && !(next && CLOSE.includes(next))) { clauses.push(cur); cur = ''; }
+    else if (CLOSE.includes(c) && PAUSE[cs[i - 1]] && d[i + 1] === 0) { clauses.push(cur); cur = ''; }
+  });
+  if (cur) clauses.push(cur);
+  // balanced: the fewest lines that fit, cut where the line lengths come out most even (full stops preferred)
+  // long clauses may also be cut in the middle (costs more than a cut at punctuation)
+  const units = clauses.flatMap((c) => cutEven(c, visLen(c) > 12 ? 10 : SUB_MAX));
+  const L = units.map(visLen);
+  const total = L.reduce((a, b) => a + b, 0);
+  const strong = (u: string) => /[。！？!?；;][】”」]?$/.test(u);
+  const punct = (u: string) => /[，、：,:。！？!?；;][】”」]?$/.test(u);
+  const best = (n: number) => {
+    const target = total / n;
+    // cost[i][k]: units[0..i) in k lines
+    const cost: number[][] = Array.from({length: units.length + 1}, () => Array(n + 1).fill(Infinity));
+    const from: number[][] = Array.from({length: units.length + 1}, () => Array(n + 1).fill(-1));
+    cost[0][0] = 0;
+    for (let i = 1; i <= units.length; i++)
+      for (let k = 1; k <= n; k++)
+        for (let j = i - 1, len = 0; j >= 0; j--) {
+          len += L[j];
+          if (len > SUB_MAX) break;
+          if (cost[j][k - 1] === Infinity) continue;
+          const end = units[i - 1];
+          const c = cost[j][k - 1] + (len - target) ** 2 + (len < 5 ? 60 : 0) +
+            (i < units.length ? (strong(end) ? 0 : punct(end) ? 6 : 60) : 0);
+          if (c < cost[i][k]) { cost[i][k] = c; from[i][k] = j; }
+        }
+    if (cost[units.length][n] === Infinity) return null;
+    const score = cost[units.length][n] + n * 25; // each extra line costs a little
+    const out: string[] = [];
+    for (let i = units.length, k = n; k > 0; k--) { const j = from[i][k]; out.unshift(units.slice(j, i).join('')); i = j; }
+    return {out, score};
+  };
+  for (let n = Math.max(1, Math.ceil(total / SUB_MAX)); n <= units.length; n++) {
+    const r = best(n);
+    if (!r) continue;
+    const r2 = n + 1 <= units.length ? best(n + 1) : null; // one more line, if that reads clearly better
+    return r2 && r2.score < r.score ? r2.out : r.out;
+  }
+  return units;
+};
+
+/** weights for timing: characters spoken + pauses */
+export const pieceWeight = (s: string) => [...s].reduce((w, c) => w + (PAUSE[c] ?? (isMark(c) ? 0 : 1)), 0);

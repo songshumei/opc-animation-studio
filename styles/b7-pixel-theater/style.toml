@@ -1,0 +1,9 @@
+name = "像素剧场"
+name_en = "Pixel Theater"
+code = "B7"
+intro = "320×180 像素舞台放大 6 倍，白色细线小人带一两件职业配件，抖动渐变、斜面按钮和像素字"
+suits = ["选择与后果", "职业故事", "轻喜剧 / 黑色幽默", "寓言"]
+route = "local"
+template = "pixel"
+needs_art = false
+ratios = ["16:9", "9:16"]

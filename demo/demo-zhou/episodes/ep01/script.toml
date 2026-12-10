@@ -1,0 +1,109 @@
+# 示例项目：周朝第 1 集的开场（约 40 秒）。随便改，改坏了重新安装即可恢复。
+# 改旁白文字 → 只会重新配这一句的音，并重渲受影响的镜头。【关键词】会在字幕里高亮。
+
+[episode]
+title = "示例：周朝八百年 · 开场"
+code = "周朝的历史"
+voice = "zh-CN-YunxiNeural"
+rate = "+5%"
+
+[style]
+# 统一画风：自动接在每个镜头的画面提示词后面。改这里 = 全集重新生图（慎改）。
+prompt = """
+画风：高级扁平插画，电影感构图，深墨蓝为主色调，鎏金与朱砂点缀，柔和体积光，细腻纸张纹理，
+高端动画电影质感，色彩克制不艳俗，画面中不要出现任何文字、字幕、水印。
+"""
+
+[episode.voices]
+# 谁念哪句：[[line]] 里 who = "观众" / "周公" …；没列出的角色用“角色”这个音色；不写 who = 旁白
+"观众" = "zh-CN-XiaoyiNeural"
+"周公" = "zh-CN-YunjianNeural"
+"成王" = "zh-CN-YunxiaNeural"
+"姜嫄" = "zh-CN-XiaoyiNeural"
+"角色" = "zh-CN-YunyangNeural"
+
+[segments]
+"01" = "① 开场：一个撑了八百年的社团"
+
+[questions]
+# 悬念追踪：在 [[line]] 里用 opens / closes 引用
+q-win = "小邦周凭什么赢？"
+q-800 = "周凭什么撑八百年？"
+q-share = "为什么把天下分给亲戚？"
+
+[[segment]]
+id = "01"
+question = "周朝凭什么撑了八百年？开张之前，它又是从哪来的？"
+content = "示例只有开场这一场（约 40 秒）：用“社团”的比喻讲周朝八百年从听老大的到管不住，最后点题“这个社团就是周朝”，再抛出下一场的钩子：开张之前，姬家开局惨到离谱。"
+memes = "周朝 = 一个撑了八百年的家族社团：老大坐镇总部、各地开堂口、堂主全是自家兄弟。"
+secs = 45
+
+[[line]]
+id = "01-1"
+seg = "01"
+text = "三千年前，有个社团，硬生生撑了【八百年】"
+en = "Three thousand years ago, one crew managed to hang on for 800 years"
+year = -1046
+refs = ["上12"]
+scene = "s01"
+opens = ["q-800"]
+
+[[line]]
+id = "01-30"
+seg = "01"
+text = "他们姓姬，穿黑西装，梳发髻，靠三样东西起家：血缘、盟约、拳头"
+en = "Their surname was Ji. Black suits, hair in topknots. They started out with three things: blood ties, oaths, and fists"
+scene = "s01"
+
+[[line]]
+id = "01-37"
+seg = "01"
+text = "老大坐镇总部，各地开堂口，堂主全是自家兄弟"
+en = "The boss ran things from HQ, branches opened all over the map, and every branch head was family"
+scene = "s01"
+
+[[line]]
+id = "01-31"
+seg = "01"
+text = "最开始，所有人都听老大的"
+en = "At first, everyone listened to the boss"
+scene = "s01"
+
+[[line]]
+id = "01-32"
+seg = "01"
+text = "后来，堂口越做越大，堂主们开会不来了，份子钱不交了，有的干脆自己当起了老大"
+en = "Then the branches got bigger. The branch heads stopped showing up to meetings, stopped paying their dues, and some just made themselves boss"
+scene = "s01"
+
+[[line]]
+id = "01-33"
+seg = "01"
+text = "最后，老大管不住了，连总部都没保住"
+en = "In the end the boss lost control, and couldn't even hold on to HQ"
+scene = "s01"
+
+[[line]]
+id = "01-34"
+seg = "01"
+text = "这个社团，就是【周朝】"
+en = "That crew was the Zhou dynasty"
+opens = ["q-win", "q-800", "q-share"]
+scene = "s01"
+
+[[line]]
+id = "01-3"
+seg = "01"
+text = "可在开张之前，姬家只是西北一个小门小户，开局惨到离谱"
+en = "But before they opened for business, the Ji family was a tiny clan out in the northwest, with a ridiculously rough start"
+scene = "s01"
+
+[[scene]]
+id = "s01"
+seg = "01"
+role = "钩子"
+point = "钩子：姬家社团撑了八百年，从听老大的到总部保不住；可开张前开局惨到离谱"
+visual = "长桌两边黑西装、梳发髻的人，主位老大 → 堂口地图插满姬家旗 → 开会空座越来越多 → 总部塌了"
+year = -1040
+assets = ["地图"]
+

@@ -1,0 +1,9 @@
+name = "复古电视"
+name_en = "Retro TV"
+code = "B3"
+intro = "深色底、白灰圆润的图标小人和物件，大写紧凑字，克制的老电视信号质感"
+suits = ["悬疑解释", "行为解读", "监控视角叙事", "冷静的科普"]
+route = "local"
+template = "layers"
+needs_art = false   # 全部代码画：pictogram 小人 + shape 图形 + tv 质感
+ratios = ["16:9", "9:16"]

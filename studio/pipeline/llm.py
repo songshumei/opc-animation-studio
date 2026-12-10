@@ -1,0 +1,122 @@
+"""Model backends.
+
+- ManualBackend: writes each request to <dir>/_requests/<step>.prompt.md and waits
+  for <step>.response.json (or .md). Someone (a person, or an AI coding assistant
+  in a session) writes the response. Costs nothing; used for validation.
+- ApiBackend: calls a model through the Anthropic SDK (LLM_MODEL in .env). Needs `pip install anthropic`
+  and credentials (`ant auth login`, or ANTHROPIC_API_KEY).
+"""
+import json
+import time
+from pathlib import Path
+
+from paths import env  # noqa: E402
+
+MODEL = env("LLM_MODEL")   # the model name: set LLM_MODEL in .env (see .env.example)
+
+
+class Waiting(Exception):
+    """Raised when a manual-mode response file has not been written yet."""
+
+
+class ManualBackend:
+    name = "manual"
+
+    def call(self, *, step, system, user, schema=None, web=False, effort="high", workdir: Path):
+        req = workdir / "_requests"
+        req.mkdir(parents=True, exist_ok=True)
+        ext = "json" if schema else "md"
+        resp = req / f"{step}.response.{ext}"
+        if resp.exists() and resp.stat().st_size > 0:
+            return resp.read_text(encoding="utf-8")
+        parts = [
+            f"# 请求：{step}",
+            f"- 回答写到：`{resp}`",
+            f"- 格式：{'JSON，必须符合下面的 schema' if schema else 'Markdown'}",
+            f"- 联网搜索：{'需要' if web else '不需要'}",
+            f"- 思考强度：{effort}",
+            "", "## System", "", system, "", "## User", "", user,
+        ]
+        if schema:
+            parts += ["", "## Schema", "", "```json", json.dumps(schema, ensure_ascii=False, indent=1), "```"]
+        (req / f"{step}.prompt.md").write_text("\n".join(parts), encoding="utf-8")
+        raise Waiting(str(resp))
+
+
+class ApiBackend:
+    name = "api"
+
+    def __init__(self, model=MODEL):
+        if not model:
+            raise SystemExit("API 模式要先在 .env 写 LLM_MODEL=<模型名>（见 .env.example）")
+        import anthropic  # imported here so manual mode works without the SDK
+        self.anthropic = anthropic
+        self.client = anthropic.Anthropic()
+        self.model = model
+
+    def call(self, *, step, system, user, schema=None, web=False, effort="high", workdir: Path):
+        a = self.anthropic
+        kwargs = dict(
+            model=self.model,
+            max_tokens=64000,
+            # Stable system prompt (role + hook toolbox + templates) is cached and
+            # shared by every step of every series.
+            system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
+            thinking={"type": "adaptive"},
+            output_config={"effort": effort},
+            # Server-side refusal fallback: if the model declines, the API re-runs
+            # the request on a fallback model chosen by refusal category.
+            betas=["server-side-fallback-2026-07-01"],
+            fallbacks="default",
+        )
+        if schema:
+            kwargs["output_config"]["format"] = {"type": "json_schema", "schema": schema}
+        if web:
+            kwargs["tools"] = [{"type": "web_search_20260318", "name": "web_search", "max_uses": 20}]
+
+        messages = [{"role": "user", "content": user}]
+        container = None
+        t0 = time.time()
+        for _ in range(6):  # resumes for pause_turn
+            if container:
+                kwargs["container"] = container
+            try:
+                with self.client.beta.messages.stream(messages=messages, **kwargs) as stream:
+                    msg = stream.get_final_message()
+            except a.AuthenticationError:
+                raise SystemExit("API 认证失败：运行 `ant auth login`，或设置 ANTHROPIC_API_KEY")
+            except a.RateLimitError:
+                raise SystemExit("API 限流（SDK 已自动重试），稍后再跑")
+            except a.APIStatusError as e:
+                raise SystemExit(f"API 错误 {e.status_code}: {e.message}")
+            except a.APIConnectionError:
+                raise SystemExit("连不上 API，检查网络")
+            if getattr(msg, "container", None):
+                container = msg.container.id
+            if msg.stop_reason != "pause_turn":
+                break
+            messages.append({"role": "assistant", "content": msg.content})
+
+        self._log(workdir, step, msg, time.time() - t0)
+        if msg.stop_reason == "refusal":
+            d = msg.stop_details
+            raise SystemExit(f"{step}: 模型拒绝了这个请求（{d.category if d else '未知'}）")
+        if msg.stop_reason == "max_tokens":
+            raise SystemExit(f"{step}: 输出被 max_tokens 截断")
+        if msg.stop_reason == "pause_turn":
+            raise SystemExit(f"{step}: 联网搜索恢复 6 次后仍未完成")
+        return "".join(b.text for b in msg.content if b.type == "text")
+
+    def _log(self, workdir, step, msg, secs):
+        u = msg.usage
+        row = {
+            "step": step, "model": msg.model, "secs": round(secs, 1), "request_id": msg._request_id,
+            "input": u.input_tokens, "output": u.output_tokens,
+            "cache_read": u.cache_read_input_tokens or 0, "cache_write": u.cache_creation_input_tokens or 0,
+        }
+        with open(workdir / "_usage.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps(row) + "\n")
+
+
+def make(name):
+    return ApiBackend() if name == "api" else ManualBackend()

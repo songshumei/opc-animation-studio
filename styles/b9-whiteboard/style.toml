@@ -1,0 +1,9 @@
+name = "白板图解"
+name_en = "Whiteboard"
+code = "B9"
+intro = "白底细黑手绘线，一支笔一笔一笔画出火柴人、物件、箭头和字；画好的东西能像编辑软件一样被选中拖动"
+suits = ["知识解释", "心理与习惯", "流程步骤", "前后对比", "抽象概念"]
+route = "local"
+template = "whiteboard"
+needs_art = false
+ratios = ["16:9", "9:16"]

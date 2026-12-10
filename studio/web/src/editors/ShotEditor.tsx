@@ -1,0 +1,214 @@
+import React, {useEffect, useState} from 'react';
+import {api, ApiError, fmtSec, loadEpisode} from '../api';
+import {CodeEditor} from '../lazy';
+import {ShotPlayer} from '../lazy';
+import {MarkdownView} from '../markdown';
+import {KnowledgeBanner} from '../views/Estimate';
+import {choose, closeTab, confirmBox, errToast, setDirty, toast, useStore} from '../ui';
+
+export function ShotEditor({project, episode, shot, tabKey, onDeleted}: {project: string; episode: string; shot: string; tabKey: string; onDeleted?: () => void}) {
+  const s = useStore();
+  const key = `${project}/${episode}`;
+  const doc = s.episodes[key];
+  const st = doc?.status;
+  const ss = st?.shots.find((x) => x.id === shot);
+  const path = `projects/${project}/episodes/${episode}/shots/${shot}.toml`;
+  const [file, setFile] = useState<{text: string; version: string} | null>(null);
+  const [text, setText] = useState('');
+  const [remoteChanged, setRemoteChanged] = useState(false);
+  const [mode, setMode] = useState<'live' | 'blocks' | 'draft' | 'full'>('blocks');
+  const dirty = !!file && text !== file.text;
+  useEffect(() => setDirty(tabKey, dirty), [dirty]);
+
+  const load = async () => {
+    try {
+      const f = await api.get(`/api/file?path=${encodeURIComponent(path)}`);
+      setFile(f);
+      setText(f.text);
+      setRemoteChanged(false);
+    } catch (e) {
+      errToast(e);
+    }
+  };
+  useEffect(() => {
+    load();
+    if (!doc) loadEpisode(project, episode).catch(errToast);
+  }, [path]);
+  // someone else changed the file (AI, another tab, a hand edit)
+  useEffect(() => {
+    const v = doc?.shots.find((x) => x.id === shot)?.version;
+    if (file && v && v !== file.version) dirty ? setRemoteChanged(true) : load();
+  }, [doc]);
+
+  const save = async (force = false) => {
+    if (!file) return;
+    try {
+      const r = await api.put('/api/file', {path, text, base: force ? null : file.version, message: `${episode} 修改镜头 ${shot}`});
+      setFile({text, version: r.version});
+      setRemoteChanged(false);
+      toast(`已保存 ${shot}，预览几秒后更新`);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
+        choose('镜头刚被别处改过', '这个镜头在你修改的同时被别处（AI 或另一个页面）改过了。', [{label: '载入最新，放弃我的修改', value: 'load', kind: 'secondary'}, {label: '用我的版本覆盖', value: 'mine', kind: 'primary'}]).then((v) => void (v === 'mine' ? save(true) : v === 'load' ? load() : null));
+      } else errToast(e);
+    }
+  };
+  const run = (body: any, msg: string) => api.post(`/api/episodes/${project}/${episode}/run`, {...body, shots: [shot]}).then(() => toast(msg)).catch(errToast);
+  const approve = async (on: boolean) => {
+    try {
+      await api.post(`/api/episodes/${project}/${episode}/shots/${shot}/approve`, {fp: on ? ss!.fp : null});
+      toast(on ? `已确认 ${shot}` : `已取消确认 ${shot}`);
+    } catch (e) {
+      errToast(e);
+    }
+  };
+  const del = async () => {
+    if (!(await confirmBox('删除镜头', `删除镜头 ${shot}？（没提交前可以在「版本」里放弃这次删除）`, '删除', true))) return;
+    try {
+      await api.del(`/api/episodes/${project}/${episode}/shots/${shot}?base=${file?.version ?? ''}`);
+      closeTab(tabKey);
+      onDeleted?.();
+    } catch (e) {
+      errToast(e);
+    }
+  };
+  const line = doc?.lines.find((l) => l.id === ss?.line);
+  const prog = s.progress[key];
+  const rendering = prog?.shot === shot;
+  const queued = s.jobs.some((j) => j.state === 'queued' && j.project === project && j.episode === episode && (j.args?.shots ?? []).includes(shot));
+
+  return (
+    <>
+      <div className="toolbar">
+        <span className="title">镜头 {shot}</span>
+        {ss && <span className="muted">{ss.template}{ss.render_template !== ss.template ? `（实际 ${ss.render_template}）` : ''} · {fmtSec(ss.dur)} · 第 {fmtSec(ss.from)} 起</span>}
+        {dirty && <span className="badge warn">未保存</span>}
+        <span className="spacer" />
+        <button className="btn" disabled={!dirty} onClick={() => save()} title="Ctrl+S"><i className="codicon codicon-save" />保存</button>
+        <button className="btn secondary" onClick={del} title="删除镜头"><i className="codicon codicon-trash" /></button>
+      </div>
+      {remoteChanged && (
+        <div className="toolbar" style={{background: 'var(--warn-bg)'}}>
+          <i className="codicon codicon-warning warn" /> 这个镜头在别处被改过（可能是 AI 或另一个页面）。
+          <button className="btn secondary" onClick={load}>载入最新（放弃我的修改）</button>
+          <button className="btn secondary" onClick={() => save(true)}>用我的覆盖</button>
+        </div>
+      )}
+      <div className="split">
+        <div className="left">{file ? <CodeEditor value={text} language="toml" onChange={setText} onSave={() => save()} /> : <div className="dim" style={{padding: 20}}>加载中…</div>}</div>
+        <div className="right">
+          <div style={{display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8}}>
+            <span className="seg-btns">
+              <button className={mode === 'blocks' ? 'on' : ''} onClick={() => setMode('blocks')} title="方块预览：用方块代替画面，最快"><i className="codicon codicon-symbol-misc" /></button>
+              <button className={mode === 'live' ? 'on' : ''} onClick={() => setMode('live')} title="完整预览：在浏览器里实时画出来"><i className="codicon codicon-eye" /></button>
+              <button className={mode === 'draft' ? 'on' : ''} onClick={() => setMode('draft')} title="草稿视频：渲染好的低清版"><i className="codicon codicon-file-media" /></button>
+              <button className={mode === 'full' ? 'on' : ''} onClick={() => setMode('full')} title="正式版：渲染好的高清版"><i className="codicon codicon-device-camera-video" /></button>
+            </span>
+            {dirty && (mode === 'blocks' || mode === 'live') && <span className="dim" style={{fontSize: 12}}>预览的是已保存的版本</span>}
+          </div>
+          {st && ss ? (
+            mode === 'blocks' || mode === 'live' ? (
+              <ShotPlayer st={st} shot={ss} blocks={mode === 'blocks'} />
+            ) : (mode === 'draft' ? ss.draft_url : ss.full_url) ? (
+              <video key={mode === 'draft' ? ss.draft_url! : ss.full_url!} src={(mode === 'draft' ? ss.draft_url : ss.full_url)!} controls loop />
+            ) : (
+              <div className="card dim">还没有{mode === 'draft' ? '草稿' : '正式版'}视频</div>
+            )
+          ) : (
+            <div className="card dim">{st ? '这个镜头还不在时间线上（保存后几秒刷新）' : '正在计算时间线…'}</div>
+          )}
+
+          {ss && (
+            <div className="card" style={{marginTop: 12}}>
+              <h4>状态</h4>
+              <div className="kv">
+                <span className="k">旁白 {ss.line}</span><span>{line?.text ?? '（无旁白）'}</span>
+                <span className="k">草稿视频</span>
+                <span>{rendering ? <span className="badge">渲染中 {prog.done}/{prog.total}</span> : queued ? <span className="badge">排队中</span> : ss.draft === 'fresh' ? <span className="badge ok">最新</span> : <span className="dim">没做或不是最新（预览总是最新的；要视频文件再点「出草稿」）</span>}</span>
+                <span className="k">正式版</span><span>{ss.full === 'fresh' ? <span className="badge ok">最新</span> : <span className="badge warn">需重渲</span>}</span>
+                <span className="k">确认</span>
+                <span>{ss.approved ? <span className="badge ok">已确认 · {ss.approved_by}</span> : ss.approved_stale ? <span className="badge warn">确认后又改过，需要重新确认</span> : <span className="dim">未确认</span>}</span>
+                <span className="k">提示词</span><span className={ss.lint.startsWith('⚠') ? 'warn' : ''}>{ss.lint}</span>
+                {ss.notes.length > 0 && (<><span className="k">备注</span><span className="dim">{ss.notes.join('；')}</span></>)}
+              </div>
+              <div style={{display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap'}}>
+                {ss.approved ? (
+                  <button className="btn secondary" onClick={() => approve(false)}><i className="codicon codicon-circle-slash" />取消确认</button>
+                ) : (
+                  <button className="btn" onClick={() => approve(true)} disabled={dirty}><i className="codicon codicon-check" />确认这一镜</button>
+                )}
+                <button className="btn secondary" onClick={() => run({kind: 'draft', force: true, now: true}, '已加入队列：重新出草稿')}><i className="codicon codicon-debug-rerun" />重出草稿</button>
+                <button className="btn secondary" onClick={() => run({kind: 'full'}, '已加入队列：正式版')}><i className="codicon codicon-device-camera-video" />出正式版</button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+export function FileEditor({path, tabKey}: {path: string; tabKey: string}) {
+  const s = useStore();
+  const [file, setFile] = useState<{text: string; version: string} | null>(null);
+  const [text, setText] = useState('');
+  const isMd = path.endsWith('.md');
+  const [mode, setMode] = useState<'view' | 'edit' | 'split'>(isMd ? 'view' : 'edit');
+  const dirty = !!file && text !== file.text;
+  useEffect(() => setDirty(tabKey, dirty), [dirty]);
+  const load = () =>
+    api.get(`/api/file?path=${encodeURIComponent(path)}`).then((f) => (setFile(f), setText(f.text))).catch(errToast);
+  useEffect(() => {
+    load();
+  }, [path]);
+  useEffect(() => {
+    if (file && !dirty) api.get(`/api/file?path=${encodeURIComponent(path)}`).then((f) => f.version !== file.version && (setFile(f), setText(f.text))).catch(() => {});
+  }, [s.fsTick]);
+  const save = async (force = false) => {
+    if (!file) return;
+    try {
+      const r = await api.put('/api/file', {path, text, base: force ? null : file.version});
+      setFile({text, version: r.version});
+      toast('已保存');
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
+        choose('文件刚被别处改过', '这个文件在你修改的同时被别处改过了。', [{label: '载入最新，放弃我的修改', value: 'load', kind: 'secondary'}, {label: '用我的版本覆盖', value: 'mine', kind: 'primary'}]).then((v) => void (v === 'mine' ? save(true) : v === 'load' ? load() : null));
+      } else errToast(e);
+    }
+  };
+  const askAI = () => {
+    const draft = `关于这份文档（${path.split('/').pop()}）：`;
+    if (!(localStorage.getItem('chat-draft') || '').trim()) localStorage.setItem('chat-draft', draft); // in case the chat panel isn't open yet
+    window.dispatchEvent(new CustomEvent('open-chat', {detail: {draft}}));
+  };
+  const lang = path.endsWith('.toml') ? 'toml' : isMd ? 'markdown' : path.endsWith('.json') ? 'json' : 'plaintext';
+  const editor = file && <CodeEditor value={text} language={lang} onChange={setText} onSave={() => save()} />;
+  return (
+    <>
+      <div className="toolbar">
+        <span className="title">{path.split('/').pop()}</span>
+        <span className="dim" style={{fontSize: 12}}>{path}</span>
+        {dirty && <span className="badge warn">未保存</span>}
+        <span className="spacer" />
+        {isMd && (
+          <span className="seg-btns">
+            <button className={mode === 'view' ? 'on' : ''} onClick={() => setMode('view')}>预览</button>
+            <button className={mode === 'split' ? 'on' : ''} onClick={() => setMode('split')}>分屏</button>
+            <button className={mode === 'edit' ? 'on' : ''} onClick={() => setMode('edit')}>编辑</button>
+          </span>
+        )}
+        <button className="btn secondary" onClick={askAI} title="打开 AI 对话，并把这份文档作为上下文"><i className="codicon codicon-sparkle" />问 AI</button>
+        <button className="btn" disabled={!dirty} onClick={() => save()}><i className="codicon codicon-save" />保存</button>
+      </div>
+      <KnowledgeBanner path={path} />
+      {mode === 'edit' && <div style={{flex: 1, minHeight: 0}}>{editor}</div>}
+      {mode === 'view' && <div className="scroll" style={{flex: 1}}><MarkdownView text={text} /></div>}
+      {mode === 'split' && (
+        <div className="split">
+          <div className="left">{editor}</div>
+          <div className="right" style={{padding: 0}}><MarkdownView text={text} /></div>
+        </div>
+      )}
+    </>
+  );
+}

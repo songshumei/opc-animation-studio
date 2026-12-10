@@ -1,0 +1,23 @@
+template = "pixel"
+canvas = { landscape = [320, 180], portrait = [180, 320] }
+upscale = 6
+[actor]
+head_r = 5
+torso = 12
+neck = 8
+leg = [9, 9]
+arm = [7.3, 7.3]
+far = "#c7cbd2"
+shadow = "#0c101c"
+ground_below_hip = 17.85
+[text]
+font = "FusionPixel12"
+[caption]
+baseline = 165
+max_width = 292
+lines = 1
+[camera]
+zoom = "integer"
+[cut]
+transition = "cut"
+hold_max = 2.5

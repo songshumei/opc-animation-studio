@@ -1,0 +1,9 @@
+name = "极简线稿"
+name_en = "Minimal Line Art"
+code = "B1"
+intro = "近白纸面、细黑手绘线、修长的火柴人，大字短句做画面焦点，配少量彩色手绘道具"
+suits = ["知识讲解", "方法论", "职场与成长", "产品和工具介绍"]
+route = "local"
+template = "layers"
+needs_art = true   # 角色姿势、道具要先画好（生图或手绘），代码负责编排和局部动作
+ratios = ["16:9", "9:16"]

@@ -1,0 +1,19 @@
+template = "layers"
+[paper]
+bg = "#F6F0E3"
+[ink]
+line = "#1f1b18"
+accent = "#c8392e"
+[presenter]
+kind = "puppet"            # head + heads 表情 + talk
+anchor = "bottom-right"
+scale = 0.42
+[stage]
+region = "left"
+[caption]
+anchor = "top-right"
+lines = 3
+size = 40
+[cut]
+transition = "cut"
+hold_max = 2.5

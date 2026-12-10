@@ -1,0 +1,48 @@
+{
+ "approved": {
+  "knowledge": {
+   "by": "示例",
+   "at": 1796887011,
+   "version": "413bde2452da",
+   "up": {}
+  },
+  "story": {
+   "by": "示例",
+   "at": 1796887011,
+   "version": "66df74db6641",
+   "up": {
+    "knowledge": "413bde2452da"
+   }
+  },
+  "ep01.segments": {
+   "by": "示例",
+   "at": 1796887011,
+   "version": "0f22dd7ab4fd",
+   "up": {
+    "knowledge": "413bde2452da",
+    "story": "66df74db6641"
+   }
+  },
+  "ep01.scenes": {
+   "by": "示例",
+   "at": 1796887011,
+   "version": "375c69942df2",
+   "up": {
+    "knowledge": "413bde2452da",
+    "story": "66df74db6641",
+    "ep01.segments": "0f22dd7ab4fd"
+   }
+  },
+  "ep01.lines": {
+   "by": "示例",
+   "at": 1796887011,
+   "version": "51ef25aeea1e",
+   "up": {
+    "knowledge": "413bde2452da",
+    "story": "66df74db6641",
+    "ep01.segments": "0f22dd7ab4fd",
+    "ep01.scenes": "375c69942df2"
+   }
+  }
+ }
+}

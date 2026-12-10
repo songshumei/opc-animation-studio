@@ -1,0 +1,628 @@
+#!/usr/bin/env python3
+"""Build an episode from its per-shot prompt files. Only what changed is redone.
+
+  python3 studio/pipeline/build.py zhou/ep01                 # build the whole episode
+  python3 studio/pipeline/build.py zhou/ep01 --stills        # one still per shot (fast check), no video
+  python3 studio/pipeline/build.py zhou/ep01 --only 02-3a    # restrict re-rendering to these shots
+  python3 studio/pipeline/build.py zhou/ep01 --no-image      # never call the image API
+  python3 studio/pipeline/build.py zhou/ep01 --draft         # draft: 720p, 15 fps, 3D scenes as plain blocks -> cache/projects/zhou/ep01/ep-draft.mp4
+                                                              # (check camera, cuts, timing and text fast; render the real thing once settled)
+  python3 studio/pipeline/build.py zhou/ep01 --restamp       # mark existing clips as current without rendering
+  python3 studio/pipeline/build.py zhou/ep01 --seg 03        # one segment only: render its shots, write exports/.../seg-03.mp4
+  python3 studio/pipeline/build.py zhou/ep01 --no-subs       # YouTube 版: no narration subtitles burnt in (captions go up as .srt) -> exports/.../ep-nosub.mp4
+
+Layout of workspace/projects/<p>/episodes/<e>/:
+  script.toml          narration lines, segments, questions, global image style
+  shots/<id>.toml      one file per shot: image prompt, template, camera, overlays, sfx
+Outputs: clips/voice in cache/projects/<p>/<e>/, the finished video in exports/<p>/<e>/ep.mp4.
+
+Caching: every shot gets a fingerprint (its own file + its narration timing + the renderer source code it uses).
+2D shots depend on src/ minus src/three/; a 3D shot depends on that plus src/three/kit.tsx and its own scene file,
+so editing one 3D scene re-renders only the shots that use it. A clip is re-rendered only when its fingerprint changes; an image is regenerated only when its prompt,
+seed, model or the global style changes. Then all clips are concatenated and the audio is mixed.
+"""
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+from paths import (FFMPEG, LIBRARY, MEDIA, NODE, PUBLIC, RENDER, ROOT, node_env,  # noqa: E402
+                   episode_cache, episode_dir, episode_export, parse_episode)
+from voice import FPS, LINE_GAP, SEG_GAP, TAIL, make_sfx, tts  # noqa: E402
+import voice  # noqa: E402
+import project  # noqa: E402
+DRAFT_W = 1280  # --draft renders at this width (720p), at 15 fps
+BG_TEMPLATES = {"set", "stage", "dig", "battle"}  # templates that accept params.bg
+
+
+def sha(obj, n=12):
+    return hashlib.sha256(json.dumps(obj, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:n]
+
+
+def _hash_files(files):
+    h = hashlib.sha256()
+    for f in files:
+        h.update(f.read_bytes())
+    return h.hexdigest()[:12]
+
+
+def code_hashes():
+    """template -> hash of the renderer code that template uses (see the caching note at the top)."""
+    import re
+    src = RENDER / "src"
+    three = src / "three"
+    common = [f for f in sorted(src.rglob("*.ts*")) if three not in f.parents] + [LIBRARY / "geo" / "places.json"]
+    base = _hash_files(common)
+    scenes = (src / "scenes.tsx").read_text(encoding="utf-8")
+    comp_file = {m[0]: three / f"{m[1]}.tsx" for m in re.findall(r"import \{(\w+)\} from '\./three/(\w+)'", scenes)}
+    per = {}
+    for tpl, comp in re.findall(r"^\s*(\w+): (\w+),?\s*$", scenes, re.M):
+        if comp in comp_file:
+            per[tpl] = base + _hash_files([three / "kit.tsx", comp_file[comp]])
+    return lambda template: per.get(template, base)
+
+
+def load(ep):
+    sb = ep
+    script = tomllib.loads((sb / "script.toml").read_text(encoding="utf-8"))
+    order = {ln["id"]: i for i, ln in enumerate(script.get("line", []))}
+    shots = []
+    for f in sorted((sb / "shots").glob("*.toml")):
+        s = tomllib.loads(f.read_text(encoding="utf-8"))
+        s["id"] = f.stem
+        if s["line"] not in order:
+            sys.exit(f"✘ {f.name}: line = \"{s['line']}\" 不在 script.toml 里")
+        shots.append(s)
+    shots.sort(key=lambda s: (order[s["line"]], s.get("order", 0), s["id"]))  # order = place among one line's shots (default: by file name)
+    return script, shots
+
+
+class AssetUse:
+    """Images from the global asset library in the project's art style, staged into public/chars/<style>/<id>/."""
+
+    def __init__(self, proj):
+        import assets
+        self.A = assets
+        self.style = project.load(proj)["defaults"].get("art_style") or None
+        self.names = {k: v["name"] for k, v in assets.load()["assets"].items()}
+
+    def img(self, aid, file):
+        """public-relative path of an asset image (copied when newer), or None."""
+        if not self.style:
+            return None
+        src = self.A.resolve(aid, self.style, file)
+        if not src:
+            return None
+        dst = PUBLIC / "chars" / self.style / aid / file
+        if not dst.exists() or dst.stat().st_mtime < src.stat().st_mtime:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(src.read_bytes())
+        return f"chars/{self.style}/{aid}/{file}"
+
+    def char(self, c):
+        """A shot's character entry pointed at the staged image (its mtime is in the spec, so a redrawn image re-renders)."""
+        file = f"{c.get('view', 'front')}.png"
+        rel = self.img(c["id"], file)
+        if not rel:
+            return None
+        return {**c, "id": f"{self.style}/{c['id']}", "_v": int((PUBLIC / rel).stat().st_mtime)}
+
+    def note(self, aid, notes):
+        if not self.style:
+            return
+        st = self.A.state(aid, self.style)
+        nm = self.names.get(aid, aid)
+        if st == "missing":
+            notes.append(f"缺资产：{nm}（{self.style} 画风）")
+        elif st == "draft":
+            notes.append(f"资产未定稿：{nm}")
+
+
+def char_ok(c, use=None):
+    return bool(use and use.char(c))
+
+
+def split_prompt(text):
+    """Structured prompt -> (positive, negative). The 【禁止】 section becomes the negative prompt."""
+    import re
+    parts = re.split(r"(【[^】]+】)", text.strip())
+    pos, neg, cur = [], [], None
+    for p in parts:
+        if re.fullmatch(r"【[^】]+】", p):
+            cur = p
+            continue
+        if not p.strip():
+            continue
+        (neg if cur == "【禁止】" else pos).append(((cur or "") + p.strip()) if cur != "【禁止】" else p.strip())
+    return "\n".join(pos), "，".join(neg)
+
+
+def lint_prompt(text, min_chars=200, min_points=5):
+    """Length and number of concrete details (numbered lines under 【信息点】)."""
+    import re
+    pos, _ = split_prompt(text)
+    chars = len(re.sub(r"\s|【[^】]+】", "", pos))
+    m = re.search(r"【信息点】(.*?)(?=【|$)", text, re.S)
+    points = len(re.findall(r"^\s*\d+[.、．]", m.group(1), re.M)) if m else 0
+    ok = chars >= min_chars and points >= min_points
+    return ("" if ok else "⚠ ") + f"{chars}字·{points}点"
+
+
+def resolve_image(s, style, allow_gen, notes, done, use=None):
+    """Return public-relative path of the shot's AI image, or None (with a note why).
+
+    [image] scene = "<asset id>" (view = "view-xxx"): the picture is that scene asset's image, nothing is generated.
+    [image] ref = "<shot id>": draw from that shot's image with the edit model (same place, new camera)."""
+    img = s.get("image")
+    if img and img.get("scene"):
+        aid = img["scene"]
+        rel = use.img(aid, f"{img.get('view', 'main')}.png") if use else None
+        if use:
+            use.note(aid, notes)
+        if not rel and img.get("view") and use:
+            notes.append(f"场景 {aid} 没有机位 {img['view']}")
+        return rel
+    if img and img.get("prompt") and img.get("use", "plate") != "none":
+        notes.append("背景是单独生成的，没用场景资产")
+    if not img or not img.get("prompt") or img.get("use", "plate") == "none":
+        return None
+    pos, neg = split_prompt(img["prompt"])
+    prompt = pos + "\n" + style
+    negative = "，".join(x for x in (neg, img.get("negative", "")) if x)
+    refs = []
+    if img.get("ref"):
+        r = done.get(img["ref"])
+        if not r:
+            notes.append(f"参考镜头 {img['ref']} 还没有图")
+            return None
+        refs = [PUBLIC / r]
+    model = img.get("model", "Qwen/Qwen-Image-Edit-2509" if refs else "Tongyi-MAI/Z-Image-Turbo")
+    key = sha({"p": prompt, "n": negative, "m": model, "seed": img.get("seed"), "size": img.get("size", "1664x928"),
+               "ref": [hashlib.sha256(Path(x).read_bytes()).hexdigest()[:12] for x in refs]}, 16)
+    rel = f"gen/{key}.png"
+    if (PUBLIC / rel).exists():
+        return rel
+    if not allow_gen:
+        notes.append("图片未生成（--no-image）")
+        return None
+    try:
+        from imagegen import generate
+        generate(prompt, PUBLIC / rel, model=model, size=img.get("size", "1664x928"), seed=img.get("seed"),
+                 negative=negative, refs=refs)
+        notes.append("图片已生成")
+        return rel
+    except Exception as e:  # balance, network, budget
+        msg = str(e)
+        if "402" in msg or "balance" in msg.lower():
+            msg = "生图余额不足"
+        notes.append(f"图片待生成：{msg[:40]}")
+        return None
+
+
+class Plan:
+    """Everything known about an episode without rendering: timing, per-shot specs, fingerprints, cache state."""
+
+    def __init__(self, proj, epname):
+        self.proj, self.ep = proj, epname
+        self.dir = episode_dir(proj, epname)
+        self.out = episode_cache(proj, epname)
+
+
+
+
+_ASSET_NAMES = None
+
+
+def _asset_name(aid):
+    """Library asset display name, e.g. guan-shu -> 管叔 姬鲜 (to match a speaker to a character on screen)."""
+    global _ASSET_NAMES
+    if _ASSET_NAMES is None:
+        A = json.loads((LIBRARY / "assets" / "assets.json").read_text(encoding="utf-8"))["assets"]
+        _ASSET_NAMES = {k: a.get("name", "") for k, a in (A.items() if isinstance(A, dict) else ((a.get("id"), a) for a in A))}
+    return _ASSET_NAMES.get(aid, "")
+
+def _sub_extra(ln):
+    """How a line shows on screen besides plain narration subtitles:
+    who  = a character speaks: a speech bubble in the picture (no subtitle, no name tag)
+    ask  = the narrator asks: the question in big type mid-screen (no subtitle)
+    idiom = a 成语 / short classical phrase shown big mid-screen while the subtitle explains it in plain words"""
+    x = {}
+    if ln.get("who", "旁白") not in ("旁白", "观众"):
+        x["who"] = ln["who"]
+    if ln.get("ask"):
+        x["ask"] = True
+    if ln.get("idiom"):
+        x["idiom"] = ln["idiom"]
+        if ln.get("idiom_src"):
+            x["idiom_src"] = ln["idiom_src"]
+    return x
+
+def _continue_camera(prev, cam):
+    """A cut inside one place (two 火柴人 shots on the same background): start where the last shot's camera ended,
+    keeping this shot's own move (zoom ratio, pan offset), so the picture doesn't jump at the cut."""
+    pz = (prev.get("zoom") or [1, 1])[1]
+    pp = (prev.get("pan") or [[0, 0], [0, 0]])[1]
+    z0, z1 = cam.get("zoom") or [1, 1]
+    (a0, b0), (a1, b1) = cam.get("pan") or [[0, 0], [0, 0]]
+    return {**cam, "zoom": [pz, round(pz * z1 / z0, 4)], "pan": [list(pp), [pp[0] + a1 - a0, pp[1] + b1 - b0]]}
+
+
+def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, nosub=False):
+    """Voice the narration (cached per text), lay out the timeline and fingerprint every shot.
+
+    draft: plan for the draft cache (720p/15fps/block-out). A draft whose full-size clip is current is made by
+    shrinking that clip here (seconds). restamp: mark existing clips as current (no rendering)."""
+    P = Plan(proj, epname)
+    ep, out = P.dir, P.out
+    script, shots = load(ep)
+    meta, style = project.episode_meta(proj, script)  # episode settings, else the project's [defaults]
+    FIG = project.load(proj)["defaults"].get("figure")   # 火柴人画法 for the whole project ("cover" = 封面风格); a shot's own params.figure wins
+    (out / "shots").mkdir(parents=True, exist_ok=True)
+    (out / "voice").mkdir(parents=True, exist_ok=True)
+    make_sfx()
+    use_ = AssetUse(proj)
+
+    # 1. narration -> line timing (voice files are keyed by their text, so editing a line re-voices only it)
+    lines = script.get("line", [])
+    t = 0  # frames
+    timing = {}
+    # 发音表: <project>/pronounce.toml maps words the TTS misreads to same-sounding ones it reads right
+    # (e.g. "行吧" = "形吧"); only the voice changes, the subtitle keeps the real text
+    pf = ep.parent.parent / "pronounce.toml"
+    pron = sorted(tomllib.loads(pf.read_text(encoding="utf-8")).items(), key=lambda kv: -len(kv[0])) if pf.exists() else []
+    for i, ln in enumerate(lines):
+        if ln.get("speak", True):
+            text = ln["text"].replace("【", "").replace("】", "")
+            for w, say in pron:
+                text = text.replace(w, say)
+            # who = who speaks the line (旁白 by default); [episode.voices] maps a speaker to an edge-tts voice,
+            # anyone not listed uses voices["角色"], else the narrator's voice
+            voices = meta.get("voices", {})
+            who = ln.get("who", "旁白")
+            vc = meta["voice"] if who == "旁白" else voices.get(who) or voices.get("角色") or meta["voice"]
+            f = out / "voice" / f"{ln['id']}-{sha([text, vc, meta['rate']], 8)}.mp3"
+            d = tts(text, f, vc, meta["rate"])
+        else:
+            f, d = None, ln["hold"]
+        nxt = lines[i + 1] if i + 1 < len(lines) else None
+        span = d + (LINE_GAP if nxt and nxt["seg"] == ln["seg"] else SEG_GAP)
+        # whole frames per line, so a change to one line never shifts the rounding of the lines after it
+        f0 = t
+        f1 = f0 + round(span * FPS)
+        timing[ln["id"]] = {"from": f0, "to": f1, "speech": round(d * FPS), "audio": f, "line": ln}
+        t = f1
+    total = t + round(TAIL * FPS)
+
+    # 2. shots -> frames (a line's time is split among its shots by weight)
+    by_line = {}
+    for s in shots:
+        by_line.setdefault(s["line"], []).append(s)
+    for lid, group in by_line.items():
+        tm = timing[lid]
+        ws = [g.get("weight", 1.0) for g in group]
+        cur = tm["from"]
+        for k, (g, w) in enumerate(zip(group, ws)):
+            end = tm["to"] if k == len(group) - 1 else cur + round((tm["to"] - tm["from"]) * w / sum(ws))
+            g["_from"], g["_dur"] = cur, end - cur
+            cur = end
+    P.missing_lines = [l["id"] for l in lines if l["id"] not in by_line]
+    # a line without shots of its own continues the shot before it (one shot may carry several lines;
+    # 2026-12-07: before this, those lines were black in the preview)
+    last = None
+    for l in lines:
+        if l["id"] in by_line:
+            last = by_line[l["id"]][-1]
+        elif last is not None:
+            last["_dur"] = timing[l["id"]]["to"] - last["_from"]
+    if shots:
+        shots[-1]["_dur"] += total - (shots[-1]["_from"] + shots[-1]["_dur"])  # tail
+
+    # 3. per-shot spec (+ image), HUD state and fingerprint
+    ch = code_hashes()
+    # nosub (YouTube 版): the same shots without the narration subtitle bar, cached apart. Done in the spec only (no renderer
+    # change, so normal shots keep their fingerprints and approvals): plain / idiom lines are left out of the subtitles;
+    # speech bubbles (who) and the narrator's big questions (ask) are part of the picture and stay.
+    sdir = out / ("draft" if draft else ("shots-nosub" if nosub else "shots"))
+    st = script.get("style", {})
+    done_imgs = {}
+    sfx_events = []
+    prev_stick = None  # (background, camera) of the shot before, when it was a 火柴人 shot
+    for s in shots:
+        notes = []
+        tm = timing[s["line"]]
+        ln = tm["line"]
+        params = dict(s.get("params", {}))
+        template = s["template"]
+        img = resolve_image(s, style, allow_gen, notes, done_imgs, use_)
+        if img:
+            done_imgs[s["id"]] = img
+        pl = (lint_prompt(s["image"]["prompt"], st.get("min_chars", 200), st.get("min_points", 5))
+              if s.get("image", {}).get("prompt") else "数据画面")
+        use = s.get("image", {}).get("use", "plate")
+        raw_chars = s.get("characters", [])
+        for c in raw_chars:
+            use_.note(c["id"], notes)
+        chars = [x for x in (use_.char(c) for c in raw_chars) if x]
+        if img and use == "plate" and template.endswith("3d"):  # a 3D scene draws its own world: a still would hide it
+            notes.append("3D 镜头写了 use = \"plate\"，静态图会盖掉 3D 画面，已忽略这张图（改成 background 或删掉 [image]）")
+        elif img and use == "plate":  # background + whatever characters the library has (missing ones are noted above)
+            template, params = "set", {**s.get("plate_params", {}), "bg": img, "chars": chars}
+            if img.startswith("chars/"):  # a library scene: its path stays the same when redrawn, so put its version in the spec
+                params["_bgv"] = int((PUBLIC / img).stat().st_mtime)
+        elif img and use == "background" and template in BG_TEMPLATES:
+            params["bg"] = img
+        elif not img and s.get("fallback_bg") and template in BG_TEMPLATES:
+            params["bg"] = s["fallback_bg"]
+        if template.endswith("3d") and chars:  # library characters stand in the 3D scene as cut-out standees (kit.tsx Cutout)
+            params["cast"] = chars
+        if template == "set" and "chars" not in params:
+            params["chars"] = chars
+        if template == "set" and "bg" not in params:
+            params["bg"] = "bg/palace-night.png"  # nothing to stand on yet: a neutral night backdrop
+        if any(o.get("type") == "danmaku" for o in s.get("overlays", [])):  # dropped 2026-12-07 (the user found it didn't work)
+            notes.append("弹幕已停用，这个镜头里的弹幕不会显示（删掉那段 [[overlays]] 即可）")
+        notes = list(dict.fromkeys(notes))
+        # HUD: state of questions/year at this shot, times local to the shot
+        qstate = {}
+        year = None
+        past_own = False
+        subs = []
+        for l2 in lines:
+            t2 = timing[l2["id"]]
+            if t2["from"] > s["_from"] + s["_dur"] - 1:
+                break
+            if (l2["id"] == ln["id"] or (past_own and t2["from"] >= s["_from"])) and l2.get("speak", True):
+                lf = t2["from"] - s["_from"]
+                subs.append({"text": l2["text"], "from": lf, "to": lf + t2["speech"] + 6, **_sub_extra(l2)})
+            if "year" in l2 and not past_own:  # the HUD year is the shot's own line's (lines it carries later don't move it)
+                year = l2["year"]
+            # the HUD only animates the 90 frames after a question appears; older ones all look the same, so clamp:
+            # otherwise lengthening an early line would change (and re-render) every later shot
+            at = max(t2["from"] - s["_from"], -90)
+            for q in l2.get("opens", []):
+                qstate[q] = {"id": q, "text": script["questions"][q], "state": "new", "at": at}
+            for q in l2.get("closes", []):
+                qstate[q] = {"id": q, "text": script["questions"][q], "state": "closed", "at": at}
+            if l2["id"] == ln["id"]:
+                past_own = True
+        hud = {"ep": meta.get("code", ""), "seg": script["segments"].get(ln["seg"], ""), "questions": list(qstate.values())}
+        if year is not None:
+            hud["year"] = year
+        sub = None
+        if ln.get("speak", True):
+            lf = tm["from"] - s["_from"]
+            sub = {"text": ln["text"], "from": lf, "to": lf + tm["speech"] + 6}
+            sub.update(_sub_extra(ln))
+        if template == "set":  # a character's speech bubble points at that character, when the shot shows them
+            for x in subs + ([sub] if sub else []):
+                if x.get("who"):
+                    c = next((c for c in raw_chars if x["who"] in _asset_name(c["id"])), None)
+                    if c and "x" in c:
+                        x["say_x"] = c["x"]
+        cam = dict(s.get("camera", {}))
+        if template == "stick" and any(x.get("asset") for x in params.get("actors", [])):
+            import stick_cast  # actors pointing at a library character take its look from there
+            lib = use_.A.load()["assets"]
+            for x in params["actors"]:
+                if x.get("asset"):
+                    stv = use_.A.state(x["asset"], "stick")
+                    nm = lib.get(x["asset"], {}).get("name", x["asset"])
+                    if x["asset"] not in lib or not lib[x["asset"]].get("stick"):
+                        notes.append(f"缺资产：{nm}（火柴人造型）")
+                    elif stv != "final":
+                        notes.append(f"资产未定稿：{nm}（火柴人）")
+            params["actors"] = [stick_cast.apply(x, lib) for x in params["actors"]]
+            notes = list(dict.fromkeys(notes))
+        if template == "stick":
+            if FIG and "figure" not in params:
+                params["figure"] = FIG
+            params["_t0"] = s["_from"]  # episode frame of the shot: idle motion runs on episode time across cuts (stick.tsx)
+            bg = params.get("bg", "sky")
+            if prev_stick and prev_stick[0] == bg and s.get("transition", "cut") == "cut" and not cam.get("cut"):
+                cam = _continue_camera(prev_stick[1], cam)
+                params["_cont"] = True  # same place, straight cut: name tags stay up (stick.tsx)
+            prev_stick = (bg, cam)
+        else:
+            prev_stick = None
+        spec = {"id": s["id"], "template": template, "dur": s["_dur"], "transition": s.get("transition", "cut"),
+                "camera": cam, "params": params, "overlays": s.get("overlays", []),
+                "subtitle": sub, "subtitles": subs, "hud": hud}
+        if "freeze" in s:
+            spec["freeze"] = s["freeze"]
+        for e in s.get("sfx", []):
+            sfx_events.append((e["name"], s["_from"] + round(s["_dur"] * e.get("at", 0)), e.get("volume", 0.55)))
+        fp_full = sha([spec, ch(template)])
+        big, bst = out / "shots" / f"{s['id']}.mp4", out / "shots" / f"{s['id']}.fp"
+        full_fresh = big.exists() and bst.exists() and bst.read_text(encoding="utf-8") == fp_full
+        if nosub:
+            keep = lambda x: bool(x and (x.get("who") or x.get("ask")))  # noqa: E731
+            spec = {**spec, "subtitle": spec["subtitle"] if keep(spec["subtitle"]) else None, "subtitles": [x for x in spec["subtitles"] if keep(x)]}
+        if draft:
+            spec = {**spec, "draft": True}
+        fp = sha([spec, ch(template)]) if (draft or nosub) else fp_full
+        clip, stamp = sdir / f"{s['id']}.mp4", sdir / f"{s['id']}.fp"
+        fresh = clip.exists() and stamp.exists() and stamp.read_text(encoding="utf-8") == fp
+        if restamp and clip.exists() and not fresh:
+            stamp.write_text(fp, encoding="utf-8")
+            fresh = True
+        if draft and not fresh and full_fresh:
+            # the full-size clip is current: shrink it instead of rendering again (seconds, not minutes)
+            sdir.mkdir(parents=True, exist_ok=True)
+            subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", str(big), "-vf", f"fps=15,scale={DRAFT_W}:-2", "-c:v", "libx264",
+                            "-crf", "23", "-preset", "veryfast", "-an", str(clip)], check=True)
+            stamp.write_text(fp, encoding="utf-8")
+            fresh = True
+        s.update({"_spec": spec, "_full_spec": {k: v for k, v in spec.items() if k != "draft"}, "_fp": fp, "_fp_full": fp_full, "_clip": clip, "_stamp": stamp, "_fresh": fresh, "_full_fresh": full_fresh,
+                  "_notes": notes, "_lint": pl, "_img": img, "_render_template": template,
+                  "_todo": (not fresh) and (only is None or s["id"] in only) and not restamp})
+    P.script, P.shots, P.timing, P.total, P.sfx_events, P.meta, P.draft = script, shots, timing, total, sfx_events, meta, draft
+    P.nosub = nosub
+    return P
+
+
+def render(P, ids=None, stills=False, on_line=None, on_proc=None):
+    """Render the given shots (default: every shot that is not current). on_line(str) receives renderer output."""
+    todo = [s for s in P.shots if (s["id"] in ids if ids is not None else s["_todo"])]
+    if stills:
+        jobs = [{"id": s["id"], "out": str(P.out / "stills" / f"{s['id']}.png"), "spec": s["_spec"], "at": float(__import__("os").environ.get("STILL_AT", 0.65))} for s in todo]
+    else:
+        jobs = [{"id": s["id"], "out": str(s["_clip"]), "spec": s["_spec"], **({"scale": DRAFT_W / 1920} if P.draft else {})} for s in todo]
+    if not jobs:
+        return []
+    jf = P.out / f"_jobs{'-draft' if P.draft else '-nosub' if getattr(P, 'nosub', False) else ''}.json"
+    jf.write_text(json.dumps(jobs, ensure_ascii=False), encoding="utf-8")
+    cmd = [NODE, "scripts/render-shots.mjs", str(jf)] + (["--stills"] if stills else [])
+    env = node_env(REMOTION_GL=os.environ.get("REMOTION_GL"))
+    proc = subprocess.Popen(cmd, cwd=RENDER, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+    if on_proc:
+        on_proc(proc)
+    by_id = {s["id"]: s for s in todo}
+    for line in proc.stdout:
+        m = re.match(r"\s*\[\d+/\d+\] (\S+) ", line)
+        if m and not stills and m.group(1) in by_id:  # one shot finished: mark it done now, so an interrupted batch keeps it
+            s = by_id[m.group(1)]
+            s["_stamp"].write_text(s["_fp"], encoding="utf-8")
+            s["_fresh"] = True
+        (on_line or (lambda x: print(x, end="")))(line)
+    if proc.wait() != 0:
+        raise RuntimeError("渲染失败（详见日志）")
+    if not stills:
+        for s in todo:
+            s["_stamp"].write_text(s["_fp"], encoding="utf-8")
+            s["_fresh"] = True
+    return [s["id"] for s in todo]
+
+
+def seg_shots(P, seg):
+    """The shots of one segment (by their line's segment), in order."""
+    segof = {l["id"]: l.get("seg") for l in P.script.get("line", [])}
+    return [s for s in P.shots if segof.get(s["line"]) == seg]
+
+
+INTRO_FRAMES = 15   # the episode cover (cover/h.*) is held this long at the start of every export (episode or segment)
+
+
+def cover_image(P):
+    """The episode's horizontal cover, if one was uploaded (cover/h.jpg / h.png …)."""
+    return next(iter(sorted((P.dir / "cover").glob("h.*"))), None)
+
+
+def make_intro(img, out, w=1920, h=1080):
+    """A 15-frame clip of the cover, encoded like the Remotion clips (h264 High, yuv420p, 30 fps, bt709) so it can be
+    stream-copied in front of them."""
+    subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-loop", "1", "-framerate", str(FPS), "-i", str(img), "-frames:v", str(INTRO_FRAMES),
+                    "-vf", f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p",
+                    "-c:v", "libx264", "-profile:v", "high", "-crf", "18", "-color_primaries", "bt709", "-colorspace", "bt709",
+                    "-color_trc", "iec61966-2-1", "-video_track_timescale", "90000", "-r", str(FPS), str(out)], check=True)
+    return out
+
+
+def assemble(P, seg=None):
+    """Concatenate every clip and mix narration, sound effects and music. Returns the output path or None.
+    seg: only that segment -> exports/<p>/<e>/seg-<seg>[-nosub].mp4 (its own narration, sfx and the music from that point)."""
+    shots, out = (seg_shots(P, seg) if seg else P.shots), P.out
+    if not shots or any(not s["_clip"].exists() for s in shots):
+        return None
+    t0, t1 = (shots[0]["_from"], shots[-1]["_from"] + shots[-1]["_dur"]) if seg else (0, P.total)
+    tag = ("-draft" if P.draft else "-nosub" if getattr(P, "nosub", False) else "") + (f"-seg{seg}" if seg else "")
+    cov = cover_image(P) if not P.draft else None
+    intro = make_intro(cov, out / "_intro.mp4") if cov else None
+    pre = INTRO_FRAMES if intro else 0          # narration and sfx start after the cover; the music starts under it
+    lst = out / f"_concat{tag}.txt"
+    q = lambda f: "file '" + Path(f).as_posix().replace("'", "'\\''") + "'\n"
+    lst.write_text((q(intro) if intro else "") + "".join(q(s["_clip"]) for s in shots), encoding="utf-8")
+    video = out / f"video{tag}.mp4"
+    subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(video)], check=True)
+    inputs, filters, labels = [], [], []
+    for lid, tm in P.timing.items():
+        if tm["audio"] and t0 <= tm["from"] < t1:
+            inputs += ["-i", str(tm["audio"])]
+            n = len(inputs) // 2 - 1
+            ms = round((tm["from"] - t0 + pre) / FPS * 1000)
+            filters.append(f"[{n}:a]adelay={ms}|{ms},aresample=48000[a{n}]")
+            labels.append(f"[a{n}]")
+    for name, fr, vol in P.sfx_events:
+        if not t0 <= fr < t1:
+            continue
+        inputs += ["-i", str(PUBLIC / "sfx" / f"{name}.wav")]
+        n = len(inputs) // 2 - 1
+        ms = round((fr - t0 + pre) / FPS * 1000)
+        filters.append(f"[{n}:a]adelay={ms}|{ms},volume={vol},aresample=48000[a{n}]")
+        labels.append(f"[a{n}]")
+    meta = P.meta
+    if meta.get("bgm") and (MEDIA / meta["bgm"]).is_file():
+        bl = voice.duration(MEDIA / meta["bgm"]) if seg else 0   # a segment picks the music up where the episode is at that moment
+        inputs += ["-stream_loop", "-1", *(["-ss", f"{(t0 / FPS) % bl:.3f}"] if seg and bl else []), "-i", str(MEDIA / meta["bgm"])]
+        n = len([x for x in inputs if x == "-i"]) - 1
+        filters.append(f"[{n}:a]volume={meta.get('bgm_volume', 0.08)},aresample=48000[a{n}]")
+        labels.append(f"[a{n}]")
+    dur_s = (t1 - t0 + pre) / FPS
+    graph = ";".join(filters) + f";{''.join(labels)}amix=inputs={len(labels)}:normalize=0:duration=longest,atrim=0:{dur_s:.3f},loudnorm=I=-14:TP=-1.5:LRA=11[mix]"
+    audio = out / f"audio{tag}.m4a"
+    subprocess.run([FFMPEG, "-y", "-loglevel", "error", *inputs, "-filter_complex", graph, "-map", "[mix]", "-ar", "48000", "-c:a", "aac", "-b:a", "192k", str(audio)], check=True)
+    if P.draft:
+        final = out / "ep-draft.mp4"
+    else:
+        episode_export(P.proj, P.ep).mkdir(parents=True, exist_ok=True)
+        ns = "-nosub" if getattr(P, "nosub", False) else ""
+        final = episode_export(P.proj, P.ep) / (f"seg-{seg}{ns}.mp4" if seg else f"ep{ns}.mp4")
+    subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", str(video), "-i", str(audio), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "copy", "-shortest", str(final)], check=True)
+    if not P.draft:   # how many cover frames this file starts with: the .srt files shift by it
+        final.with_suffix(".intro").write_text(str(pre), encoding="utf-8")
+    return final
+
+
+def main():
+    args = sys.argv[1:]
+    proj, epname = parse_episode(args[0])
+    only = set(args[args.index("--only") + 1].split(",")) if "--only" in args else None
+    stills = "--stills" in args
+    draft = "--draft" in args
+    restamp = "--restamp" in args
+    seg = args[args.index("--seg") + 1] if "--seg" in args else None
+    P = plan(proj, epname, draft=draft, allow_gen="--no-image" not in args, restamp=restamp, only=only, nosub="--no-subs" in args and not draft)
+    if P.missing_lines:
+        if not stills:  # a stills check of some shots doesn't need the whole episode covered
+            sys.exit(f"✘ 这些旁白没有镜头：{', '.join(P.missing_lines)}")
+        print(f"⚠ {len(P.missing_lines)} 句旁白还没有镜头（出静帧不受影响）")
+    st = P.script.get("style", {})
+    print(f"{'镜头':<8}{'时长':<7}{'模板':<22}{'画面':<8}{'提示词':<11}{'渲染':<8}备注")
+    for s in P.shots:
+        tpl = s["_render_template"] + ("" if s["_render_template"] == s["template"] else f"（原 {s['template']}）")
+        pic = "AI图" if s["_img"] else ("—" if not s.get("image") or s["image"].get("use") == "none" else "待生成")
+        state = "重渲" if s["_todo"] else ("缓存" if s["_fresh"] else "跳过（--only）")
+        print(f"{s['id']:<9}{s['_dur'] / FPS:4.1f}s   {tpl:<22}{pic:<8}{s['_lint']:<13}{state:<9}{'；'.join(s['_notes'])}")
+    weak = [s["id"] for s in P.shots if s["_lint"].startswith("⚠")]
+    if weak:
+        print(f"⚠ 提示词偏短或信息点不足（要求 ≥{st.get('min_chars', 200)} 字、≥{st.get('min_points', 5)} 个信息点）：{'、'.join(weak)}")
+    if restamp:
+        print("✔ 已把现有镜头标记为最新（没有渲染）")
+        return
+    still_ids = [s["id"] for s in P.shots if only is None or s["id"] in only]
+    if seg and not stills:
+        mine = {s["id"] for s in seg_shots(P, seg)}
+        if not mine:
+            sys.exit(f"✘ 没有第 {seg} 段")
+        for s in P.shots:
+            s["_todo"] = s["_todo"] and s["id"] in mine
+    n = len([s for s in P.shots if s["_todo"]]) if not stills else len(still_ids)
+    if n:
+        print(f"\n渲染 {n} 个{'静帧' if stills else '镜头'}…")
+    render(P, ids=still_ids if stills else None, stills=stills)
+    if stills:
+        print(f"✔ 静帧 → {P.out / 'stills'}")
+        return
+    final = assemble(P, seg=seg)
+    if not final:
+        print("（有镜头还没渲染过，跳过拼接）")
+        return
+    print(f"✔ {final}  {P.total / FPS:.1f} 秒，{len(P.shots)} 个镜头（本次重渲 {n} 个）")
+
+
+if __name__ == "__main__":
+    main()

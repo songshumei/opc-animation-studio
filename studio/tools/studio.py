@@ -1,0 +1,382 @@
+#!/usr/bin/env python3
+"""动画工作室的启动器：安装、启动、停止，Linux / macOS / Windows 一样用（只用 Python 自带的库）。
+
+  python studio/tools/studio.py setup [--check]   安装：Python 包、Node 包、本机配置、工作区（带示例项目）、网页
+  python studio/tools/studio.py start             在后台启动（地址、端口在 local.env）
+  python studio/tools/studio.py stop              停止
+  python studio/tools/studio.py restart
+  python studio/tools/studio.py status
+  python studio/tools/studio.py open              在浏览器里打开
+  python studio/tools/studio.py build-web         改了 studio/web/src 后重新构建网页
+  python studio/tools/studio.py set-password <名字> [--role admin|editor|viewer]
+  python studio/tools/studio.py fetch-sound       下载音效库（约 80 MB，CC0）
+
+Linux / macOS 的 studio/tools/*.sh 和 Windows 的 *.bat 都只是调用这里。
+"""
+from __future__ import annotations
+
+import gzip
+import os
+import shutil
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+STUDIO = ROOT / "studio"
+WINDOWS = os.name == "nt"
+NEED_PY = (3, 11)
+NEED_NODE = 20
+
+
+def say(*a):
+    print(*a, flush=True)
+
+
+def die(msg, code=1):
+    say("✗ " + msg)
+    sys.exit(code)
+
+
+# ---------------------------------------------------------------- settings (local.env, same rules as pipeline/paths.py)
+def local_env() -> dict:
+    out = {}
+    f = ROOT / "local.env"
+    if f.exists():
+        for line in f.read_text(encoding="utf-8").splitlines():
+            k, _, v = line.strip().partition("=")
+            if k and v and not line.lstrip().startswith("#"):
+                out[k.strip()] = v.strip().strip('"').strip("'")
+    return out
+
+
+def setting(key, default=""):
+    return os.environ.get(key) or local_env().get(key) or default
+
+
+def place(key, default: Path) -> Path:
+    v = setting(key)
+    return (ROOT / v).resolve() if v else default
+
+
+WS = place("STUDIO_WORKSPACE", ROOT / "workspace")
+LOCAL = place("STUDIO_LOCAL", ROOT)
+VENV = LOCAL / ".venv"
+VPY = VENV / ("Scripts/python.exe" if WINDOWS else "bin/python")
+PIDFILE = LOCAL / "var" / "server.pid"
+LOG = LOCAL / "var" / "logs" / "server.log"
+
+
+def tool_path() -> str:
+    """PATH with the tools install.sh / install.ps1 had to add (only the ones this machine lacked) in front."""
+    extra = [setting("STUDIO_NODE_BIN"), str(ROOT / ".tools" / "pixi-home" / "bin")]
+    return os.pathsep.join([p for p in extra if p and Path(p).is_dir()] + [os.environ.get("PATH", "")])
+
+
+def env(**more) -> dict:
+    e = dict(os.environ, PATH=tool_path(), PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
+    e.update(more)
+    return e
+
+
+def which(name):
+    return shutil.which(name, path=tool_path())
+
+
+def run(cmd, **kw):
+    kw.setdefault("env", env())
+    return subprocess.run([str(c) for c in cmd], **kw)
+
+
+# ---------------------------------------------------------------- checks
+def py_ok(exe) -> str | None:
+    try:
+        r = subprocess.run([exe, "-c", "import sys, venv, ensurepip, platform; print(platform.python_version()) if sys.version_info >= %r else sys.exit(1)" % (NEED_PY,)],
+                           capture_output=True, text=True, timeout=60)
+        return r.stdout.strip() if r.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def node_ok():
+    node = which("node")
+    if not node:
+        return None
+    try:
+        v = subprocess.run([node, "-v"], capture_output=True, text=True, timeout=60).stdout.strip()
+        return v if v and int(v.lstrip("v").split(".")[0]) >= NEED_NODE and which("npm") else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+def base_python():
+    """A Python ≥ 3.11 to make the venv with: this one if new enough, else python3 / python / py on PATH."""
+    if sys.version_info >= NEED_PY:
+        return sys.executable
+    for n in ("python3", "python", "py"):
+        p = which(n)
+        if p and py_ok(p):
+            return p
+    return None
+
+
+def check() -> bool:
+    ok = True
+    p = base_python()
+    if p:
+        say(f"✓ Python {py_ok(p)}")
+    else:
+        say(f"✗ 需要 Python {NEED_PY[0]}.{NEED_PY[1]} 或更新版本"); ok = False
+    v = node_ok()
+    if v:
+        say(f"✓ Node {v}")
+    else:
+        say(f"✗ 需要 Node.js {NEED_NODE} 或更新版本（不在 PATH 里的话，在 local.env 写 STUDIO_NODE_BIN）"); ok = False
+    if which("git"):
+        say("✓ git")
+    else:
+        say("✗ 需要 git（版本管理用）"); ok = False
+    return ok
+
+
+# ---------------------------------------------------------------- setup
+def link_dir(link: Path, target: Path):
+    """studio/web/node_modules → studio/render/node_modules (a junction on Windows: needs no admin rights)."""
+    if link.is_dir():   # a working link (or a real folder)
+        return
+    if os.path.lexists(link):   # a dangling link / junction, or the small text file a checkout without symlinks leaves
+        try:
+            os.rmdir(link)       # a junction: removes the link only
+        except OSError:
+            link.unlink()
+    if WINDOWS:
+        import _winapi
+        _winapi.CreateJunction(str(target.resolve()), str(link))
+    else:
+        link.symlink_to(os.path.relpath(target, link.parent))
+
+
+def setup(args):
+    os.chdir(ROOT)
+    if not (ROOT / "local.env").exists():
+        shutil.copy(ROOT / "local.env.example", ROOT / "local.env")
+    if not check():
+        die("先装好上面缺的，再运行一次")
+    if "--check" in args:
+        say("环境没问题"); return
+
+    say("== Python 包")
+    if not VPY.exists():
+        run([base_python(), "-m", "venv", VENV], check=True)
+    run([VPY, "-m", "pip", "install", "-q", "--upgrade", "pip"], check=True)
+    run([VPY, "-m", "pip", "install", "-q", "-r", STUDIO / "requirements.txt"], check=True)
+
+    say("== Node 包（Remotion 渲染 + 网页，第一次会下载几百 MB）")
+    run([which("npm"), "ci", "--no-audit", "--no-fund"], cwd=STUDIO / "render", check=True)
+    link_dir(STUDIO / "web" / "node_modules", STUDIO / "render" / "node_modules")
+
+    say("== 渲染用的 Chrome")
+    if sys.platform.startswith("linux"):
+        r = run(["bash", STUDIO / "tools" / "chrome-libs.sh"])
+    else:
+        r = run([which("node"), "node_modules/@remotion/cli/remotion-cli.js", "browser", "ensure"], cwd=STUDIO / "render")
+    if r.returncode:
+        say("（不影响写剧本和预览；之后再运行一次安装就会补上）")
+
+    say("== 本机配置")
+    if not (LOCAL / ".env").exists():
+        shutil.copy(ROOT / ".env.example", LOCAL / ".env")
+        say("已生成 .env：要用 AI 润色 / 生图时，在里面填 key")
+    for d in ("var/logs", "cache", "exports"):
+        (LOCAL / d).mkdir(parents=True, exist_ok=True)
+
+    say("== 工作区")
+    if not (WS / "projects").is_dir():
+        # first install: your content lives in the workspace (its own git repo), starting from the public library and the demo
+        (WS / "projects").mkdir(parents=True)
+        if not (WS / "library").exists():
+            shutil.copytree(ROOT / "library", WS / "library")
+        if (ROOT / "demo").is_dir():
+            shutil.copytree(ROOT / "demo", WS / "projects", dirs_exist_ok=True)
+        git = which("git")
+        run([git, "init", "-q"], cwd=WS, check=True)
+        run([git, "add", "-A"], cwd=WS, check=True)
+        run([git, "-c", "user.name=studio", "-c", "user.email=studio@localhost", "-c", "core.autocrlf=false",
+             "commit", "-qm", "工作区初始版本"], cwd=WS, check=True)
+        say(f"已建工作区 {WS}")
+    else:
+        say("工作区已经存在，不动")
+
+    say("== 构建网页")
+    build_web([])
+    say("装好了。启动：" + ("双击桌面快捷方式或 start-studio.bat" if WINDOWS else "studio/tools/start.sh"))
+
+
+# ---------------------------------------------------------------- web
+def build_web(args):
+    web = STUDIO / "web"
+    dist, old = web / "dist", web / ".old-assets"
+    # keep the old chunk files: a page opened before this build still loads its lazy parts (资产、编辑器、播放器) from them
+    old.mkdir(exist_ok=True)
+    if (dist / "assets").is_dir():
+        for f in (dist / "assets").iterdir():
+            if f.is_file() and not (old / f.name).exists():
+                shutil.copy2(f, old / f.name)
+    for f in old.iterdir():
+        if time.time() - f.stat().st_mtime > 3 * 86400:
+            f.unlink()
+    r = run([which("node"), "node_modules/vite/bin/vite.js", "build"], cwd=web, capture_output=True, text=True,
+            encoding="utf-8", errors="replace", env=env(VITE_CONFIG_NATIVE_IGNORE_WARNING="true"))
+    for line in (r.stdout + r.stderr).splitlines():
+        if "built in" in line or "rror" in line:
+            say(line)
+    if r.returncode:
+        die("网页构建失败")
+    # pre-compress, so the server can send .gz without spending CPU per request
+    for f in dist.rglob("*"):
+        if f.is_file() and f.suffix in (".js", ".css", ".html", ".svg", ".ttf", ".json") and f.stat().st_size > 1024:
+            with open(f, "rb") as a, gzip.open(f.with_name(f.name + ".gz"), "wb", compresslevel=9) as b:
+                shutil.copyfileobj(a, b)
+    for f in old.iterdir():
+        if not (dist / "assets" / f.name).exists():
+            shutil.copy2(f, dist / "assets" / f.name)
+
+
+# ---------------------------------------------------------------- server
+def host_port():
+    return setting("STUDIO_HOST", "127.0.0.1"), setting("STUDIO_PORT", "8686")
+
+
+def url():
+    h, p = host_port()
+    return f"http://{'127.0.0.1' if h in ('0.0.0.0', '::') else h}:{p}"
+
+
+def alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    if WINDOWS:
+        import ctypes
+        k = ctypes.windll.kernel32
+        h = k.OpenProcess(0x1000, False, pid)   # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return False
+        code = ctypes.c_ulong()
+        k.GetExitCodeProcess(h, ctypes.byref(code))
+        k.CloseHandle(h)
+        return code.value == 259   # STILL_ACTIVE
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def read_pid() -> int:
+    try:
+        return int(PIDFILE.read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return 0
+
+
+def answering(timeout=1.0) -> bool:
+    try:
+        urllib.request.urlopen(url() + "/", timeout=timeout)
+        return True
+    except urllib.error.HTTPError:
+        return True   # 401 / 404: something answers
+    except (OSError, ValueError):
+        return False
+
+
+def stop(args, quiet=False):
+    pid = read_pid()
+    if pid and alive(pid):
+        if WINDOWS:   # the whole tree: the server and any render it started
+            subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
+        else:
+            import signal
+            os.kill(pid, signal.SIGTERM)
+        for i in range(150):   # a page left open keeps a connection: give it 15 s to let go, then force it
+            if not alive(pid):
+                break
+            if i == 149 and not WINDOWS:
+                os.kill(pid, signal.SIGKILL)
+                time.sleep(0.5)
+            time.sleep(0.1)
+        quiet or say("已停止")
+    else:
+        quiet or say("没有在运行")
+    PIDFILE.unlink(missing_ok=True)
+
+
+def start(args):
+    if not VPY.exists():
+        die("还没安装：先运行一次安装命令（见 README「安装」）")
+    stop([], quiet=True)
+    if not (STUDIO / "web" / "dist" / "index.html").exists():
+        build_web([])
+    LOG.parent.mkdir(parents=True, exist_ok=True)
+    h, p = host_port()
+    if answering(0.5):
+        die(f"端口 {p} 已经被别的程序占用了：在 local.env 里把 STUDIO_PORT 改成别的数字（比如 8687）")
+    cmd = [str(VPY), "-m", "uvicorn", "server.app:app", "--host", h, "--port", p, "--proxy-headers"]
+    kw = {}
+    if WINDOWS:   # no console window, keeps running after this window closes
+        kw["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS | subprocess.CREATE_NO_WINDOW
+    else:
+        kw["start_new_session"] = True
+    with open(LOG, "ab") as log:
+        proc = subprocess.Popen(cmd, cwd=STUDIO, env=env(), stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, **kw)
+    PIDFILE.write_text(str(proc.pid), encoding="utf-8")
+    for _ in range(120):   # up to a minute: the first start on a slow machine imports a lot
+        if proc.poll() is not None:
+            break
+        if answering():
+            say(f"已启动：{url()}  （日志 {LOG}）")
+            return
+        time.sleep(0.5)
+    say("启动失败，看日志：")
+    say("\n".join(LOG.read_text(encoding="utf-8", errors="replace").splitlines()[-20:]))
+    sys.exit(1)
+
+
+def status(args):
+    pid = read_pid()
+    if pid and alive(pid):
+        say(f"在运行：{url()}  （进程 {pid}）")
+    else:
+        say("没有在运行"); sys.exit(1)
+
+
+def open_browser(args):
+    import webbrowser
+    webbrowser.open(url())
+
+
+def set_password(args):
+    sys.exit(run([VPY, "-m", "server.auth", "set-password", *args], cwd=STUDIO).returncode)
+
+
+def fetch_sound(args):
+    for a in ("fetch", "catalog"):
+        r = run([VPY, STUDIO / "pipeline" / "sound_library.py", a], cwd=ROOT)
+        if r.returncode:
+            sys.exit(r.returncode)
+
+
+CMDS = {"setup": setup, "start": start, "stop": stop, "restart": start, "status": status, "open": open_browser,
+        "build-web": build_web, "set-password": set_password, "fetch-sound": fetch_sound}
+
+if __name__ == "__main__":
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # Chinese messages in any console / log
+    if len(sys.argv) < 2 or sys.argv[1] not in CMDS:
+        print(__doc__)
+        sys.exit(2)
+    CMDS[sys.argv[1]](sys.argv[2:])

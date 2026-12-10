@@ -1,0 +1,146 @@
+// Live preview in the browser: the same React components the server renders, drawn by this computer's GPU.
+import React, {useMemo} from 'react';
+import {Player} from '@remotion/player';
+import {AbsoluteFill, Html5Audio, Sequence} from 'remotion';
+import {ShotView} from '@render/shot';
+import type {EpStatus, ShotStatus} from './api';
+
+/** Shown inside the player when a shot fails to draw (instead of Remotion's bare ⚠️). */
+const PreviewError = ({error}: {error: Error}) => (
+  <div style={{color: '#ffb4a8', background: '#2a1010', padding: 40, fontSize: 36, lineHeight: 1.5, width: '100%', height: '100%', boxSizing: 'border-box', whiteSpace: 'pre-wrap'}}>
+    预览画面出错：{error?.message}
+    <div style={{fontSize: 24, opacity: 0.7, marginTop: 16}}>{(error?.stack ?? '').split('\n').slice(1, 4).join('\n')}</div>
+  </div>
+);
+
+/** One shot that fails to draw (e.g. a 3D shot when this browser has no WebGL) shows a note; the rest of the preview keeps playing. */
+class ShotGuard extends React.Component<{id: string; children: React.ReactNode}, {err: string | null}> {
+  state = {err: null as string | null};
+  static getDerivedStateFromError(e: Error) {
+    return {err: e?.message ?? String(e)};
+  }
+  render() {
+    if (!this.state.err) return this.props.children;
+    const gl = /webgl/i.test(this.state.err);
+    return (
+      <AbsoluteFill style={{background: '#1b1f27', color: '#c9d1d9', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontSize: 44, lineHeight: 1.6, padding: 80}}>
+        <div>镜头 {this.props.id} 画不出来</div>
+        <div style={{fontSize: 30, opacity: 0.75}}>{gl ? '这是 3D 镜头，这个浏览器没开 WebGL（硬件加速）。打开浏览器的“使用硬件加速”后刷新，或者看导出的草稿视频。' : this.state.err}</div>
+      </AbsoluteFill>
+    );
+  }
+}
+
+// from: frame in 30-fps units, relative to the composition start; len: how long it plays (frames), so its <audio> tag is let go
+// afterwards (an unbounded Sequence stays mounted, and an episode's narration + sound effects passed the 32 shared tags)
+type Clip = {url: string; from: number; volume?: number; len?: number};
+
+// blocks: same as the server draft (15 fps, 3D as plain blocks). Frame numbers in specs stay in 30-fps units.
+const k = (blocks: boolean) => (f: number) => (blocks ? Math.round(f / 2) : f);
+
+const AudioClips: React.FC<{clips: Clip[]; blocks: boolean}> = ({clips, blocks}) => {
+  const K = k(blocks);
+  return (
+    <>
+      {clips.map((c, i) =>
+        c.from >= 0 ? (
+          <Sequence key={i} from={K(c.from)} durationInFrames={c.len ? Math.max(1, K(c.len)) : undefined} premountFor={K(60)} style={{pointerEvents: 'none'}}>
+            {/* premount: the <audio> loads 2 s early; pauseWhenBuffering: if it still isn't ready, the player waits instead of
+                skipping ahead (which cut off the first words of every freshly voiced line) */}
+            <Html5Audio src={c.url} volume={c.volume ?? 1} pauseWhenBuffering />
+          </Sequence>
+        ) : (
+          <Sequence key={i} from={0} durationInFrames={c.len ? Math.max(1, K(c.len + c.from)) : undefined} style={{pointerEvents: 'none'}}>
+            <Html5Audio src={c.url} volume={c.volume ?? 1} trimBefore={K(-c.from)} />
+          </Sequence>
+        ),
+      )}
+    </>
+  );
+};
+
+const ShotComp: React.FC<{spec: any; clips: Clip[]; blocks: boolean}> = ({spec, clips, blocks}) => (
+  <AbsoluteFill>
+    <ShotGuard id={spec.id}><ShotView spec={blocks ? {...spec, draft: true} : spec} /></ShotGuard>
+    <AudioClips clips={clips} blocks={blocks} />
+  </AbsoluteFill>
+);
+
+const EpisodeComp: React.FC<{shots: ShotStatus[]; clips: Clip[]; blocks: boolean}> = ({shots, clips, blocks}) => {
+  const K = k(blocks);
+  return (
+    <AbsoluteFill style={{background: '#000'}}>
+      {shots.map((s) => (
+        <Sequence key={s.id} from={K(s.from)} durationInFrames={Math.max(1, K(s.from + s.dur) - K(s.from))} name={s.id}>
+          <ShotGuard id={s.id}><ShotView spec={blocks ? {...s.spec, draft: true} : s.spec} /></ShotGuard>
+        </Sequence>
+      ))}
+      <AudioClips clips={clips} blocks={blocks} />
+    </AbsoluteFill>
+  );
+};
+
+const SFX_LEN = 120; // sound effects are short (≤ 4 s)
+
+/** Narration, sound effects (and music for whole episodes) that fall inside [from, from+dur). */
+export function clipsFor(st: EpStatus, from: number, dur: number, music: boolean): Clip[] {
+  const out: Clip[] = [];
+  for (const l of st.lines) if (l.audio && l.from < from + dur && l.from + l.speech > from) out.push({url: l.audio, from: l.from - from, len: l.speech + 15});
+  for (const s of st.sfx) if (s.from >= from && s.from < from + dur) out.push({url: s.url, from: s.from - from, volume: s.volume, len: SFX_LEN});
+  if (music && st.bgm) {
+    // the track is shorter than an episode: loop it (as the final render does) and line it up with the episode clock,
+    // so a part that starts at minute 5 hears minute 5 of the loop, not silence after the track ends
+    const L = st.bgm.len || 0;
+    if (L <= 0) out.push({url: st.bgm.url, from: -from, volume: st.bgm.volume});
+    else for (let t = Math.floor(from / L) * L; t < from + dur; t += L) out.push({url: st.bgm.url, from: t - from, volume: st.bgm.volume, len: L});
+  }
+  return out;
+}
+
+export const ShotPlayer: React.FC<{st: EpStatus; shot: ShotStatus; blocks: boolean}> = ({st, shot, blocks}) => {
+  const clips = useMemo(() => clipsFor(st, shot.from, shot.dur, false), [st, shot]);
+  const inputProps = useMemo(() => ({spec: shot.spec, clips, blocks}), [shot.spec, clips, blocks]);
+  return (
+    <Player
+      component={ShotComp as any}
+      inputProps={inputProps}
+      durationInFrames={Math.max(1, blocks ? Math.ceil(shot.dur / 2) : shot.dur)}
+      fps={blocks ? 15 : 30}
+      compositionWidth={1920}
+      compositionHeight={1080}
+      controls
+      errorFallback={PreviewError}
+      numberOfSharedAudioTags={32} // narration + music + several sound effects can overlap (the default 5 crashed the preview)
+      loop
+      style={{width: '100%', aspectRatio: '16 / 9', background: '#000'}}
+    />
+  );
+};
+
+/** range: frames at 30 fps. With a range the player is a short video of just that part (its bar and clock show only that part, and it loops). */
+export const EpisodePlayer: React.FC<{st: EpStatus; blocks: boolean; playerRef?: any; range?: {from: number; to: number; play?: boolean} | null}> = ({st, blocks, playerRef, range}) => {
+  const from = range ? Math.max(0, range.from) : 0;
+  const len = range ? Math.max(1, Math.min(st.total, range.to) - from) : st.total;
+  const shots = useMemo(() => (range ? st.shots.filter((s) => s.from < from + len && s.from + s.dur > from).map((s) => ({...s, from: s.from - from})) : st.shots),
+    [st.shots, range, from, len]);
+  const clips = useMemo(() => clipsFor(st, from, len, true), [st, from, len]);
+  const inputProps = useMemo(() => ({shots, clips, blocks}), [shots, clips, blocks]);
+  return (
+    <Player
+      key={range ? `${from}-${len}` : 'all'}
+      ref={playerRef}
+      component={EpisodeComp as any}
+      inputProps={inputProps}
+      durationInFrames={Math.max(1, blocks ? Math.ceil(len / 2) : len)}
+      fps={blocks ? 15 : 30}
+      compositionWidth={1920}
+      compositionHeight={1080}
+      controls
+      errorFallback={PreviewError}
+      numberOfSharedAudioTags={32} // narration + music + several sound effects can overlap (the default 5 crashed the preview)
+      loop={!!range}
+      autoPlay={!!range?.play}
+      style={{width: '100%', aspectRatio: '16 / 9', background: '#000'}}
+    />
+  );
+};

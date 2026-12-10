@@ -1,0 +1,143 @@
+"""字幕文件 (YouTube CC): .srt per language, timed from the narration (the same timeline the video uses).
+
+  GET /api/episodes/<p>/<e>/subtitles            -> {count, missing: {en: [line ids without a translation]}, nosub_url, nosub_time}
+  GET /api/episodes/<p>/<e>/subtitles.srt?lang=zh|en
+zh = the line text (【】 marks dropped), en = the line's `en` field in script.toml. Long lines are cut into several cues
+(at punctuation, time shared by length), so each cue stays within two short lines on screen.
+"""
+import re
+import time
+import tomllib
+
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import Response
+
+from . import workspace
+from .config import episode_dir
+
+import build  # noqa: E402  (studio/pipeline)
+from paths import episode_export  # noqa: E402
+
+router = APIRouter()
+FPS = 30
+LIMIT = {"zh": 22, "en": 84}   # characters per cue (en: two lines of ~42)
+
+
+def _lines(p, e):
+    workspace.check_id(p)
+    workspace.check_id(e)
+    f = episode_dir(p, e) / "script.toml"
+    if not f.exists():
+        raise HTTPException(404, "没有这一集")
+    return [l for l in tomllib.loads(f.read_text(encoding="utf-8")).get("line", []) if l.get("speak", True) and l.get("text")]
+
+
+def _chunks(text, lang):
+    """Cut a line into cues no longer than LIMIT[lang], preferring sentence / clause punctuation."""
+    lim = LIMIT[lang]
+    if len(text) <= lim:
+        return [text]
+    if lang == "zh":
+        parts = [x for x in re.split(r"(?<=[。！？；：，、])", text) if x]
+    else:
+        parts = [x for x in re.split(r"(?<=[.!?;:,])\s+", text) if x]
+    out, cur = [], ""
+    for x in parts:
+        if cur and len(cur) + len(x) + (0 if lang == "zh" else 1) > lim:
+            out.append(cur)
+            cur = x
+        else:
+            cur = (cur + ("" if lang == "zh" or not cur else " ") + x) if cur else x
+    if cur:
+        out.append(cur)
+    res = []
+    for x in out:   # a single clause still too long: hard split (zh by characters, en at the last space)
+        while len(x) > lim:
+            cut = lim if lang == "zh" else (x.rfind(" ", 0, lim) if x.rfind(" ", 0, lim) > lim // 2 else lim)
+            res.append(x[:cut].strip())
+            x = x[cut:].strip()
+        if x:
+            res.append(x)
+    if lang == "zh":   # no trailing comma-type punctuation on a subtitle cue
+        res = [re.sub(r"[，、；：]$", "", x) for x in res]
+    return res
+
+
+def _wrap_en(x):
+    """Two balanced lines for a long English cue."""
+    if len(x) <= 42:
+        return x
+    mid = len(x) // 2
+    l, r = x.rfind(" ", 0, mid), x.find(" ", mid)
+    cut = l if r < 0 or (l >= 0 and mid - l <= r - mid) else r
+    return x[:cut] + "\n" + x[cut + 1:] if cut > 0 else x
+
+
+def _ts(fr):
+    ms = round(fr / FPS * 1000)
+    return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
+
+
+def _intro(P):
+    """Frames of cover at the start of the exported video (YouTube 版 first, the subtitled one otherwise)."""
+    d = episode_export(P.proj, P.ep)
+    for n in ("ep-nosub.intro", "ep.intro"):
+        if (d / n).exists():
+            return int((d / n).read_text(encoding="utf-8").strip() or 0)
+    return build.INTRO_FRAMES if build.cover_image(P) else 0
+
+
+def _cues(p, e, lang):
+    P = build.plan(p, e)
+    off = _intro(P)
+    cues = []
+    for l in _lines(p, e):
+        tm = P.timing.get(l["id"])
+        if not tm:
+            continue
+        text = l.get("en", "").strip() if lang == "en" else re.sub(r"[【】]", "", l["text"]).strip()
+        if not text:
+            continue
+        a, b = tm["from"] + off, tm["from"] + off + tm["speech"] + 6
+        parts = _chunks(" ".join(text.split()) if lang == "en" else text, lang)
+        w = [max(1, len(x)) for x in parts]
+        t = a
+        for x, k in zip(parts, w):
+            d = (b - a) * k / sum(w)
+            cues.append((round(t), round(t + d), _wrap_en(x) if lang == "en" else x))
+            t += d
+    return cues
+
+
+@router.get("/api/episodes/{p}/{e}/subtitles")
+def subs_info(p: str, e: str):
+    ls = _lines(p, e)
+    f = episode_export(p, e) / "ep-nosub.mp4"
+    return {"count": len(ls), "missing": {"en": [l["id"] for l in ls if not l.get("en", "").strip()]},
+            "nosub_url": f"/files/exports/{p}/{e}/ep-nosub.mp4" if f.exists() else None,
+            "nosub_time": time.strftime("%m-%d %H:%M", time.localtime(f.stat().st_mtime)) if f.exists() else None}
+
+
+@router.get("/api/episodes/{p}/{e}/exports")
+def exports(p: str, e: str):
+    """Finished videos of the episode: ep.mp4, ep-nosub.mp4, seg-03.mp4, seg-03-nosub.mp4 …"""
+    _lines(p, e)
+    d = episode_export(p, e)
+    out = {}
+    for f in sorted(d.glob("*.mp4")) if d.exists() else []:
+        st = f.stat()
+        out[f.name] = {"url": f"/files/exports/{p}/{e}/{f.name}", "time": time.strftime("%m-%d %H:%M", time.localtime(st.st_mtime)), "mb": round(st.st_size / 1048576, 1)}
+    return {"files": out}
+
+
+@router.get("/api/episodes/{p}/{e}/subtitles.srt")
+def subs_srt(p: str, e: str, lang: str = "zh"):
+    if lang not in LIMIT:
+        raise HTTPException(400, "只有 zh（中文）和 en（英文）")
+    cues = _cues(p, e, lang)
+    if not cues:
+        raise HTTPException(400, "没有可以导出的字幕" + ("（还没有英文译文）" if lang == "en" else ""))
+    body = "\n".join(f"{i}\n{_ts(a)} --> {_ts(b)}\n{t}\n" for i, (a, b, t) in enumerate(cues, 1))
+    name = f"{p}-{e}.{ 'zh-Hans' if lang == 'zh' else 'en'}.srt"
+    return Response(("﻿" if lang == "zh" else "") + body, media_type="application/x-subrip; charset=utf-8",
+                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{name}"})

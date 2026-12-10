@@ -1,0 +1,17 @@
+template = "layers"
+[character]
+kind = "image"             # 每个状态一张整图，states 硬切
+head = "white-round"
+body = "black-stick"
+hand = "white-glove"
+[caption]
+font = "rounded-bold"
+size = 56                  # 1920 宽
+fill = "#FFF8EC"
+stroke = { color = "#333333", width = 4 }
+shadow = "soft"
+lines = 1
+[cut]
+transition = "cut"
+shot_max = 3.0
+hold_max = 3.0

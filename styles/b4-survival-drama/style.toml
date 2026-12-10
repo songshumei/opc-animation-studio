@@ -1,0 +1,9 @@
+name = "求生短剧"
+name_en = "Survival Thriller"
+code = "B4"
+intro = "清楚的有机黑轮廓、大块平涂色和克制的赛璐珞阴影，白圆头黑身白手套小人，紧张的短镜头"
+suits = ["悬疑", "惊悚", "规则怪谈", "求生选择"]
+route = "local"
+template = "layers"
+needs_art = true
+ratios = ["16:9", "9:16"]

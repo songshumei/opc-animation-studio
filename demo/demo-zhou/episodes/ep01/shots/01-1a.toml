@@ -1,0 +1,41 @@
+# 镜头 01-1a ｜ 旁白 01-1：三千年前，有个社团，硬生生撑了【八百年】
+#
+# 导演备注：【景别】全景 → 慢慢拉近
+# 【画面】白纸上，老大（boss，墨镜 + 金链子）大摇大摆从左边走进来，站到中间叉腰，然后一指镜头
+# 【笑点】开场就是“社团老大”出场的派头，和后面“开局惨到离谱”形成反差
+# 【道具】牌子（年份）、星星
+# 【屏幕文字】牌子「前1046 — 前256」
+
+line = "01-1"
+transition = "fade"
+template = "stick"
+
+[camera]
+zoom = [1.08, 1.0]
+
+[params]
+q = true
+bg = "paper"
+props = [
+  {kind = "board", x = 1460, y = 980, text = "前1046 — 前256", at = 0.45, s = 1.1},
+  {kind = "star", x = 1680, y = 420, at = 0.55, s = 0.8},
+]
+actors = [
+  {name = "老大", x = -160, y = 960, s = 1.2, acts = [{at = 0, to = 760, move = 0.3, face = "smug"}, {at = 0.32, pose = "fist"}, {at = 0.5, pose = "point", face = "happy"}, {at = 0.75, pose = "stand", face = "smug"}], look = "boss", acc = ["cape", "shades", "chain"]},
+]
+
+[board]
+agreed = true
+agreed_by = "示例"
+
+[[sfx]]
+name = "whoosh"
+at = 0.05
+
+[[sfx]]
+name = "pop"
+at = 0.45
+
+[[sfx]]
+name = "ding"
+at = 0.55

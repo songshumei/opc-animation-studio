@@ -1,0 +1,94 @@
+# 安装测试：在干净的 Linux、macOS、Windows 上跑一遍「一句话安装」，再跑 studio/tools/smoke.py
+# （网页、示例项目、帮助、配音、静帧渲染、质检、版本管理）。手动运行时可以勾「整集草稿」，多测渲染 + 拼接 + 混音。
+name: 安装测试
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      full:
+        description: 再出一遍示例的整集草稿（渲染 + 拼接 + 混音，慢）
+        type: boolean
+        default: false
+
+jobs:
+  install:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: Linux, os: ubuntu-latest}
+          - {name: macOS, os: macos-latest}
+          - {name: Windows, os: windows-latest}
+          - {name: Windows（什么都没装）, os: windows-latest, force_tools: '1'}   # Python、Node、git 全由安装脚本自己装
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    env:
+      CSS_NO_SOUND: '1'                       # 音效库从十几个原始出处下载，不在这里测
+      CSS_FORCE_TOOLS: ${{ matrix.force_tools || '' }}
+      CSS_BRANCH: ${{ github.ref_name }}
+      SMOKE_ARGS: ${{ inputs.full && '--full' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 一句话安装（Linux / macOS）
+        if: runner.os != 'Windows'
+        run: CSS_DIR="$RUNNER_TEMP/css" CSS_GIT_URL="$GITHUB_WORKSPACE" bash install.sh
+
+      - name: 一句话安装（Windows PowerShell 5.1，和用户一样）
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $env:CSS_DIR = "$env:RUNNER_TEMP\css"; $env:CSS_GIT_URL = $env:GITHUB_WORKSPACE
+          Copy-Item install.ps1 "$env:TEMP\css-install.ps1"
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\css-install.ps1"
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: 冒烟测试
+        shell: bash
+        working-directory: ${{ runner.temp }}/css
+        run: |
+          PY=.venv/bin/python; [ -x .venv/Scripts/python.exe ] && PY=.venv/Scripts/python.exe
+          "$PY" studio/tools/studio.py start
+          "$PY" studio/tools/smoke.py $SMOKE_ARGS
+
+      - name: 再装一次 = 更新（不能动工作区）
+        if: runner.os != 'Windows'
+        run: |
+          echo "# 我的改动" >> "$RUNNER_TEMP/css/workspace/projects/demo-zhou/story.md"
+          CSS_DIR="$RUNNER_TEMP/css" CSS_GIT_URL="$GITHUB_WORKSPACE" bash install.sh
+          grep -q "我的改动" "$RUNNER_TEMP/css/workspace/projects/demo-zhou/story.md"
+
+      - name: Windows：停止、启动、更新的 .bat，Git Bash 里的 .sh
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: ${{ runner.temp }}/css
+        run: |
+          function Ok($what) { if ($LASTEXITCODE) { throw "$what 失败（$LASTEXITCODE）" } }
+          function Up { Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8686/ | Out-Null }
+          cmd /c stop-studio.bat; Ok stop-studio.bat
+          cmd /c start-studio.bat; Ok start-studio.bat; Up
+          Add-Content -Encoding utf8 workspace\projects\demo-zhou\story.md "`n# 我的改动"
+          '' | cmd /c update-studio.bat; Ok update-studio.bat
+          if (-not (Select-String -Quiet -Encoding utf8 '我的改动' workspace\projects\demo-zhou\story.md)) { throw '更新动了工作区' }
+          Up
+          bash studio/tools/stop.sh; Ok stop.sh
+          bash studio/tools/start.sh; Ok start.sh; Up
+
+      - name: 停止
+        if: always()
+        shell: bash
+        working-directory: ${{ runner.temp }}/css
+        run: |
+          PY=.venv/bin/python; [ -x .venv/Scripts/python.exe ] && PY=.venv/Scripts/python.exe
+          [ -x "$PY" ] && "$PY" studio/tools/studio.py stop || true
+
+      - name: 失败时上传日志
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ matrix.os }}${{ matrix.force_tools && '-bare' || '' }}
+          path: |
+            ${{ runner.temp }}/css/var/logs/
+            ${{ runner.temp }}/css/cache/projects/demo-zhou/ep01/qc.md
+          if-no-files-found: ignore

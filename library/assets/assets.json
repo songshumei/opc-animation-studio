@@ -1,0 +1,16 @@
+{
+ "styles": {
+  "cinema": {
+   "name": "电影感扁平插画 · 深墨蓝",
+   "figure": "high-end flat illustration, cinematic animated film look, refined clean shapes, thin dark outlines, restrained muted colors with gold and vermilion accents, soft volumetric light, subtle paper texture, high detail costume, no text, no watermark",
+   "scene": "画风：高级扁平插画，电影感构图，深墨蓝为主色调，鎏金与朱砂点缀，柔和体积光，细腻纸张纹理，\n高端动画电影质感，色彩克制不艳俗，画面中不要出现任何文字、字幕、水印。\n"
+  },
+  "explainer": {
+   "name": "扁平讲解动画风",
+   "figure": "flat 2D vector illustration, modern explainer-animation style, clean geometric shapes, bold flat colors, subtle cel shading, thin dark outlines, warm muted palette, high detail costume, no text, no watermark",
+   "scene": "flat 2D vector illustration, modern explainer-animation style, clean geometric shapes, bold flat colors, subtle cel shading, thin dark outlines, warm muted palette, high detail costume, no text, no watermark"
+  }
+ },
+ "groups": [],
+ "assets": {}
+}

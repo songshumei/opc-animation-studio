@@ -1,0 +1,21 @@
+template = "whiteboard"
+paper = "#fbfbf8"
+ink = "#1c1c1c"
+red = "#a3182c"
+gray = "#8a8a86"
+[pen]
+speed = 1300               # px/s
+cjk_char = 0.16            # 秒/字
+lift = 0.06                # 抬笔 + 距离/4000
+single = true              # 全画面一支笔
+[text]
+font = "LXGW WenKai"
+[caption]
+font = "hand"
+color = "gray"
+lines = 1
+static = true
+[cut]
+transition = "cut"
+end = "hold"               # 停在完成的白板上，不淡出
+hold_max = 2.0

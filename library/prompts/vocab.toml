@@ -1,0 +1,217 @@
+# 维度词库：提示词生成器里的下拉框。所有故事共用，可以随时增删改。
+#
+# 每个维度：key（名字）+ options。每个选项写成 [显示名, 中文片段, 英文片段, 标签]，后两项可省：
+#   显示名   下拉框里看到的
+#   中文片段 拼进中文提示词的文字（空 = 这一项不写进提示词）
+#   英文片段 拼进英文提示词的文字
+#   标签     选了这一项，卡片自动打上这个标签（如 时代:周）
+#   第 5 项  只有“火柴人造型”用：火柴人代号（bun / boss / king / woman / stick）
+#
+# segments：提示词由哪几段、按什么顺序拼成。{维度名} 会换成该维度选项的片段；
+# 一段里用到的维度都是空的，这一段就不出现。
+
+["角色"]
+segments = [
+  {cn = "{人种}", en = "{人种}"},
+  {cn = "一位{年龄段}{性别}", en = "a {年龄段} {性别}"},
+  {cn = "身份是{身份}", en = "{身份}"},
+  {cn = "{角色原型}", en = "{角色原型}"},
+  {cn = "身穿{时代服饰}", en = "wearing {时代服饰}"},
+  {cn = "以{服装主色}为主色", en = "{服装主色} colour scheme"},
+  {cn = "{发型}", en = "{发型}"},
+  {cn = "头戴{头饰}", en = "wearing {头饰}"},
+  {cn = "{脸型}", en = "{脸型}"},
+  {cn = "{眉眼}", en = "{眉眼}"},
+  {cn = "{胡须}", en = "{胡须}"},
+  {cn = "身形{体型}", en = "{体型} build"},
+  {cn = "肤色{肤色}", en = "{肤色} skin"},
+  {cn = "{特征}", en = "{特征}"},
+  {cn = "神情{气质}", en = "{气质} expression"},
+  {cn = "手持{标志道具}", en = "holding {标志道具}"},
+]
+
+[["角色".dims]]
+key = "人种"
+options = [["东亚", "东亚面孔", "East Asian features"], ["中原汉人", "中原汉族面孔", "Han Chinese features"], ["北方游牧", "北方游牧民族面孔，颧骨较高", "northern steppe nomad features, high cheekbones"], ["西域", "西域胡人面孔，深目高鼻", "Central Asian features, deep-set eyes and high nose"], ["南方百越", "南方百越面孔，肤色较深", "southern Baiyue features, darker skin"], ["东南亚", "东南亚面孔", "Southeast Asian features"], ["南亚", "南亚面孔", "South Asian features"], ["中东", "中东面孔", "Middle Eastern features"], ["欧洲", "欧洲面孔", "European features"], ["非洲", "非洲面孔", "African features"], ["混血", "混血面孔", "mixed-race features"]]
+
+[["角色".dims]]
+key = "角色原型"
+preset = true   # 选项来自下面的原型卡片（presets），不用在这里写
+
+[["角色".dims]]
+key = "性别"
+options = [["男", "男子", "man"], ["女", "女子", "woman"]]
+
+[["角色".dims]]
+key = "年龄段"
+options = [["幼童", "年幼的", "small child"], ["少年", "少年", "teenage"], ["青年", "青年", "young"], ["壮年", "壮年", "prime-aged"], ["中年", "中年", "middle-aged"], ["老年", "年迈的", "elderly"]]
+
+[["角色".dims]]
+key = "身份"
+options = [["君王", "君王", "king"], ["诸侯", "诸侯", "feudal lord"], ["王子", "王子", "prince"], ["王后", "王后", "queen"], ["贵族", "贵族", "noble"], ["将军", "将军", "general"], ["士兵", "士兵", "soldier"], ["谋士", "谋士", "strategist"], ["史官", "史官", "court historian"], ["巫祝", "巫祝", "shaman priest"], ["隐士", "隐士", "hermit"], ["商人", "商人", "merchant"], ["工匠", "工匠", "craftsman"], ["农夫", "农夫", "farmer"], ["百姓", "平民", "commoner"], ["仆从", "仆从", "servant"], ["刺客", "刺客", "assassin"], ["告密者", "告密者", "informer"]]
+
+[["角色".dims]]
+key = "时代服饰"
+options = [
+    ["周 · 玄端深衣", "周代黑色玄端深衣", "a black Zhou-dynasty ceremonial robe (xuanduan)", "时代:周"],
+    ["周 · 黑西装（社团设定）", "黑色西装、白衬衫、红领带", "a black suit with white shirt and red tie", "时代:周"],
+    ["商 · 华丽兽纹袍", "商代华丽的兽面纹长袍", "an ornate Shang-dynasty robe with taotie patterns", "时代:商"],
+    ["春秋 · 宽袖深衣", "春秋时期宽袖深衣", "a wide-sleeved Spring-and-Autumn-period robe", "时代:春秋"],
+    ["战国 · 胡服短衣", "战国胡服短衣和长裤", "a Warring-States hufu tunic and trousers", "时代:战国"],
+    ["秦 · 玄色冕服", "秦代玄色冕服", "a black Qin-dynasty imperial robe", "时代:秦"],
+    ["汉 · 曲裾深衣", "汉代曲裾深衣", "a Han-dynasty wrapped quju robe", "时代:汉"],
+    ["青铜甲胄", "青铜甲胄", "bronze armour"],
+    ["粗布短褐", "粗布短褐", "a rough hemp tunic"],
+    ["现代便装", "现代便装", "modern casual clothes", "时代:现代"]]
+
+[["角色".dims]]
+key = "服装主色"
+options = [["黑", "黑色", "black"], ["黑 + 暗红", "黑色和暗红", "black and dark red"], ["玄青 + 金", "玄青和金色", "deep blue-black and gold"], ["素白", "素白", "plain white"], ["赭石", "赭石色", "ochre"], ["青绿", "青绿色", "teal green"], ["紫", "紫色", "purple"], ["朱红", "朱红", "vermilion"]]
+
+[["角色".dims]]
+key = "发型"
+options = [["束发高髻", "束发高髻", "hair tied in a high topknot"], ["发髻插簪", "发髻插着发簪", "topknot with a hairpin"], ["披发", "披散长发", "long loose hair"], ["总角双髻", "头顶两个小髻", "two small childlike buns"], ["花白发髻", "花白的发髻", "grey-white topknot"], ["光头", "光头", "shaved head"], ["短发", "短发", "short hair"]]
+
+[["角色".dims]]
+key = "头饰"
+options = [["无", "", ""], ["金簪", "金簪", "a gold hairpin"], ["冕旒", "冕旒", "a mianliu crown with bead tassels"], ["高冠", "高冠", "a tall official cap"], ["玉冠", "玉冠", "a jade crown"], ["头巾", "头巾", "a headscarf"], ["斗笠", "斗笠", "a bamboo hat"], ["头盔", "青铜头盔", "a bronze helmet"]]
+
+[["角色".dims]]
+key = "脸型"
+options = [["方脸", "方脸", "square face"], ["圆脸", "圆脸", "round face"], ["瓜子脸", "瓜子脸", "oval face"], ["长脸", "长脸", "long face"], ["国字脸", "国字脸", "broad square jaw"]]
+
+[["角色".dims]]
+key = "眉眼"
+options = [["剑眉 · 细长眼", "剑眉细长眼", "sharp brows and narrow eyes"], ["浓眉 · 大眼", "浓眉大眼", "thick brows and big eyes"], ["细眉 · 垂眼", "细眉垂眼", "thin brows and drooping eyes"], ["粗眉 · 圆眼", "粗眉圆眼", "heavy brows and round eyes"], ["丹凤眼", "丹凤眼", "phoenix eyes"], ["三角眼", "三角眼", "narrow triangular eyes"]]
+
+[["角色".dims]]
+key = "胡须"
+options = [["无", "", ""], ["短须", "短须", "short beard"], ["长须", "飘逸的长须", "long flowing beard"], ["山羊胡", "山羊胡", "goatee"], ["络腮胡", "络腮胡", "full beard"], ["八字胡", "八字胡", "moustache"]]
+
+[["角色".dims]]
+key = "体型"
+options = [["高瘦", "高瘦", "tall and slim"], ["魁梧", "魁梧", "burly"], ["中等", "中等", "average"], ["微胖", "微胖", "plump"], ["瘦小", "瘦小", "small and thin"], ["佝偻", "佝偻", "stooped"]]
+
+[["角色".dims]]
+key = "肤色"
+options = [["白皙", "白皙", "fair"], ["小麦色", "小麦色", "tanned"], ["黝黑", "黝黑", "dark"]]
+
+[["角色".dims]]
+key = "特征"
+options = [["无", "", ""], ["眉上有疤", "眉上一道疤", "a scar over one brow"], ["独眼", "一只眼戴眼罩", "an eye patch"], ["满脸皱纹", "满脸皱纹", "deeply wrinkled face"], ["白发苍苍", "白发苍苍", "white hair"], ["酒糟鼻", "红红的酒糟鼻", "a red nose"]]
+
+[["角色".dims]]
+key = "气质"
+options = [["温和隐忍", "温和隐忍", "gentle and patient"], ["果决英武", "果决英武", "decisive and heroic"], ["阴沉多疑", "阴沉多疑", "gloomy and suspicious"], ["豪放不羁", "豪放不羁", "bold and free-spirited"], ["睿智沉稳", "睿智沉稳", "wise and composed"], ["傲慢", "傲慢", "arrogant"], ["憨厚", "憨厚", "honest and simple"], ["狡黠", "狡黠", "sly"], ["威严", "威严", "majestic"]]
+
+[["角色".dims]]
+key = "标志道具"
+options = [["无", "", ""], ["竹简", "竹简", "bamboo slips"], ["长剑", "长剑", "a long sword"], ["大斧", "大斧（钺）", "a bronze battle axe"], ["钓竿", "钓竿", "a fishing rod"], ["玉圭", "玉圭", "a jade tablet"], ["弓箭", "弓箭", "a bow and arrows"], ["酒爵", "青铜酒爵", "a bronze wine cup"], ["拐杖", "拐杖", "a walking staff"], ["羽扇", "羽扇", "a feather fan"]]
+
+[["角色".dims]]
+key = "火柴人造型"
+stick = true
+options = [["发髻 + 黑西装", "", "", "", "bun"], ["金冠 + 黑西装", "", "", "", "boss"], ["商王冠 + 红袍", "", "", "", "king"], ["长发 + 裙", "", "", "", "woman"], ["只有火柴棍", "", "", "", "stick"]]
+
+
+# ---------------- 角色工坊：原型卡片 ----------------
+# 点一张卡片 = 填上它的维度（dims，“维度=值”用分号隔开）+ 一句角色设定，其余没锁住的维度随机。
+# 每张卡片：[图标, 名字, 中文设定, 英文设定, 维度]
+
+[["角色".presets]]
+cat = "王侯贵族"
+emo = "👑"
+roles = [
+  ["🤴", "开国君王", "雄才大略的开国之君，目光坚定，举手投足有号令天下的气势", "a founding king with a commanding presence and resolute gaze", "身份=君王;年龄段=壮年;气质=果决英武;头饰=冕旒"],
+  ["🍷", "昏庸暴君", "沉迷酒色的暴君，眼神轻蔑，体态松弛，衣饰极尽奢华", "a decadent tyrant with a contemptuous look, indulgent posture and lavish clothes", "身份=君王;年龄段=中年;气质=傲慢;标志道具=酒爵;体型=微胖"],
+  ["👦", "少年天子", "年纪尚小的天子，王袍略显宽大，神情懵懂又强作镇定", "a boy king in slightly oversized royal robes, naive yet trying to look composed", "身份=君王;年龄段=少年;体型=瘦小;气质=憨厚"],
+  ["🏯", "诸侯国君", "一方诸侯，衣冠端正，沉稳中带着自立门户的野心", "a regional feudal lord, formally dressed, composed but quietly ambitious", "身份=诸侯;年龄段=中年;气质=睿智沉稳;头饰=高冠"],
+  ["👸", "王后", "端庄的王后，华服盛装，眉眼间藏着心机", "a dignified queen in splendid robes, hiding cunning behind her eyes", "身份=王后;性别=女;年龄段=青年;气质=狡黠;头饰=金簪"],
+  ["🎎", "王子 / 公子", "锦衣玉带的贵族公子，意气风发", "a high-born young prince in fine silks, full of youthful confidence", "身份=王子;年龄段=青年;气质=豪放不羁;头饰=玉冠"],
+]
+
+[["角色".presets]]
+cat = "文臣谋士"
+emo = "📜"
+roles = [
+  ["🧓", "白发谋臣", "须发皆白的老谋臣，眼神通透，一切尽在掌握", "a white-haired elder strategist with knowing eyes, always one step ahead", "身份=谋士;年龄段=老年;气质=睿智沉稳;标志道具=竹简;胡须=长须"],
+  ["🧑‍🎓", "年轻策士", "锋芒毕露的年轻策士，能言善辩", "a sharp, eloquent young strategist", "身份=谋士;年龄段=青年;气质=狡黠;标志道具=羽扇"],
+  ["🖋️", "史官", "执笔记录的史官，一丝不苟，刚正不阿", "a meticulous, upright court historian holding a brush", "身份=史官;年龄段=中年;气质=威严;标志道具=竹简"],
+  ["🔮", "太卜占卜官", "主持占卜的官员，神情肃穆，手捧龟甲", "a solemn court diviner holding a turtle shell", "身份=巫祝;年龄段=老年;气质=威严"],
+  ["🎣", "隐士高人", "隐居山野的高人，衣着朴素，气定神闲", "a reclusive sage in plain clothes, utterly calm", "身份=隐士;年龄段=老年;气质=睿智沉稳;标志道具=钓竿;时代服饰=粗布短褐"],
+  ["🗣️", "游说之士", "周游列国的说客，风尘仆仆，眼里有光", "a travelling persuader, dusty from the road, eyes full of ambition", "身份=谋士;年龄段=青年;气质=豪放不羁"],
+]
+
+[["角色".presets]]
+cat = "武将兵卒"
+emo = "⚔️"
+roles = [
+  ["🛡️", "开国大将", "身经百战的大将，铠甲斑驳，杀气内敛", "a battle-hardened general in scarred armour, restrained menace", "身份=将军;年龄段=壮年;时代服饰=青铜甲胄;体型=魁梧;标志道具=大斧"],
+  ["🧔", "老将", "老当益壮的老将军，白须如戟", "an old but vigorous general with a bristling white beard", "身份=将军;年龄段=老年;时代服饰=青铜甲胄;胡须=络腮胡"],
+  ["🪖", "青铜甲士", "手持长戈的普通甲士，神情紧张", "an ordinary bronze-armoured soldier with a dagger-axe, tense", "身份=士兵;年龄段=青年;时代服饰=青铜甲胄;头饰=头盔"],
+  ["🏹", "弓箭手", "目光锐利的弓箭手，身形精瘦", "a sharp-eyed, wiry archer", "身份=士兵;年龄段=青年;标志道具=弓箭;体型=高瘦"],
+  ["🗡️", "刺客", "一身黑衣的刺客，眼神冰冷", "an assassin in black with an icy stare", "身份=刺客;年龄段=青年;服装主色=黑;气质=阴沉多疑;标志道具=长剑"],
+  ["💂", "宫门卫兵", "站岗的宫门卫兵，表情木然", "a palace gate guard standing at attention, expressionless", "身份=士兵;年龄段=青年;气质=憨厚"],
+]
+
+[["角色".presets]]
+cat = "平民百姓"
+emo = "🌾"
+roles = [
+  ["👨‍🌾", "农夫", "皮肤黝黑的农夫，赤脚，扛着农具", "a sunburnt barefoot farmer carrying a farming tool", "身份=农夫;时代服饰=粗布短褐;肤色=黝黑;气质=憨厚"],
+  ["👩‍🌾", "农妇", "勤劳的农妇，头包布巾，挎着竹篮", "a hard-working farm woman with a headscarf and a bamboo basket", "身份=百姓;性别=女;时代服饰=粗布短褐;头饰=头巾"],
+  ["🔨", "工匠", "铸铜作坊的工匠，围着皮围裙，手上满是老茧", "a bronze-foundry craftsman in a leather apron with calloused hands", "身份=工匠;年龄段=中年;体型=魁梧"],
+  ["🧺", "小商贩", "精明的小商贩，笑脸迎人", "a shrewd street vendor with a welcoming smile", "身份=商人;气质=狡黠;体型=微胖"],
+  ["🧒", "孩童", "光着脚丫的孩子，扎着两个小髻", "a barefoot child with two small hair buns", "身份=百姓;年龄段=幼童;发型=总角双髻;体型=瘦小"],
+  ["👴", "白发老人", "拄拐的白发老人，饱经风霜", "a weathered white-haired elder with a walking staff", "身份=百姓;年龄段=老年;标志道具=拐杖;特征=满脸皱纹"],
+]
+
+[["角色".presets]]
+cat = "神话方士"
+emo = "🐉"
+roles = [
+  ["🌀", "巫祝", "主持祭祀的巫祝，面涂彩纹，神情恍惚", "a ritual shaman with painted face markings, in a trance", "身份=巫祝;气质=神秘"],
+  ["🌿", "部族始祖", "传说中的部族始祖，形象古朴庄严", "a legendary tribal ancestor, archaic and solemn", "身份=贵族;年龄段=中年;时代服饰=粗布短褐;气质=威严"],
+  ["🧙", "方士", "求仙问道的方士，衣袂飘飘", "a Daoist alchemist seeking immortality, robes fluttering", "身份=隐士;年龄段=老年;标志道具=羽扇;气质=神秘"],
+  ["👶", "天降婴儿", "被神鸟护着的婴儿，裹着粗布襁褓", "a divine baby wrapped in coarse swaddling, guarded by birds", "身份=百姓;年龄段=幼童"],
+]
+
+[["角色".presets]]
+cat = "社团造型"
+emo = "🕴️"
+roles = [
+  ["😎", "社团老大", "黑西装配古人发髻的社团老大，金冠，坐镇总部，不怒自威", "a syndicate boss in a black suit with an ancient topknot and gold crown, quietly intimidating", "身份=君王;时代服饰=周 · 黑西装（社团设定）;头饰=金簪;气质=威严;火柴人造型=金冠 + 黑西装"],
+  ["🧑‍💼", "堂主", "一方堂口的堂主，黑西装，发髻插簪，表面恭敬", "a branch leader in a black suit with a pinned topknot, outwardly respectful", "身份=诸侯;时代服饰=周 · 黑西装（社团设定）;头饰=金簪;气质=狡黠;火柴人造型=发髻 + 黑西装"],
+  ["🧠", "狗头军师", "戴眼镜的军师，黑西装，摇着羽扇出主意", "a scheming adviser in a black suit and glasses, waving a feather fan", "身份=谋士;时代服饰=周 · 黑西装（社团设定）;标志道具=羽扇;气质=狡黠;火柴人造型=发髻 + 黑西装"],
+  ["💪", "打手小弟", "块头很大的小弟，黑西装绷得紧紧的", "a huge henchman bursting out of his black suit", "身份=士兵;时代服饰=周 · 黑西装（社团设定）;体型=魁梧;气质=憨厚;火柴人造型=发髻 + 黑西装"],
+  ["🤝", "外姓兄弟", "拜过把子的外姓兄弟，黑西装，江湖气重", "a sworn brother from another clan, black suit, streetwise", "身份=将军;时代服饰=周 · 黑西装（社团设定）;气质=豪放不羁;火柴人造型=发髻 + 黑西装"],
+  ["🕵️", "卧底", "戴墨镜的卧底，黑西装，眼神躲闪", "an undercover mole in a black suit and sunglasses, shifty eyes", "身份=告密者;时代服饰=周 · 黑西装（社团设定）;气质=阴沉多疑;火柴人造型=发髻 + 黑西装"],
+]
+
+[["角色".presets]]
+cat = "现代人物"
+emo = "🏙️"
+roles = [
+  ["🧑‍🔬", "考古学者", "戴草帽的考古学者，手拿小刷子，满身尘土", "an archaeologist in a straw hat with a small brush, covered in dust", "身份=士人;时代服饰=现代便装;年龄段=中年"],
+  ["🎓", "研究生", "抱着资料熬夜的研究生，黑眼圈", "a sleep-deprived grad student hugging a stack of papers, dark circles", "身份=士人;时代服饰=现代便装;年龄段=青年;标志道具=竹简"],
+  ["🧑‍🏫", "博物馆讲解员", "穿制服的讲解员，亲切专业", "a friendly, professional museum guide in uniform", "身份=士人;时代服饰=现代便装;气质=温和隐忍"],
+  ["🚜", "七十年代农民", "七十年代的陕西农民，白羊肚手巾，扛着铁锹", "a 1970s Shaanxi farmer with a white towel headband and a shovel", "身份=农夫;时代服饰=现代便装;头饰=头巾;肤色=黝黑"],
+  ["📱", "吃瓜群众", "举着手机看热闹的路人", "a curious bystander holding up a phone", "身份=百姓;时代服饰=现代便装;气质=憨厚"],
+]
+
+# ---------------- 三视图出图提示词 ----------------
+# {外观} = 角色卡上的提示词（外观锚点）；{画风} {背景} {画幅} 来自工坊顶上的选择。
+[["角色".sheet_styles]]
+items = [
+  ["扁平讲解动画", "扁平二维矢量插画，讲解动画风格，干净的几何造型，细深色描边，平涂配色", "flat 2D vector illustration, explainer-animation style, clean geometric shapes, thin dark outlines, flat colours"],
+  ["电影感扁平插画", "高级扁平插画，电影感，深墨蓝主色调，鎏金与朱砂点缀，柔和体积光", "high-end flat illustration, cinematic animated film look, deep ink-blue palette with gold and vermilion accents, soft volumetric light"],
+  ["Q版卡通", "Q版卡通，大头小身（约 2.5 头身），圆润可爱，粗描边，明快配色", "chibi cartoon style, big head small body (about 2.5 heads tall), cute rounded shapes, bold outlines, bright colours"],
+  ["国风动画", "国风动画，工笔线条，淡雅设色，宣纸质感", "Chinese ink-style animation, fine gongbi linework, soft muted colours, rice-paper texture"],
+  ["日漫", "日系动漫风格，赛璐璐上色，清晰线稿", "Japanese anime style, cel shading, clean line art"],
+  ["3D 动画", "3D 动画电影风格，柔和材质，皮克斯式造型", "3D animated film style, soft materials, Pixar-like character design"],
+  ["写实电影", "写实电影级人像，真实皮肤质感，电影打光", "photorealistic cinematic portrait, realistic skin texture, film lighting"],
+]
+backgrounds = [["浅灰", "浅灰色纯色背景", "plain light grey background"], ["白色", "纯白背景", "plain white background"], ["深色", "深色摄影棚背景", "dark studio background"]]
+ratios = [["16:9", "16:9 横版", "16:9"], ["21:9", "21:9 宽银幕", "21:9 widescreen"], ["3:2", "3:2 横版", "3:2"], ["1:1", "1:1 方图", "1:1 square"]]
+cn = "{画风}。【角色设定三视图】同一个角色的三个视角并排：正面特写头像、正面全身站姿、侧面全身站姿，三个视角的发型、服装、体型、配色严格一致。角色：{外观}。中性表情，自然站立，双手不遮挡身体和脸；均匀柔和的平光，没有强烈阴影；{背景}；画面中不要出现任何文字；画幅 {画幅}"
+en = "{画风}. Character reference sheet of one character: front close-up portrait + front full body + side full body, side by side, with identical hair, outfit, build and colours in all views. Character: {外观}. Neutral expression, relaxed standing pose, hands not covering the body or face; even soft flat lighting, no harsh shadows; {背景}; no text anywhere; aspect ratio {画幅}"

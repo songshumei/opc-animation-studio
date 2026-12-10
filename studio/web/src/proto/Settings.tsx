@@ -1,0 +1,144 @@
+// 系列设置 inside the workbench: every field saves as soon as it changes (and can be undone like any other edit).
+import React, {useEffect, useState} from 'react';
+import {api} from '../api';
+import {errToast} from '../ui';
+import {EText, saveProject} from './edit';
+import {Series} from './model';
+
+
+// one shared player for the 试听 buttons
+let audio: HTMLAudioElement | null = null;
+export function Listen({src, label = '试听'}: {src: () => Promise<string> | string; label?: string}) {
+  const [state, setState] = useState<'idle' | 'loading' | 'playing'>('idle');
+  useEffect(() => () => void (audio && state === 'playing' && audio.pause()), []);
+  const click = async () => {
+    if (state === 'playing') return void (audio?.pause(), setState('idle'));
+    audio?.pause();
+    setState('loading');
+    try {
+      const url = await src();
+      audio = new Audio(url);
+      audio.onended = audio.onpause = () => setState('idle');
+      await audio.play();
+      setState('playing');
+    } catch (e) {
+      setState('idle');
+      errToast(e);
+    }
+  };
+  return (
+    <button type="button" className="btn secondary small" onClick={click} title={state === 'playing' ? '停止' : label}>
+      <i className={`codicon ${state === 'playing' ? 'codicon-debug-stop' : state === 'loading' ? 'codicon-loading codicon-modifier-spin' : 'codicon-play'}`} />
+      {state === 'playing' ? '停止' : label}
+    </button>
+  );
+}
+
+const Row = ({label, hint, children}: {label: string; hint?: string; children: React.ReactNode}) => (
+  <div className="pw-set-row">
+    <span className="pw-fk">{label}{hint && <span className="pw-set-hint">{hint}</span>}</span>
+    <div className="pw-set-v">{children}</div>
+  </div>
+);
+
+export function SeriesSettings({S}: {S: Series}) {
+  const c = S.config, g = c.generate ?? {}, d = c.defaults ?? {}, o = S.options;
+  const save = (k: string, v: any) => saveProject(S.id, null, {[k]: v}, `系列设置`);
+  const [vol, setVol] = useState<number | null>(null);
+  const Level = ({k, v}: {k: string; v: string}) => (
+    <span className="seg-btns">{o.levels.map((l) => <button key={l} className={v === l ? 'on' : ''} onClick={() => v !== l && save(k, l)}>{l}</button>)}</span>
+  );
+  const gates: string[] = g.gates ?? [];
+  return (
+    <div className="pw-settings" onClick={(e) => e.stopPropagation()}>
+      <div className="pw-set-sec">基本信息</div>
+      <Row label="目标观众"><EText value={c.audience ?? ''} onSave={(v) => save('audience', v)} /></Row>
+      <Row label="主语言" hint="AI 用它写旁白、配音、出画面上的字">
+        <select className="text" value={c.lang} onChange={(e) => save('lang', e.target.value)}>{o.langs.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        <span className="pw-fk" style={{margin: '0 8px 0 16px'}}>其他语言版本</span>
+        <span className="checks">
+          {o.langs.filter(([k]) => k !== c.lang).map(([k, l]) => {
+            const on = (c.langs ?? []).includes(k);
+            return <label key={k} className="check" title="每句多一栏译文，单独配音、单独渲染（英文流程还没做，先记下计划）">
+              <input type="checkbox" checked={on} onChange={() => save('langs', on ? c.langs.filter((x: string) => x !== k) : [...(c.langs ?? []), k])} />{l}</label>;
+          })}
+        </span>
+        <span className="dim" style={{marginLeft: 16}}>编号 {S.id}（文件夹名，不改）</span>
+      </Row>
+      <Row label="计划集数">
+        <EText value={String(c.episodes ?? '')} onSave={(v) => save('episodes', v)} render={(v) => `${v} 集`} />
+        <span className="pw-fk" style={{marginLeft: 16}}>每集目标时长</span>
+        <EText value={String(c.minutes ?? '')} onSave={(v) => save('minutes', v)} render={(v) => `${v} 分钟`} />
+      </Row>
+
+      <div className="pw-set-sec">生成剧本时的全局要求 <span className="dim">AI 写规划、旁白时都会带上</span></div>
+      <Row label="口吻"><EText value={g.tone ?? ''} onSave={(v) => save('generate.tone', v)} /></Row>
+      <Row label="幽默程度"><Level k="generate.humor" v={g.humor} /><span className="pw-fk" style={{margin: '0 8px 0 16px'}}>网络梗密度</span><Level k="generate.memes" v={g.memes} /></Row>
+      <Row label="开头钩子" hint="工作台会检查每一集：第一场是不是「钩子」、时限内有没有抛出问题">
+        <EText className="pw-num" value={String(g.hook_secs ?? '')} onSave={(v) => save('generate.hook_secs', v)} render={(v) => `${v} 秒内`} />
+        <span className="pw-fk" style={{margin: '0 8px 0 16px'}}>类型</span>
+        <span className="checks">
+          {o.hook_kinds.map((k) => {
+            const cur: string[] = g.hook_kinds ?? [];
+            const on = cur.includes(k);
+            return <label key={k} className="check"><input type="checkbox" checked={on} onChange={() => save('generate.hook_kinds', on ? cur.filter((x) => x !== k) : [...cur, k])} />{k}</label>;
+          })}
+        </span>
+      </Row>
+      <Row label="钩子补充说明" hint="给 AI 看的文字"><EText value={g.hook ?? ''} multiline placeholder="例：开头先给结果，再倒回去讲" onSave={(v) => save('generate.hook', v)} /></Row>
+      <Row label="其他要求" hint="禁忌、口吻、必须出现的内容"><EText value={(g.notes ?? '').trim()} multiline onSave={(v) => save('generate.notes', v)} /></Row>
+      <Row label="人工把关" hint="AI 自动往下写时，做完勾选的这一步就停下，等你在工作台里看过、点确认再继续">
+        <span className="checks">
+          {o.gates.map(([k, label]) => (
+            <label key={k} className="check">
+              <input type="checkbox" checked={gates.includes(k)} onChange={() => save('generate.gates', gates.includes(k) ? gates.filter((x) => x !== k) : [...gates, k])} />{label}
+            </label>
+          ))}
+        </span>
+      </Row>
+
+      <div className="pw-set-sec">配音与画面的默认值 <span className="dim">剧集自己没设置时用这里的；改配音、语速会让各集重新配音</span></div>
+      <Row label="配音">
+        <select className="text" value={d.voice} onChange={(e) => save('defaults.voice', e.target.value)}>
+          {o.voices.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          {!o.voices.find(([id]) => id === d.voice) && <option value={d.voice}>{d.voice}</option>}
+        </select>
+        <span className="pw-fk" style={{margin: '0 6px 0 12px'}}>语速</span>
+        <select className="text" value={d.rate} onChange={(e) => save('defaults.rate', e.target.value)}>
+          {['-10%', '-5%', '+0%', '+5%', '+10%', '+15%', '+20%'].map((r) => <option key={r} value={r}>{r === '+0%' ? '正常' : r}</option>)}
+        </select>
+        <Listen key={`${d.voice}${d.rate}`} src={() => api.get(`/api/voice-sample?voice=${encodeURIComponent(d.voice)}&rate=${encodeURIComponent(d.rate)}`).then((r: any) => r.url)} />
+      </Row>
+      <Row label="背景音乐" hint="workspace/media/bgm/ 下的文件">
+        <select className="text" value={d.bgm ?? ''} onChange={(e) => save('defaults.bgm', e.target.value)}>
+          <option value="">不要配乐</option>
+          {o.bgms.map((b) => <option key={b} value={b}>{b.replace(/^bgm\//, '')}</option>)}
+        </select>
+        {d.bgm && <Listen key={d.bgm} src={() => `/files/media/${d.bgm}`} />}
+        <span className="pw-fk" style={{margin: '0 6px 0 12px'}}>音量</span>
+        <input type="range" min={0} max={0.3} step={0.01} value={vol ?? d.bgm_volume ?? 0.08} onChange={(e) => setVol(Number(e.target.value))}
+          onPointerUp={() => vol !== null && vol !== d.bgm_volume && save('defaults.bgm_volume', vol).finally(() => setVol(null))} />
+        <span className="dim">{Math.round((vol ?? d.bgm_volume ?? 0) * 100)}%</span>
+      </Row>
+      <Row label="统一画风" hint="资产库里的画风：角色、场景、道具和镜头画面都用它，所以前后一致">
+        <ArtStyle value={d.art_style ?? ''} onSave={(v) => save('defaults.art_style', v)} />
+      </Row>
+    </div>
+  );
+}
+
+/** The project's art style: one of the asset library's styles (changing it switches every asset image the shots use). */
+function ArtStyle({value, onSave}: {value: string; onSave: (v: string) => void}) {
+  const [styles, setStyles] = useState<Record<string, {name: string; scene: string}>>({});
+  useEffect(() => void api.get('/api/assets').then((r) => setStyles(r.styles)).catch(errToast), []);
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', gap: 4, flex: 1}}>
+      <select className="text" value={value} onChange={(e) => onSave(e.target.value)} style={{maxWidth: 360}}>
+        {!value && <option value="">（没设：只用下面剧本里的画风文字）</option>}
+        {Object.entries(styles).map(([k, v]) => <option key={k} value={k}>{v.name}（{k}）</option>)}
+      </select>
+      {value && styles[value] && <div className="dim" style={{fontSize: 12, whiteSpace: 'pre-wrap'}}>{styles[value].scene.trim()}</div>}
+      <div className="dim" style={{fontSize: 11.5}}>换画风后，资产库里在新画风下还没有图的资产会标「缺」，要逐个生成（从旧画风的图改画，保持同一张脸）。</div>
+    </div>
+  );
+}

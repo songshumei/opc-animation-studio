@@ -1,0 +1,9 @@
+name = "彩色手绘"
+name_en = "Colorful Hand-Drawn"
+code = "B2"
+intro = "暖纸、细墨线、柔和多彩的手绘场景和道具，普通圆头小人，安静的生活感"
+suits = ["生活习惯", "日常心理", "注意力", "温和的科普"]
+route = "local"
+template = "layers"
+needs_art = true
+ratios = ["16:9", "9:16"]

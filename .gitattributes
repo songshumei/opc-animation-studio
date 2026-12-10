@@ -1,0 +1,13 @@
+# Same bytes on every system: LF line endings everywhere (Windows git would otherwise turn them into CRLF),
+# except the Windows scripts, which want CRLF.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.png binary
+*.jpg binary
+*.webp binary
+*.woff2 binary
+*.ttf binary
+*.mp3 binary
+*.wav binary
+*.mp4 binary

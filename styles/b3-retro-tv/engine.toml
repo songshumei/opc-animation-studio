@@ -1,0 +1,24 @@
+template = "layers"
+bg = "#040608"
+[tv]
+intensity = 1.0
+chroma_px = 2              # 红 +2 / 蓝 -2
+bloom = [{ blur = 3.6, a = 0.24 }, { blur = 12, a = 0.085 }]
+scanline = { period = 2, keep = 0.905 }
+vignette = true
+bezel = true
+[character]
+kind = "pictogram"         # puppet 层 style = "pictogram"
+ink = "#f2f2ee"
+far = "#9aa0a8"
+[text]
+font = "sans-900"
+case = "upper"
+[caption]
+font = "sans-800"
+size = 38
+lines = 1
+[cut]
+transition = "cut"
+glitch_on_idea_change = true
+hold_max = 2.5

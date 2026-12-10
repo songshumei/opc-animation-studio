@@ -1,0 +1,50 @@
+# 镜头 01-2b ｜ 旁白 01-32：后来，堂口越做越大，堂主们开会不来了，份子钱不交了，有的干脆自己当起了老大
+# 本镜：堂主们开会不来了，份子钱不交了
+#
+# 导演备注：【景别】中景
+# 【画面】总部开会：长桌后面一排空椅子，老大一个人坐着冒汗；唯一来的堂主抱着钱匣子，看一眼，掉头就走
+# 【笑点】老大看着一排空椅子抱头；拿着份子钱的人转身溜了
+# 【道具】同 01-30a 的总部大殿：“姬”字大旗、“总部”牌匾、长桌、空椅子、钱匣子
+# 【屏幕文字】无
+
+line = "01-32"
+transition = "cut"
+template = "stick"
+weight = 1.1
+
+[camera]
+zoom = [1.0, 1.06]
+
+[params]
+q = true
+bg = "hall"
+props = [
+  {kind = "banner", x = 960, y = 300, s = 0.9, text = "姬"},
+  {kind = "plaque", x = 960, y = 90, text = "总部"},
+  {kind = "chair", x = 500, y = 800, s = 1.5},
+  {kind = "chair", x = 700, y = 800, s = 1.5},
+  {kind = "chair", x = 1220, y = 800, s = 1.5},
+  {kind = "chair", x = 1420, y = 800, s = 1.5},
+  {kind = "chair", x = 960, y = 800, s = 1.7, text = "big"},
+  {kind = "table", x = 960, y = 780, w = 1200},
+]
+actors = [
+  {name = "老大", x = 960, y = 840, s = 1.0, acts = [{at = 0, face = "plain"}, {at = 0.3, face = "sad"}, {at = 0.6, pose = "headhold", face = "shock"}], look = "boss", acc = ["cape"]},
+  {name = "堂主", x = 1720, y = 950, s = 0.95, z = 3000, dir = -1, acts = [{at = 0, face = "smug", pose = "hold", hold = "box"}, {at = 0.45, to = 2150, move = 0.25}], look = "bun"},
+]
+fx = [
+  {at = 0.3, kind = "sweat", x = 1040, y = 600, len = 0.5},
+  {at = 0.62, kind = "!", x = 900, y = 520, len = 0.2},
+]
+
+[board]
+agreed = true
+agreed_by = "示例"
+
+[[sfx]]
+name = "tick"
+at = 0.2
+
+[[sfx]]
+name = "whoosh"
+at = 0.47

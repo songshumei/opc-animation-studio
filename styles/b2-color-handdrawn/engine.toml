@@ -1,0 +1,18 @@
+template = "layers"
+[paper]
+bg = "#F7F1E5"
+[ink]
+line = "#2a2522"
+[character]
+kind = "image"
+face = "dot-eyes"
+[text]
+font = "hand"
+[caption]
+font = "sans-500"
+size = { landscape = 40, portrait = 72 }
+label = { fill = "#FBF6EA", radius = 10, ink = "#2a2522" }
+lines = 1
+[cut]
+transition = "cut"
+hold_max = 2.5

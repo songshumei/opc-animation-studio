@@ -1,0 +1,38 @@
+# 镜头 01-34q ｜ 旁白 01-34：这个社团，就是【周朝】
+#
+# 导演备注：【景别】全景，从近拉远
+# 【画面】白纸上，“周”字大旗砰地立起来，躺在地上的老大一骨碌弹起来，戴上墨镜摆 pose，两边星星闪
+# 【笑点】刚被掀翻马上满血复活摆造型，揭晓“这社团就是周”
+# 【道具】大旗「周」、星星
+# 【屏幕文字】无（大旗上的“周”是画面的一部分）
+
+line = "01-34"
+transition = "flash"
+template = "stick"
+
+[camera]
+zoom = [1.12, 1.0]
+
+[params]
+q = true
+bg = "paper"
+props = [
+  {kind = "banner", x = 960, y = 400, at = 0.15, s = 1.3, text = "周"},
+  {kind = "star", x = 560, y = 380, at = 0.35},
+  {kind = "star", x = 1360, y = 380, at = 0.4},
+]
+actors = [
+  {name = "老大", x = 960, y = 920, s = 1.05, acts = [{at = 0, pose = "fall", face = "dead"}, {at = 0.2, pose = "cheer", face = "happy"}, {at = 0.55, pose = "point", face = "smug"}], look = "boss", acc = ["cape", "shades"]},
+]
+
+[board]
+agreed = true
+agreed_by = "示例"
+
+[[sfx]]
+name = "boom"
+at = 0.15
+
+[[sfx]]
+name = "ding"
+at = 0.35

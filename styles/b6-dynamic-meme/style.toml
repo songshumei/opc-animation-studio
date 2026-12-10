@@ -1,0 +1,9 @@
+name = "动感 Meme"
+name_en = "Dynamic Meme"
+code = "B6"
+intro = "故意不完美的手绘 Meme 角色、柔和的绘画光、大而分层的世界，代码导演表演和运镜"
+suits = ["城市故事", "生活喜剧", "旅行和时代风情", "竖屏短视频"]
+route = "local"
+template = "layers"
+needs_art = true
+ratios = ["9:16", "16:9"]   # 竖屏效果最好

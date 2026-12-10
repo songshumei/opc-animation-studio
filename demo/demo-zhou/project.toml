@@ -1,0 +1,29 @@
+# 示例项目的设置：名称、一句话目标、集数，以及生成时的全局选项。
+# 剧集的 script.toml 里没写的配音、配乐、画风，都用这里的 [defaults]。
+
+title = "示例：周朝八百年"
+pitch = "40 秒看懂这个工作台做出来的片子是什么样：周朝为什么能撑八百年"
+lang = "zh"
+langs = []
+audience = "对这个领域没有背景知识的观众"
+episodes = 1
+minutes = 0.75     # 每集目标时长（分钟）：示例只有 45 秒
+
+[generate]
+gates = ["explore", "segments", "scenes", "lines"]
+tone = "好奇、带一点幽默，像朋友讲故事"
+humor = "多"
+memes = "多"
+hook_secs = 10
+hook_kinds = ["反常识问题", "悬念画面", "冲突场面", "数字冲击"]
+hook = ""
+notes = ""
+
+[defaults]
+voice = "zh-CN-YunxiNeural"
+rate = "+5%"
+bgm_volume = 0.08
+figure = "cover"      # 火柴人画法：cover 封面风格（大白圆头、发髻或官帽、汉服袍子、白色圆手、靴子）
+style = """
+画风：Q 版火柴人，大白圆头，简洁五官，汉服袍子，平涂配色，画面中不要出现任何文字、字幕、水印。
+"""

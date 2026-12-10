@@ -1,0 +1,44 @@
+# 镜头 01-4a ｜ 旁白 01-32：后来，堂口越做越大，堂主们开会不来了，份子钱不交了，有的干脆自己当起了老大
+# 本镜：有的干脆自己当起了老大
+#
+# 导演备注：【景别】全景
+# 【画面】某堂主（晋）在自己地盘上戴着金冠欢呼，身后插起自家的“晋”旗，远处一群小弟；画面左边小小的老大气得跳脚，头上打雷
+# 【笑点】堂主给自己“加冕”，老大在一边干着急
+# 【道具】旗「晋」、远处人群
+# 【屏幕文字】无
+
+line = "01-32"
+transition = "cut"
+template = "stick"
+weight = 1.0
+
+[camera]
+zoom = [1.0, 1.06]
+
+[params]
+q = true
+bg = "plain"
+props = [
+  {kind = "flag", x = 1500, y = 980, text = "晋", color = "#55606e", at = 0.2},
+  {kind = "crowd", x = 960, y = 780, n = 18, w = 1200},
+]
+actors = [
+  {name = "晋堂主", look = "boss", x = 1180, y = 960, s = 1.1, dir = -1, acts = [{at = 0, face = "smug", pose = "hold"}, {at = 0.25, pose = "cheer", face = "happy"}, {at = 0.65, pose = "fist", face = "smug"}]},
+  {name = "老大", x = 320, y = 960, s = 0.8, acts = [{at = 0, face = "shock"}, {at = 0.35, pose = "angry", face = "angry"}], look = "boss", acc = ["cape"]},
+]
+fx = [
+  {at = 0.25, kind = "bang", x = 1180, y = 440, s = 0.5, len = 0.1},
+  {at = 0.4, kind = "cloud", x = 320, y = 560, len = 0.5},
+]
+
+[board]
+agreed = true
+agreed_by = "示例"
+
+[[sfx]]
+name = "pop"
+at = 0.2
+
+[[sfx]]
+name = "ding"
+at = 0.25

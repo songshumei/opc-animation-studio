@@ -1,0 +1,42 @@
+# 镜头 01-3a ｜ 旁白 01-3：可在开张之前，姬家只是西北一个小门小户，开局惨到离谱
+#
+# 导演备注：【景别】近景 → 拉开
+# 【画面】回到开张前：荒原上一间破屋、一面灰扑扑的小“姬”旗；姬家小伙站门口，一阵风刮过，他捂脸叹气
+# 【笑点】上一镜还金冠墨镜，这一镜穷得只剩破屋，反差
+# 【道具】破屋、小旗「姬」
+# 【屏幕文字】地名印章「西北 · 今陕西」
+
+line = "01-3"
+transition = "fade"
+template = "stick"
+
+[camera]
+zoom = [1.15, 1.0]
+
+[params]
+q = true
+bg = "plain"
+props = [
+  {kind = "house", x = 1240, y = 960, s = 0.8},
+  {kind = "flag", x = 1460, y = 980, text = "姬", color = "#8a8f9e", s = 0.7},
+]
+actors = [
+  {name = "姬家", x = 760, y = 960, s = 0.95, acts = [{at = 0, face = "plain"}, {at = 0.35, face = "sad", pose = "sad"}, {at = 0.6, pose = "facepalm", face = "sad"}], look = "bun"},
+]
+fx = [
+  {at = 0.3, kind = "lines", x = 1500, y = 700, len = 0.3},
+  {at = 0.62, kind = "sweat", x = 830, y = 640, len = 0.35},
+]
+
+[board]
+agreed = true
+agreed_by = "示例"
+
+[[overlays]]
+type = "stamp"
+text = "西北 · 今陕西"
+at = 0.2
+
+[[sfx]]
+name = "whoosh"
+at = 0.3

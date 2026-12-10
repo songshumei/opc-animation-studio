@@ -1,0 +1,319 @@
+{
+ "kenney-interface": {
+  "page": "https://opengameart.org/content/interface-sounds",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "kenney-rpg": {
+  "page": "https://opengameart.org/content/50-rpg-sound-effects",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "artisticdude-swishes": {
+  "page": "https://opengameart.org/content/swishes-sound-pack",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "fupi-erase": {
+  "page": "https://opengameart.org/content/erase-escape",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "kresiek-amb-outside": {
+  "page": "https://opengameart.org/content/amb-outside-1",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "kenney-jingles": {
+  "page": "https://opengameart.org/content/85-short-music-jingles",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "kenney-digital": {
+  "page": "https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "aeva-boing": {
+  "page": "https://opengameart.org/content/boing",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "antum-bicycle-horn": {
+  "page": "https://opengameart.org/content/bicycle-horn",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "antum-fire": {
+  "page": "https://opengameart.org/content/fire-crackling",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "bart-squeak-toys": {
+  "page": "https://opengameart.org/content/squeak-toy-sounds",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "expl0it3r-applause": {
+  "page": "https://opengameart.org/content/applause-in-a-large-hall-or-church",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "ez-boings": {
+  "page": "https://opengameart.org/content/boings",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "isaiah-birds": {
+  "page": "https://opengameart.org/content/ambient-bird-sounds",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "kerzoven-cat": {
+  "page": "https://opengameart.org/content/cat-purr-meow",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "looneybits-car-door": {
+  "page": "https://opengameart.org/content/cardoorsfx",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "looneybits-engine-start": {
+  "page": "https://opengameart.org/content/car-engine-start-01",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "owlish-home-202": {
+  "page": "https://opengameart.org/content/202-more-sound-effects",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "pauliuw-dog": {
+  "page": "https://opengameart.org/content/dog-sounds",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "rubberduck-general-100-2": {
+  "page": "https://opengameart.org/content/100-cc0-sfx-2",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "rubberduck-water-40": {
+  "page": "https://opengameart.org/content/40-cc0-water-splash-slime-sfx",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "starninjas-crowd": {
+  "page": "https://opengameart.org/content/crowd-shoutingspeaking-ambience",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "supergeek-laughter": {
+  "page": "https://opengameart.org/content/do-you-remember-laughter",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "venn-evil-laugh": {
+  "page": "https://opengameart.org/content/evil-laughter-0",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "yaroslav-car-pass": {
+  "page": "https://opengameart.org/content/car-1-1",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "ylmir-rain": {
+  "page": "https://opengameart.org/content/rain-loopable",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "horse-trotting": {
+  "page": "https://opengameart.org/content/horse-trotting",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "the-shop": {
+  "page": "https://opengameart.org/content/the-shop",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "rubberduck-breaking-75": {
+  "page": "https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "music-asianoriental1": {
+  "page": "https://opengameart.org/content/asianoriental1",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "music-asianoriental2": {
+  "page": "https://opengameart.org/content/asianoriental2",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "music-comedy-acoustic": {
+  "page": "https://opengameart.org/content/comedy-funny-background-song",
+  "page_says": [
+   "CC-BY-4.0",
+   "CC-BY-3.0",
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "music-fridge-is-hungry": {
+  "page": "https://opengameart.org/content/the-fridge-is-hungry",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "music-acid-detective": {
+  "page": "https://opengameart.org/content/acid-detective",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ },
+ "music-battle-theme-a": {
+  "page": "https://opengameart.org/content/battle-theme-a",
+  "page_says": [
+   "CC0-1.0"
+  ],
+  "listed": "CC0-1.0",
+  "ok": true,
+  "checked": "2026-12-09"
+ }
+}

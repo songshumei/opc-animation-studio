@@ -1,0 +1,74 @@
+---
+name: cartoon-script-studio
+description: "卡通短视频的导演流程（历史、知识类讲解动画）：剧本留存结构 → 角色/场景卡（外观锚点）→ 分镜 → 每镜 Seedance/LibTV 提示词 → 本地火柴人/方块人示意动画 → 声音设计 → 检查。用于：写或改剧本段落、拆分镜、写镜头/视频提示词、做火柴人示意、配音效音乐、出片前检查。数据都在本项目的工作台（workspace/）里。"
+---
+
+# 视频导演
+
+## 先读用户和项目的规矩
+
+开工前先读这两份（有的话），它们**优先于**本技能的默认做法：
+
+- `workspace/docs/我的规矩.md`：用户自己的规矩，所有项目通用（语言、哪些事要先问、哪些不能做）。
+- `workspace/projects/<项目>/项目规矩.md`：这个项目的标杆、设定、禁用词、时代包、示例镜头。
+
+
+## 分工（先记住这个）
+
+- **用户写剧本**。工具是「剧本 + 提示词仓库」：剧本、角色、场景、道具、镜头提示词都是带版本的数据。
+- **这里做示意**：本地用火柴人/方块人动画（Remotion `stick` 模板）验证节奏和画面，不追求成片质量。
+- **成片去 Seedance / LibTV**：我们交付能直接粘贴的镜头提示词，不在这里操作外部视频平台。
+
+## 数据在哪
+
+| 东西 | 位置 |
+|---|---|
+| 剧本 | `workspace/projects/<项目>/episodes/<集>/script.toml`（`[[line]]` 句，`[[scene]]` 场；系列→集→段→场→句） |
+| 镜头 | 同目录 `shots/<id>.toml`（`line =` 指向起始句；没有镜头的句子延续上一个镜头） |
+| 角色/场景/道具卡 | `workspace/library/assets/assets.json`：`prompt`（外观锚点，中文）、`prompt_en`、`dims`、`tags` |
+| 维度词库、原型卡片、三视图模板 | `workspace/library/prompts/vocab.toml` |
+| 画风包（画风锚点、适合题材、引擎参数） | `styles/<id>/` |
+| 写作指南：钩子、梗、结构模板、画面密度、画面提示词标准 | `workspace/library/writing/` |
+| 音效/音乐素材库 | `workspace/library/sound/`（全部 CC0，`catalog.json` 可搜） |
+| 字体 | `workspace/library/fonts/`（OFL 开源） |
+| 用户的规矩、方案文档 | `workspace/docs/` |
+| 项目的规矩（设定、时代包、禁用词） | `workspace/projects/<项目>/项目规矩.md` |
+
+## 硬规矩（违反就是错）
+
+- 旁白句尾不加 。，；、 ；字幕一行不换行，长句拆成 ≤22 字的分段。
+- **留存率第一**：反差、人设、现代场景、三连反转、短台词。见 [留存结构](references/retention.md)。
+- 每个事实都要讲清「发生了什么 + 意味着什么 + 为什么」，前后有因果。
+- 画面文字卡不重复字幕；不要顶部 HUD；不重复同一个场景。
+- **凡是花钱的生成（生图、AI 润色、TTS 付费、视频平台）都要先在页面弹窗确认**，服务器没有 `confirm_cost` 会拒绝。
+- 不删「AI 生成」标识。不绕过任何平台的反爬/风控。
+- 工作区文件由用户在网页上「提交」，不要替用户提交。
+
+## 流程
+
+1. **剧本**：用户给段落或想法 → 按 [留存结构](references/retention.md) 改写；先拿一段做样板，用户点头再铺开。写进 `drafts/` 草稿，用户确认后再进 `script.toml`。
+2. **卡片**：每个反复出现的角色、场景、关键道具，在资产库里有一张卡。外观锚点用角色工坊点选生成，定稿后**冻结**。见 [镜头提示词](references/shot-prompts.md#角色卡)。
+3. **分镜**：按 [分镜](references/storyboard.md) 拆镜头：每镜一个叙事任务、一个看得懂的动作、一个交接点。
+4. **镜头提示词**：按 [镜头提示词](references/shot-prompts.md) 的固定顺序写 Seedance/LibTV 提示词，角色和画风段**原样复制**卡片内容，末尾加负面词。
+5. **火柴人示意**：用 `stick` 模板（`studio/render/src/stick.tsx`）出示意，先出静帧给用户看，再出动画。
+   **本地代码引擎画风（B1–B9）**：项目 `[defaults]` 写了 `style_pack`（或用户说「这个项目用 B9 白板」，就替他写上），分镜改用 `layers` / `whiteboard` / `pixel` 模板，先读 [本地画风怎么写镜头](references/code-styles.md) 和 `styles/<style_pack>/zh-CN/` 的制作规范（production-spec.md）、验收标准（acceptance.md）。
+6. **声音**：按 [声音设计](references/sound.md) 给每场定环境底、动作音效、情绪点，从素材库挑，记下署名。
+7. **检查**：交付前过一遍 [检查清单](references/review.md)。整集导出后会自动跑「成片质检」（`studio/pipeline/qc.py`，结果在 `cache/projects/<项目>/<集>/qc.md`），⚠️ 的项逐个看过再交付。
+
+## 工具命令
+
+- 改了 `studio/pipeline` 或 `studio/server` → `studio/tools/start.sh`；改了网页/渲染 → `studio/tools/build-web.sh` 再 `start.sh`。
+- 本机设置在 `local.env`（不进版本库）；命令行先 `source studio/tools/env.sh`，之后 `$PY` 是项目的 Python，`$WS` 是工作区。
+- 网页聊天回复：`$PY studio/tools/chat-reply.py --to <id>`。
+
+## 网页对话值班（用户说「上线」「接网页对话」「值班」时）
+
+网页右上的「AI 对话」靠你回复。用户让你上线时：
+
+1. `source studio/tools/env.sh`，然后用 Monitor（或后台常驻）运行 `$PY studio/tools/chat-watch.py`。它每来一条网页消息就输出一行：
+   `CHAT #<id> <谁> @<当前位置 [project=… episode=… shot=…]>: <内容>`；网页上会显示「AI 在线」。
+2. 收到一条就处理一条：先 `$PY studio/tools/chat-reply.py --to <id> --thinking`（网页显示「处理中」），做完把回复从标准输入交给
+   `$PY studio/tools/chat-reply.py --to <id>`。回复用用户的语言，短，说清改了哪里。
+3. 「@位置」就是用户正在看的项目 / 集 / 场 / 句 / 镜头，「这句」「这一镜」指的就是它。
+4. 按上面的流程和硬规矩做；花钱的事、大改动先在对话里问，用户回复确认再动手。
+5. 用户说「下线」就停掉 chat-watch。

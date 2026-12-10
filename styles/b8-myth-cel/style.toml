@@ -1,0 +1,9 @@
+name = "神话分层"
+name_en = "Myth Cel Layers"
+code = "B8"
+intro = "统一的二维卡通人物、有笔触的场景和暖金光影，整张画好的姿势分层编排，适合神话传说和历史故事"
+suits = ["神话传说", "历史故事", "权力与命运", "寓言"]
+route = "local"
+template = "layers"
+needs_art = true
+ratios = ["16:9", "9:16"]

@@ -1,0 +1,429 @@
+"""The workbench's reads and writes: one project, every level (系列 → 集 → 段 → 场 → 句), with undo / redo.
+
+Where things live (one home each):
+  系列  title, pitch ...            projects/<p>/project.toml
+        系列主线, 衔接与伏笔          projects/<p>/story.md (its other chapters are generated, see story.py)
+  集    title                       episodes/<e>/script.toml [episode]
+  段    title                       script.toml [segments] (the HUD shows it)
+        plan: question, content ... script.toml [[segment]]
+  场    role, point, visual ...     script.toml [[scene]]
+  句    text, quote, refs ...       script.toml [[line]] (line.scene says which 场)
+
+Every write keeps a snapshot (the files before and after) under var/undo/<token>.json. Undo puts the "before"
+back if the files are still as the write left them; redo puts the "after" back if they are still as undo left them."""
+import json
+import re
+import secrets
+import time
+import tomllib
+
+import tomlkit
+
+import project as projcfg
+
+from . import story, workspace
+from .config import PROJECTS, VAR, episode_dir
+
+UNDO = VAR / "undo"
+ROLES = ["钩子", "铺垫", "解释", "冲突", "反转", "悬念", "梗"]
+LINE_FIELDS = {"en", "text", "seg", "hold", "opens", "closes", "year", "speak", "refs", "quote", "quote_src", "scene"}
+SCENE_FIELDS = {"role", "point", "visual", "year", "assets", "seg"}
+PLAN_FIELDS = {"question", "content", "notes", "ids", "memes", "cliffhanger", "secs"}
+
+
+def _episodes(p):
+    return [e["id"] for e in next((x["episodes"] for x in workspace.projects() if x["id"] == p), [])]
+
+
+def load(p: str):
+    workspace.check_id(p)
+    cfg = projcfg.load(p)
+    sf = story.path(p)
+    st = sf.read_text(encoding="utf-8") if sf.exists() else ""
+    k = next((PROJECTS / p / n for n in ("knowledge.md", "research/01-knowledge-map.md") if (PROJECTS / p / n).exists()), PROJECTS / p / "knowledge.md")
+    eps = []
+    for e in _episodes(p):
+        d = workspace.episode(p, e)
+        raw = tomllib.loads((episode_dir(p, e) / "script.toml").read_text(encoding="utf-8"))
+        d["plans"] = raw.get("segment", [])
+        d["scenes"] = raw.get("scene", [])
+        eps.append(d)
+    return {"project": p, "config": cfg, "project_version": workspace.version_of(projcfg.path(p)),
+            "story": {"main": story.section(st, "main"), "links": story.section(st, "links"),
+                      "version": workspace.version_of(sf), "path": workspace.rel(sf) if sf.exists() else None},
+            "knowledge": k.read_text(encoding="utf-8") if k.exists() else "", "knowledge_version": workspace.version_of(k),
+            "knowledge_path": workspace.rel(k), "episodes": eps}
+
+
+# ---------------- snapshots / undo ----------------
+
+def _write_all(files: dict, label: str, actor: str, p: str):
+    """files: {Path: new text}. Writes and records an undo snapshot (no version: that is 提交). -> (token, None)"""
+    snap = []
+    for f, text in files.items():
+        before = f.read_text(encoding="utf-8") if f.exists() else None
+        if before == text:
+            continue
+        snap.append({"path": workspace.rel(f), "before": before, "after": text})
+        f.write_text(text, encoding="utf-8")
+    if not snap:
+        return None, None
+    c = workspace.commit(list(files), label, actor)
+    UNDO.mkdir(parents=True, exist_ok=True)
+    token = f"{int(time.time())}-{secrets.token_hex(4)}"
+    (UNDO / f"{token}.json").write_text(json.dumps({"label": label, "project": p, "files": snap, "actor": actor}, ensure_ascii=False), encoding="utf-8")
+    return token, c
+
+
+def undo(token: str, redo: bool, actor: str):
+    if not re.fullmatch(r"\d+-[0-9a-f]{8}", token or ""):
+        raise workspace.Invalid("撤销记录不对")
+    f = UNDO / f"{token}.json"
+    if not f.exists():
+        raise workspace.Invalid("找不到这条撤销记录（可能太旧了）")
+    s = json.loads(f.read_text(encoding="utf-8"))
+    want, put = ("before", "after") if redo else ("after", "before")
+    paths = []
+    for x in s["files"]:
+        fp = workspace.WS / x["path"]
+        cur = fp.read_text(encoding="utf-8") if fp.exists() else None
+        if cur != x[want]:
+            raise workspace.Invalid(f"「{s['label']}」之后 {x['path'].split('/')[-1]} 又被改过，不能{'重做' if redo else '撤销'}；请先撤销后面的修改")
+    for x in s["files"]:
+        fp = workspace.WS / x["path"]
+        if x[put] is None:
+            fp.unlink(missing_ok=True)
+        else:
+            fp.parent.mkdir(parents=True, exist_ok=True)  # undoing a deleted episode brings its folders back
+            fp.write_text(x[put], encoding="utf-8")
+        paths.append(fp)
+    c = workspace.commit(paths, f"{'重做' if redo else '撤销'}：{s['label']}", actor)
+    return {"label": s["label"], "commit": c, "project": s["project"]}
+
+
+# ---------------- series-level edits ----------------
+
+SETTING_NAMES = {"title": "名称", "pitch": "一句话目标", "audience": "目标观众", "lang": "语言", "episodes": "计划集数", "minutes": "每集时长",
+                 "generate.tone": "口吻", "generate.humor": "幽默程度", "generate.memes": "网络梗密度", "generate.hook": "钩子补充说明", "generate.hook_secs": "钩子时限", "generate.hook_kinds": "钩子类型", "langs": "其他语言版本",
+                 "generate.notes": "其他要求", "generate.gates": "人工把关", "defaults.voice": "配音", "defaults.rate": "语速",
+                 "defaults.bgm": "背景音乐", "defaults.bgm_volume": "配乐音量", "defaults.style": "统一画风"}
+
+
+def _setting(k, v):
+    if k == "episodes":
+        return max(1, round(float(v or 1)))
+    if k == "minutes":
+        return max(0.5, float(v or 1))
+    if k == "defaults.bgm_volume":
+        return min(1.0, max(0.0, float(v or 0)))
+    if k == "generate.hook_secs":
+        return max(1, round(float(v or 10)))
+    if k == "generate.hook_kinds":
+        return [x for x in projcfg.HOOK_KINDS if x in (v or [])]
+    if k == "langs":
+        return [c for c, _ in projcfg.LANGS if c in (v or [])]
+    if k == "generate.gates":
+        known = [g for g, _ in projcfg.GATES]
+        return [g for g in known if g in (v or [])]
+    if k in ("generate.humor", "generate.memes") and v not in projcfg.LEVELS:
+        raise workspace.Invalid(f"只能是：{'、'.join(projcfg.LEVELS)}")
+    return str(v).strip() if "\n" not in str(v).strip() else str(v).strip("\n")
+
+
+def set_project(p, fields: dict, base, actor):
+    """Series settings (project.toml). Each field is set on its own, so base may be None (other fields are kept)."""
+    bad = set(fields) - set(SETTING_NAMES)
+    if bad:
+        raise workspace.Invalid(f"不认识的设置：{'、'.join(bad)}")
+    f = projcfg.path(p)
+    if not f.exists():
+        projcfg.create(p, p)
+    workspace._check_base(f, base)
+    doc = tomlkit.parse(f.read_text(encoding="utf-8"))
+    projcfg.update_doc(doc, {k: _setting(k, v) for k, v in fields.items()})
+    label = f"系列设置：改{'、'.join(SETTING_NAMES[k] for k in fields)}"
+    token, c = _write_all({f: tomlkit.dumps(doc)}, label, actor, p)
+    return {"undo": token, "commit": c, "label": label, "defaults": any(k.startswith("defaults.") for k in fields)}
+
+
+def set_story(p, key: str, text: str, base, actor):
+    if key not in story.KEYS:
+        raise workspace.Invalid("只能改「系列主线」和「衔接与伏笔」")
+    f = story.path(p)
+    workspace._check_base(f, base)
+    cur = f.read_text(encoding="utf-8") if f.exists() else f"# {p} · 系列故事脚本\n\n"
+    token, c = _write_all({f: story.set_section(cur, key, text)}, f"系列：改{'系列主线' if key == 'main' else '衔接与伏笔'}", actor, p)
+    return {"undo": token, "commit": c}
+
+
+def new_episode(p, eid, text, actor):
+    f = episode_dir(p, eid) / "script.toml"
+    label = f"新建 {eid}"
+    token, c = _write_all({f: text}, label, actor, p)
+    return {"undo": token, "commit": c, "label": label}
+
+
+def delete_episode(p, eid, actor):
+    """Delete an episode's folder (script, shots, drafts). Undoable: every file goes into the undo snapshot."""
+    d = episode_dir(p, eid)
+    if not d.is_dir():
+        raise workspace.Invalid(f"没有这一集：{eid}")
+    files = sorted(x for x in d.rglob("*") if x.is_file())
+    snap = []
+    for f in files:
+        try:
+            snap.append({"path": workspace.rel(f), "before": f.read_text(encoding="utf-8"), "after": None})
+        except UnicodeDecodeError:
+            raise workspace.Invalid(f"{eid} 里有非文本文件（{f.name}），为安全起见不在网页上删，请联系管理员")
+    label = f"删除 {eid}"
+    for f in files:
+        f.unlink()
+    for x in sorted((x for x in d.rglob("*") if x.is_dir()), key=lambda x: -len(x.parts)) + [d]:
+        x.rmdir()
+    UNDO.mkdir(parents=True, exist_ok=True)
+    token = f"{int(time.time())}-{secrets.token_hex(4)}"
+    (UNDO / f"{token}.json").write_text(json.dumps({"label": label, "project": p, "files": snap, "actor": actor}, ensure_ascii=False), encoding="utf-8")
+    return {"undo": token, "commit": None, "label": label}
+
+
+def set_knowledge(p, text: str, base, actor):
+    k = next((PROJECTS / p / n for n in ("knowledge.md", "research/01-knowledge-map.md") if (PROJECTS / p / n).exists()), PROJECTS / p / "knowledge.md")
+    workspace._check_base(k, base)
+    token, c = _write_all({k: text.rstrip() + "\n"}, "系列：改知识地图", actor, p)
+    return {"undo": token, "commit": c}
+
+
+# ---------------- episode edits (a list of ops, applied together) ----------------
+
+def _find(arr, i, what):
+    for x in arr:
+        if x.get("id") == i:
+            return x
+    raise workspace.Invalid(f"没有这个{what}：{i}")
+
+
+def _aot(doc, key):
+    if key not in doc:
+        doc[key] = tomlkit.aot()
+    return doc[key]
+
+
+def _clean(k, v):
+    if v is None:
+        return None
+    if k == "text":
+        return workspace.clean_text(v)
+    if k in ("refs", "assets", "opens", "closes"):
+        if isinstance(v, str):
+            v = [x for x in re.split(r"[\s,，、]+", v) if x]
+        return [str(x) for x in v]
+    if k in ("year", "secs"):
+        if v == "" or v is None:
+            return None
+        return int(v)
+    if k == "role" and v not in ROLES:
+        raise workspace.Invalid(f"场的作用只能是：{'、'.join(ROLES)}")
+    if isinstance(v, str):
+        v = v.strip("\n") if "\n" in v.strip() else v.strip()
+        if "\n" in v:
+            return tomlkit.string(v + "\n", multiline=True)
+    return v
+
+
+def _set(tbl, fields, allowed, what):
+    for k, v in fields.items():
+        if k not in allowed:
+            raise workspace.Invalid(f"{what}没有这个字段：{k}")
+        v = _clean(k, v)
+        if v is None or v == "" or v == []:
+            tbl.pop(k, None)
+        else:
+            tbl[k] = v
+
+
+def _new_scene_id(doc):
+    n = [int(m.group(1)) for s in doc.get("scene", []) if (m := re.fullmatch(r"s(\d+)", str(s["id"])))]
+    return f"s{max(n, default=0) + 1:02d}"
+
+
+def _scene_lines(doc, sid):
+    return [ln for ln in _aot(doc, "line") if ln.get("scene") == sid]
+
+
+def apply_ops(p, e, ops: list, base, actor):
+    workspace.check_id(p)
+    workspace.check_id(e)
+    sp = episode_dir(p, e) / "script.toml"
+    workspace._check_base(sp, base)
+    doc = tomlkit.parse(sp.read_text(encoding="utf-8"))
+    labels, story_dirty, new_ids = [], False, []
+    for op in ops:
+        kind = op.get("op")
+        if kind == "set":
+            what, i, fields = op["kind"], op.get("id"), op.get("fields") or {}
+            if what == "line":
+                _set(_find(_aot(doc, "line"), i, "句"), fields, LINE_FIELDS, "句")
+                labels.append(f"句 {i}")
+            elif what == "scene":
+                _set(_find(doc.get("scene", []), i, "场"), fields, SCENE_FIELDS, "场")
+                labels.append(f"场 {i}")
+            elif what == "plan":
+                plans = _aot(doc, "segment")
+                pl = next((x for x in plans if x["id"] == i), None)
+                if pl is None:
+                    pl = tomlkit.table()
+                    pl["id"] = i
+                    plans.append(pl)
+                _set(pl, fields, PLAN_FIELDS, "段")
+                labels.append(f"段 {i} 的规划")
+                story_dirty = True
+            elif what == "segment":
+                if "title" in fields:
+                    doc.setdefault("segments", tomlkit.table())[i] = str(fields["title"]).strip()
+                labels.append(f"段 {i} 的标题")
+                story_dirty = True
+            elif what == "question":  # the questions a line opens / closes: {id: text}
+                qs = doc.setdefault("questions", tomlkit.table())
+                if fields.get("text"):
+                    qs[i] = str(fields["text"]).strip()
+                else:
+                    qs.pop(i, None)
+                labels.append(f"问题 {i}")
+            elif what == "episode":
+                if "title" in fields:
+                    doc["episode"]["title"] = str(fields["title"]).strip()
+                labels.append("集的标题")
+                story_dirty = True
+            else:
+                raise workspace.Invalid(f"不认识的修改：{what}")
+        elif kind == "add_line":
+            lines = _aot(doc, "line")
+            ref = _find(lines, op["after"], "句") if op.get("after") else None
+            seg = op.get("seg") or (ref["seg"] if ref else "01")
+            nums = [int(m.group(1)) for ln in lines if (m := re.fullmatch(rf"{re.escape(seg)}-(\d+)", str(ln["id"])))]
+            t = tomlkit.table()
+            t["id"], t["seg"], t["text"] = f"{seg}-{max(nums, default=0) + 1}", seg, workspace.clean_text(op.get("text", "") or "（新的一句）")
+            sc = op.get("scene") or (ref.get("scene") if ref else None)
+            if sc:
+                t["scene"] = sc
+            if ref:
+                idx = lines.index(ref) + 1
+            else:  # after the last line of this segment (or of the segments before it)
+                so = {x["id"]: k for k, x in enumerate(doc.get("scene", []))}
+                idx = max((k + 1 for k, x in enumerate(lines) if str(x["seg"]) < seg or (str(x["seg"]) == seg and (
+                    not sc or so.get(x.get("scene"), -1) <= so.get(sc, 10 ** 6)))), default=0)
+            lines.insert(idx, t)
+            new_ids.append(t["id"])
+            labels.append(f"新增句 {t['id']}")
+        elif kind == "del_line":
+            i = op["id"]
+            shots = [f.stem for f in (episode_dir(p, e) / "shots").glob("*.toml")
+                     if tomllib.loads(f.read_text(encoding="utf-8")).get("line") == i]
+            if shots:
+                raise workspace.Invalid(f"句 {i} 还有镜头（{'、'.join(shots)}），先删镜头")
+            lines = _aot(doc, "line")
+            del lines[lines.index(_find(lines, i, "句"))]
+            labels.append(f"删除句 {i}")
+        elif kind == "move_line":
+            lines = _aot(doc, "line")
+            ln = _find(lines, op["id"], "句")
+            a = lines.index(ln)
+            b = a + (1 if op.get("dir", 1) > 0 else -1)
+            if not 0 <= b < len(lines):
+                raise workspace.Invalid("已经到头了")
+            other = lines[b]
+            if other.get("scene") != ln.get("scene") or other["seg"] != ln["seg"]:
+                # crossing a boundary: the line joins the neighbouring scene instead of jumping over it
+                ln["seg"] = other["seg"]
+                if other.get("scene"):
+                    ln["scene"] = other["scene"]
+                else:
+                    ln.pop("scene", None)
+            else:
+                lines[a], lines[b] = other, ln
+            labels.append(f"移动句 {op['id']}")
+        elif kind == "split_scene":
+            lines = _aot(doc, "line")
+            ln = _find(lines, op["at"], "句")
+            old = ln.get("scene")
+            nid = _new_scene_id(doc)
+            t = tomlkit.table()
+            t["id"], t["seg"], t["role"], t["point"] = nid, ln["seg"], op.get("role", "解释"), op.get("point", "（这一场要讲明白什么？）")
+            scenes = _aot(doc, "scene")
+            pos = next((k + 1 for k, s in enumerate(scenes) if s["id"] == old), len(scenes))
+            scenes.insert(pos, t)
+            started = False
+            for x in lines:
+                if x is ln:
+                    started = True
+                if started:
+                    if x.get("scene") != old or x["seg"] != ln["seg"]:
+                        break
+                    x["scene"] = nid
+            new_ids.append(nid)
+            labels.append(f"从 {op['at']} 开始分出新的一场")
+        elif kind == "add_scene":
+            scenes = _aot(doc, "scene")
+            seg = op.get("seg")
+            if not seg:
+                raise workspace.Invalid("加场要说明在哪一段")
+            nid = _new_scene_id(doc)
+            t = tomlkit.table()
+            t["id"], t["seg"] = nid, seg
+            _set(t, {"role": op.get("role") or "解释", "point": op.get("point") or "（这一场要讲明白什么？）",
+                     **{k: op[k] for k in ("visual", "year", "assets") if op.get(k) not in (None, "")}}, SCENE_FIELDS, "场")
+            if op.get("after"):
+                pos = scenes.index(_find(scenes, op["after"], "场")) + 1
+            else:  # after the segment's last scene, or where its segment starts
+                pos = max((k + 1 for k, x in enumerate(scenes) if str(x["seg"]) <= seg), default=0)
+            scenes.insert(pos, t)
+            new_ids.append(nid)
+            labels.append(f"段 {seg} 新增场 {nid}")
+        elif kind == "del_scene":
+            scenes = _aot(doc, "scene")
+            sc = _find(scenes, op["id"], "场")
+            if _scene_lines(doc, sc["id"]):
+                raise workspace.Invalid("这一场还有句子：先删掉句子，或者用「并入上一场」")
+            del scenes[scenes.index(sc)]
+            labels.append(f"删除场 {op['id']}")
+        elif kind == "merge_scene":
+            scenes = doc.get("scene", [])
+            sc = _find(scenes, op["id"], "场")
+            k = scenes.index(sc)
+            if k == 0 or scenes[k - 1]["seg"] != sc["seg"]:
+                raise workspace.Invalid("这是这一段的第一场，没有上一场可以合并")
+            prev = scenes[k - 1]
+            for x in _scene_lines(doc, sc["id"]):
+                x["scene"] = prev["id"]
+            del scenes[k]
+            labels.append(f"把场 {op['id']} 并入上一场")
+        elif kind == "add_segment":
+            segs = doc.setdefault("segments", tomlkit.table())
+            nid = f"{max([int(x) for x in segs if str(x).isdigit()], default=0) + 1:02d}"
+            segs[nid] = op.get("title") or f"{'①②③④⑤⑥⑦⑧⑨⑩'[min(int(nid) - 1, 9)]} 新的一段"
+            new_ids.append(nid)
+            labels.append(f"新增段 {nid}")
+            story_dirty = True
+        elif kind == "del_segment":
+            i = op["id"]
+            if any(ln["seg"] == i for ln in _aot(doc, "line")):
+                raise workspace.Invalid("这一段还有句子，先把句子删掉或移走")
+            doc.get("segments", {}).pop(i, None)
+            plans = doc.get("segment", [])
+            for k, x in enumerate(list(plans)):
+                if x["id"] == i:
+                    del plans[k]
+            scenes = doc.get("scene", [])
+            for k in reversed(range(len(scenes))):
+                if scenes[k]["seg"] == i:
+                    del scenes[k]
+            labels.append(f"删除段 {i}")
+            story_dirty = True
+        else:
+            raise workspace.Invalid(f"不认识的操作：{kind}")
+    files = {sp: tomlkit.dumps(doc)}
+    tomllib.loads(files[sp])  # never write a file that doesn't parse
+    if story_dirty:
+        files[story.path(p)] = story.render(p, _episodes(p), {e: files[sp]})
+    token, c = _write_all(files, f"{e}：" + "、".join(dict.fromkeys(labels)), actor, p)
+    return {"undo": token, "commit": c, "new": new_ids, "version": workspace.version_of(sp)}

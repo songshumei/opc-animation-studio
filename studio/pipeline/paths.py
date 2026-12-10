@@ -1,0 +1,132 @@
+"""Every location the studio uses, in one place. Nothing else hard-codes directories.
+
+<repo>/              this repository (code only): studio/, skills/, styles/, library/ (public defaults)
+  studio/            server/, web/, pipeline/ (this), render/ (Remotion), tools/
+$STUDIO_WORKSPACE    your content, its own git repo: projects/<p>/episodes/<e>/, library/, media/  (default <repo>/workspace)
+$STUDIO_LOCAL        this machine's data, never in git (default <repo>):
+  .venv/  .env       Python environment, API keys
+  cache/             rebuildable outputs (voice, clips, drafts, stills, image-gen files)
+  exports/           finished videos
+  var/               server state (database, logs, chat, undo)
+
+STUDIO_WORKSPACE / STUDIO_LOCAL come from the environment or <repo>/local.env; relative paths are relative to <repo>.
+"""
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+WINDOWS = os.name == "nt"
+if WINDOWS:   # a console or a pipe would otherwise use the old code page (cp1252 / GBK) and fail on Chinese text
+    import sys
+    for _s in (sys.stdout, sys.stderr):
+        try:
+            _s.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _setting(key: str) -> str:
+    if os.environ.get(key):
+        return os.environ[key]
+    f = ROOT / "local.env"
+    if f.exists():
+        for line in f.read_text(encoding="utf-8").splitlines():
+            k, _, v = line.strip().partition("=")
+            if k == key and not line.lstrip().startswith("#"):
+                return v.strip().strip('"').strip("'")
+    return ""
+
+
+def _place(key: str, default: Path) -> Path:
+    v = _setting(key)
+    return (ROOT / v).resolve() if v else default
+
+
+STUDIO = ROOT / "studio"
+RENDER = STUDIO / "render"          # Remotion project
+PUBLIC = RENDER / "public"          # staging area Remotion serves (fonts, sfx, chars, gen images, bgm)
+PUBLIC_LIBRARY = ROOT / "library"   # public defaults a new workspace starts from (install.sh copies them)
+WS = _place("STUDIO_WORKSPACE", ROOT / "workspace")
+PROJECTS = WS / "projects"
+LIBRARY = WS / "library"
+ASSETS = LIBRARY / "assets"  # global asset library: assets.json + <id>/<style>/*.png (see pipeline/assets.py)
+MEDIA = WS / "media"
+LOCAL = _place("STUDIO_LOCAL", ROOT)
+CACHE = LOCAL / "cache"
+EXPORTS = LOCAL / "exports"
+VAR = LOCAL / "var"                 # server state: studio.db (users, sessions, jobs, op log), logs
+ENV_FILE = LOCAL / ".env"
+# Node: $STUDIO_NODE_BIN (set from local.env by the launcher), else wherever `node` is on PATH
+# Linux: system libraries headless Chrome needs, if tools/chrome-libs.sh had to supply them
+CHROME_LIBS = ROOT / ".tools" / "chrome-libs"
+NODE_BIN = _setting("STUDIO_NODE_BIN") or str(Path(shutil.which("node") or "/usr/bin/node").parent)
+# the node executable itself (an absolute path: on Windows a child's PATH is not used to find the program)
+NODE = shutil.which("node", path=NODE_BIN) or shutil.which("node") or "node"
+# things a Windows program needs in its environment to start at all (temp folder, system folder, …)
+_WIN_KEEP = ("SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "TEMP", "TMP", "USERPROFILE", "APPDATA", "LOCALAPPDATA",
+             "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "COMSPEC", "PATHEXT", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE")
+
+
+def node_env(**extra) -> dict:
+    """A small environment for Node / Remotion: node first on PATH, no API keys from ours."""
+    if WINDOWS:
+        env = {k: v for k, v in os.environ.items() if k.upper() in _WIN_KEEP}
+        env["PATH"] = os.pathsep.join([NODE_BIN, os.environ.get("PATH", "")])
+    else:
+        env = {"PATH": os.pathsep.join([NODE_BIN, "/usr/bin", "/bin"]), "HOME": str(Path.home())}
+        if CHROME_LIBS.is_dir():
+            env["LD_LIBRARY_PATH"] = str(CHROME_LIBS)
+    env.update({k: v for k, v in extra.items() if v is not None})
+    return env
+
+
+def low_priority(cmd: list) -> tuple[list, dict]:
+    """(cmd, subprocess kwargs) that run cmd at the lowest CPU priority, so it doesn't slow a running export."""
+    if WINDOWS:
+        return cmd, {"creationflags": subprocess.IDLE_PRIORITY_CLASS}
+    return (["nice", "-n", "19", *cmd] if shutil.which("nice") else cmd), {}
+
+import imageio_ffmpeg  # noqa: E402  (installed in .venv from studio/requirements.txt)
+
+FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
+
+
+def project_dir(p: str) -> Path:
+    return PROJECTS / p
+
+
+def episode_dir(p: str, e: str) -> Path:
+    return PROJECTS / p / "episodes" / e
+
+
+def episode_cache(p: str, e: str) -> Path:
+    return CACHE / "projects" / p / e
+
+
+def episode_export(p: str, e: str) -> Path:
+    return EXPORTS / p / e
+
+
+def parse_episode(path: str) -> tuple[str, str]:
+    """'zhou/ep01', 'workspace/projects/zhou/episodes/ep01' or an absolute path -> ('zhou', 'ep01')."""
+    parts = Path(path).resolve().parts if Path(path).exists() else Path(path).parts
+    if "episodes" in parts:
+        i = parts.index("episodes")
+        return parts[i - 1], parts[i + 1]
+    a, b = path.strip("/").split("/")[-2:]
+    return a, b
+
+
+def env(key: str, default: str | None = None) -> str | None:
+    """Read a key from the environment, .env or local.env (values are never printed)."""
+    import os
+    if os.environ.get(key):
+        return os.environ[key]
+    if ENV_FILE.exists():
+        for line in ENV_FILE.read_text(encoding="utf-8").splitlines():
+            if line.strip().startswith(key + "="):
+                return line.split("=", 1)[1].strip().strip('"').strip("'")
+    return _setting(key) or default   # local.env

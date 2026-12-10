@@ -1,0 +1,42 @@
+# 镜头 01-37q ｜ 旁白 01-37：老大坐镇总部，各地开堂口，堂主全是自家兄弟
+#
+# 导演备注：【景别】中景
+# 【画面】白纸上一块地图板：中间先亮“总部”金色标记，四周鲁、卫、晋、燕、蔡一个接一个弹出；老大在左边拿手一指，右边两个堂主排排站作揖
+# 【笑点】标记“啪啪啪”依次弹出像插旗占座，堂主们跟着点头
+# 【道具】地图板（标记依次弹出）
+# 【屏幕文字】地图标记「总部」「鲁」「卫」「晋」「燕」「蔡」
+
+line = "01-37"
+transition = "cut"
+template = "stick"
+
+[camera]
+zoom = [1.0, 1.06]
+
+[params]
+q = true
+bg = "paper"
+props = [
+  {kind = "mapboard", x = 960, y = 1000, w = 1000, marks = [{x = 0.4, y = 0.45, text = "总部", at = 0.05, color = "#d9a63a"}, {x = 0.72, y = 0.35, text = "鲁", at = 0.3}, {x = 0.6, y = 0.28, text = "卫", at = 0.38}, {x = 0.52, y = 0.18, text = "晋", at = 0.46}, {x = 0.78, y = 0.12, text = "燕", at = 0.54}, {x = 0.66, y = 0.6, text = "蔡", at = 0.62}]},
+]
+actors = [
+  {name = "老大", x = 240, y = 960, s = 1.05, acts = [{at = 0, pose = "point", face = "smug"}, {at = 0.7, pose = "stand", face = "happy"}], look = "boss", acc = ["cape"]},
+  {name = "堂主", x = 1620, y = 960, s = 0.9, dir = -1, acts = [{at = 0, face = "happy"}, {at = 0.72, pose = "gong"}], look = "bun"},
+  {name = "堂主", x = 1780, y = 960, s = 0.9, dir = -1, tag = false, acts = [{at = 0, face = "happy"}, {at = 0.76, pose = "gong"}], look = "bun"},
+]
+
+[board]
+agreed = true
+agreed_by = "示例"
+
+[[sfx]]
+name = "pop"
+at = 0.3
+
+[[sfx]]
+name = "pop"
+at = 0.46
+
+[[sfx]]
+name = "pop"
+at = 0.62

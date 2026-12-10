@@ -1,0 +1,298 @@
+{
+ "_note": "全局地名库。坐标为今址的近似经纬度，用于示意；有争议的地点在 note 里写明。",
+ "places": {
+  "fenghao": {
+   "name": "丰镐",
+   "modern": "今陕西西安西南",
+   "lon": 108.77,
+   "lat": 34.23,
+   "kind": "capital",
+   "note": "周都；丰京、镐京隔沣水相望"
+  },
+  "zhouyuan": {
+   "name": "周原",
+   "modern": "今陕西岐山、扶风",
+   "lon": 107.85,
+   "lat": 34.45,
+   "kind": "city"
+  },
+  "chaoge": {
+   "name": "朝歌",
+   "modern": "今河南淇县",
+   "lon": 114.2,
+   "lat": 35.61,
+   "kind": "capital",
+   "note": "商末都城；后为卫国都"
+  },
+  "yinxu": {
+   "name": "殷",
+   "modern": "今河南安阳（殷墟）",
+   "lon": 114.32,
+   "lat": 36.12,
+   "kind": "city"
+  },
+  "muye": {
+   "name": "牧野",
+   "modern": "今河南新乡一带",
+   "lon": 113.95,
+   "lat": 35.32,
+   "kind": "battle",
+   "note": "具体位置有争议，大致在朝歌以南"
+  },
+  "mengjin": {
+   "name": "孟津",
+   "modern": "今河南孟津",
+   "lon": 112.44,
+   "lat": 34.83,
+   "kind": "ford",
+   "note": "武王会盟、渡河处"
+  },
+  "luoyi": {
+   "name": "洛邑",
+   "modern": "今河南洛阳",
+   "lon": 112.45,
+   "lat": 34.62,
+   "kind": "capital",
+   "note": "成周；周公营建"
+  },
+  "lintong": {
+   "name": "临潼",
+   "modern": "今陕西西安临潼区",
+   "lon": 109.21,
+   "lat": 34.37,
+   "kind": "find",
+   "note": "利簋 1976 年出土地"
+  },
+  "dongyi": {
+   "name": "东夷",
+   "modern": "今山东、苏北一带",
+   "lon": 118.6,
+   "lat": 35.6,
+   "kind": "people"
+  },
+  "guan": {
+   "name": "管",
+   "modern": "今河南郑州",
+   "lon": 113.62,
+   "lat": 34.75,
+   "kind": "fief",
+   "note": "管叔封地"
+  },
+  "cai": {
+   "name": "蔡",
+   "modern": "今河南上蔡",
+   "lon": 114.26,
+   "lat": 33.26,
+   "kind": "fief",
+   "note": "蔡叔封地"
+  },
+  "huo": {
+   "name": "霍",
+   "modern": "今山西霍州",
+   "lon": 111.72,
+   "lat": 36.57,
+   "kind": "fief",
+   "note": "霍叔封地"
+  },
+  "lu": {
+   "name": "鲁",
+   "modern": "今山东曲阜",
+   "lon": 116.99,
+   "lat": 35.58,
+   "kind": "fief",
+   "note": "周公长子伯禽受封"
+  },
+  "qi": {
+   "name": "齐",
+   "modern": "今山东淄博临淄",
+   "lon": 118.3,
+   "lat": 36.86,
+   "kind": "fief",
+   "note": "太公望受封"
+  },
+  "yan": {
+   "name": "燕",
+   "modern": "今北京房山琉璃河",
+   "lon": 115.98,
+   "lat": 39.6,
+   "kind": "fief",
+   "note": "召公一系受封"
+  },
+  "jin": {
+   "name": "晋",
+   "modern": "今山西翼城、曲沃一带",
+   "lon": 111.72,
+   "lat": 35.74,
+   "kind": "fief",
+   "note": "初封为唐，叔虞受封"
+  },
+  "wei": {
+   "name": "卫",
+   "modern": "今河南淇县",
+   "lon": 114.25,
+   "lat": 35.7,
+   "kind": "fief",
+   "note": "康叔受封，都朝歌"
+  },
+  "song": {
+   "name": "宋",
+   "modern": "今河南商丘",
+   "lon": 115.65,
+   "lat": 34.41,
+   "kind": "fief",
+   "note": "微子启受封，奉商祀"
+  },
+  "m-beijing": {
+   "name": "北京",
+   "lon": 116.4,
+   "lat": 39.9,
+   "kind": "modern"
+  },
+  "m-xian": {
+   "name": "西安",
+   "lon": 108.94,
+   "lat": 34.34,
+   "kind": "modern"
+  },
+  "m-zhengzhou": {
+   "name": "郑州",
+   "lon": 113.63,
+   "lat": 34.75,
+   "kind": "modern"
+  },
+  "m-jinan": {
+   "name": "济南",
+   "lon": 117.0,
+   "lat": 36.65,
+   "kind": "modern"
+  },
+  "m-taiyuan": {
+   "name": "太原",
+   "lon": 112.55,
+   "lat": 37.87,
+   "kind": "modern"
+  },
+  "tai": {
+   "name": "邰",
+   "modern": "今陕西武功一带",
+   "lon": 108.2,
+   "lat": 34.26,
+   "kind": "city",
+   "note": "后稷封地（传说）；具体位置有争议"
+  },
+  "bin": {
+   "name": "豳",
+   "modern": "今陕西旬邑、彬州一带",
+   "lon": 108.1,
+   "lat": 35.06,
+   "kind": "city",
+   "note": "公刘迁豳；具体位置有争议"
+  },
+  "qishan": {
+   "name": "岐山",
+   "modern": "今陕西岐山",
+   "lon": 107.62,
+   "lat": 34.52,
+   "kind": "mountain"
+  },
+  "hanshui": {
+   "name": "汉水",
+   "modern": "今湖北襄阳一带",
+   "lon": 112.1,
+   "lat": 32.05,
+   "kind": "river",
+   "note": "昭王南征溺于汉水；具体地点不详，示意"
+  },
+  "chu": {
+   "name": "楚",
+   "modern": "今湖北荆州一带",
+   "lon": 112.2,
+   "lat": 30.35,
+   "kind": "state",
+   "note": "楚都郢的位置为后期，示意"
+  },
+  "shen": {
+   "name": "申",
+   "modern": "今河南南阳",
+   "lon": 112.53,
+   "lat": 33.0,
+   "kind": "state",
+   "note": "西申/南申有争议，取南阳说示意"
+  },
+  "lishan": {
+   "name": "骊山",
+   "modern": "今陕西西安临潼",
+   "lon": 109.21,
+   "lat": 34.37,
+   "kind": "city"
+  },
+  "quanrong": {
+   "name": "犬戎",
+   "modern": "今陕甘交界一带",
+   "lon": 106.6,
+   "lat": 35.6,
+   "kind": "region",
+   "note": "游牧部族，范围示意"
+  },
+  "zheng": {
+   "name": "郑",
+   "modern": "今河南新郑",
+   "lon": 113.74,
+   "lat": 34.4,
+   "kind": "state"
+  },
+  "xuge": {
+   "name": "繻葛",
+   "modern": "今河南长葛",
+   "lon": 113.77,
+   "lat": 34.22,
+   "kind": "city",
+   "note": "周郑交战之地"
+  },
+  "chengpu": {
+   "name": "城濮",
+   "modern": "今山东鄄城一带",
+   "lon": 115.5,
+   "lat": 35.6,
+   "kind": "city",
+   "note": "地望有争议"
+  },
+  "qin": {
+   "name": "秦",
+   "modern": "今陕西咸阳",
+   "lon": 108.7,
+   "lat": 34.36,
+   "kind": "state",
+   "note": "秦都屡迁，取咸阳示意"
+  },
+  "han": {
+   "name": "韩",
+   "modern": "今山西临汾一带（后迁新郑）",
+   "lon": 111.5,
+   "lat": 36.1,
+   "kind": "state"
+  },
+  "zhao": {
+   "name": "赵",
+   "modern": "今河北邯郸",
+   "lon": 114.49,
+   "lat": 36.6,
+   "kind": "state"
+  },
+  "wei2": {
+   "name": "魏",
+   "modern": "今山西夏县（后迁开封）",
+   "lon": 111.22,
+   "lat": 35.14,
+   "kind": "state"
+  },
+  "yaochi": {
+   "name": "西方",
+   "modern": "传说中的瑶池在极西",
+   "lon": 100.0,
+   "lat": 36.5,
+   "kind": "region",
+   "note": "传说，示意"
+  }
+ }
+}

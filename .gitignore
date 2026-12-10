@@ -1,0 +1,42 @@
+# 不进版本库的东西。数据默认放在本文件夹里；local.env 可以把它们放到别处（STUDIO_WORKSPACE / STUDIO_LOCAL）
+
+# 你的内容：workspace/ 是独立的 git 仓库（install.sh 创建）
+/workspace/
+
+# 本机数据：可重新生成的缓存、成片、运行数据、旧材料
+/cache/
+/exports/
+/var/
+/archive/
+
+# 本机设置和密钥（*.example 是模板，进版本库）
+/local.env
+/.env
+
+# 环境和依赖（install.sh 生成）
+/.venv
+/.tools/
+node_modules/
+/studio/web/node_modules
+__pycache__/
+*.pyc
+.DS_Store
+
+# 生成的文件
+/studio/web/dist/
+# 上一次构建的网页分片，留给构建前已打开的页面用（build-web.sh）
+/studio/web/.old-assets/
+/studio/render/out/
+/studio/render/public/chars/
+/studio/render/public/sfx/
+/studio/render/public/bgm/
+# 地形图由 studio/pipeline/relief.py 在本机生成（来源是 GPL 数据，不随本仓库分发）
+/studio/render/public/geo/north-china-relief.png
+# AI 生成的图片（付费生成的缓存，按提示词指纹命名）
+/studio/render/public/gen/
+/studio/render/public/bg/palace-night-qwen.png
+# 本机的 git 钩子（不公开）
+/.githooks/
+# Remotion 官方给 AI 用的技能文档（本机自己装：npx skills add remotion-dev/skills）
+/studio/render/.agents/
+/studio/render/skills-lock.json
