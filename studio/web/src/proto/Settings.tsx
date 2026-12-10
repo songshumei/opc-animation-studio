@@ -101,7 +101,7 @@ export function SeriesSettings({S}: {S: Series}) {
       <div className="pw-set-sec">{tx('配音与画面的默认值')} <span className="dim">{tx('剧集自己没设置时用这里的；改配音、语速会让各集重新配音')}</span></div>
       <Row label={tx('配音')}>
         <select className="text" value={d.voice} onChange={(e) => save('defaults.voice', e.target.value)}>
-          {o.voices.map(([id, label]) => <option key={id} value={id}>{tx(label)}</option>)}
+          {o.voices.filter(([id]) => id.split('-')[0] === (c.lang || 'zh')).map(([id, label]) => <option key={id} value={id}>{tx(label)}</option>)}
           {!o.voices.find(([id]) => id === d.voice) && <option value={d.voice}>{d.voice}</option>}
         </select>
         <span className="pw-fk" style={{margin: '0 6px 0 12px'}}>{tx('语速')}</span>

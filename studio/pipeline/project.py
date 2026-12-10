@@ -14,7 +14,26 @@ VOICES = [
     ("zh-CN-YunxiaNeural", "云夏 · 少年男声"),
     ("zh-CN-XiaoxiaoNeural", "晓晓 · 女声，温暖"),
     ("zh-CN-XiaoyiNeural", "晓伊 · 女声，活泼"),
+    ("en-US-AndrewNeural", "Andrew · 美式男声，温和自然，适合讲故事"),
+    ("en-US-BrianNeural", "Brian · 美式男声，随意亲切"),
+    ("en-US-ChristopherNeural", "Christopher · 美式男声，低沉有分量"),
+    ("en-GB-RyanNeural", "Ryan · 英式男声，纪录片感"),
+    ("en-US-EmmaNeural", "Emma · 美式女声，亲切"),
+    ("en-US-AvaNeural", "Ava · 美式女声，明亮有表现力"),
+    ("en-US-JennyNeural", "Jenny · 美式女声，平稳清楚"),
+    ("en-GB-SoniaNeural", "Sonia · 英式女声，沉稳"),
 ]
+VOICE_DEFAULT = {"zh": "zh-CN-YunxiNeural", "en": "en-US-AndrewNeural"}
+# a new English series starts with English wording where the AI reads it (the option values themselves stay as they are)
+LANG_FIELDS = {"en": {"audience": "General viewers with no background in the subject",
+                      "generate.tone": "Curious and a little funny, like a friend telling a story",
+                      "defaults.voice": VOICE_DEFAULT["en"], "defaults.rate": "+0%"}}
+
+
+def voice_lang(voice: str) -> str:
+    """zh-CN-YunxiNeural -> zh, en-US-AndrewNeural -> en"""
+    return voice.split("-", 1)[0]
+
 GATES = [  # the steps where the AI stops and waits for a person; one per level of the workbench
     ("explore", "知识地图"), ("segments", "系列主线与分段"), ("scenes", "分场"), ("lines", "写旁白"),
 ]  # 分镜 has no gate: every shot is approved on its own (逐镜确认)
@@ -90,7 +109,7 @@ def create(pid: str, title: str, **fields):
 
     p.parent.mkdir(parents=True, exist_ok=True)
     doc = tomlkit.parse(TEMPLATE.format(title=title.replace('"', "'")))
-    update_doc(doc, fields)
+    update_doc(doc, {**LANG_FIELDS.get(fields.get("lang", "zh"), {}), **fields})
     p.write_text(tomlkit.dumps(doc), encoding="utf-8")
     return p
 

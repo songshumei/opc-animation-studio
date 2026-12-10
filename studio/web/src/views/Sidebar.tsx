@@ -1,7 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import {api, Job, loadProjects, ShotStatus, store, progText} from '../api';
 import {ask, errToast, openFile, openWorkbench, toast, useStore, useTabs} from '../ui';
-import {tx} from '../i18n';
+import {tx, LANG} from '../i18n';
 
 export function shotDot(s?: ShotStatus, running?: boolean) {
   if (running) return 'run';
@@ -39,6 +39,7 @@ export function Projects({onPicked, onFold, folded}: {onPicked: () => void; onFo
     const v = await ask(tx('新建项目（系列）'), [
       {name: 'title', label: tx('名称（如 唐朝历史）')},
       {name: 'pitch', label: tx('一句话目标（可以以后再填）'), multiline: true}, {name: 'episodes', label: tx('计划集数'), value: '5'},
+      {name: 'lang', label: tx('内容语言（旁白、配音、字幕）'), value: LANG === 'en' ? 'en' : 'zh', options: [{value: 'zh', label: tx('中文')}, {value: 'en', label: tx('英文')}]},
     ], tx('创建'));
     if (!v) return;
     if (!v.title.trim()) return toast(tx('请填名称'), 'error');

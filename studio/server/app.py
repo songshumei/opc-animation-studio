@@ -135,7 +135,9 @@ def api_new_project(request: Request, body: dict = Body(...)):
         if not d.exists():
             break
     (d / "episodes").mkdir(parents=True)
-    fields = {k: body[k] for k in ("pitch", "episodes", "minutes") if body.get(k) not in (None, "")}
+    fields = {k: body[k] for k in ("pitch", "episodes", "minutes", "lang") if body.get(k) not in (None, "")}
+    if fields.get("lang", "zh") not in dict(project.LANGS):
+        raise workspace.Invalid("不支持的语言")
     f = project.create(pid, title or pid, **fields)
     return _op(request, "new_project", pid, body, {"id": pid, "title": title, "commit": None})
 
@@ -204,7 +206,8 @@ def voice_sample(voice: str, rate: str = "+0%"):
     if voice not in {v for v, _ in project.VOICES} or not re.fullmatch(r"[+-]\d{1,2}%", rate):
         raise workspace.Invalid("不支持的声音或语速")
     f = CACHE / "voice-samples" / f"{hashlib.sha1(f'{voice}{rate}'.encode()).hexdigest()[:12]}.mp3"
-    tts("三千年前，一个男人下令，处死了自己的亲哥哥。而这一切，要从一只被锁起来的铜匣子说起。", f, voice, rate)
+    text = {"en": "Three thousand years ago, a man ordered the death of his own brother. And it all began with a locked bronze box."}
+    tts(text.get(project.voice_lang(voice), "三千年前，一个男人下令，处死了自己的亲哥哥。而这一切，要从一只被锁起来的铜匣子说起。"), f, voice, rate)
     return {"url": f"/files/cache/{f.relative_to(CACHE)}"}
 
 
@@ -294,6 +297,12 @@ def api_project_save(p: str, request: Request, body: dict = Body(...)):
     bad = set(fields) - allowed
     if bad:
         raise workspace.Invalid(f"不认识的设置：{'、'.join(sorted(bad))}")
+    if "lang" in fields:
+        if fields["lang"] not in dict(project.LANGS):
+            raise workspace.Invalid("不支持的语言")
+        cur = fields.get("defaults.voice") or doc.get("defaults", {}).get("voice", "")
+        if project.voice_lang(cur) != fields["lang"]:   # a Chinese voice can't read an English script: switch to that language's voice
+            fields = {**fields, "defaults.voice": project.VOICE_DEFAULT[fields["lang"]]}
     project.update_doc(doc, fields)
     r = workspace.write_file(workspace.rel(f), tomlkit.dumps(doc), body.get("base"), actor(request),
                              f"项目 {p} 设置：改 " + "、".join(fields)[:80])
