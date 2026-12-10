@@ -186,7 +186,7 @@ export function Workshop({id}: {id?: string}) {
               <button className="btn secondary" onClick={() => copy(lang === 'cn' ? look.cn : look.en)}>{tx('📋 复制')}</button></div>
             <div className="ws-text">{lang === 'cn' ? look.cn : look.en}</div>
           </div>
-          {tags.length > 0 && <div className="dim">{tx('自动标签：')}{tags.join(tx('、'))}</div>}
+          {tags.length > 0 && <div className="dim">{tx('自动标签：')}{tags.map((t) => t.split(':').map((x) => tx(x)).join(LANG === 'en' ? ': ' : ':')).join(tx('、'))}</div>}
           <div className="ws-acts">
             <button className="btn" onClick={saveNew}>{tx('＋ 存为新角色')}</button>
             {target && <button className="btn secondary" onClick={saveTo}>{tx('保存到「')}{target.name}{tx('」')}</button>}

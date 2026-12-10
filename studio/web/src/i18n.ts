@@ -12,6 +12,12 @@ if (typeof document !== 'undefined') document.documentElement.lang = LANG;
 
 const dict: Record<string, string> = en as any;
 const fill = (s: string, args: any[]) => s.replace(/\{(\d+)\}/g, (m, i) => (args[+i] === undefined ? m : String(args[+i])));
+// English plurals: "1 episodes" → "1 episode" (the dictionary writes the plural form)
+const SINGULAR = /(^|[^\d.,])1 (episode|segment|scene|line|shot|item|asset|change|job|frame|cue|variant|tab|pose|character|comment|question|minute|second|hour|thing)s\b/g;
+const plural = (s: string) => (LANG === 'en' ? s.replace(SINGULAR, (_m, pre, w) => `${pre}1 ${w}`) : s);
+// what the English interface showed untranslated (for finding gaps: window.__i18nMissing in the console)
+const missing: Set<string> = ((globalThis as any).__i18nMissing ??= new Set<string>());
+const CJK = /[\u4e00-\u9fff]/;
 
 // templates, the most fixed text first (the most specific wins: "没有这个镜头：{0}" before "{0}：{1}{2}")
 const esc = (s: string) => s.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/[{}]/g, (c) => '\\' + c);
@@ -67,8 +73,9 @@ function translate(s: string, depth = 0): string {
 
 export function tx(zh: string, ...args: any[]): string {
   if (LANG !== 'en') return args.length ? fill(zh, args) : zh;
-  if (!args.length) return translate(zh);
-  return fill(dict[zh] ?? zh, args.map((a) => (typeof a === 'string' ? translate(a, 1) : a)));
+  const out = !args.length ? translate(zh) : fill(dict[zh] ?? (missing.add(zh), zh), args.map((a) => (typeof a === 'string' ? translate(a, 1) : a)));
+  if (!args.length && !(zh in dict) && CJK.test(out) && missing.size < 2000) missing.add(zh);
+  return plural(out);
 }
 
 /** Switch the interface language (reloads the page, so everything is drawn in the new language). */
