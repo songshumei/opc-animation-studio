@@ -41,7 +41,7 @@ def enqueue(kind, project, episode, args=None, actor="系统", priority=None):
     args = args or {}
     # don't stack identical work: merge shot lists into a queued job of the same kind
     same = db.one("SELECT * FROM jobs WHERE state='queued' AND kind=? AND project=? AND episode=?", kind, project, episode)
-    if same and kind == "export" and {k: v for k, v in json.loads(same["args"] or "{}").items() if k in ("seg", "nosub")} != {k: v for k, v in args.items() if k in ("seg", "nosub")}:
+    if same and kind == "export" and {k: v for k, v in json.loads(same["args"] or "{}").items() if k in ("seg", "nosub", "version")} != {k: v for k, v in args.items() if k in ("seg", "nosub", "version")}:
         same = None
     if same:
         a = json.loads(same["args"] or "{}")
@@ -231,9 +231,12 @@ def _run(job):
     elif kind == "export":
         ns = bool(args.get("nosub"))  # YouTube 版: no burnt-in narration subtitles -> exports/<p>/<e>/ep-nosub.mp4
         seg = args.get("seg")         # one segment only -> exports/<p>/<e>/seg-<seg>[-nosub].mp4
-        P = build.plan(p, e, draft=False, nosub=ns)
+        ver = args.get("version")     # a language version (en) -> exports/<p>/<e>/ep-en.mp4, its own caches
+        P = build.plan(p, e, draft=False, nosub=ns, version=ver)
         if P.missing_lines and not seg:
             raise RuntimeError("这些旁白还没有镜头：" + "、".join(P.missing_lines))
+        if ver and P.version_missing_lines:
+            raise RuntimeError(f"这些旁白还没有英文译文：" + "、".join(P.version_missing_lines[:20]))
         scope = build.seg_shots(P, seg) if seg else P.shots
         if seg and not scope:
             raise RuntimeError(f"没有第 {seg} 段的镜头")
@@ -242,11 +245,11 @@ def _run(job):
             on_line.phase("渲染", len(ids))
             build.render(P, ids=ids, on_line=on_line, on_proc=on_proc)
         on_line.phase("拼接")
-        P = build.plan(p, e, draft=False, nosub=ns)
+        P = build.plan(p, e, draft=False, nosub=ns, version=ver)
         if not build.assemble(P, seg=seg):
             raise RuntimeError("还有镜头没渲染好，没能拼接")
         _refresh(p, e, auto_draft=False)
-        if not seg and not ns:
+        if not seg and not ns and not ver:
             enqueue("qc", p, e, actor="系统")
     elif kind == "qc":
         import qc  # studio/pipeline/qc.py

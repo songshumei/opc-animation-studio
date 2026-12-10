@@ -20,7 +20,7 @@ hook = ""
 notes = ""
 
 [defaults]
-voice = "en-US-AndrewNeural"
+voice = "en-US-AndrewMultilingualNeural"
 rate = "+0%"
 bgm_volume = 0.08
 figure = "cover"      # stick-figure look: cover style (big round white head, topknot or official hat, robe, round white hands, boots)

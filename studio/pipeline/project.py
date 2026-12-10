@@ -14,7 +14,7 @@ VOICES = [
     ("zh-CN-YunxiaNeural", "云夏 · 少年男声"),
     ("zh-CN-XiaoxiaoNeural", "晓晓 · 女声，温暖"),
     ("zh-CN-XiaoyiNeural", "晓伊 · 女声，活泼"),
-    ("en-US-AndrewNeural", "Andrew · 美式男声，温和自然，适合讲故事"),
+    ("en-US-AndrewMultilingualNeural", "Andrew · 美式男声，温和自然，适合讲故事"),
     ("en-US-BrianNeural", "Brian · 美式男声，随意亲切"),
     ("en-US-ChristopherNeural", "Christopher · 美式男声，低沉有分量"),
     ("en-GB-RyanNeural", "Ryan · 英式男声，纪录片感"),
@@ -23,7 +23,7 @@ VOICES = [
     ("en-US-JennyNeural", "Jenny · 美式女声，平稳清楚"),
     ("en-GB-SoniaNeural", "Sonia · 英式女声，沉稳"),
 ]
-VOICE_DEFAULT = {"zh": "zh-CN-YunxiNeural", "en": "en-US-AndrewNeural"}
+VOICE_DEFAULT = {"zh": "zh-CN-YunxiNeural", "en": "en-US-AndrewMultilingualNeural"}
 # a new English series starts with English wording where the AI reads it (the option values themselves stay as they are)
 LANG_FIELDS = {"en": {"audience": "General viewers with no background in the subject",
                       "generate.tone": "Curious and a little funny, like a friend telling a story",
@@ -31,7 +31,7 @@ LANG_FIELDS = {"en": {"audience": "General viewers with no background in the sub
 
 
 def voice_lang(voice: str) -> str:
-    """zh-CN-YunxiNeural -> zh, en-US-AndrewNeural -> en"""
+    """zh-CN-YunxiNeural -> zh, en-US-AndrewMultilingualNeural -> en"""
     return voice.split("-", 1)[0]
 
 GATES = [  # the steps where the AI stops and waits for a person; one per level of the workbench
@@ -66,6 +66,8 @@ notes = ""            # 其他要求（禁忌、口吻、必须出现的内容�
 [defaults]            # 剧集没单独设置时用这些
 voice = "zh-CN-YunxiNeural"
 rate = "+5%"
+voice_en = "en-US-AndrewMultilingualNeural"   # 英文版（「其他语言版本」勾了英文）的旁白声音
+rate_en = "+0%"
 bgm = ""              # 相对 workspace/media/，如 bgm/xxx.mp3
 bgm_volume = 0.08
 art_style = "cinema"  # 画风：资产库里的画风编号（cinema 电影感扁平插画 / explainer 扁平讲解动画）；角色、场景、道具和镜头画面都用它

@@ -102,6 +102,8 @@ export function StoryTree({S, kmap, isOpen, toggle, sel, pickScene, pickLine, pi
                 {act(tx('导出脚本为 CSV（Excel / WPS 可直接打开）'), 'table', () => { location.href = `/api/episodes/${encodeURIComponent(p)}/${encodeURIComponent(e.id)}/script.csv`; })}
                 {act(tx('导出正式版（1080p 重渲所有镜头再拼接，CPU 上要很久）'), 'export', () => exportEp(p, e))}
                 {act(tx('导出 YouTube 版：不带中文字幕的视频 + 中、英文字幕文件（.srt）'), 'globe', () => youtubeEp(p, e))}
+                {(S.config.langs ?? []).includes('en') && S.config.lang !== 'en' &&
+                  act(tx('导出英文版：每句用英文译文重新配音，按英文时长重排，画面文字按对照表换成英文'), 'whole-word', () => exportVersion(p, e, 'en'))}
                 {act(tx('让 AI 审一遍这一集的旁白（意见发在 AI 对话里，不会直接改）'), 'comment-discussion', () => askReview(p, e))}
                 {act(tx('在这一集最后加一段'), 'add', () => ops(e, [{op: 'add_segment'}], tx('{0} 加一段', e.id)))}
                 {act(tx('删除这一集（会弹出确认；Ctrl+Z 可撤销）'), 'trash', () => deleteEp(S, e))}
@@ -219,6 +221,40 @@ async function exportEp(p: string, e: Episode) {
   }
 }
 
+const TABLE_HEAD = `# 画面文字对照表（英文版）：镜头里的中文画面文字 → 英文。导出英文版时按这张表替换（整句完全一样才替换）。
+# 例："老大" = "Boss"。旁白的英文写在剧本每句的 en 里。
+`;
+
+/** English version of a Chinese series: re-voiced from each line's translation, re-timed, on-screen text from the lookup table. */
+async function exportVersion(p: string, e: Episode, v: string) {
+  const base = `/api/episodes/${encodeURIComponent(p)}/${encodeURIComponent(e.id)}`;
+  let info: any;
+  try { info = await api.get(`${base}/version/${v}`); } catch (err) { return errToast(err); }
+  const ml: string[] = info.missing_lines ?? [], mt: string[] = info.missing_text ?? [];
+  const list = (xs: string[]) => xs.slice(0, 10).join(tx('、')) + (xs.length > 10 ? '…' : '');
+  const msg = tx('英文版：每句用英文译文重新配音，镜头按英文旁白的长度重排，画面上的中文按「画面文字对照表」换成英文。整集每个镜头都要渲染一遍，CPU 上要很久。') +
+    (ml.length ? tx('\n\n还有 {0} 句没有英文译文：{1}。先在每句下面补上英文。', ml.length, list(ml)) : '') +
+    (mt.length ? tx('\n\n对照表里还缺 {0} 条画面文字（不补的话这些地方仍是中文）：{1}', mt.length, list(mt)) : tx('\n\n画面文字都已翻译。'));
+  const r = await choose(tx('导出英文版'), msg, [
+    {label: tx('关闭'), value: '', kind: 'secondary'},
+    {label: tx('打开画面文字对照表'), value: 'table', kind: 'secondary'},
+    ...(info.exported ? [{label: tx('下载英文版字幕'), value: 'srt', kind: 'secondary' as const}] : []),
+    ...(ml.length ? [] : [{label: info.exported ? tx('重新导出英文版') : tx('导出英文版'), value: 'export'}])]);
+  try {
+    if (r === 'table') {
+      if (!info.table) await api.put('/api/file', {path: info.table_path, text: TABLE_HEAD + mt.map((x) => `${JSON.stringify(x)} = ""\n`).join(''), base: null});
+      openFile(info.table_path);
+    } else if (r === 'srt') location.href = `${base}/subtitles.srt?version=${v}`;
+    else if (r === 'export') {
+      await api.post(`${base}/run`, {kind: 'export', version: v});
+      toast(tx('已加入队列：导出英文版（进度在右下角状态栏和左边的任务队列）'));
+      window.dispatchEvent(new Event('wb-jobs'));
+    }
+  } catch (err) {
+    errToast(err);
+  }
+}
+
 /** Everything already exported for an episode, newest first, with download / watch links. Refreshes when a job ends. */
 function ExportList({p, e}: {p: string; e: Episode}) {
   const s = useStore();
@@ -231,10 +267,10 @@ function ExportList({p, e}: {p: string; e: Episode}) {
     api.get(`${base}/subtitles`).then(setSubs).catch(() => setSubs(null));
   }, [base, ended]);
   const name = (f: string) => {
-    const m = f.match(/^(ep|seg-(\w+))(-nosub)?\.mp4$/);
+    const m = f.match(/^(ep|seg-(\w+))(-en)?(-nosub)?\.mp4$/);
     if (!m) return f;
     const g = m[2] && e.segments.find((x) => x.id === m[2]);
-    return `${m[2] ? tx('第 {0} 段{1}', m[2], g ? `「${g.title}」` : '') : tx('整集')} · ${m[3] ? tx('YouTube 无字幕版') : tx('正式版（带字幕）')}`;
+    return `${m[2] ? tx('第 {0} 段{1}', m[2], g ? `「${g.title}」` : '') : tx('整集')}${m[3] ? tx(' · 英文版') : ''} · ${m[4] ? tx('YouTube 无字幕版') : tx('正式版（带字幕）')}`;
   };
   const rows = files ? Object.entries(files).sort(([a], [b]) => (a.startsWith('ep') === b.startsWith('ep') ? a.localeCompare(b) : a.startsWith('ep') ? -1 : 1)) : [];
   return (

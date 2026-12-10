@@ -5,7 +5,7 @@
 [episode]
 title = "Example: Eight Centuries of Zhou · Opening"
 code = "Zhou history"
-voice = "en-US-AndrewNeural"
+voice = "en-US-AndrewMultilingualNeural"
 rate = "+0%"
 
 [style]

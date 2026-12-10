@@ -633,7 +633,9 @@ def api_run(p: str, e: str, request: Request, body: dict = Body(...)):
     kind = body.get("kind")
     if kind not in jobs.PRIORITY:
         raise workspace.Invalid(f"不认识的任务：{kind}")
-    args = {k: body[k] for k in ("shots", "draft", "force", "auto_draft", "nosub", "seg") if k in body}
+    args = {k: body[k] for k in ("shots", "draft", "force", "auto_draft", "nosub", "seg", "version") if k in body}
+    if args.get("version") not in (None, "en"):
+        raise workspace.Invalid("只有英文版（en）")
     jid = jobs.enqueue(kind, p, e, args, actor(request), priority=5 if body.get("now") else None)
     db.log_op(actor(request), via(request), f"run_{kind}", f"{p}/{e}", args)
     return {"job": jid}

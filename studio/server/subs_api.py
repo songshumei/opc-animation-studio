@@ -88,14 +88,15 @@ def _ts(fr):
 def _intro(P):
     """Frames of cover at the start of the exported video (YouTube 版 first, the subtitled one otherwise)."""
     d = episode_export(P.proj, P.ep)
-    for n in ("ep-nosub.intro", "ep.intro"):
+    v = f"-{P.version}" if getattr(P, "version", None) else ""
+    for n in (f"ep{v}-nosub.intro", f"ep{v}.intro"):
         if (d / n).exists():
             return int((d / n).read_text(encoding="utf-8").strip() or 0)
     return build.INTRO_FRAMES if build.cover_image(P) else 0
 
 
-def _cues(p, e, lang):
-    P = build.plan(p, e)
+def _cues(p, e, lang, version=None):
+    P = build.plan(p, e, version=version)   # an English version has its own timing
     main = _main(p)
     off = _intro(P)
     cues = []
@@ -104,6 +105,8 @@ def _cues(p, e, lang):
         if not tm:
             continue
         text = re.sub(r"[【】]", "", l["text"]).strip() if lang == main else l.get(lang, "").strip()
+        if version:
+            text = l.get(version, "").strip()
         if not text:
             continue
         a, b = tm["from"] + off, tm["from"] + off + tm["speech"] + 6
@@ -139,14 +142,29 @@ def exports(p: str, e: str):
     return {"files": out}
 
 
+@router.get("/api/episodes/{p}/{e}/version/{v}")
+def version_info(p: str, e: str, v: str):
+    """What the language version still lacks: lines without a translation, on-screen text missing from the lookup table."""
+    if v != "en":
+        raise HTTPException(400, "只有英文版（en）")
+    script, shots = build.load(episode_dir(p, e))
+    _, _, no_line, no_text = build.language_version(p, script, shots, v)
+    f = build.screen_table_path(p, v)
+    exp = episode_export(p, e) / f"ep-{v}.mp4"
+    return {"missing_lines": no_line, "missing_text": no_text, "table": workspace.rel(f) if f.exists() else None,
+            "table_path": f"projects/{p}/screen.{v}.toml", "exported": exp.exists()}
+
+
 @router.get("/api/episodes/{p}/{e}/subtitles.srt")
-def subs_srt(p: str, e: str, lang: str = "zh"):
-    if lang not in LIMIT:
+def subs_srt(p: str, e: str, lang: str = "zh", version: str | None = None):
+    if lang not in LIMIT or version not in (None, "en"):
         raise HTTPException(400, "只有 zh（中文）和 en（英文）")
-    cues = _cues(p, e, lang)
+    if version:
+        lang = version
+    cues = _cues(p, e, lang, version)
     if not cues:
         raise HTTPException(400, "没有可以导出的字幕" + ("" if lang == _main(p) else "（还没有英文译文）" if lang == "en" else "（还没有中文译文）"))
     body = "\n".join(f"{i}\n{_ts(a)} --> {_ts(b)}\n{t}\n" for i, (a, b, t) in enumerate(cues, 1))
-    name = f"{p}-{e}.{ 'zh-Hans' if lang == 'zh' else 'en'}.srt"
+    name = f"{p}-{e}{'-' + version if version else ''}.{ 'zh-Hans' if lang == 'zh' else 'en'}.srt"
     return Response(("﻿" if lang == "zh" else "") + body, media_type="application/x-subrip; charset=utf-8",
                     headers={"Content-Disposition": f"attachment; filename*=UTF-8''{name}"})

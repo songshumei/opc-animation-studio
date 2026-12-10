@@ -32,6 +32,7 @@ description: "动画系列的导演流程（剧情、科普、历史讲解等题
 | 音效/音乐素材库 | `workspace/library/sound/`（全部 CC0，`catalog.json` 可搜） |
 | 字体 | `workspace/library/fonts/`（OFL 开源） |
 | 用户的规矩、方案文档 | `workspace/docs/` |
+| 英文版：画面文字对照表、英文发音表 | `workspace/projects/<项目>/screen.en.toml`（镜头里的中文画面文字 → 英文，整句完全一样才替换）、`pronounce.en.toml`；旁白译文在每句的 `en`。还缺什么：`GET /api/episodes/<项目>/<集>/version/en` |
 | 项目的规矩（设定、时代包、禁用词） | `workspace/projects/<项目>/项目规矩.md` |
 
 ## 硬规矩（违反就是错）

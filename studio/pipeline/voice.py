@@ -48,9 +48,24 @@ def make_sfx():
             subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-f", "lavfi", "-i", src, "-ar", "44100", "-ac", "1", str(f)], check=True)
 
 
-def tts(text, path, voice, rate):
-    """Synthesise once; the file name carries a hash of text+voice+rate, so edits re-voice only what changed."""
+# voices the free service often drops (2026-12-10: en-US-AndrewNeural failed 4 calls in 6) -> the same voice's reliable edition
+VOICE_ALIAS = {"en-US-AndrewNeural": "en-US-AndrewMultilingualNeural"}
+
+
+def tts(text, path, voice, rate, tries=6):
+    """Synthesise once; the file name carries a hash of text+voice+rate, so edits re-voice only what changed.
+    The free service sometimes closes the connection before any audio: wait a little and try again."""
+    import time
     path.parent.mkdir(parents=True, exist_ok=True)
-    if not path.exists() or path.stat().st_size == 0:
-        asyncio.run(edge_tts.Communicate(text, voice, rate=rate).save(str(path)))
+    voice = VOICE_ALIAS.get(voice, voice)
+    for k in range(tries):
+        if path.exists() and path.stat().st_size > 0:
+            break
+        try:
+            asyncio.run(edge_tts.Communicate(text, voice, rate=rate).save(str(path)))
+        except Exception:  # noqa: BLE001  (edge_tts raises several kinds of connection errors)
+            path.unlink(missing_ok=True)
+            if k == tries - 1:
+                raise
+            time.sleep(min(30, 2 * 2 ** k))
     return duration(path)

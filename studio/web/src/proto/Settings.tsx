@@ -60,7 +60,7 @@ export function SeriesSettings({S}: {S: Series}) {
         <span className="checks">
           {o.langs.filter(([k]) => k !== c.lang).map(([k, l]) => {
             const on = (c.langs ?? []).includes(k);
-            return <label key={k} className="check" title={tx('每句多一栏译文，单独配音、单独渲染（英文流程还没做，先记下计划）')}>
+            return <label key={k} className="check" title={tx('每句用译文单独配音、按译文时长重排、画面文字按对照表替换，导出成单独的一版（每集那一行的「导出英文版」按钮）')}>
               <input type="checkbox" checked={on} onChange={() => save('langs', on ? c.langs.filter((x: string) => x !== k) : [...(c.langs ?? []), k])} />{tx(l)}</label>;
           })}
         </span>
@@ -110,6 +110,20 @@ export function SeriesSettings({S}: {S: Series}) {
         </select>
         <Listen key={`${d.voice}${d.rate}`} src={() => api.get(`/api/voice-sample?voice=${encodeURIComponent(d.voice)}&rate=${encodeURIComponent(d.rate)}`).then((r: any) => r.url)} />
       </Row>
+      {(c.langs ?? []).includes('en') && c.lang !== 'en' && (() => {
+        const ve = d.voice_en || 'en-US-AndrewMultilingualNeural', re = d.rate_en || '+0%';
+        return (
+          <Row label={tx('英文版配音')} hint={tx('「导出英文版」用的旁白声音；角色台词用 Brian，观众用 Ava')}>
+            <select className="text" value={ve} onChange={(e) => save('defaults.voice_en', e.target.value)}>
+              {o.voices.filter(([id]) => id.startsWith('en-')).map(([id, label]) => <option key={id} value={id}>{tx(label)}</option>)}
+            </select>
+            <span className="pw-fk" style={{margin: '0 6px 0 12px'}}>{tx('语速')}</span>
+            <select className="text" value={re} onChange={(e) => save('defaults.rate_en', e.target.value)}>
+              {['-10%', '-5%', '+0%', '+5%', '+10%', '+15%', '+20%'].map((r) => <option key={r} value={r}>{r === '+0%' ? tx('正常') : r}</option>)}
+            </select>
+            <Listen key={`${ve}${re}`} src={() => api.get(`/api/voice-sample?voice=${encodeURIComponent(ve)}&rate=${encodeURIComponent(re)}`).then((r: any) => r.url)} />
+          </Row>);
+      })()}
       <Row label={tx('背景音乐')} hint={tx('workspace/media/bgm/ 下的文件')}>
         <select className="text" value={d.bgm ?? ''} onChange={(e) => save('defaults.bgm', e.target.value)}>
           <option value="">{tx('不要配乐')}</option>

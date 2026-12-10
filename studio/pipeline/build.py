@@ -31,7 +31,7 @@ import tomllib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from paths import (FFMPEG, LIBRARY, MEDIA, NODE, PUBLIC, RENDER, ROOT, node_env,  # noqa: E402
+from paths import (FFMPEG, LIBRARY, MEDIA, NODE, PROJECTS, PUBLIC, RENDER, ROOT, node_env,  # noqa: E402
                    episode_cache, episode_dir, episode_export, parse_episode)
 from voice import FPS, LINE_GAP, SEG_GAP, TAIL, make_sfx, tts  # noqa: E402
 import voice  # noqa: E402
@@ -252,15 +252,67 @@ def _continue_camera(prev, cam):
     return {**cam, "zoom": [pz, round(pz * z1 / z0, 4)], "pan": [list(pp), [pp[0] + a1 - a0, pp[1] + b1 - b0]]}
 
 
-def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, nosub=False):
+# ---------------- language versions (an English version of a Chinese series) ----------------
+# The narration comes from each line's translation field (line.en); on-screen text in the shots (names, signs, title
+# cards) goes through the project's lookup table screen.<v>.toml ("老大" = "Boss"); idiom lines become plain subtitles.
+# Everything of a version is cached in cache/.../<ep>/<v>/ and exported as ep-<v>.mp4; the original is untouched.
+_CJK = re.compile(r"[\u3400-\u9fff]")
+_NOT_SHOWN = {"prompt", "negative", "notes", "note", "asset", "id"}
+
+
+def screen_table_path(proj, v):
+    return PROJECTS / proj / f"screen.{v}.toml"
+
+
+def _translate(o, table, missing, key=""):
+    if isinstance(o, dict):
+        return {k: _translate(x, table, missing, k) for k, x in o.items()}
+    if isinstance(o, list):
+        return [_translate(x, table, missing, key) for x in o]
+    if isinstance(o, str) and key not in _NOT_SHOWN and _CJK.search(o):
+        if table.get(o):
+            return table[o]
+        missing.add(o)
+    return o
+
+
+def language_version(proj, script, shots, v):
+    """(script, shots, lines without a translation, on-screen texts not in the table) of language version v."""
+    f = screen_table_path(proj, v)
+    table = tomllib.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    no_line, no_text = [], set()
+    lines = []
+    for ln in script.get("line", []):
+        ln = {k: x for k, x in ln.items() if k not in ("idiom", "idiom_src")}
+        if ln.get("speak", True):
+            t = str(ln.get(v) or "").strip()
+            if t:
+                ln["text"] = t
+            else:
+                no_line.append(ln["id"])
+        lines.append(ln)
+    shots = [{**s, **{k: _translate(s[k], table, no_text, k) for k in ("params", "overlays", "plate_params") if k in s}} for s in shots]
+    return {**script, "line": lines}, shots, no_line, sorted(no_text)
+
+
+def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, nosub=False, version=None):
     """Voice the narration (cached per text), lay out the timeline and fingerprint every shot.
 
     draft: plan for the draft cache (720p/15fps/block-out). A draft whose full-size clip is current is made by
     shrinking that clip here (seconds). restamp: mark existing clips as current (no rendering)."""
     P = Plan(proj, epname)
+    P.version = version
+    if version:
+        P.out = P.out / version
     ep, out = P.dir, P.out
     script, shots = load(ep)
     meta, style = project.episode_meta(proj, script)  # episode settings, else the project's [defaults]
+    P.version_missing_lines, P.version_missing_text = [], []
+    if version:
+        script, shots, P.version_missing_lines, P.version_missing_text = language_version(proj, script, shots, version)
+        d = project.load(proj)["defaults"]
+        meta = {**meta, "voice": d.get(f"voice_{version}") or project.VOICE_DEFAULT[version], "rate": d.get(f"rate_{version}", "+0%"),
+                "voices": {"观众": "en-US-AvaNeural", "角色": "en-US-BrianNeural", **script.get("episode", {}).get(f"voices_{version}", {})}}
     FIG = project.load(proj)["defaults"].get("figure")   # 火柴人画法 for the whole project ("cover" = 封面风格); a shot's own params.figure wins
     (out / "shots").mkdir(parents=True, exist_ok=True)
     (out / "voice").mkdir(parents=True, exist_ok=True)
@@ -273,7 +325,7 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
     timing = {}
     # 发音表: <project>/pronounce.toml maps words the TTS misreads to same-sounding ones it reads right
     # (e.g. "行吧" = "形吧"); only the voice changes, the subtitle keeps the real text
-    pf = ep.parent.parent / "pronounce.toml"
+    pf = ep.parent.parent / (f"pronounce.{version}.toml" if version else "pronounce.toml")
     pron = sorted(tomllib.loads(pf.read_text(encoding="utf-8")).items(), key=lambda kv: -len(kv[0])) if pf.exists() else []
     for i, ln in enumerate(lines):
         if ln.get("speak", True):
@@ -508,8 +560,9 @@ INTRO_FRAMES = 15   # the episode cover (cover/h.*) is held this long at the sta
 
 
 def cover_image(P):
-    """The episode's horizontal cover, if one was uploaded (cover/h.jpg / h.png …)."""
-    return next(iter(sorted((P.dir / "cover").glob("h.*"))), None)
+    """The episode's horizontal cover, if one was uploaded (cover/h.jpg / h.png …; a language version: cover/h-en.jpg …)."""
+    v = getattr(P, "version", None)
+    return next(iter(sorted((P.dir / "cover").glob(f"h-{v}.*" if v else "h.*"))), None)
 
 
 def make_intro(img, out, w=1920, h=1080):
@@ -603,7 +656,7 @@ def assemble(P, seg=None):
         final = out / "ep-draft.mp4"
     else:
         episode_export(P.proj, P.ep).mkdir(parents=True, exist_ok=True)
-        ns = "-nosub" if getattr(P, "nosub", False) else ""
+        ns = (f"-{P.version}" if getattr(P, "version", None) else "") + ("-nosub" if getattr(P, "nosub", False) else "")
         final = episode_export(P.proj, P.ep) / (f"seg-{seg}{ns}.mp4" if seg else f"ep{ns}.mp4")
     subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", str(video), "-i", str(audio), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "copy", "-shortest", str(final)], check=True)
     if not P.draft:   # how many cover frames this file starts with: the .srt files shift by it
@@ -619,7 +672,11 @@ def main():
     draft = "--draft" in args
     restamp = "--restamp" in args
     seg = args[args.index("--seg") + 1] if "--seg" in args else None
-    P = plan(proj, epname, draft=draft, allow_gen="--no-image" not in args, restamp=restamp, only=only, nosub="--no-subs" in args and not draft)
+    version = args[args.index("--version") + 1] if "--version" in args else None
+    P = plan(proj, epname, draft=draft, allow_gen="--no-image" not in args, restamp=restamp, only=only, nosub="--no-subs" in args and not draft,
+             version=version)
+    if version and (P.version_missing_lines or P.version_missing_text):
+        print(f"⚠ {version} 版：{len(P.version_missing_lines)} 句没有译文，{len(P.version_missing_text)} 条画面文字不在对照表 screen.{version}.toml 里")
     if P.missing_lines:
         if not stills:  # a stills check of some shots doesn't need the whole episode covered
             sys.exit(f"✘ 这些旁白没有镜头：{', '.join(P.missing_lines)}")
