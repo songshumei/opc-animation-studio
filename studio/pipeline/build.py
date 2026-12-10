@@ -517,9 +517,43 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
     return P
 
 
+def walk_layers(layers):
+    """Every layer of a layers shot, group children included."""
+    for L in layers or []:
+        yield L
+        if L.get("type") == "group":
+            yield from walk_layers(L.get("children"))
+
+
+def layer_sources(spec):
+    """(layer name, image path) for every picture a layers shot loads from studio/render/public/."""
+    if spec.get("template") != "layers":
+        return
+    p = spec.get("params") or {}
+    if isinstance(p.get("bg"), str) and not p["bg"].startswith("#"):
+        yield "bg", p["bg"]
+    for L in walk_layers(p.get("layers")):
+        name = L.get("id", L.get("type"))
+        mat, body, head = L.get("material") or {}, L.get("body") or {}, L.get("head") or {}
+        for src in [L.get("src"), *(x.get("src") for x in L.get("states", [])), mat.get("src"), mat.get("mask"),
+                    body.get("src") if isinstance(body, dict) else None, head.get("src") if isinstance(head, dict) else head,
+                    *(L.get("heads") or {}).values(), *((L.get("hold") or {}).values() if L.get("type") == "puppet" else ())]:
+            if isinstance(src, str) and src and not src.startswith(("http", "data:", "#")):
+                yield name, src
+
+
+def missing_sources(shots):
+    """[(shot id, layer, path)] of pictures that don't exist yet: rendering such a shot fails, so say so first."""
+    return [(s["id"], n, src) for s in shots for n, src in layer_sources(s["_spec"]) if not (PUBLIC / src).is_file()]
+
+
 def render(P, ids=None, stills=False, on_line=None, on_proc=None):
     """Render the given shots (default: every shot that is not current). on_line(str) receives renderer output."""
     todo = [s for s in P.shots if (s["id"] in ids if ids is not None else s["_todo"])]
+    miss = missing_sources(todo)
+    if miss:
+        raise RuntimeError("这些镜头用的图片还不存在（路径相对 studio/render/public/），先生成或放好素材，或者先不渲染这几镜：\n"
+                           + "\n".join(f"  {i} · {n}：{src}" for i, n, src in miss[:20]) + ("\n  …" if len(miss) > 20 else ""))
     if stills:
         jobs = [{"id": s["id"], "out": str(P.out / "stills" / f"{s['id']}.png"), "spec": s["_spec"], "at": float(__import__("os").environ.get("STILL_AT", 0.65))} for s in todo]
     else:

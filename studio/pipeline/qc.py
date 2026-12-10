@@ -123,12 +123,11 @@ def plan_checks(P, cfg):
             continue
         layers = list(walk_layers(spec["params"].get("layers")))
         actors = {L.get("id") for L in layers if L.get("type") == "puppet"}
+        for name, src in build.layer_sources(spec):
+            if not (PUBLIC / src).is_file():
+                bad += 1
+                add("fail", "素材文件", f"层 {name} 找不到 {src}", s["id"])
         for L in layers:
-            for src in [L.get("src"), *(x.get("src") for x in L.get("states", [])), (L.get("material") or {}).get("src"),
-                        (L.get("body") or {}).get("src"), L.get("head"), *(L.get("heads") or {}).values()]:
-                if isinstance(src, str) and not src.startswith(("http", "data:")) and not (PUBLIC / src).is_file():
-                    bad += 1
-                    add("fail", "素材文件", f"层 {L.get('id', L.get('type'))} 找不到 {src}", s["id"])
             for a in L.get("acts", []):
                 for k in ("at", "until"):
                     if k in a and not 0 <= a[k] <= 1:

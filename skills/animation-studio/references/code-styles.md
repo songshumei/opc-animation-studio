@@ -4,6 +4,8 @@
 
 1. `styles/_common/zh-CN/production-spec.md`、`styles/_common/zh-CN/acceptance.md`
 2. `styles/<id>/zh-CN/production-spec.md`、`styles/<id>/zh-CN/acceptance.md`、`styles/<id>/engine.toml`
+
+（英文项目读同名的 `en/` 目录。）
 3. 要生图的画风再读 `styles/<id>/anchor.md`：出图提示词原样带上锚点
 
 用户说「这个项目用 B9 白板画风」时：在 `project.toml` 的 `[defaults]` 写上 `style_pack = "b9-whiteboard"`，告诉用户以后的分镜按这个画风写。
@@ -25,13 +27,18 @@
   - `studio/render/src/motion/fx.tsx`
   - `studio/render/src/motion/whiteboard.tsx`
   - `studio/render/src/motion/pixel.tsx`
-- 写完先出静帧看，再出草稿。整集导出后看「成片质检」：
+- **一镜多长由旁白决定**：等于它那句旁白的长度（一句拆成几镜就分着用），不能另外“给时长”。动作排不下，就把句子拆短、拆成两镜，或者少画几样。
+- 写完先出静帧看，再出草稿。静帧默认取镜头 65% 处；看结尾画没画完用
+  `STILL_AT=0.99 python3 studio/pipeline/build.py <项目>/<集> --stills --only <镜头>`。整集导出后看「成片质检」：
   - 白板“一支笔”、画不完、操作时目标没画完，都会报出来；
   - 停滞上限按画风包 `engine.toml` 的 `[cut]` 来。
 
 ## whiteboard（B9 白板）
 
-所有元素按书写顺序排进**一支笔**的队列。`at` 只是“最早开始”，笔忙时会顺延；编辑操作期间笔停下。内容多就要给够时长，下面这镜约 10 秒。每部新片至少一次 `drag`。
+所有元素按书写顺序排进**一支笔**的队列。`at` 只是“最早开始”，笔忙时会顺延；编辑操作期间笔停下。每部新片至少一次 `drag`。
+
+笔的速度（估一镜排不排得下）：线条每秒约 1300 像素，汉字每字 0.16 秒、英文字母 0.08 秒，每抬一次笔约 0.1–0.25 秒，每个元素画完再停 0.1 秒；`drag` 停笔 1.3 秒，`straighten` / `erase` / `resize` 0.9 秒。
+下面这镜大约要 10 秒的旁白；用 7 秒的句子时，最后的「分封」写到一半就结束了。
 
 ```toml
 template = "whiteboard"
@@ -54,6 +61,9 @@ ops = [
 
 在 320×180 的格子上按顺序画：背景 → 物件 → 小人 → 字、按钮、光标。镜头 `zoom` 只用整数。
 
+- `zoom = 2` 时只看得到以 (x, y) 为中心的 160×90 格：范围外的东西（比如顶上的字）看不见。要出字时先拉回 `zoom = 1`，或者把字放进范围里。
+- 字幕盖住画面最下面约 1/6（`zoom = 1` 时是 y > 150 一带）。小人的脚踩在 150 左右没问题，脸和要看的字别放那么低。
+
 ```toml
 template = "pixel"
 
@@ -67,12 +77,12 @@ items = [
   {kind = "cursor", path = [{at = 0.3, x = 300, y = 170}, {at = 0.55, x = 180, y = 95, click = true}]},
   {kind = "text", text = "七十一国", x = 160, y = 30, align = "center", type = true, at = 0.6},
 ]
-camera = {keys = [{at = 0, x = 160, y = 90, zoom = 1}, {at = 0.5, x = 175, y = 95, zoom = 2}]}
+camera = {keys = [{at = 0, x = 160, y = 90, zoom = 1}, {at = 0.35, x = 175, y = 100, zoom = 2}, {at = 0.58, x = 160, y = 90, zoom = 1}]}
 ```
 
 ## layers（分层动画：B1/B2/B4/B5/B6/B8，以及 B3）
 
-图片路径相对 `studio/render/public/`（生成的素材放进去）。注意 TOML 的 `{…}` 行内表格**不能换行**，一层写一行。人物换姿势用 `states`，物质变化用 `material`，揭开用 `reveal`。
+图片路径相对 `studio/render/public/`（生成的素材放进去）。图片还不存在的镜头不能渲染，静帧和导出都会先报出缺哪几张；没出图之前先用 `shape`、`puppet` 占位。注意 TOML 的 `{…}` 行内表格**不能换行**，一层写一行。人物换姿势用 `states`，物质变化用 `material`，揭开用 `reveal`。
 
 ```toml
 template = "layers"
