@@ -152,7 +152,7 @@ def set_story(p, key: str, text: str, base, actor):
     f = story.path(p)
     workspace._check_base(f, base)
     cur = f.read_text(encoding="utf-8") if f.exists() else f"# {p} · 系列故事脚本\n\n"
-    token, c = _write_all({f: story.set_section(cur, key, text)}, f"系列：改{'系列主线' if key == 'main' else '衔接与伏笔'}", actor, p)
+    token, c = _write_all({f: story.set_section(cur, key, text, p)}, f"系列：改{'系列主线' if key == 'main' else '衔接与伏笔'}", actor, p)
     return {"undo": token, "commit": c}
 
 
