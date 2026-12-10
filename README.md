@@ -4,9 +4,9 @@
 
 An AI-assisted web studio for making **animated series, one episode at a time**: **you set the direction and approve each step, an AI writes the script and the storyboard, and your own computer voices, animates and exports the finished film.**
 
-![The workbench](docs/img/shots.png)
+![The workbench](docs/img/en/shots.png)
 
-> The web interface and the AI's writing are in Chinese for now; the documentation is in English and Chinese.
+> The interface is in English and Chinese (switch with the 🌐 button in the status bar). The AI writes in the project's main language, Chinese by default; English episodes are planned.
 
 ## What it does
 
@@ -56,7 +56,7 @@ The full steps, where every button is and an FAQ: the **❓ Help** button at the
 ## Folders
 
 ```
-docs/        user guide (en/, zh-CN/; the web page's Help shows it) and its screenshots (img/)
+docs/        user guide (en/, zh-CN/; the web page's Help shows it) and its screenshots (img/en/, img/zh-CN/)
 demo/        example project (copied into the workspace on first install)
 studio/      the platform: server (FastAPI), web (React), pipeline (voice, render, QC), render (Remotion), tools (install, start, stop, update: install.sh / install.ps1, start.sh, *-studio.bat …)
 skills/      AI assistant skills: script structure, storyboard, styles, sound design, checklists (read by the AI coding assistant)

@@ -4,11 +4,12 @@ import {Player} from '@remotion/player';
 import {AbsoluteFill, Html5Audio, Sequence} from 'remotion';
 import {ShotView} from '@render/shot';
 import type {EpStatus, ShotStatus} from './api';
+import {tx} from './i18n';
 
 /** Shown inside the player when a shot fails to draw (instead of Remotion's bare ⚠️). */
 const PreviewError = ({error}: {error: Error}) => (
   <div style={{color: '#ffb4a8', background: '#2a1010', padding: 40, fontSize: 36, lineHeight: 1.5, width: '100%', height: '100%', boxSizing: 'border-box', whiteSpace: 'pre-wrap'}}>
-    预览画面出错：{error?.message}
+    {tx('预览画面出错：')}{error?.message}
     <div style={{fontSize: 24, opacity: 0.7, marginTop: 16}}>{(error?.stack ?? '').split('\n').slice(1, 4).join('\n')}</div>
   </div>
 );
@@ -24,8 +25,8 @@ class ShotGuard extends React.Component<{id: string; children: React.ReactNode},
     const gl = /webgl/i.test(this.state.err);
     return (
       <AbsoluteFill style={{background: '#1b1f27', color: '#c9d1d9', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontSize: 44, lineHeight: 1.6, padding: 80}}>
-        <div>镜头 {this.props.id} 画不出来</div>
-        <div style={{fontSize: 30, opacity: 0.75}}>{gl ? '这是 3D 镜头，这个浏览器没开 WebGL（硬件加速）。打开浏览器的“使用硬件加速”后刷新，或者看导出的草稿视频。' : this.state.err}</div>
+        <div>{tx('镜头')} {this.props.id} {tx('画不出来')}</div>
+        <div style={{fontSize: 30, opacity: 0.75}}>{gl ? tx('这是 3D 镜头，这个浏览器没开 WebGL（硬件加速）。打开浏览器的“使用硬件加速”后刷新，或者看导出的草稿视频。') : this.state.err}</div>
       </AbsoluteFill>
     );
   }

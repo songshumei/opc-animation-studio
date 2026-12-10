@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {api, store, subscribe} from '../api';
 import {errToast, tabs, useStore, useTabs, wbWhere} from '../ui';
+import {tx} from '../i18n';
 
 // role: 'user', or the AI side ('ai'; older messages may carry another name)
 export type ChatMsg = {id: number; ts: number; role: string; who: string; text: string; context?: Record<string, string>; reply_to?: number};
@@ -129,7 +130,7 @@ export function Chat({onClose}: {onClose?: () => void} = {}) {
   }, []);
 
   const ctx = contextOfActiveTab();
-  const ctxLabel = ctx.where || [ctx.project, ctx.episode, ctx.shot && `镜头 ${ctx.shot}`].filter(Boolean).join(' / ') || ctx.path;
+  const ctxLabel = ctx.where || [ctx.project, ctx.episode, ctx.shot && tx('镜头 {0}', ctx.shot)].filter(Boolean).join(' / ') || ctx.path;
   const send = async () => {
     const t = text.trim();
     if (!t || sending) return;
@@ -152,19 +153,19 @@ export function Chat({onClose}: {onClose?: () => void} = {}) {
   return (
     <section style={{display: 'flex', flexDirection: 'column', height: '100%'}}>
       <div className="view-title">
-        <span>AI 对话</span>
+        <span>{tx('AI 对话')}</span>
         <span className={`agent-state ${a.online ? (a.state === 'thinking' ? 'busy' : 'on') : 'off'}`}
-          title={a.online ? 'AI 会话正在监控对话文件' : '没有 AI 会话在监控；消息会保留，会话上线后处理'}>
-          <span className="dot" />{a.online ? (a.state === 'thinking' ? 'AI 处理中' : 'AI 在线') : 'AI 离线'}
+          title={a.online ? tx('AI 会话正在监控对话文件') : tx('没有 AI 会话在监控；消息会保留，会话上线后处理')}>
+          <span className="dot" />{a.online ? (a.state === 'thinking' ? tx('AI 处理中') : tx('AI 在线')) : tx('AI 离线')}
         </span>
-        {onClose && <button className="icon-btn" title="关闭（Esc）" onMouseDown={(e) => e.stopPropagation()} onClick={onClose}><i className="codicon codicon-close" /></button>}
+        {onClose && <button className="icon-btn" title={tx('关闭（Esc）')} onMouseDown={(e) => e.stopPropagation()} onClick={onClose}><i className="codicon codicon-close" /></button>}
       </div>
       <div className="chat-list" ref={listRef}>
         {c.msgs.length === 0 && (
           <div className="dim" style={{padding: 16, lineHeight: 1.7}}>
-            在这里和 AI 讨论剧本、起名、改镜头，也可以直接让它写分段、分场、旁白、分镜。
-            <br />会自动带上你当前打开的标签（项目 / 剧集 / 镜头），AI 知道你在说哪一处。
-            {!a.online && <><br /><br /><b>AI 还没上线：</b>在电脑上打开 AI 编程助手（打开 animation-studio 这个文件夹），对它说「上线网页对话」。上线后这里会显示「AI 在线」。离线时发的消息会保留，上线后接着处理。详见左边「帮助」里的《使用手册》。</>}
+            {tx('在这里和 AI 讨论剧本、起名、改镜头，也可以直接让它写分段、分场、旁白、分镜。')}
+            <br />{tx('会自动带上你当前打开的标签（项目 / 剧集 / 镜头），AI 知道你在说哪一处。')}
+            {!a.online && <><br /><br /><b>{tx('AI 还没上线：')}</b>{tx('在电脑上打开 AI 编程助手（打开 animation-studio 这个文件夹），对它说「上线网页对话」。上线后这里会显示「AI 在线」。离线时发的消息会保留，上线后接着处理。详见左边「帮助」里的《使用手册》。')}</>}
           </div>
         )}
         {c.msgs.map((m) => (
@@ -183,28 +184,28 @@ export function Chat({onClose}: {onClose?: () => void} = {}) {
         {waiting && (
           <div className="msg pending dim">
             {a.online ? (
-              <><i className="codicon codicon-loading codicon-modifier-spin" /> AI 正在处理 #{lastUser?.id}…</>
+              <><i className="codicon codicon-loading codicon-modifier-spin" /> {tx('AI 正在处理 #')}{lastUser?.id}…</>
             ) : (
-              <><i className="codicon codicon-clock" /> 等待 AI 会话上线</>
+              <><i className="codicon codicon-clock" /> {tx('等待 AI 会话上线')}</>
             )}
           </div>
         )}
       </div>
       <div className="chat-input">
-        <textarea ref={inputRef} className="text" rows={3} value={text} placeholder="问 AI…（Enter 发送，Shift+Enter 换行）"
+        <textarea ref={inputRef} className="text" rows={3} value={text} placeholder={tx('问 AI…（Enter 发送，Shift+Enter 换行）')}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) (e.preventDefault(), send());
           }} />
         <div className="chat-bar">
           {ctxLabel ? (
-            <label className="check" title="勾上：告诉 AI 你现在在看哪里（项目、集、场、句），说「这句改短点」它就知道是哪句">
+            <label className="check" title={tx('勾上：告诉 AI 你现在在看哪里（项目、集、场、句），说「这句改短点」它就知道是哪句')}>
               <input type="checkbox" checked={attach} onChange={() => setAttach(!attach)} />
               <span className="msg-ctx">{ctxLabel}</span>
             </label>
-          ) : <span className="dim">没有打开的标签</span>}
+          ) : <span className="dim">{tx('没有打开的标签')}</span>}
           <span className="spacer" />
-          <button className="btn" disabled={!text.trim() || sending} onClick={send}><i className="codicon codicon-send" />发送</button>
+          <button className="btn" disabled={!text.trim() || sending} onClick={send}><i className="codicon codicon-send" />{tx('发送')}</button>
         </div>
       </div>
     </section>

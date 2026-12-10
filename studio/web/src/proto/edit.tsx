@@ -2,6 +2,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {api, ApiError} from '../api';
 import {errToast, toast} from '../ui';
+import {tx} from '../i18n';
 
 // ---------------- undo / redo ----------------
 type Entry = {token: string; label: string};
@@ -48,7 +49,7 @@ export async function doUndo(redo: boolean, after: () => void) {
     await api.post('/api/wb/undo', {token: e.token, redo});
     st.pop();
     (redo ? undoState.undo : undoState.redo).push(e);
-    toast(`${redo ? '已重做' : '已撤销'}：${e.label}`);
+    toast(tx('{0}：{1}', redo ? '已重做' : '已撤销', e.label));
   } catch (err) {
     errToast(err);
   } finally {
@@ -69,7 +70,7 @@ async function save(url: string, body: any, label: string) {
     pushUndo(r.undo, r.label ?? label);
     return r;
   } catch (e) {
-    if (e instanceof ApiError && e.status === 409) toast('这一处刚被别处改过（可能是 AI 或另一个窗口），已刷新；请再改一次', 'error');
+    if (e instanceof ApiError && e.status === 409) toast(tx('这一处刚被别处改过（可能是 AI 或另一个窗口），已刷新；请再改一次'), 'error');
     else errToast(e);
     throw e;
   } finally {
@@ -78,7 +79,7 @@ async function save(url: string, body: any, label: string) {
 }
 export const saveOps = (p: string, e: string, base: string, ops: any[], label: string) => save(`/api/wb/${p}/ops/${e}`, {base, ops}, label);
 export const saveProject = (p: string, base: string | null, fields: any, label: string) => save(`/api/wb/${p}/project`, {base, fields}, label);
-export const saveKnowledge = (p: string, base: string | null, text: string) => save(`/api/wb/${p}/knowledge`, {base, text}, '知识地图');
+export const saveKnowledge = (p: string, base: string | null, text: string) => save(`/api/wb/${p}/knowledge`, {base, text}, tx('知识地图'));
 export const saveStory = (p: string, base: string | null, key: string, text: string, label: string) => save(`/api/wb/${p}/story`, {base, key, text}, label);
 
 // ---------------- click-to-edit text ----------------
@@ -103,8 +104,8 @@ export function EText({value, onSave, multiline, placeholder, className, render,
   };
   if (!edit)
     return (
-      <span className={`et ${className ?? ''} ${value ? '' : 'empty'}`} title={title ?? '点击修改'} onClick={(e) => (e.stopPropagation(), setEdit(true))}>
-        {value ? (render ? render(value) : value) : <span className="et-ph">{placeholder ?? '（点击填写）'}</span>}
+      <span className={`et ${className ?? ''} ${value ? '' : 'empty'}`} title={title ?? tx('点击修改')} onClick={(e) => (e.stopPropagation(), setEdit(true))}>
+        {value ? (render ? render(value) : value) : <span className="et-ph">{placeholder ?? tx('（点击填写）')}</span>}
       </span>
     );
   return (

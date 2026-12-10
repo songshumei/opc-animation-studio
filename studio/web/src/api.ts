@@ -1,3 +1,4 @@
+import {tx} from './i18n';
 // Server API + live events + a tiny shared store.
 
 export class ApiError extends Error {
@@ -18,7 +19,7 @@ async function call(method: string, url: string, body?: any) {
   });
   if (r.status === 401) {
     location.href = '/login';
-    throw new ApiError(401, {error: '请先登录'});
+    throw new ApiError(401, {error: tx('请先登录')});
   }
   const data = r.headers.get('content-type')?.includes('json') ? await r.json() : await r.text();
   if (!r.ok) throw new ApiError(r.status, data);
@@ -62,15 +63,15 @@ export type Prog = {shot: string; done: number; total: number; i?: number; n?: n
 /** Whole-job progress text: "第 3/43 镜 · 共 7% · 约剩 1 小时 10 分" (or "拼接中"). */
 export function progText(j: {started: number | null}, p: Prog | null | undefined): string {
   if (!p) return '';
-  if (p.phase === '拼接') return '正在拼接视频和配音';
+  if (p.phase === '拼接') return tx('正在拼接视频和配音');
   const shot = p.total ? p.done / p.total : 0;
   if (!p.n) return p.shot ? `${p.shot} ${Math.round(100 * shot)}%` : '';
   const f = Math.min(1, ((p.i ?? 0) + shot) / p.n);
-  let s = `第 ${Math.min(p.n, (p.i ?? 0) + 1)}/${p.n} 镜 · 共 ${Math.round(100 * f)}%`;
+  let s = tx('第 {0}/{1} 镜 · 共 {2}%', Math.min(p.n, (p.i ?? 0) + 1), p.n, Math.round(100 * f));
   const el = j.started ? Date.now() / 1000 - j.started : 0;
   if (f > 0.02 && el > 30) {
     const m = Math.round((el / f - el) / 60);
-    s += ` · 约剩 ${m >= 60 ? `${Math.floor(m / 60)} 小时 ${m % 60} 分` : `${Math.max(1, m)} 分`}`;
+    s += tx(' · 约剩 {0}', m >= 60 ? `${Math.floor(m / 60)} 小时 ${m % 60} 分` : `${Math.max(1, m)} 分`);
   }
   return s;
 }

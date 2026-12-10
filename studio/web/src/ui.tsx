@@ -1,6 +1,7 @@
 // Small shared UI: toasts, a form dialog, the store hook, and the tab model.
 import React, {useEffect, useState, useSyncExternalStore} from 'react';
 import {store, subscribe} from './api';
+import {tx} from './i18n';
 
 let tick = 0;
 const bump = () => tick++;
@@ -36,7 +37,7 @@ export function Toasts() {
       {toasts.map((t) => (
         <div key={t.id} className={`toast ${t.kind}`}>
           <i className={`codicon codicon-${t.kind === 'error' ? 'error' : 'info'}`} />
-          <span>{t.text}</span>
+          <span>{tx(t.text)}</span>
         </div>
       ))}
     </div>
@@ -49,7 +50,7 @@ type Choice = {label: string; value: string; kind?: 'primary' | 'secondary' | 'd
 type DlgState = {title: string; fields: Field[]; ok: string; text?: string; choices?: Choice[]; resolve: (v: Record<string, string> | null) => void} | null;
 let dlg: DlgState = null;
 const dl = new Set<() => void>();
-export function ask(title: string, fields: Field[], ok = '确定'): Promise<Record<string, string> | null> {
+export function ask(title: string, fields: Field[], ok = tx('确定')): Promise<Record<string, string> | null> {
   return new Promise((resolve) => {
     dlg = {title, fields, ok, resolve};
     dl.forEach((f) => f());
@@ -62,8 +63,8 @@ export function choose(title: string, text: string, choices: Choice[]): Promise<
     dl.forEach((f) => f());
   });
 }
-export const confirmBox = (title: string, text: string, ok = '确定', danger = false) =>
-  choose(title, text, [{label: '取消', value: '', kind: 'secondary'}, {label: ok, value: 'ok', kind: danger ? 'danger' : 'primary'}]).then((v) => v === 'ok');
+export const confirmBox = (title: string, text: string, ok = tx('确定'), danger = false) =>
+  choose(title, text, [{label: tx('取消'), value: '', kind: 'secondary'}, {label: ok, value: 'ok', kind: danger ? 'danger' : 'primary'}]).then((v) => v === 'ok');
 
 export function Dialog() {
   const [, set] = useState(0);
@@ -111,7 +112,7 @@ export function Dialog() {
               onClick={() => (c.value ? close({choice: c.value}) : close(null))}>{c.label}</button>
           )) : (
             <>
-              <button type="button" className="btn secondary" onClick={() => close(null)}>取消</button>
+              <button type="button" className="btn secondary" onClick={() => close(null)}>{tx('取消')}</button>
               <button className="btn">{dlg.ok}</button>
             </>
           )}
@@ -149,7 +150,7 @@ export function openTab(t: Tab) {
   tchange();
 }
 export async function closeTab(key: string) {
-  if (tabs.dirty[key] && !(await confirmBox('关闭标签', '有没保存的修改，确定关闭？关闭后这些修改会丢掉。', '关闭，不保存', true))) return;
+  if (tabs.dirty[key] && !(await confirmBox(tx('关闭标签'), tx('有没保存的修改，确定关闭？关闭后这些修改会丢掉。'), tx('关闭，不保存'), true))) return;
   const i = tabs.tabs.findIndex((x) => x.key === key);
   tabs.tabs = tabs.tabs.filter((x) => x.key !== key);
   delete tabs.dirty[key];
@@ -160,7 +161,7 @@ export async function closeTab(key: string) {
 export function closeTabs(keys: string[]) {
   const kept = keys.filter((k) => tabs.dirty[k]);
   const gone = new Set(keys.filter((k) => !tabs.dirty[k]));
-  if (!gone.size) return kept.length && toast(`${kept.length} 个标签有没保存的修改，没关`);
+  if (!gone.size) return kept.length && toast(tx('{0} 个标签有没保存的修改，没关', kept.length));
   const order = tabs.tabs.map((x) => x.key);
   tabs.tabs = tabs.tabs.filter((x) => !gone.has(x.key));
   if (tabs.active && gone.has(tabs.active)) {
@@ -168,7 +169,7 @@ export function closeTabs(keys: string[]) {
     tabs.active = order.slice(i).concat(order.slice(0, i).reverse()).find((k) => !gone.has(k)) ?? null;
   }
   tchange();
-  if (kept.length) toast(`${kept.length} 个标签有没保存的修改，留着没关`);
+  if (kept.length) toast(tx('{0} 个标签有没保存的修改，留着没关', kept.length));
 }
 export function activate(key: string) {
   tabs.active = key;
@@ -184,7 +185,7 @@ export function restoreTabs() {
     const s = JSON.parse(localStorage.getItem('tabs') || '{}');
     if (Array.isArray(s.tabs)) {
       // the old project-settings tab became the workbench
-      const fix = (t: any): Tab => (['project', 'episode', 'shot'].includes(t.kind) ? {key: `wb:${t.project}`, kind: 'workbench', title: '工作台', project: t.project} : t.kind === 'workbench' ? {...t, title: '工作台'} : t);
+      const fix = (t: any): Tab => (['project', 'episode', 'shot'].includes(t.kind) ? {key: `wb:${t.project}`, kind: 'workbench', title: tx('工作台'), project: t.project} : t.kind === 'workbench' ? {...t, title: tx('工作台')} : t);
       tabs.tabs = s.tabs.map(fix).filter((t: Tab, i: number, a: Tab[]) => a.findIndex((x) => x.key === t.key) === i);
       const old = typeof s.active === 'string' && s.active.match(/^(?:proj|ep|shot):([^/]+)/);
       tabs.active = old ? `wb:${old[1]}` : s.active;
@@ -202,13 +203,13 @@ export const openShot = (project: string, episode: string, shot: string) => open
 export type WbFocus = 'settings' | {ep: string; shot?: string};
 export const openWorkbench = (project: string, focus?: WbFocus) => {
   if (focus) sessionStorage.setItem(`wb-focus:${project}`, JSON.stringify(focus));
-  openTab({key: `wb:${project}`, kind: 'workbench', title: '工作台', project});
+  openTab({key: `wb:${project}`, kind: 'workbench', title: tx('工作台'), project});
   if (focus) window.dispatchEvent(new CustomEvent('wb-focus', {detail: {project, focus}}));
 };
 export const openAsset = (id: string, title: string) => openTab({key: `asset:${id}`, kind: 'asset', title, id});
 /** 角色工坊; with an asset id it starts from that card and can save back to it. */
-export const openWorkshop = (id?: string, name?: string) => openTab({key: `workshop:${id ?? ''}`, kind: 'workshop', title: name ? `角色工坊 · ${name}` : '角色工坊', id});
-export const openHelp = () => openTab({key: 'help', kind: 'help', title: '使用手册'});
+export const openWorkshop = (id?: string, name?: string) => openTab({key: `workshop:${id ?? ''}`, kind: 'workshop', title: name ? tx('角色工坊 · {0}', name) : tx('角色工坊'), id});
+export const openHelp = () => openTab({key: 'help', kind: 'help', title: tx('使用手册')});
 export const openFile = (path: string) => openTab({key: `file:${path}`, kind: 'file', title: path.split('/').pop()!, path});
 
 /** What is selected in each project's workbench (the AI chat sends it as context). */
@@ -222,7 +223,7 @@ export function setWbWhere(project: string, w: WbWhere) {
 
 /** Copy text to the clipboard. The studio is opened over plain http (not https / localhost), where browsers hide
  *  navigator.clipboard; fall back to a hidden textarea + execCommand('copy'), which still works there. */
-export async function copyText(text: string, ok = '已复制') {
+export async function copyText(text: string, ok = tx('已复制')) {
   try {
     if (window.isSecureContext && navigator.clipboard) {
       await navigator.clipboard.writeText(text);
@@ -239,5 +240,5 @@ export async function copyText(text: string, ok = '已复制') {
   let done = false;
   try { done = document.execCommand('copy'); } catch { done = false; }
   ta.remove();
-  toast(done ? ok : '复制失败：这个浏览器不让复制，请手动选中文字复制');
+  toast(done ? ok : tx('复制失败：这个浏览器不让复制，请手动选中文字复制'));
 }

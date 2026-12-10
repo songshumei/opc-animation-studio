@@ -3,13 +3,14 @@ import React, {useEffect, useState} from 'react';
 import {api} from '../api';
 import {DiffView} from '../lazy';
 import {confirmBox, errToast, openTab, toast, useStore, useTabs} from '../ui';
+import {tx} from '../i18n';
 
 type Change = {path: string; status: string; group: string; label: string; project: string | null; text: boolean};
 type Status = {count: number; changes: Change[]; done: {label: string; project: string; time: number; actor: string}[]; head: Commit | null};
 type Commit = {id: string; actor: string; time: number; message: string; parents: string[]};
 
 export const vc: {status: Status | null} = {status: null};
-const ST: Record<string, string> = {U: '新加', A: '新加', M: '改过', D: '删除'};
+const ST: Record<string, string> = {U: tx('新加'), A: tx('新加'), M: tx('改过'), D: tx('删除')};
 const when = (t: number) => {
   const d = new Date(t * 1000), now = new Date();
   const hm = d.toLocaleTimeString('zh-CN', {hour: '2-digit', minute: '2-digit', hour12: false});
@@ -17,7 +18,7 @@ const when = (t: number) => {
 };
 
 export function openDiff(path: string, label: string, left: string, right: string, leftLabel: string, rightLabel: string, restore?: string) {
-  openTab({key: `diff:${left}:${right}:${path}`, kind: 'diff', title: `${label}（对比）`, path, left, right, leftLabel, rightLabel, restore});
+  openTab({key: `diff:${left}:${right}:${path}`, kind: 'diff', title: tx('{0}（对比）', label), path, left, right, leftLabel, rightLabel, restore});
 }
 
 function groups<T extends {group: string}>(xs: T[]) {
@@ -28,10 +29,10 @@ function groups<T extends {group: string}>(xs: T[]) {
 
 function ChangeRow({c, onDiscard, onOpen, depth = 20}: {c: Change; onDiscard?: () => void; onOpen: () => void; depth?: number}) {
   return (
-    <div className={`row vc-row st-${c.status === 'A' ? 'U' : c.status}`} style={{paddingLeft: depth}} onClick={onOpen} title={`${c.path}\n${ST[c.status] ?? c.status}${c.text ? '\n点击：看改了什么' : ''}`}>
+    <div className={`row vc-row st-${c.status === 'A' ? 'U' : c.status}`} style={{paddingLeft: depth}} onClick={onOpen} title={`${c.path}\n${ST[c.status] ?? c.status}${c.text ? tx('\n点击：看改了什么') : ''}`}>
       <i className={`codicon ${c.label.includes('镜头') ? 'codicon-device-camera' : c.label.includes('剧本') ? 'codicon-book' : 'codicon-file'}`} />
-      <span className="label">{c.label}</span>
-      {onDiscard && <span className="row-actions"><button className="icon-btn" title="放弃改动：回到最后一次提交的样子" onClick={(e) => (e.stopPropagation(), onDiscard())}><i className="codicon codicon-discard" /></button></span>}
+      <span className="label">{tx(c.label)}</span>
+      {onDiscard && <span className="row-actions"><button className="icon-btn" title={tx('放弃改动：回到最后一次提交的样子')} onClick={(e) => (e.stopPropagation(), onDiscard())}><i className="codicon codicon-discard" /></button></span>}
       <span className="deco">{c.status === 'A' ? 'U' : c.status}</span>
     </div>
   );
@@ -62,7 +63,7 @@ export function Versions() {
       const r = await api.post('/api/vc/commit', {message: msg, project});
       setMsg('');
       setOpen({});
-      toast(`已提交：${r.message}`);
+      toast(tx('已提交：{0}', r.message));
       load();
     } catch (e) {
       errToast(e);
@@ -71,7 +72,7 @@ export function Versions() {
     }
   };
   const discard = async (paths: string[], what: string) => {
-    if (!(await confirmBox('放弃改动', `放弃「${what}」的改动？\n\n会回到最后一次提交时的样子；新加的文件会被删除。\n（放弃之后可以用工作台的撤销找回）`, '放弃改动', true))) return;
+    if (!(await confirmBox(tx('放弃改动'), tx('放弃「{0}」的改动？\n\n会回到最后一次提交时的样子；新加的文件会被删除。\n（放弃之后可以用工作台的撤销找回）', what), tx('放弃改动'), true))) return;
     try {
       await api.post('/api/vc/discard', {paths});
       load();
@@ -80,11 +81,11 @@ export function Versions() {
     }
   };
   const restore = async (c: Commit) => {
-    if (!(await confirmBox('回退到这个版本', `回退到「${c.message}」（${when(c.time)}）这个版本？\n\n所有文件会恢复成那时的样子，作为“未提交的改动”出现在上面；看过没问题再提交。\n历史不会被删除，之后还能回到现在的版本。`, '回退'))) return;
+    if (!(await confirmBox(tx('回退到这个版本'), tx('回退到「{0}」（{1}）这个版本？\n\n所有文件会恢复成那时的样子，作为“未提交的改动”出现在上面；看过没问题再提交。\n历史不会被删除，之后还能回到现在的版本。', c.message, when(c.time)), tx('回退')))) return;
     try {
       const r = await api.post('/api/vc/restore', {commit: c.id});
-      setMsg(`回退到「${c.message}」`);
-      toast(`已恢复 ${c.id} 的样子：${r.count} 处改动，看过后提交`);
+      setMsg(tx('回退到「{0}」', c.message));
+      toast(tx('已恢复 {0} 的样子：{1} 处改动，看过后提交', c.id, r.count));
       load();
     } catch (e) {
       errToast(e);
@@ -114,53 +115,53 @@ export function Versions() {
     window.addEventListener('mouseup', up);
   };
   const doneFor = (st?.done ?? []).filter((d) => !d.label.startsWith('撤销') && !d.label.startsWith('重做'));
-  const ph = doneFor.length ? `提交说明（不写就用：${[...new Set(doneFor.map((d) => d.label))].slice(0, 3).join('；')}…）` : '提交说明（可以不写；Ctrl+Enter 提交）';
+  const ph = doneFor.length ? tx('提交说明（不写就用：{0}…）', [...new Set(doneFor.map((d) => d.label))].slice(0, 3).join('；')) : tx('提交说明（可以不写；Ctrl+Enter 提交）');
   return (
     <section style={{display: 'flex', flexDirection: 'column', height: '100%'}}>
       <div className="view-title">
-        <span>版本</span>
+        <span>{tx('版本')}</span>
         <div className="actions">
-          <button className="icon-btn" title="提交 (Ctrl+Enter)" disabled={!st?.count || busy} onClick={() => commit()}><i className="codicon codicon-check" /></button>
-          <button className="icon-btn" title="刷新" onClick={load}><i className="codicon codicon-refresh" /></button>
+          <button className="icon-btn" title={tx('提交 (Ctrl+Enter)')} disabled={!st?.count || busy} onClick={() => commit()}><i className="codicon codicon-check" /></button>
+          <button className="icon-btn" title={tx('刷新')} onClick={load}><i className="codicon codicon-refresh" /></button>
         </div>
       </div>
       <div className="view-body vc vc-split">
         <div className="vc-commit">
           <textarea className="text" rows={2} value={msg} placeholder={ph} onChange={(e) => setMsg(e.target.value)}
             onKeyDown={(e) => (e.ctrlKey || e.metaKey) && e.key === 'Enter' && (e.preventDefault(), commit())} />
-          <button className="btn" disabled={!st?.count || busy} onClick={() => commit()} title={st?.count ? '把下面所有改动存成一个版本' : '没有需要提交的改动'}>
-            <i className="codicon codicon-check" />提交{st?.count ? `（${st.count}）` : ''}</button>
+          <button className="btn" disabled={!st?.count || busy} onClick={() => commit()} title={st?.count ? tx('把下面所有改动存成一个版本') : tx('没有需要提交的改动')}>
+            <i className="codicon codicon-check" />{tx('提交')}{st?.count ? tx('（{0}）', st.count) : ''}</button>
         </div>
         <div className="section-header" onClick={() => setFold({...fold, changes: !fold.changes})}>
-          <i className={`codicon ${fold.changes ? 'codicon-chevron-right' : 'codicon-chevron-down'}`} /><span className="grow">改动</span>
+          <i className={`codicon ${fold.changes ? 'codicon-chevron-right' : 'codicon-chevron-down'}`} /><span className="grow">{tx('改动')}</span>
           {!!st?.count && <span className="vc-count">{st.count}</span>}
         </div>
         {!fold.changes && (
           <div className="tree vc-changes" style={fold.graph ? {flex: 1} : {height: chH}}>
-            {st && !st.count && <div className="vc-empty">没有改动。工作台、AI、直接改文件的修改都会出现在这里，提交后才成为一个版本。</div>}
+            {st && !st.count && <div className="vc-empty">{tx('没有改动。工作台、AI、直接改文件的修改都会出现在这里，提交后才成为一个版本。')}</div>}
             {st && groups(st.changes).map(([g, cs]) => {
               const pid = cs[0].project;
               return (
                 <React.Fragment key={g}>
                   <div className={`row vc-group ${pid && pid === curProject ? 'cur' : ''}`}>
-                    <i className="codicon codicon-project" /><span className="label">{g}</span><span className="desc">{cs.length} 处</span>
+                    <i className="codicon codicon-project" /><span className="label">{g}</span><span className="desc">{cs.length} {tx('处')}</span>
                     <span className="row-actions">
-                      <button className="icon-btn" title={`放弃「${g}」的全部改动`} onClick={() => discard(cs.map((c) => c.path), g)}><i className="codicon codicon-discard" /></button>
-                      {pid && <button className="icon-btn" title={`只提交「${g}」的改动`} onClick={() => commit(pid)}><i className="codicon codicon-check" /></button>}
+                      <button className="icon-btn" title={tx('放弃「{0}」的全部改动', g)} onClick={() => discard(cs.map((c) => c.path), g)}><i className="codicon codicon-discard" /></button>
+                      {pid && <button className="icon-btn" title={tx('只提交「{0}」的改动', g)} onClick={() => commit(pid)}><i className="codicon codicon-check" /></button>}
                     </span>
                   </div>
                   {cs.map((c) => (
                     <ChangeRow key={c.path} c={c} onDiscard={() => discard([c.path], c.label)}
-                      onOpen={() => c.text ? openDiff(c.path, c.label, 'HEAD', 'work', st.head ? `最后一次提交 · ${when(st.head.time)}` : '（还没有提交）', '现在') : toast('这不是文本文件，没法对比')} />
+                      onOpen={() => c.text ? openDiff(c.path, c.label, 'HEAD', 'work', st.head ? tx('最后一次提交 · {0}', when(st.head.time)) : tx('（还没有提交）'), tx('现在')) : toast(tx('这不是文本文件，没法对比'))} />
                   ))}
                 </React.Fragment>
               );
             })}
           </div>
         )}
-        {!fold.changes && !fold.graph && <div className="vc-sash" onMouseDown={dragSplit} title="上下拖动：改动 / 提交记录 各占多少" />}
+        {!fold.changes && !fold.graph && <div className="vc-sash" onMouseDown={dragSplit} title={tx('上下拖动：改动 / 提交记录 各占多少')} />}
         <div className="section-header" onClick={() => setFold({...fold, graph: !fold.graph})}>
-          <i className={`codicon ${fold.graph ? 'codicon-chevron-right' : 'codicon-chevron-down'}`} /><span className="grow">提交记录</span>
+          <i className={`codicon ${fold.graph ? 'codicon-chevron-right' : 'codicon-chevron-down'}`} /><span className="grow">{tx('提交记录')}</span>
         </div>
         {!fold.graph && (
           <div className="tree vc-graph vc-graph-scroll">
@@ -175,21 +176,21 @@ export function Versions() {
                     <span className="label">{c.message}</span>
                     <span className="desc">{when(c.time)}</span>
                     <span className="row-actions">
-                      {i > 0 && <button className="icon-btn" title="回退到这个版本（恢复成未提交的改动，历史不删）" onClick={(e) => (e.stopPropagation(), restore(c))}><i className="codicon codicon-history" /></button>}
+                      {i > 0 && <button className="icon-btn" title={tx('回退到这个版本（恢复成未提交的改动，历史不删）')} onClick={(e) => (e.stopPropagation(), restore(c))}><i className="codicon codicon-history" /></button>}
                     </span>
                   </div>
                   {c.id in open && (
                     <div className="graph-kids">
-                      {files === null ? <div className="vc-empty">读取中…</div> : files!.map((f) => (
+                      {files === null ? <div className="vc-empty">{tx('读取中…')}</div> : files!.map((f) => (
                         <ChangeRow key={f.path} c={{...f, project: null}} depth={44}
-                          onOpen={() => f.text ? openDiff(f.path, `${f.label}`, `${c.id}^`, c.id, '这次提交之前', `${c.message} · ${when(c.time)}`, c.id) : toast('这不是文本文件，没法对比')} />
+                          onOpen={() => f.text ? openDiff(f.path, `${f.label}`, `${c.id}^`, c.id, tx('这次提交之前'), `${c.message} · ${when(c.time)}`, c.id) : toast(tx('这不是文本文件，没法对比'))} />
                       ))}
                     </div>
                   )}
                 </React.Fragment>
               );
             })}
-            {more && graph.length > 0 && <div className="vc-empty"><a className="link" onClick={loadMore}>更多…</a></div>}
+            {more && graph.length > 0 && <div className="vc-empty"><a className="link" onClick={loadMore}>{tx('更多…')}</a></div>}
           </div>
         )}
       </div>
@@ -208,10 +209,10 @@ export function DiffTab({path, left, right, leftLabel, rightLabel, restore}: {pa
   }, [path, left, right, right === 'work' ? s.fsTick : 0]);
   const lang = path.endsWith('.toml') ? 'toml' : path.endsWith('.md') ? 'markdown' : path.endsWith('.json') ? 'json' : 'plaintext';
   const back = async () => {
-    if (!restore || !(await confirmBox('恢复这个文件', `把这个文件恢复成「${rightLabel}」的样子？\n会成为未提交的改动，看过后再提交。`, '恢复'))) return;
+    if (!restore || !(await confirmBox(tx('恢复这个文件'), tx('把这个文件恢复成「{0}」的样子？\n会成为未提交的改动，看过后再提交。', rightLabel), tx('恢复')))) return;
     try {
       await api.post('/api/vc/restore', {commit: restore, path});
-      toast('已恢复，去「版本」里提交');
+      toast(tx('已恢复，去「版本」里提交'));
     } catch (e) {
       errToast(e);
     }
@@ -222,9 +223,9 @@ export function DiffTab({path, left, right, leftLabel, rightLabel, restore}: {pa
         <span className="dim">{leftLabel}</span><i className="codicon codicon-arrow-right dim" /><span>{rightLabel}</span>
         <span className="dim" style={{marginLeft: 8, fontSize: 11}}>{path}</span>
         <span className="spacer" />
-        {restore && <button className="btn secondary" onClick={back} title="把这个文件恢复成这次提交后的样子"><i className="codicon codicon-history" />恢复这个文件</button>}
+        {restore && <button className="btn secondary" onClick={back} title={tx('把这个文件恢复成这次提交后的样子')}><i className="codicon codicon-history" />{tx('恢复这个文件')}</button>}
       </div>
-      <div style={{flex: 1, minHeight: 0}}>{l === null || r === null ? <div className="card dim">读取中…</div> : <DiffView left={l} right={r} language={lang} />}</div>
+      <div style={{flex: 1, minHeight: 0}}>{l === null || r === null ? <div className="card dim">{tx('读取中…')}</div> : <DiffView left={l} right={r} language={lang} />}</div>
     </>
   );
 }

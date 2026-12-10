@@ -1,6 +1,7 @@
 // Prototype: build the series → episode → segment → scene → line → shot tree from real files + mock scenes.
 import {api, EpStatus} from '../api';
 import {Role} from './mock';
+import {tx} from '../i18n';
 
 export type KItem = {id: string; title: string; ep: number | null; kind: 'event' | 'myth' | 'chain'; group: string; fields: Record<string, string>};
 export type Line = {id: string; seg: string; text: string; speak: boolean; from: number; to: number; year?: number; refs: string[];
@@ -54,7 +55,7 @@ export function parseKnowledge(text: string, nEps: number): KItem[] {
     const ep = ['剧集', '集', '用在'].map((h) => row[h] && epOf(row[h], nEps)).find(Boolean) ?? ctx;
     const title = (header[1] === '年份' ? cells[2] : cells[1]).replace(/\*\*|▶\s*/g, '');
     const fields = Object.fromEntries(header.filter((h) => h !== '编号' && h !== '秒' && row[h]).map((h) => [h, row[h]]));
-    items.push({id, title, ep: ep || null, kind, group: kind === 'chain' ? label || h3 : kind === 'myth' ? '神话轶闻' : '时间线', fields});
+    items.push({id, title, ep: ep || null, kind, group: kind === 'chain' ? label || h3 : kind === 'myth' ? tx('神话轶闻') : tx('时间线'), fields});
   }
   return items;
 }
@@ -127,4 +128,4 @@ export const fmt = (frames: number) => {
   const s = Math.round(frames / 30);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
-export const yearLabel = (y: number) => (y < 0 ? `前 ${-y}` : `${y}`);
+export const yearLabel = (y: number) => (y < 0 ? tx('前 {0}', -y) : `${y}`);

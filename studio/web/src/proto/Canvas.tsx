@@ -6,6 +6,7 @@ import {ShotView} from '@render/shot';
 import {EpStatus, ShotStatus} from '../api';
 import {CAMERA_TEMPLATES} from './mock';
 import {Line, yearLabel} from './model';
+import {tx} from '../i18n';
 
 type KF = {t: number; x: number; y: number; s: number; o: number; color: string; word?: string};
 type Obj = {id: string; type: string; label: string; text: string; src?: string; kfs: KF[]; locked?: boolean};
@@ -104,7 +105,7 @@ export function ShotCanvas({st, shot, line, onClose}: {st: EpStatus; shot: ShotS
   };
   const addObj = (type: string) => {
     const id = `${type}-${Date.now() % 100000}`;
-    const text = type === '人名牌' ? '周公 · 姬旦' : type === '数字卡' ? '71 国' : type === '印章' ? '实证' : type === '原文卡' ? '原文' : type === '角色' ? '周公（资产）' : type === '道具' ? '金縢铜匣子（资产）' : '文字';
+    const text = type === '人名牌' ? tx('周公 · 姬旦') : type === '数字卡' ? tx('71 国') : type === '印章' ? tx('实证') : type === '原文卡' ? tx('原文') : type === '角色' ? tx('周公（资产）') : type === '道具' ? tx('金縢铜匣子（资产）') : tx('文字');
     setObjs((os) => [...os, {id, type, label: type, text, kfs: [{t: Math.min(t, dur - 1), x: 50, y: 45, s: 0.8, o: 0, color: '#e0b862'}, {t: Math.min(t + 0.5, dur), x: 50, y: 45, s: 1, o: 1, color: '#e0b862'}]}]);
     setCur(id);
   };
@@ -117,15 +118,15 @@ export function ShotCanvas({st, shot, line, onClose}: {st: EpStatus; shot: ShotS
   return (
     <div className="pc">
       <div className="pw-pv-bar">
-        <button className="icon-btn" title="回到播放" onClick={onClose}><i className="codicon codicon-arrow-left" /></button>
-        <b>镜头 {shot.id}</b><span className="dim">{shot.template} · {dur.toFixed(1)} 秒</span>
+        <button className="icon-btn" title={tx('回到播放')} onClick={onClose}><i className="codicon codicon-arrow-left" /></button>
+        <b>{tx('镜头')} {shot.id}</b><span className="dim">{shot.template} · {dur.toFixed(1)} {tx('秒')}</span>
         <span className="spacer" />
         <select className="pc-sel" value="" onChange={(e) => e.target.value && addObj(e.target.value)}>
-          <option value="">＋ 添加对象</option>{TYPES.map((x) => <option key={x}>{x}</option>)}
+          <option value="">{tx('＋ 添加对象')}</option>{TYPES.map((x) => <option key={x}>{x}</option>)}
         </select>
-        <label className="check" title="开着时，在播放头位置修改对象，会自动在这里打一个关键帧（剪映的做法）"><input type="checkbox" checked={auto} onChange={() => setAuto(!auto)} />自动关键帧</label>
-        <select className="pc-sel" value={mode} onChange={(e) => setMode(e.target.value as Ease)} title="关键帧之间怎么过渡">
-          <option value="ease">缓入缓出</option><option value="linear">匀速</option>
+        <label className="check" title={tx('开着时，在播放头位置修改对象，会自动在这里打一个关键帧（剪映的做法）')}><input type="checkbox" checked={auto} onChange={() => setAuto(!auto)} />{tx('自动关键帧')}</label>
+        <select className="pc-sel" value={mode} onChange={(e) => setMode(e.target.value as Ease)} title={tx('关键帧之间怎么过渡')}>
+          <option value="ease">{tx('缓入缓出')}</option><option value="linear">{tx('匀速')}</option>
         </select>
       </div>
       <div className="pc-main">
@@ -138,7 +139,7 @@ export function ShotCanvas({st, shot, line, onClose}: {st: EpStatus; shot: ShotS
             return (
               <div key={o.id} className={`pc-obj t-${o.type} ${cur === o.id ? 'sel' : ''} ${o.locked ? 'locked' : ''}`} onMouseDown={(e) => drag(e, o, 'move')}
                 style={{left: `${v.x}%`, top: `${v.y}%`, opacity: Math.max(v.o, cur === o.id ? 0.35 : 0), transform: `translate(-50%,-50%) scale(${v.s})`, fontSize: 40 * K, color: v.color}}>
-                {o.type === '原文卡' ? <><div className="q">「{o.text}」</div>{o.src && <div className="src" style={{fontSize: 20 * K}}>—— {o.src}</div>}</> : o.text}
+                {o.type === '原文卡' ? <><div className="q">{tx('「')}{o.text}{tx('」')}</div>{o.src && <div className="src" style={{fontSize: 20 * K}}>—— {o.src}</div>}</> : o.text}
                 {cur === o.id && !o.locked && <span className="pc-handle" onMouseDown={(e) => drag(e, o, 'scale')} />}
               </div>
             );
@@ -147,23 +148,23 @@ export function ShotCanvas({st, shot, line, onClose}: {st: EpStatus; shot: ShotS
         <div className="pc-props">
           {sel && selNow ? (
             <>
-              <div className="pc-ph">{sel.label}{sel.locked && <span className="dim"> · 系统对象，位置固定</span>}</div>
-              <label>内容<input className="text" value={sel.text} onChange={(e) => setObjs((os) => os.map((o) => (o.id === sel.id ? {...o, text: e.target.value} : o)))} /></label>
-              {sel.type === '原文卡' && <label>出处<input className="text" value={sel.src ?? ''} onChange={(e) => setObjs((os) => os.map((o) => (o.id === sel.id ? {...o, src: e.target.value} : o)))} /></label>}
+              <div className="pc-ph">{sel.label}{sel.locked && <span className="dim"> {tx('· 系统对象，位置固定')}</span>}</div>
+              <label>{tx('内容')}<input className="text" value={sel.text} onChange={(e) => setObjs((os) => os.map((o) => (o.id === sel.id ? {...o, text: e.target.value} : o)))} /></label>
+              {sel.type === '原文卡' && <label>{tx('出处')}<input className="text" value={sel.src ?? ''} onChange={(e) => setObjs((os) => os.map((o) => (o.id === sel.id ? {...o, src: e.target.value} : o)))} /></label>}
               <div className="pc-grid">
                 <label>X %<input className="text" type="number" value={selNow.x.toFixed(1)} onChange={(e) => setAtT(sel.id, {x: +e.target.value})} /></label>
                 <label>Y %<input className="text" type="number" value={selNow.y.toFixed(1)} onChange={(e) => setAtT(sel.id, {y: +e.target.value})} /></label>
-                <label>大小<input className="text" type="number" step="0.05" value={selNow.s.toFixed(2)} onChange={(e) => setAtT(sel.id, {s: +e.target.value})} /></label>
-                <label>透明度<input className="text" type="number" step="0.1" min="0" max="1" value={selNow.o.toFixed(2)} onChange={(e) => setAtT(sel.id, {o: +e.target.value})} /></label>
-                <label>颜色<input type="color" value={selNow.color} onChange={(e) => setAtT(sel.id, {color: e.target.value})} /></label>
+                <label>{tx('大小')}<input className="text" type="number" step="0.05" value={selNow.s.toFixed(2)} onChange={(e) => setAtT(sel.id, {s: +e.target.value})} /></label>
+                <label>{tx('透明度')}<input className="text" type="number" step="0.1" min="0" max="1" value={selNow.o.toFixed(2)} onChange={(e) => setAtT(sel.id, {o: +e.target.value})} /></label>
+                <label>{tx('颜色')}<input type="color" value={selNow.color} onChange={(e) => setAtT(sel.id, {color: e.target.value})} /></label>
               </div>
               {!sel.locked && <>
-                <label>入场效果
+                <label>{tx('入场效果')}
                   <select className="pc-sel" defaultValue="" onChange={(e) => e.target.value && applyIn(sel, e.target.value)}>
-                    <option value="">选一个…</option><option>淡入</option><option>从左滑入</option><option>从下浮起</option><option>弹出</option>
+                    <option value="">{tx('选一个…')}</option>{['淡入', '从左滑入', '从下浮起', '弹出'].map((h) => <option key={h} value={h}>{tx(h)}</option>)}
                   </select>
                 </label>
-                <label title="关键帧对齐到旁白里的某个词：以后改旁白、换语言，动画跟着这个词走">选中的关键帧对齐到词
+                <label title={tx('关键帧对齐到旁白里的某个词：以后改旁白、换语言，动画跟着这个词走')}>{tx('选中的关键帧对齐到词')}
                   <select className="pc-sel" value={sel.kfs.find((k) => Math.abs(k.t - t) < 0.06)?.word ?? ''}
                     onChange={(e) => {
                       const w = e.target.value;
@@ -171,29 +172,29 @@ export function ShotCanvas({st, shot, line, onClose}: {st: EpStatus; shot: ShotS
                       setObjs((os) => os.map((o) => (o.id === sel.id ? {...o, kfs: o.kfs.map((k) => (Math.abs(k.t - t) < 0.06 ? {...k, word: w || undefined, t: nt} : k))} : o)));
                       setT(nt);
                     }} disabled={!sel.kfs.some((k) => Math.abs(k.t - t) < 0.06)}>
-                    <option value="">（按秒数）</option>{words.map((w) => <option key={w} value={w}>说到「{w.slice(0, 10)}」时</option>)}
+                    <option value="">{tx('（按秒数）')}</option>{words.map((w) => <option key={w} value={w}>{tx('说到「')}{w.slice(0, 10)}{tx('」时')}</option>)}
                   </select>
                 </label>
                 <div className="pc-btns">
-                  <button className="btn secondary" onClick={() => setAtT(sel.id, {})}>◆ 在这里打关键帧</button>
-                  <button className="btn secondary" onClick={() => setObjs((os) => os.map((o) => (o.id === sel.id && o.kfs.length > 1 ? {...o, kfs: o.kfs.filter((k) => Math.abs(k.t - t) >= 0.06)} : o)))}>删除这里的关键帧</button>
-                  <button className="btn secondary" onClick={() => (setObjs((os) => os.filter((o) => o.id !== sel.id)), setCur(null))}>删除对象</button>
+                  <button className="btn secondary" onClick={() => setAtT(sel.id, {})}>{tx('◆ 在这里打关键帧')}</button>
+                  <button className="btn secondary" onClick={() => setObjs((os) => os.map((o) => (o.id === sel.id && o.kfs.length > 1 ? {...o, kfs: o.kfs.filter((k) => Math.abs(k.t - t) >= 0.06)} : o)))}>{tx('删除这里的关键帧')}</button>
+                  <button className="btn secondary" onClick={() => (setObjs((os) => os.filter((o) => o.id !== sel.id)), setCur(null))}>{tx('删除对象')}</button>
                 </div>
               </>}
             </>
           ) : (
             <div className="dim" style={{lineHeight: 1.8}}>
-              点画面上的对象选中它；拖动改位置，拖右下角改大小。<br />
-              在时间轴上点一下移动播放头，再改对象，就在那一刻打关键帧。<br />
-              右上角可以添加对象：文字、原文卡、人名牌、数字卡、印章，或资产库里的角色和道具。
+              {tx('点画面上的对象选中它；拖动改位置，拖右下角改大小。')}<br />
+              {tx('在时间轴上点一下移动播放头，再改对象，就在那一刻打关键帧。')}<br />
+              {tx('右上角可以添加对象：文字、原文卡、人名牌、数字卡、印章，或资产库里的角色和道具。')}
             </div>
           )}
           <div className="pc-cam">
-            <div className="pc-ph">运镜</div>
-            <select className="pc-sel" value={cam} onChange={(e) => setCam(e.target.value)}>{CAMERA_TEMPLATES.map((c) => <option key={c}>{c}</option>)}</select>
+            <div className="pc-ph">{tx('运镜')}</div>
+            <select className="pc-sel" value={cam} onChange={(e) => setCam(e.target.value)}>{CAMERA_TEMPLATES.map((c) => <option key={c} value={c}>{tx(c)}</option>)}</select>
             <div className="dim" style={{fontSize: 12, marginTop: 4}}>
-              {cam === '揭示俯冲' ? '参数：开场位置 · 俯瞰高度 · 焦点（倒戈处）· 冲击时刻' : cam === '定场' ? '参数：轻微呼吸感 0–1' : '参数：目标对象 · 起止距离 · 曲线'}
-              <br />（原型：运镜还不会改变上面的画面）
+              {cam === '揭示俯冲' ? tx('参数：开场位置 · 俯瞰高度 · 焦点（倒戈处）· 冲击时刻') : cam === '定场' ? tx('参数：轻微呼吸感 0–1') : tx('参数：目标对象 · 起止距离 · 曲线')}
+              <br />{tx('（原型：运镜还不会改变上面的画面）')}
             </div>
           </div>
         </div>
@@ -233,7 +234,7 @@ function Timeline({dur, t, setT, objs, cur, setCur, sub, words, wordTime, playin
         </div>
       </div>
       <div className="pc-tl-row">
-        <div className="pc-tl-name">旁白</div>
+        <div className="pc-tl-name">{tx('旁白')}</div>
         <div className="pc-tl-track" onMouseDown={scrub}>
           {sub && <div className="pc-bar say" style={{left: pct(sub.from / 30), width: pct(Math.min(dur, sub.to / 30) - sub.from / 30)}}>{(sub.text as string).replace(/[【】]/g, '')}</div>}
           {sub && words.map((w) => <i key={w} className="pc-word" style={{left: pct(wordTime(w))}} title={w} />)}
@@ -241,8 +242,8 @@ function Timeline({dur, t, setT, objs, cur, setCur, sub, words, wordTime, playin
         </div>
       </div>
       <div className="pc-tl-row">
-        <div className="pc-tl-name">运镜</div>
-        <div className="pc-tl-track"><div className="pc-bar cam" style={{left: 0, width: '100%'}}>{cam}</div><i className="pc-ph-line" style={{left: pct(t)}} /></div>
+        <div className="pc-tl-name">{tx('运镜')}</div>
+        <div className="pc-tl-track"><div className="pc-bar cam" style={{left: 0, width: '100%'}}>{tx(cam)}</div><i className="pc-ph-line" style={{left: pct(t)}} /></div>
       </div>
       {objs.map((o) => {
         const a = Math.min(...o.kfs.map((k) => k.t)), b = Math.max(...o.kfs.map((k) => k.t));
@@ -251,7 +252,7 @@ function Timeline({dur, t, setT, objs, cur, setCur, sub, words, wordTime, playin
             <div className="pc-tl-name">{o.label}</div>
             <div className="pc-tl-track" onMouseDown={scrub}>
               <div className="pc-bar obj" style={{left: pct(a), width: pct(Math.max(0.05, b - a))}} />
-              {o.kfs.map((k, i) => <i key={i} className={`pc-kf ${k.word ? 'anch' : ''}`} style={{left: pct(k.t)}} title={k.word ? `对齐到「${k.word}」` : `${k.t.toFixed(2)}s`}
+              {o.kfs.map((k, i) => <i key={i} className={`pc-kf ${k.word ? 'anch' : ''}`} style={{left: pct(k.t)}} title={k.word ? tx('对齐到「{0}」', k.word) : `${k.t.toFixed(2)}s`}
                 onMouseDown={(e) => (e.stopPropagation(), setCur(o.id), setT(k.t))} />)}
               <i className="pc-ph-line" style={{left: pct(t)}} />
             </div>
@@ -265,12 +266,12 @@ function Timeline({dur, t, setT, objs, cur, setCur, sub, words, wordTime, playin
 function initial(shot: ShotStatus, line: Line | undefined, dur: number): Obj[] {
   const out: Obj[] = [];
   const sub = shot.spec.subtitle;
-  if (sub) out.push({id: 'sub', type: '字幕', label: '字幕', text: (sub.text as string).replace(/[【】]/g, ''), locked: true,
+  if (sub) out.push({id: 'sub', type: '字幕', label: tx('字幕'), text: (sub.text as string).replace(/[【】]/g, ''), locked: true,
     kfs: [{t: sub.from / 30, x: 50, y: 91, s: 1, o: 1, color: '#f6f1e7'}, {t: Math.min(dur, sub.to / 30), x: 50, y: 91, s: 1, o: 1, color: '#f6f1e7'}]});
-  if (line?.quote) out.push({id: 'quote', type: '原文卡', label: '原文卡', text: line.quote[0], src: line.quote[1],
+  if (line?.quote) out.push({id: 'quote', type: '原文卡', label: tx('原文卡'), text: line.quote[0], src: line.quote[1],
     kfs: [{t: 0.2, x: 50, y: 24, s: 0.85, o: 0, color: '#e0b862'}, {t: 0.8, x: 50, y: 22, s: 1, o: 1, color: '#e0b862'}, {t: Math.max(1, dur - 0.4), x: 50, y: 22, s: 1, o: 1, color: '#e0b862'}, {t: dur, x: 50, y: 22, s: 1, o: 0, color: '#e0b862'}]});
   const yr = shot.spec.hud?.year;
-  if (yr !== undefined && yr !== null) out.push({id: 'year', type: '数字卡', label: '年份', text: yearLabel(yr) + ' 年',
+  if (yr !== undefined && yr !== null) out.push({id: 'year', type: '数字卡', label: tx('年份'), text: yearLabel(yr) + tx(' 年'),
     kfs: [{t: 0, x: 12, y: 10, s: 0.9, o: 1, color: '#f1e9d8'}, {t: dur, x: 12, y: 10, s: 0.9, o: 1, color: '#f1e9d8'}]});
   return out;
 }

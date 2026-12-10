@@ -716,7 +716,7 @@ async def _startup():
 
 
 LOGIN_HTML = """<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>登录 · 视频工作台</title><style>
+<title>Animation Studio</title><style>
 body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#1e1e1e;color:#ccc;
 font:13px -apple-system,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif}
 form{width:300px;background:#252526;border:1px solid #3c3c3c;padding:28px 26px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
@@ -724,7 +724,7 @@ h1{font-size:15px;font-weight:600;margin:0 0 18px;color:#fff}label{display:block
 input{width:100%;box-sizing:border-box;background:#3c3c3c;border:1px solid #3c3c3c;color:#ccc;padding:6px 8px;font:inherit;outline:none}
 input:focus{border-color:#007fd4}button{margin-top:20px;width:100%;background:#0e639c;color:#fff;border:0;padding:7px;font:inherit;cursor:pointer}
 button:hover{background:#1177bb}#err{color:#f14c4c;min-height:18px;margin-top:10px}</style></head><body>
-<form id="f"><h1>视频工作台</h1><label>用户名</label><input id="n" autocomplete="username" autofocus>
-<label>密码</label><input id="p" type="password" autocomplete="current-password"><button>登录</button><div id="err"></div></form>
+<form id="f"><h1>Animation Studio · 动画工作室</h1><label>用户名 · User name</label><input id="n" autocomplete="username" autofocus>
+<label>密码 · Password</label><input id="p" type="password" autocomplete="current-password"><button>登录 · Log in</button><div id="err"></div></form>
 <script>f.onsubmit=async e=>{e.preventDefault();err.textContent='';const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},
-body:JSON.stringify({name:n.value,password:p.value})});if(r.ok)location.href='/';else err.textContent=(await r.json()).detail||'登录失败'}</script></body></html>"""
+body:JSON.stringify({name:n.value,password:p.value})});if(r.ok)location.href='/';else err.textContent=(await r.json()).detail||'登录失败 · Login failed'}</script></body></html>"""

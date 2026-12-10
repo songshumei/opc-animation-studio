@@ -11,11 +11,12 @@ import {KIND_CLS, StoryTree} from './Tree';
 import {ShotCanvas} from './Canvas';
 import {ShotEditor} from '../editors/ShotEditor';
 import './proto.css';
+import {tx} from '../i18n';
 
 type View = 'story' | 'chain' | 'history';
 type Layout = 'auto' | 'portrait' | 'landscape';
 type Sel = {ep: string; scene?: string; line?: string; shot?: string} | null;
-const DEPTHS = ['集', '段', '场', '句', '镜头'] as const;
+const DEPTHS = [tx('集'), tx('段'), tx('场'), tx('句'), tx('镜头')] as const;
 
 export function Workbench({project}: {project: string}) {
   const [S, setS] = useState<Series | null>(null);
@@ -84,7 +85,7 @@ export function Workbench({project}: {project: string}) {
     if (!S) return;
     const e = sel ? S.episodes.find((x) => x.id === sel.ep) : null;
     const sc = e && sel?.scene ? e.scenes.find((x) => x.id === sel.scene) : null;
-    const parts = [S.title, e && (e.title || e.id), sc && (sc.no ? `第 ${sc.no} 场` : '未分场'), sel?.line && `句 ${sel.line}`, sel?.shot && `镜头 ${sel.shot}`];
+    const parts = [S.title, e && (e.title || e.id), sc && (sc.no ? tx('第 {0} 场', sc.no) : tx('未分场')), sel?.line && tx('句 {0}', sel.line), sel?.shot && tx('镜头 {0}', sel.shot)];
     setWbWhere(project, {episode: e?.id, scene: sc?.sid ?? undefined, line: sel?.line, shot: sel?.shot, label: parts.filter(Boolean).join(' / ')});
   }, [S, sel]);
   // Ctrl+Z / Ctrl+Shift+Z (Ctrl+Y): inside a text box the browser's own undo applies
@@ -124,10 +125,10 @@ export function Workbench({project}: {project: string}) {
   const kmap = useMemo(() => Object.fromEntries((S?.knowledge ?? []).map((k) => [k.id, k])), [S]);
   const epCur = S ? S.episodes.find((e) => e.id === (sel?.ep ?? 'ep01')) ?? S.episodes[0] : null;
   const quiet = useQuiet(epCur?.st ?? null, silent);
-  if (!S) return <div className="dim" style={{padding: 20}}>正在读取项目…</div>;
+  if (!S) return <div className="dim" style={{padding: 20}}>{tx('正在读取项目…')}</div>;
 
   const portrait = layout === 'portrait' || (layout === 'auto' && size.h > size.w);
-  const ep: Episode = epCur ?? {id: '', title: '还没有剧集', total: 0, target: 0, st: null, doc: {}, segments: [], scenes: [], questions: {}, version: ''};
+  const ep: Episode = epCur ?? {id: '', title: tx('还没有剧集'), total: 0, target: 0, st: null, doc: {}, segments: [], scenes: [], questions: {}, version: ''};
   const scene = sel?.scene ? ep.scenes.find((s) => s.id === sel.scene) : undefined;
   const isOpen = (k: string) => open.has(k);
   const toggle = (k: string) => setOpen((o) => {
@@ -208,11 +209,11 @@ export function Workbench({project}: {project: string}) {
     setOpen((o) => new Set([...o, 'series', `ep:${e.id}`, `seg:${e.id}:${sc.seg}`, `sc:${sc.id}`]));
     // only select: load the scene into the preview, paused at its start; the ▶ on the row plays it
     loop.current = null;
-    setRange({from: sc.from, to: sc.to, label: `第 ${sc.no} 场`});
+    setRange({from: sc.from, to: sc.to, label: tx('第 {0} 场', sc.no)});
   };
   const playScene = (e: Episode, sc: Scene) => {
     setSel({ep: e.id, scene: sc.id});
-    play(e, sc.from, sc.to, `第 ${sc.no} 场`);
+    play(e, sc.from, sc.to, tx('第 {0} 场', sc.no));
   };
   /** Play a whole segment (all its scenes back to back), looping over the segment. */
   const playSeg = (e: Episode, segId: string) => {
@@ -221,13 +222,13 @@ export function Workbench({project}: {project: string}) {
     if (!g || !scs.length) return;
     setSel({ep: e.id, scene: scs[0].id});
     setOpen((o) => new Set([...o, 'series', `ep:${e.id}`, `seg:${e.id}:${segId}`]));
-    play(e, scs[0].from, scs[scs.length - 1].to, `整段：${g.title}`);
+    play(e, scs[0].from, scs[scs.length - 1].to, tx('整段：{0}', g.title));
   };
   const pickLine = (e: Episode, sc: Scene, lineId: string) => {
     setSel({ep: e.id, scene: sc.id, line: lineId});
     const l = sc.lines.find((x) => x.id === lineId)!;
     loop.current = {from: l.from, to: l.to};
-    setRange({from: sc.from, to: sc.to, label: `第 ${sc.no} 场`});
+    setRange({from: sc.from, to: sc.to, label: tx('第 {0} 场', sc.no)});
     rangeRef.current = {from: sc.from};
     setTimeout(() => playerRef.current?.seekTo(pf(l.from)), 150);
   };
@@ -252,10 +253,10 @@ export function Workbench({project}: {project: string}) {
       {shotSel && st ? (
         <div className="pw-shotpane">
           <div className="pw-pv-bar">
-            <button className="icon-btn" title="回到整集预览" onClick={() => setSel({...sel!, shot: undefined})}><i className="codicon codicon-arrow-left" /></button>
+            <button className="icon-btn" title={tx('回到整集预览')} onClick={() => setSel({...sel!, shot: undefined})}><i className="codicon codicon-arrow-left" /></button>
             <span className="seg-btns">
-              <button className={shotTab === 'edit' ? 'on' : ''} onClick={() => setShotTab('edit')} title="镜头设置：模板、参数、画面提示词、草稿和确认（会保存）"><i className="codicon codicon-settings" /></button>
-              <button className={shotTab === 'canvas' ? 'on' : ''} onClick={() => setShotTab('canvas')} title="画布（试验）：关键帧画布，第二期才会保存，现在只能试"><i className="codicon codicon-symbol-color" /></button>
+              <button className={shotTab === 'edit' ? 'on' : ''} onClick={() => setShotTab('edit')} title={tx('镜头设置：模板、参数、画面提示词、草稿和确认（会保存）')}><i className="codicon codicon-settings" /></button>
+              <button className={shotTab === 'canvas' ? 'on' : ''} onClick={() => setShotTab('canvas')} title={tx('画布（试验）：关键帧画布，第二期才会保存，现在只能试')}><i className="codicon codicon-symbol-color" /></button>
             </span>
           </div>
           {shotTab === 'edit'
@@ -266,29 +267,29 @@ export function Workbench({project}: {project: string}) {
         <>
           <div className="pw-pv-bar">
             <span className="pw-crumb">
-              {ep.title}{scene && <> · {ep.segments.find((g) => g.id === scene.seg)?.title} · 第 {scene.no} 场</>}
+              {ep.title}{scene && <> · {ep.segments.find((g) => g.id === scene.seg)?.title} {tx('· 第 {0} 场', scene.no)}</>}
               {sel?.line && <> · {sel.line}</>}
             </span>
             <span className="spacer" />
             {scene && <>
-              <button className="icon-btn" title="上一场" onClick={() => { const i = ep.scenes.indexOf(scene); i > 0 && pickScene(ep, ep.scenes[i - 1]); }}><i className="codicon codicon-chevron-left" /></button>
-              <button className="icon-btn" title="从头播放这一场（循环）" onClick={() => play(ep, scene.from, scene.to, `第 ${scene.no} 场`)}><i className="codicon codicon-debug-restart" /></button>
-              <button className="icon-btn" title="连播这一段（这一段所有场接起来，循环）" onClick={() => playSeg(ep, scene.seg)}><i className="codicon codicon-play-circle" /></button>
-              <button className="icon-btn" title="下一场" onClick={() => { const i = ep.scenes.indexOf(scene); i < ep.scenes.length - 1 && pickScene(ep, ep.scenes[i + 1]); }}><i className="codicon codicon-chevron-right" /></button>
+              <button className="icon-btn" title={tx('上一场')} onClick={() => { const i = ep.scenes.indexOf(scene); i > 0 && pickScene(ep, ep.scenes[i - 1]); }}><i className="codicon codicon-chevron-left" /></button>
+              <button className="icon-btn" title={tx('从头播放这一场（循环）')} onClick={() => play(ep, scene.from, scene.to, tx('第 {0} 场', scene.no))}><i className="codicon codicon-debug-restart" /></button>
+              <button className="icon-btn" title={tx('连播这一段（这一段所有场接起来，循环）')} onClick={() => playSeg(ep, scene.seg)}><i className="codicon codicon-play-circle" /></button>
+              <button className="icon-btn" title={tx('下一场')} onClick={() => { const i = ep.scenes.indexOf(scene); i < ep.scenes.length - 1 && pickScene(ep, ep.scenes[i + 1]); }}><i className="codicon codicon-chevron-right" /></button>
             </>}
-            {range && <span className="pw-range" title="预览现在只播这一部分，进度条也只显示这一部分">只播{range.label} · {fmt(range.to - range.from)}
-              <button className="icon-btn" title="看全集（取消只播这一部分）" onClick={() => (loop.current = null, setRange(null))}><i className="codicon codicon-close" /></button></span>}
+            {range && <span className="pw-range" title={tx('预览现在只播这一部分，进度条也只显示这一部分')}>{tx('只播')}{range.label} · {fmt(range.to - range.from)}
+              <button className="icon-btn" title={tx('看全集（取消只播这一部分）')} onClick={() => (loop.current = null, setRange(null))}><i className="codicon codicon-close" /></button></span>}
             {st?.ep_full_url && (
               <span className="seg-btns">
-                <button className={pvMode === 'blocks' ? 'on' : ''} onClick={() => setPvMode('blocks')} title="预览：随改随看（草稿、方块画面）"><i className="codicon codicon-eye" /></button>
-                <button className={pvMode === 'full' ? 'on' : ''} onClick={() => setPvMode('full')} title="成片：上次导出的正式版"><i className="codicon codicon-device-camera-video" /></button>
+                <button className={pvMode === 'blocks' ? 'on' : ''} onClick={() => setPvMode('blocks')} title={tx('预览：随改随看（草稿、方块画面）')}><i className="codicon codicon-eye" /></button>
+                <button className={pvMode === 'full' ? 'on' : ''} onClick={() => setPvMode('full')} title={tx('成片：上次导出的正式版')}><i className="codicon codicon-device-camera-video" /></button>
               </span>
             )}
-            <button className={`pw-tog ${silent ? 'on' : ''}`} onClick={() => setSilent(!silent)} title={`静音预览${silent ? '（开着）' : ''}：去掉配音和字幕，只看画面，检验“不看字幕也懂”`}>
+            <button className={`pw-tog ${silent ? 'on' : ''}`} onClick={() => setSilent(!silent)} title={tx('静音预览{0}：去掉配音和字幕，只看画面，检验“不看字幕也懂”', silent ? '（开着）' : '')}>
               <i className={`codicon ${silent ? 'codicon-mute' : 'codicon-unmute'}`} /></button>
           </div>
           {pvMode === 'full' && st?.ep_full_url ? <video key={st.ep_full_url} className="pw-fullvid" src={st.ep_full_url} controls /> :
-           quiet && quiet.lines.length ? <EpisodePlayer st={quiet} blocks playerRef={playerRef} range={range} /> : <div className="card dim pw-novid">{ep.id ? '这一集还没有旁白，写了旁白就能在这里预览' : '还没有剧集'}</div>}
+           quiet && quiet.lines.length ? <EpisodePlayer st={quiet} blocks playerRef={playerRef} range={range} /> : <div className="card dim pw-novid">{ep.id ? tx('这一集还没有旁白，写了旁白就能在这里预览') : tx('还没有剧集')}</div>}
           <SegBar ep={ep} cur={scene} onPick={(sc) => pickScene(ep, sc)} />
           {scene && <SceneInfo sc={scene} kmap={kmap} ep={ep} />}
         </>
@@ -310,29 +311,29 @@ export function Workbench({project}: {project: string}) {
         <span className="title">{S.title}</span>
         <span className="seg-btns pw-undo">
           <button disabled={!U.undo.length || U.busy} onClick={() => doUndo(false, () => reload.current())}
-            title={U.undo.length ? `撤销：${U.undo[U.undo.length - 1].label}（Ctrl+Z）` : '撤销（没有可以撤销的修改）'}><i className="codicon codicon-discard" /></button>
+            title={U.undo.length ? tx('撤销：{0}（Ctrl+Z）', U.undo[U.undo.length - 1].label) : tx('撤销（没有可以撤销的修改）')}><i className="codicon codicon-discard" /></button>
           <button disabled={!U.redo.length || U.busy} onClick={() => doUndo(true, () => reload.current())}
-            title={U.redo.length ? `重做：${U.redo[U.redo.length - 1].label}（Ctrl+Shift+Z）` : '重做（没有可以重做的修改）'}><i className="codicon codicon-redo" /></button>
+            title={U.redo.length ? tx('重做：{0}（Ctrl+Shift+Z）', U.redo[U.redo.length - 1].label) : tx('重做（没有可以重做的修改）')}><i className="codicon codicon-redo" /></button>
         </span>
-        <span className="dim pw-last" title="最近一次修改（已保存）">{U.undo.length > 0 ? `已保存：${U.undo[U.undo.length - 1].label}` : ''}</span>
+        <span className="dim pw-last" title={tx('最近一次修改（已保存）')}>{U.undo.length > 0 ? tx('已保存：{0}', U.undo[U.undo.length - 1].label) : ''}</span>
         <span className="seg-btns">
-          {([['story', '讲述顺序：系列 → 集 → 段 → 场 → 句，按观众听到的顺序', 'list-tree'], ['chain', '因果链：知识地图里的每条链，在旁白里讲到了哪', 'type-hierarchy'],
-            ['history', '历史时间：横轴是讲述时间，纵轴是历史年代，看倒叙和跳跃', 'graph-line']] as const).map(([k, l, i]) => (
+          {([['story', tx('讲述顺序：系列 → 集 → 段 → 场 → 句，按观众听到的顺序'), 'list-tree'], ['chain', tx('因果链：知识地图里的每条链，在旁白里讲到了哪'), 'type-hierarchy'],
+            ['history', tx('历史时间：横轴是讲述时间，纵轴是历史年代，看倒叙和跳跃'), 'graph-line']] as const).map(([k, l, i]) => (
             <button key={k} className={view === k ? 'on' : ''} onClick={() => setView(k)} title={l}><i className={`codicon codicon-${i}`} /></button>
           ))}
         </span>
         {view === 'story' && (
-          <Pop icon="unfold" title="一键展开到某一层">
+          <Pop icon="unfold" title={tx('一键展开到某一层')}>
             {(close) => DEPTHS.map((d, i) => (
               <div key={d} className="pw-pop-item" onClick={() => (expandTo(i), close())}>
-                <b className="pw-lv">{d}</b><span className="dim">{['只看每一集', '看每集分几段', '读大纲（每场讲什么）', '读全部旁白', '连镜头一起看'][i]}</span>
+                <b className="pw-lv">{d}</b><span className="dim">{[tx('只看每一集'), tx('看每集分几段'), tx('读大纲（每场讲什么）'), tx('读全部旁白'), tx('连镜头一起看')][i]}</span>
               </div>
             ))}
           </Pop>
         )}
-        <Pop icon={layout === 'portrait' ? 'layout-panel' : layout === 'landscape' ? 'layout-sidebar-right' : 'layout'} title={`布局：${{auto: '自动', portrait: '竖屏（预览在上）', landscape: '横屏（预览在右）'}[layout]}`}>
-          {(close) => ([['auto', '自动', '窗口高大于宽时上下排，否则左右排', 'layout'], ['portrait', '竖屏', '预览在上，剧本在下', 'layout-panel'],
-            ['landscape', '横屏', '剧本在左，预览在右', 'layout-sidebar-right']] as const).map(([k, l, h, i]) => (
+        <Pop icon={layout === 'portrait' ? 'layout-panel' : layout === 'landscape' ? 'layout-sidebar-right' : 'layout'} title={tx('布局：{0}', {auto: '自动', portrait: '竖屏（预览在上）', landscape: '横屏（预览在右）'}[layout])}>
+          {(close) => ([['auto', tx('自动'), tx('窗口高大于宽时上下排，否则左右排'), 'layout'], ['portrait', tx('竖屏'), tx('预览在上，剧本在下'), 'layout-panel'],
+            ['landscape', tx('横屏'), tx('剧本在左，预览在右'), 'layout-sidebar-right']] as const).map(([k, l, h, i]) => (
             <div key={k} className={`pw-pop-item ${layout === k ? 'on' : ''}`} onClick={() => (setLayout(k), close())}>
               <i className={`codicon codicon-${i}`} /><b>{l}</b><span className="dim">{h}</span>{layout === k && <i className="codicon codicon-check pw-pop-ok" />}
             </div>
@@ -392,10 +393,10 @@ function SegBar({ep, cur, onPick}: {ep: Episode; cur?: Scene; onPick: (s: Scene)
   return (
     <div className="pw-segbar">
       {ep.segments.map((g) => (
-        <div key={g.id} className="pw-segbar-seg" style={{width: `${(100 * (g.to - g.from)) / T}%`}} title={`${g.title}：${g.goal}`}>
+        <div key={g.id} className="pw-segbar-seg" style={{width: `${(100 * (g.to - g.from)) / T}%`}} title={tx('{0}：{1}', g.title, g.goal)}>
           <div className="pw-segbar-scenes">
             {g.scenes.map((s) => (
-              <i key={s.id} className={`r-${s.role} ${cur?.id === s.id ? 'cur' : ''}`} style={{flex: s.to - s.from}} onClick={() => onPick(s)} title={`第 ${s.no} 场 [${s.role}] ${s.point}`} />
+              <i key={s.id} className={`r-${s.role} ${cur?.id === s.id ? 'cur' : ''}`} style={{flex: s.to - s.from}} onClick={() => onPick(s)} title={tx('第 {0} 场 [{1}] {2}', s.no, s.role, s.point)} />
             ))}
           </div>
           <span>{g.title}</span>
@@ -407,14 +408,14 @@ function SegBar({ep, cur, onPick}: {ep: Episode; cur?: Scene; onPick: (s: Scene)
 
 function SceneInfo({sc, kmap, ep}: {sc: Scene; kmap: Record<string, KItem>; ep: Episode}) {
   const opens = sc.lines.flatMap((l) => l.opens.map((q) => ({q, at: l.from, k: '抛出'})));
-  const closes = sc.lines.flatMap((l) => l.closes.map((q) => ({q, at: l.from, k: '解开'})));
+  const closes = sc.lines.flatMap((l) => l.closes.map((q) => ({q, at: l.from, k: tx('解开')})));
   return (
     <div className="pw-sinfo">
-      <div className="pw-sinfo-h">第 {sc.no} 场 <span className={`pw-role r-${sc.role}`}>{sc.role}</span> <span className="dim">{fmt(sc.from)}–{fmt(sc.to)}</span></div>
+      <div className="pw-sinfo-h">{tx('第 {0} 场', sc.no)} <span className={`pw-role r-${sc.role}`}>{sc.role}</span> <span className="dim">{fmt(sc.from)}–{fmt(sc.to)}</span></div>
       <div className="pw-point"><i className="codicon codicon-lightbulb" />{sc.point}</div>
       {sc.visual && <div className="pw-visual"><i className="codicon codicon-eye" />{sc.visual}</div>}
-      {sc.refs.length > 0 && <div className="pw-sinfo-k">{sc.refs.map((r) => <div key={r}><b className={kmap[r] ? KIND_CLS[kmap[r].kind] : 'k-miss'}>{r}</b> {kmap[r]?.title ?? '（知识地图里没有）'}{kmap[r]?.kind === 'chain' && <span className="dim"> · {kmap[r].group}</span>}</div>)}</div>}
-      {[...opens, ...closes].map((x, i) => <div key={i} className={x.k === '抛出' ? 'pw-q' : 'pw-q ok'}><i className={`codicon codicon-${x.k === '抛出' ? 'question' : 'pass'}`} /> {x.k}「{ep.questions[x.q] ?? x.q}」 {fmt(x.at)}</div>)}
+      {sc.refs.length > 0 && <div className="pw-sinfo-k">{sc.refs.map((r) => <div key={r}><b className={kmap[r] ? KIND_CLS[kmap[r].kind] : 'k-miss'}>{r}</b> {kmap[r]?.title ?? tx('（知识地图里没有）')}{kmap[r]?.kind === 'chain' && <span className="dim"> · {kmap[r].group}</span>}</div>)}</div>}
+      {[...opens, ...closes].map((x, i) => <div key={i} className={x.k === '抛出' ? 'pw-q' : 'pw-q ok'}><i className={`codicon codicon-${x.k === '抛出' ? 'question' : 'pass'}`} /> {tx(x.k)}{tx('「')}{ep.questions[x.q] ?? x.q}{tx('」')} {fmt(x.at)}</div>)}
       {sc.assets.length > 0 && <div className="pw-assets">{sc.assets.map((a) => <span key={a} className="chip">{a}</span>)}</div>}
     </div>
   );
@@ -439,15 +440,15 @@ function ChainView({S, pickScene, sel, kmap}: {S: Series; pickScene: (e: Episode
       total++;
       if (x) told++;
       const prev = w[i - 1];
-      if (!x) warn[links[i].id] = '没讲到';
-      else if (prev && prev.e.id === x.e.id && x.sc.from < prev.sc.from) (warn[links[i].id] = `讲在 ${links[i - 1].id} 前面`), inv++;
-      else if (prev && prev.e.id === x.e.id && x.sc.from - prev.sc.to > 60 * 30) warn[links[i].id] = `和 ${links[i - 1].id} 隔了 ${Math.round((x.sc.from - prev.sc.to) / 30)} 秒`;
+      if (!x) warn[links[i].id] = tx('没讲到');
+      else if (prev && prev.e.id === x.e.id && x.sc.from < prev.sc.from) (warn[links[i].id] = tx('讲在 {0} 前面', links[i - 1].id)), inv++;
+      else if (prev && prev.e.id === x.e.id && x.sc.from - prev.sc.to > 60 * 30) warn[links[i].id] = tx('和 {0} 隔了 {1} 秒', links[i - 1].id, Math.round((x.sc.from - prev.sc.to) / 30));
     });
     return {g, links, w, warn};
   });
   return (
     <div className="pw-chains">
-      <div className="pw-chain-sum"><b>已讲到 {told}/{total} 环</b>{inv > 0 && <span className="warn"> · {inv} 处顺序倒置</span>}<span className="dim"> · 点一环 = 播放讲它的那一场</span></div>
+      <div className="pw-chain-sum"><b>{tx('已讲到')} {told}/{total} {tx('环')}</b>{inv > 0 && <span className="warn"> · {inv} {tx('处顺序倒置')}</span>}<span className="dim"> {tx('· 点一环 = 播放讲它的那一场')}</span></div>
       {rows.map(({g, links, w, warn}) => (
         <div key={g} className="pw-chain">
           <div className="pw-chain-t">{g}</div>
@@ -455,21 +456,21 @@ function ChainView({S, pickScene, sel, kmap}: {S: Series; pickScene: (e: Episode
             {links.map((l, i) => (
               <React.Fragment key={l.id}>
                 {i > 0 && <i className="codicon codicon-arrow-right pw-arrow" />}
-                <div className={`pw-link ${w[i] ? '' : 'miss'} ${w[i] && sel?.scene === w[i]!.sc.id ? 'cur' : ''}`} onClick={() => w[i] && pickScene(w[i]!.e, w[i]!.sc)} title={Object.entries(l.fields).map(([a, b]) => `${a}：${b}`).join('\n')}>
+                <div className={`pw-link ${w[i] ? '' : 'miss'} ${w[i] && sel?.scene === w[i]!.sc.id ? 'cur' : ''}`} onClick={() => w[i] && pickScene(w[i]!.e, w[i]!.sc)} title={Object.entries(l.fields).map(([a, b]) => tx('{0}：{1}', a, b)).join('\n')}>
                   <b>{l.id}</b><div>{l.title}</div>
-                  <div className="pw-link-w">{w[i] ? `${w[i]!.e.title.split(' ')[0]} ${w[i]!.e.segments.find((g) => g.id === w[i]!.sc.seg)?.title} · 第 ${w[i]!.sc.no} 场 ${fmt(w[i]!.sc.from)}` : ''}</div>
-                  {warn[l.id] && <div className="pw-link-warn">⚠ {warn[l.id]}{warn[l.id].startsWith('讲在') && <a onClick={(e) => (e.stopPropagation(), toast('原型：会把这条标记为「故意先讲结果」，警告消失'))}> 这是故意的</a>}</div>}
+                  <div className="pw-link-w">{w[i] ? tx('{0} {1} · 第 {2} 场 {3}', w[i]!.e.title.split(' ')[0], w[i]!.e.segments.find((g) => g.id === w[i]!.sc.seg)?.title, w[i]!.sc.no, fmt(w[i]!.sc.from)) : ''}</div>
+                  {warn[l.id] && <div className="pw-link-warn">⚠ {warn[l.id]}{warn[l.id].startsWith('讲在') && <a onClick={(e) => (e.stopPropagation(), toast(tx('原型：会把这条标记为「故意先讲结果」，警告消失')))}> {tx('这是故意的')}</a>}</div>}
                 </div>
               </React.Fragment>
             ))}
           </div>
         </div>
       ))}
-      {!rows.length && <div className="card dim">知识地图里没有因果链</div>}
+      {!rows.length && <div className="card dim">{tx('知识地图里没有因果链')}</div>}
       {sel?.scene && (() => {
         const e = S.episodes.find((x) => x.id === sel.ep)!;
         const sc = e.scenes.find((x) => x.id === sel.scene)!;
-        return <div className="pw-chain-detail"><SceneInfo sc={sc} kmap={kmap} ep={e} />{sc.lines.map((l) => <div key={l.id} className="pw-cd-line"><span className="dim">{l.id}</span> {l.who ? `【${l.who}】` : ''}{l.text}</div>)}</div>;
+        return <div className="pw-chain-detail"><SceneInfo sc={sc} kmap={kmap} ep={e} />{sc.lines.map((l) => <div key={l.id} className="pw-cd-line"><span className="dim">{l.id}</span> {l.who ? tx('【{0}】', l.who) : ''}{l.text}</div>)}</div>;
       })()}
     </div>
   );
@@ -478,7 +479,7 @@ function ChainView({S, pickScene, sel, kmap}: {S: Series; pickScene: (e: Episode
 // ---------------- view 3: narration time × history year ----------------
 function HistoryView({S, ep: epId, setEp, pickScene, sel}: {S: Series; ep: string; setEp: (e: string) => void; pickScene: (e: Episode, s: Scene) => void; sel: Sel}) {
   const e = S.episodes.find((x) => x.id === epId) ?? S.episodes[0];
-  if (!e) return <div className="dim" style={{padding: 20}}>还没有剧集。</div>;
+  if (!e) return <div className="dim" style={{padding: 20}}>{tx('还没有剧集。')}</div>;
   const pts = e.scenes.filter((s) => s.year !== null);
   const years = [...new Set(pts.map((s) => s.year!))].sort((a, b) => b - a);
   const W = 1000, H = 60 + years.length * 34, L = 90, R = 30, T = 30;
@@ -488,9 +489,9 @@ function HistoryView({S, ep: epId, setEp, pickScene, sel}: {S: Series; ep: strin
     <div className="pw-hist">
       <div className="pw-chain-sum">
         <span className="seg-btns">{S.episodes.map((x) => <button key={x.id} className={x.id === e.id ? 'on' : ''} onClick={() => setEp(x.id)}>{x.title}</button>)}</span>
-        <span className="dim">横轴 = 讲到它的时刻，纵轴 = 它发生的年代（按先后排，不按比例）· 线往下掉 = 倒叙 · 点 = 一场</span>
+        <span className="dim">{tx('横轴 = 讲到它的时刻，纵轴 = 它发生的年代（按先后排，不按比例）· 线往下掉 = 倒叙 · 点 = 一场')}</span>
       </div>
-      {!pts.length ? <div className="card dim">这一集还没分场</div> : (
+      {!pts.length ? <div className="card dim">{tx('这一集还没分场')}</div> : (
         <svg viewBox={`0 0 ${W} ${H + 40}`} className="pw-hist-svg">
           {years.map((yr) => <g key={yr}><line x1={L} x2={W - R} y1={y(yr)} y2={y(yr)} className="grid" /><text x={L - 8} y={y(yr) + 4} textAnchor="end">{yearLabel(yr)}</text></g>)}
           {e.segments.map((g) => <g key={g.id}><line x1={x(g.from)} x2={x(g.from)} y1={T - 10} y2={H} className="seg" /><text x={x(g.from) + 4} y={H + 18} className="segt">{g.title.slice(0, 4)}</text><text x={x(g.from) + 4} y={H + 34} className="segt dimt">{fmt(g.from)}</text></g>)}
@@ -502,7 +503,7 @@ function HistoryView({S, ep: epId, setEp, pickScene, sel}: {S: Series; ep: strin
           {pts.map((s) => (
             <g key={s.id} className={`pt ${sel?.scene === s.id ? 'cur' : ''}`} onClick={() => pickScene(e, s)}>
               <circle cx={x(s.from)} cy={y(s.year!)} r={sel?.scene === s.id ? 9 : 6} className={`r-${s.role}`} />
-              <title>{`第 ${s.no} 场 [${s.role}] ${fmt(s.from)} · ${yearLabel(s.year!)}\n${s.point}`}</title>
+              <title>{tx('第 {0} 场 [{1}] {2} · {3}\n{4}', s.no, s.role, fmt(s.from), yearLabel(s.year!), s.point)}</title>
               <text x={x(s.from) + 9} y={y(s.year!) - 8}>{s.no}</text>
             </g>
           ))}

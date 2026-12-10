@@ -4,7 +4,7 @@
 
 AI 辅助、把一个题材做成**一集一集的动画短片**的网页工作台：**你定方向、把关，AI 写剧本和分镜，电脑自动配音、出动画、导出成片。**
 
-![工作台](docs/img/shots.png)
+![工作台](docs/img/zh-CN/shots.png)
 
 ## 能做什么
 
@@ -54,7 +54,7 @@ curl -fsSL https://raw.githubusercontent.com/songshumei/animation-studio/main/st
 ## 目录
 
 ```
-docs/        使用手册（en/ 英文、zh-CN/ 中文；网页里的「帮助」就是它）和截图（img/）
+docs/        使用手册（en/ 英文、zh-CN/ 中文；网页里的「帮助」就是它）和截图（img/en/、img/zh-CN/）
 demo/        示例项目（第一次安装时复制进工作区）
 studio/      平台：server（FastAPI）、web（React）、pipeline（配音、渲染、质检）、render（Remotion）、tools（安装、启动、停止、更新：install.sh / install.ps1、start.sh、*-studio.bat 等）
 skills/      AI 助手技能：剧本结构、分镜、画风、声音设计、检查清单（AI 编程助手读这里）
