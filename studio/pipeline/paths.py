@@ -48,7 +48,7 @@ def _place(key: str, default: Path) -> Path:
 STUDIO = ROOT / "studio"
 RENDER = STUDIO / "render"          # Remotion project
 PUBLIC = RENDER / "public"          # staging area Remotion serves (fonts, sfx, chars, gen images, bgm)
-PUBLIC_LIBRARY = ROOT / "library"   # public defaults a new workspace starts from (install.sh copies them)
+PUBLIC_LIBRARY = ROOT / "library"   # public defaults a new workspace starts from (setup copies them)
 WS = _place("STUDIO_WORKSPACE", ROOT / "workspace")
 PROJECTS = WS / "projects"
 LIBRARY = WS / "library"

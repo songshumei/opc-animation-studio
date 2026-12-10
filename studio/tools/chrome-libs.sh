@@ -2,7 +2,7 @@
 # Linux: the headless Chrome that renders videos needs a few system libraries (nss, nspr, expat).
 # A fresh machine often lacks them. Without asking for an admin password, this puts the missing ones in
 # .tools/chrome-libs (via pixi, conda-forge packages); the renderer adds that folder to LD_LIBRARY_PATH.
-#   studio/tools/chrome-libs.sh   (install.sh runs it; safe to run again)
+#   studio/tools/chrome-libs.sh   (setup runs it; safe to run again)
 set -e
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$ROOT/studio/tools/env.sh"

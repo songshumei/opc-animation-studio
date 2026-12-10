@@ -212,7 +212,7 @@ def setup(args):
 
     say("== 构建网页")
     build_web([])
-    say("装好了。启动：" + ("双击桌面快捷方式或 start-studio.bat" if WINDOWS else "studio/tools/start.sh"))
+    say("装好了。启动：" + ("双击桌面快捷方式或 studio\\tools\\start-studio.bat" if WINDOWS else "studio/tools/start.sh"))
 
 
 # ---------------------------------------------------------------- web

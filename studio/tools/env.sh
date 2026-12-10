@@ -17,7 +17,7 @@ WS="$(_abs "${STUDIO_WORKSPACE:-workspace}")"
 LOCAL="$(_abs "${STUDIO_LOCAL:-.}")"
 VENV="$LOCAL/.venv"
 PY="$VENV/bin/python"; [ -x "$VENV/Scripts/python.exe" ] && PY="$VENV/Scripts/python.exe"   # (Windows: Git Bash, e.g. an AI coding assistant)
-# Python / Node / git that the root install.sh had to install (only the ones missing or too old on this machine)
+# Python / Node / git that install.sh had to install (only the ones missing or too old on this machine)
 [ -d "$ROOT/.tools/pixi-home/bin" ] && export PATH="$ROOT/.tools/pixi-home/bin:$PATH"
 [ -n "${STUDIO_NODE_BIN:-}" ] && export PATH="$STUDIO_NODE_BIN:$PATH"
 export STUDIO_NODE_BIN="${STUDIO_NODE_BIN:-$(dirname "$(command -v node 2>/dev/null || echo /usr/bin/node)")}"

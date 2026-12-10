@@ -24,22 +24,22 @@ An AI-assisted web studio for making **animated series, one episode at a time**:
 **Windows 10 / 11**: search the Start menu for "PowerShell", open it, paste this line and press Enter:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -c "iwr -useb https://raw.githubusercontent.com/songshumei/animation-studio/main/install.ps1 -OutFile $env:TEMP\css-install.ps1; & $env:TEMP\css-install.ps1"
+powershell -ExecutionPolicy Bypass -c "iwr -useb https://raw.githubusercontent.com/songshumei/animation-studio/main/studio/tools/install.ps1 -OutFile $env:TEMP\css-install.ps1; & $env:TEMP\css-install.ps1"
 ```
 
-Afterwards there is a **Animation Studio** shortcut on the desktop; double-click it to start. The install folder (`%USERPROFILE%\animation-studio`) also has `stop-studio.bat` and `update-studio.bat`.
+Afterwards there is a **Animation Studio** shortcut on the desktop; double-click it to start. The install folder (`%USERPROFILE%\animation-studio`) also has `studio\tools\stop-studio.bat` and `studio\tools\update-studio.bat`.
 
 **macOS, Linux**: open a terminal, paste this line and press Enter:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/songshumei/animation-studio/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/songshumei/animation-studio/main/studio/tools/install.sh | bash
 ```
 
 From then on start it with `~/animation-studio/studio/tools/start.sh` and stop it with `studio/tools/stop.sh`.
 
 Both installers set up everything themselves and open the browser when done. No admin password, no changes to the system: Python (3.11+), Node (20+) and git already on the computer are used as they are; only missing ones are installed, inside the install folder. The first install downloads a few hundred MB.
 
-- Update: run the install command again (on Windows you can also double-click `update-studio.bat`). Your content in `workspace/` is never touched.
+- Update: run the install command again (on Windows you can also double-click `studio\tools\update-studio.bat`). Your content in `workspace/` is never touched.
 - Installed earlier and want the example project: copy `demo/demo-zhou` from the install folder into `workspace/projects/`.
 - To open it from other computers on your network: set `STUDIO_HOST` in `local.env` to this computer's LAN address; login is then required (create accounts with `studio/tools/set-password.sh`; on Windows run `.venv\Scripts\python studio\tools\studio.py set-password <name>` in the install folder).
 - Keys for image generation and AI polishing go in `.env` in the install folder; everything else works without them.
@@ -57,9 +57,8 @@ The full steps, where every button is and an FAQ: the **❓ Help** button at the
 
 ```
 docs/        user guide (en/, zh-CN/; the web page's Help shows it) and its screenshots (img/)
-install.sh / install.ps1   one-line install (macOS, Linux / Windows); *.bat start, stop and update on Windows
 demo/        example project (copied into the workspace on first install)
-studio/      the platform: server (FastAPI), web (React), pipeline (voice, render, QC), render (Remotion), tools
+studio/      the platform: server (FastAPI), web (React), pipeline (voice, render, QC), render (Remotion), tools (install, start, stop, update: install.sh / install.ps1, start.sh, *-studio.bat …)
 skills/      AI assistant skills: script structure, storyboard, styles, sound design, checklists (read by the AI coding assistant)
 styles/      style packs, one folder per style (anchor, engine parameters, en/ and zh-CN/ production spec and acceptance criteria)
 library/     shared data (each new workspace starts from a copy): vocabularies, writing guides, place names, fonts, sound catalog

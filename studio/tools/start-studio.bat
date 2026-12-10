@@ -1,7 +1,8 @@
 @echo off
 rem Start Animation Studio and open it in the browser (studio\tools\studio.py start)
 chcp 65001 >nul
-cd /d "%~dp0"
+rem this file is in studio\tools: go to the install folder
+cd /d "%~dp0..\.."
 call :findpy
 %PY% studio\tools\studio.py start
 if errorlevel 1 goto fail

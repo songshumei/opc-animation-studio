@@ -1,6 +1,6 @@
 # 不进版本库的东西。数据默认放在本文件夹里；local.env 可以把它们放到别处（STUDIO_WORKSPACE / STUDIO_LOCAL）
 
-# 你的内容：workspace/ 是独立的 git 仓库（install.sh 创建）
+# 你的内容：workspace/ 是独立的 git 仓库（安装时创建）
 /workspace/
 
 # 本机数据：可重新生成的缓存、成片、运行数据、旧材料
@@ -13,7 +13,7 @@
 /local.env
 /.env
 
-# 环境和依赖（install.sh 生成）
+# 环境和依赖（安装时生成）
 /.venv
 /.tools/
 node_modules/

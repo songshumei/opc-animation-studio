@@ -1,6 +1,6 @@
 ﻿# Animation Studio 一键安装（Windows 10 / 11）。在「开始」菜单搜 PowerShell，打开后粘贴：
 #
-#   powershell -ExecutionPolicy Bypass -c "iwr -useb https://raw.githubusercontent.com/songshumei/animation-studio/main/install.ps1 -OutFile $env:TEMP\css-install.ps1; & $env:TEMP\css-install.ps1"
+#   powershell -ExecutionPolicy Bypass -c "iwr -useb https://raw.githubusercontent.com/songshumei/animation-studio/main/studio/tools/install.ps1 -OutFile $env:TEMP\css-install.ps1; & $env:TEMP\css-install.ps1"
 #
 # 装到 %USERPROFILE%\animation-studio（想换地方：先 $env:CSS_DIR='D:\别的\路径'）。不需要管理员权限，不改系统：
 # 电脑上已有合适版本的 Python（3.11+）、Node（20+）、git 就直接用；缺的或太旧的才自动装，只装在这个文件夹里。
@@ -107,12 +107,12 @@ if (-not $env:CI) {
   $name = if ((Get-UICulture).Name -like 'zh*') { '动画工作室' } else { 'Animation Studio' }
   $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) "$name.lnk"
   $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
-  $s.TargetPath = Join-Path $Dir 'start-studio.bat'; $s.WorkingDirectory = $Dir; $s.WindowStyle = 7; $s.Save()
+  $s.TargetPath = Join-Path $Dir 'studio\tools\start-studio.bat'; $s.WorkingDirectory = $Dir; $s.WindowStyle = 7; $s.Save()
 }
 Run-Python studio\tools\studio.py start
 if (-not $env:CI) { Run-Python studio\tools\studio.py open }
 Write-Host ''
 Write-Host "✓ 装好了，已经启动。" -ForegroundColor Green
-Write-Host "  以后启动：双击桌面上的快捷方式（或 $Dir\start-studio.bat）"
-Write-Host "  停止：    $Dir\stop-studio.bat"
-Write-Host "  更新：    $Dir\update-studio.bat（或再运行一次安装命令）"
+Write-Host "  以后启动：双击桌面上的快捷方式（或 $Dir\studio\tools\start-studio.bat）"
+Write-Host "  停止：    $Dir\studio\tools\stop-studio.bat"
+Write-Host "  更新：    $Dir\studio\tools\update-studio.bat（或再运行一次安装命令）"

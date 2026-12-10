@@ -22,22 +22,22 @@ AI 辅助、把一个题材做成**一集一集的动画短片**的网页工作�
 **Windows 10 / 11**：在「开始」菜单搜「PowerShell」打开，粘贴下面这一句回车：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -c "iwr -useb https://raw.githubusercontent.com/songshumei/animation-studio/main/install.ps1 -OutFile $env:TEMP\css-install.ps1; & $env:TEMP\css-install.ps1"
+powershell -ExecutionPolicy Bypass -c "iwr -useb https://raw.githubusercontent.com/songshumei/animation-studio/main/studio/tools/install.ps1 -OutFile $env:TEMP\css-install.ps1; & $env:TEMP\css-install.ps1"
 ```
 
-装好后桌面上会多一个 **「动画工作室」**，以后双击它就启动。安装文件夹（`%USERPROFILE%\animation-studio`）里还有 `stop-studio.bat`（停止）和 `update-studio.bat`（更新）。
+装好后桌面上会多一个 **「动画工作室」**，以后双击它就启动。安装文件夹（`%USERPROFILE%\animation-studio`）里还有 `studio\tools\stop-studio.bat`（停止）和 `studio\tools\update-studio.bat`（更新）。
 
 **macOS、Linux**：打开「终端」，粘贴这一句回车：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/songshumei/animation-studio/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/songshumei/animation-studio/main/studio/tools/install.sh | bash
 ```
 
 以后启动运行 `~/animation-studio/studio/tools/start.sh`，停止运行 `studio/tools/stop.sh`。
 
 两种安装都会自己装好一切，装完在浏览器里打开。不需要管理员密码，也不改系统：电脑上已有合适版本的 Python（3.11+）、Node（20+）、git 就直接用，缺的才自动装进安装文件夹。第一次要下载几百 MB。
 
-- 更新：再运行一次安装命令（Windows 也可以双击 `update-studio.bat`）。你的内容在 `workspace/`，不会被动到。
+- 更新：再运行一次安装命令（Windows 也可以双击 `studio\tools\update-studio.bat`）。你的内容在 `workspace/`，不会被动到。
 - 以前装过、想要示例项目：把安装文件夹里的 `demo/demo-zhou` 复制到 `workspace/projects/` 下面。
 - 想让局域网里别的电脑也能打开：把 `local.env` 里的 `STUDIO_HOST` 改成本机的局域网地址，这时需要登录（`studio/tools/set-password.sh` 建账号；Windows 在安装文件夹里运行 `.venv\Scripts\python studio\tools\studio.py set-password 名字`）。
 - 生图、AI 润色的 key 写在安装文件夹里的 `.env`，不填也能用其余全部功能。
@@ -55,9 +55,8 @@ curl -fsSL https://raw.githubusercontent.com/songshumei/animation-studio/main/in
 
 ```
 docs/        使用手册（en/ 英文、zh-CN/ 中文；网页里的「帮助」就是它）和截图（img/）
-install.sh / install.ps1   一句话安装（macOS、Linux / Windows）；*.bat 是 Windows 的启动、停止、更新
 demo/        示例项目（第一次安装时复制进工作区）
-studio/      平台：server（FastAPI）、web（React）、pipeline（配音、渲染、质检）、render（Remotion）、tools
+studio/      平台：server（FastAPI）、web（React）、pipeline（配音、渲染、质检）、render（Remotion）、tools（安装、启动、停止、更新：install.sh / install.ps1、start.sh、*-studio.bat 等）
 skills/      AI 助手技能：剧本结构、分镜、画风、声音设计、检查清单（AI 编程助手读这里）
 styles/      画风包：一个画风一个文件夹（画风锚点、引擎参数；en/、zh-CN/ 下是制作规范和验收标准）
 library/     公共数据（新工作区从这里复制一份）：词库、写作指南、地名、字体、音效目录

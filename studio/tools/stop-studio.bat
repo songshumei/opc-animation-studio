@@ -1,7 +1,8 @@
 @echo off
 rem Stop Animation Studio (studio\tools\studio.py stop)
 chcp 65001 >nul
-cd /d "%~dp0"
+rem this file is in studio\tools: go to the install folder
+cd /d "%~dp0..\.."
 set "PY="
 if exist ".venv\Scripts\python.exe" set "PY=".venv\Scripts\python.exe""
 if not defined PY if exist ".tools\pixi-home\bin\python.exe" set "PY=".tools\pixi-home\bin\python.exe""
