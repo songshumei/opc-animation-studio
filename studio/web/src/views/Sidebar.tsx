@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {api, Job, loadProjects, ShotStatus, store, progText} from '../api';
+import {api, Job, loadProjects, ShotStatus, store, progText, planText} from '../api';
 import {ask, errToast, openFile, openWorkbench, toast, useStore, useTabs} from '../ui';
 import {tx, LANG} from '../i18n';
 
@@ -206,6 +206,7 @@ export function Jobs() {
                 <div style={{marginTop: 4}}>
                   {!!prog.n && <>
                     <div className="sub">{progText(j, prog)}</div>
+                    {prog.plan && <div className="sub" title={tx('在 local.env 里改：STUDIO_RENDER_SPEED=full 全速（除了一个核全用上），half 留一半；改完重启程序')}>{planText(prog.plan)}</div>}
                     <div className="progress"><i style={{width: `${(100 * Math.min(1, ((prog.i ?? 0) + (prog.total ? prog.done / prog.total : 0)) / prog.n))}%`, background: 'var(--ok)'}} /></div>
                   </>}
                   {prog.phase === '拼接' ? <div className="sub">{tx('正在拼接视频和配音…')}</div> : prog.shot && <>

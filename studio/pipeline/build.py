@@ -603,7 +603,7 @@ def missing_sources(shots):
     return [(s["id"], n, name(src)) for s in shots for n, src in layer_sources(s["_spec"]) if not (PUBLIC / src).is_file()]
 
 
-def render(P, ids=None, stills=False, on_line=None, on_proc=None):
+def render(P, ids=None, stills=False, on_line=None, on_proc=None, speed=None):
     """Render the given shots (default: every shot that is not current). on_line(str) receives renderer output."""
     todo = [s for s in P.shots if (s["id"] in ids if ids is not None else s["_todo"])]
     miss = missing_sources(todo)
@@ -619,7 +619,7 @@ def render(P, ids=None, stills=False, on_line=None, on_proc=None):
     jf = P.out / f"_jobs{'-draft' if P.draft else '-nosub' if getattr(P, 'nosub', False) else ''}.json"
     jf.write_text(json.dumps(jobs, ensure_ascii=False), encoding="utf-8")
     cmd = [NODE, "scripts/render-shots.mjs", str(jf)] + (["--stills"] if stills else [])
-    env = node_env(**render_env())
+    env = node_env(**render_env(speed))
     proc = subprocess.Popen(cmd, cwd=RENDER, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
     if on_proc:
         on_proc(proc)

@@ -106,13 +106,14 @@ def total_memory_gb() -> float:
         return 0.0
 
 
-def render_plan() -> dict:
+def render_plan(speed: str | None = None) -> dict:
     """How the renderer uses this machine. local.env:
       STUDIO_RENDER_SPEED = half (default: about half the cores, the computer stays usable) | full (all but one core)
       STUDIO_RENDER_GPU   = auto (default: on for Mac, off elsewhere) | on | off
-    Each parallel frame is one more Chrome page (~0.5 GB), so RAM caps it too."""
+    Each parallel frame is one more Chrome page (~0.5 GB), so RAM caps it too.
+    speed (half / full), when given, is the choice made in the export dialog for this one render."""
     cores = os.cpu_count() or 2
-    full = env("STUDIO_RENDER_SPEED", "half").strip().lower() == "full"
+    full = (speed or env("STUDIO_RENDER_SPEED", "half")).strip().lower() == "full"
     n = max(2, cores - 1) if full else max(2, cores // 2)
     mem = total_memory_gb()
     if mem:
@@ -124,9 +125,9 @@ def render_plan() -> dict:
     return {"concurrency": n, "cores": cores, "mem_gb": round(mem), "full": full, "gl": gl}
 
 
-def render_env() -> dict:
+def render_env(speed: str | None = None) -> dict:
     """The renderer's environment for render_plan()."""
-    r = render_plan()
+    r = render_plan(speed)
     return {"RENDER_CONCURRENCY": str(r["concurrency"]), "REMOTION_GL": r["gl"],
             "RENDER_PLAN": f"{r['concurrency']} 路并行（{r['cores']} 核 {r['mem_gb']} GB，{'全速' if r['full'] else '留一半给别的程序'}）· "
                            f"{'GPU 画画面' if r['gl'] == 'angle' else 'CPU 画画面'}"}

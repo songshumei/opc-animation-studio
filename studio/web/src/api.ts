@@ -58,7 +58,14 @@ export type EpDoc = {
   script_version: string; script_path: string; status: EpStatus | null;
 };
 /** i of n shots finished; done/total frames of the current shot; phase 渲染 / 拼接 (exports) */
-export type Prog = {shot: string; done: number; total: number; i?: number; n?: number; phase?: string};
+export type Plan = {concurrency: number; cores: number; mem_gb: number; full: boolean; gl: string};
+export type Prog = {shot: string; done: number; total: number; i?: number; n?: number; phase?: string; plan?: Plan | null};
+
+/** How the renderer uses this computer: "渲染用 4 / 8 核（留一半给别的程序）· CPU 画画面". */
+export function planText(p: Plan): string {
+  return tx('渲染用 {0} / {1} 核', p.concurrency, p.cores) + (p.full ? tx('（全速）') : tx('（留一半给别的程序）')) +
+    (p.gl === 'angle' ? tx(' · GPU 画画面') : tx(' · CPU 画画面'));
+}
 
 /** Whole-job progress text: "第 3/43 镜 · 共 7% · 约剩 1 小时 10 分" (or "拼接中"). */
 export function progText(j: {started: number | null}, p: Prog | null | undefined): string {

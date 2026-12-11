@@ -186,13 +186,17 @@ def _progress(jid, project, episode):
     state = {"i": 0, "n": 0, "phase": ""}
 
     def send(prog):
-        prog = {**prog, "i": state["i"], "n": state["n"], "phase": state["phase"]}
+        prog = {**prog, "i": state["i"], "n": state["n"], "phase": state["phase"], "plan": state.get("plan")}
         db.run("UPDATE jobs SET progress=? WHERE id=?", json.dumps(prog, ensure_ascii=False), jid)
         hub.publish({"type": "progress", "job": jid, "project": project, "episode": episode, **prog})
 
     def on_line(line):
         line = line.strip()
-        if line.startswith("PROGRESS "):
+        if line.startswith("渲染："):   # the renderer starts: show how it uses this machine (cores, half / full speed, GPU)
+            from paths import render_plan  # studio/pipeline
+            state["plan"] = render_plan(getattr(on_line, "speed", None))
+            prog = {"shot": "", "done": 0, "total": 0}
+        elif line.startswith("PROGRESS "):
             _, sid, done, total = line.split()
             prog = {"shot": sid, "done": int(done), "total": int(total)}
         elif line.startswith("[") and "]" in line:   # "[i/n] id 12.3s" -> one shot finished
@@ -226,6 +230,7 @@ def _run(job):
     kind, p, e = job["kind"], job["project"], job["episode"]
     args = json.loads(job["args"] or "{}")
     on_line = _progress(job["id"], p, e)
+    on_line.speed = sp = args.get("speed")   # half / full, chosen in the export dialog (None: local.env)
     on_proc = lambda proc: _current.update(proc=proc)  # noqa: E731
     if kind == "refresh":
         _refresh(p, e, auto_draft=args.get("auto_draft", True), actor=job["actor"])
@@ -234,7 +239,7 @@ def _run(job):
         want = set(args.get("shots") or [s["id"] for s in P.shots])
         ids = [s["id"] for s in P.shots if s["id"] in want and (not s["_fresh"] or args.get("force"))]
         if ids:
-            build.render(P, ids=ids, on_line=on_line, on_proc=on_proc)
+            build.render(P, ids=ids, on_line=on_line, on_proc=on_proc, speed=sp)
         _refresh(p, e, auto_draft=False)
     elif kind == "assemble":
         P = build.plan(p, e, draft=args.get("draft", True))
@@ -256,7 +261,7 @@ def _run(job):
         ids = [s["id"] for s in scope if not s["_fresh"]]
         if ids:
             on_line.phase("渲染", len(ids))
-            build.render(P, ids=ids, on_line=on_line, on_proc=on_proc)
+            build.render(P, ids=ids, on_line=on_line, on_proc=on_proc, speed=sp)
         on_line.phase("拼接")
         P = build.plan(p, e, draft=False, nosub=ns, version=ver)
         if not build.assemble(P, seg=seg):

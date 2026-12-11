@@ -672,6 +672,14 @@ def api_board_many(p: str, e: str, request: Request, body: dict = Body(...)):
     return _op(request, "board_many", f"{p}/{e}", {"n": len(ids), "agreed": on}, {"commit": c, "undo": token, "label": label})
 
 
+@app.get("/api/render/plan")
+def api_render_plan():
+    """How a render would use this computer at half and at full speed, and which one local.env picks by default."""
+    import paths
+    return {"half": paths.render_plan("half"), "full": paths.render_plan("full"),
+            "default": "full" if paths.render_plan()["full"] else "half"}
+
+
 @app.post("/api/episodes/{p}/{e}/run")
 def api_run(p: str, e: str, request: Request, body: dict = Body(...)):
     """kind: refresh | draft | full | assemble | qc | export.  shots: [...] (draft/full), draft: bool (assemble)."""
@@ -679,9 +687,11 @@ def api_run(p: str, e: str, request: Request, body: dict = Body(...)):
     kind = body.get("kind")
     if kind not in jobs.PRIORITY:
         raise workspace.Invalid(f"不认识的任务：{kind}")
-    args = {k: body[k] for k in ("shots", "draft", "force", "auto_draft", "nosub", "seg", "version") if k in body}
+    args = {k: body[k] for k in ("shots", "draft", "force", "auto_draft", "nosub", "seg", "version", "speed") if k in body}
     if args.get("version") not in (None, "en"):
         raise workspace.Invalid("只有英文版（en）")
+    if args.get("speed") not in (None, "half", "full"):
+        raise workspace.Invalid("渲染速度只有 half / full")
     jid = jobs.enqueue(kind, p, e, args, actor(request), priority=5 if body.get("now") else None)
     db.log_op(actor(request), via(request), f"run_{kind}", f"{p}/{e}", args)
     return {"job": jid}

@@ -291,13 +291,29 @@ async function approveShot(e: Episode, sid: string, fp: string | null) {
   setTimeout(reload, 600);
 }
 
+/** Every export asks how hard to use the computer: half the cores (it stays usable) or full speed. Remembered in this browser. */
+async function renderSpeed(title: string): Promise<string | null> {
+  let pl: any;
+  try { pl = await api.get('/api/render/plan'); } catch (err) { errToast(err); return null; }
+  const last = localStorage.getItem('render-speed') || pl.default;
+  const v = await ask(title, [{name: 'speed', label: tx('渲染速度（这台电脑 {0} 核）', pl.half.cores), value: last, options: [
+    {value: 'half', label: tx('留一半给别的程序：同时用 {0} 个核，电脑还能正常用', pl.half.concurrency)},
+    {value: 'full', label: tx('全速：同时用 {0} 个核，快很多，但这段时间电脑会很卡', pl.full.concurrency)}]}], tx('开始导出'),
+    pl.half.concurrency === pl.full.concurrency ? tx('这台电脑核数少（或内存小），两种速度其实一样。') : undefined);
+  if (!v) return null;
+  localStorage.setItem('render-speed', v.speed);
+  return v.speed;
+}
+
 async function exportEp(p: string, e: Episode) {
   const shots = e.st?.shots ?? [];
   const todo = shots.filter((s) => s.full !== 'fresh').length;
   const un = shots.filter((s) => !s.approved).length;
-  if (!(await confirmBox(tx('导出正式版'), tx('导出「{0}」正式版：要用 1080p 重渲 {1} 个镜头再拼接，CPU 上可能要很久。', e.title, todo) + (un ? tx('\n注意：还有 {0} 个镜头没确认。', un) : '') + tx('\n现在开始？'), tx('开始导出')))) return;
+  if (!(await confirmBox(tx('导出正式版'), tx('导出「{0}」正式版：要用 1080p 重渲 {1} 个镜头再拼接，CPU 上可能要很久。', e.title, todo) + (un ? tx('\n注意：还有 {0} 个镜头没确认。', un) : '') + tx('\n现在开始？'), tx('下一步')))) return;
+  const speed = todo ? await renderSpeed(tx('导出正式版')) : 'half';
+  if (!speed) return;
   try {
-    await api.post(`/api/episodes/${p}/${e.id}/run`, {kind: 'export'});
+    await api.post(`/api/episodes/${p}/${e.id}/run`, {kind: 'export', speed});
     toast(tx('已加入队列：导出正式版（进度在右下角状态栏和左边的任务队列）'));
     window.dispatchEvent(new Event('wb-jobs'));
   } catch (err) {
@@ -330,7 +346,9 @@ async function exportVersion(p: string, e: Episode, v: string) {
       openFile(info.table_path);
     } else if (r === 'srt') location.href = `${base}/subtitles.srt?version=${v}`;
     else if (r === 'export') {
-      await api.post(`${base}/run`, {kind: 'export', version: v});
+      const speed = await renderSpeed(tx('导出英文版'));
+      if (!speed) return;
+      await api.post(`${base}/run`, {kind: 'export', version: v, speed});
       toast(tx('已加入队列：导出英文版（进度在右下角状态栏和左边的任务队列）'));
       window.dispatchEvent(new Event('wb-jobs'));
     }
@@ -454,8 +472,10 @@ async function exportSeg(p: string, e: Episode, g: Segment) {
   if (v === 'dl-a') location.href = a.url;
   else if (v === 'dl-b') location.href = b.url;
   else if (v === 'full' || v === 'nosub') {
+    const speed = await renderSpeed(tx('导出第 {0} 段', g.id));
+    if (!speed) return;
     try {
-      await api.post(`${base}/run`, {kind: 'export', seg: g.id, ...(v === 'nosub' ? {nosub: true} : {})});
+      await api.post(`${base}/run`, {kind: 'export', seg: g.id, speed, ...(v === 'nosub' ? {nosub: true} : {})});
       toast(tx('已加入队列：导出第 {0} 段{1}，进度在右下角状态栏和左边的任务队列', g.id, v === 'nosub' ? '（YouTube 无字幕版）' : ''));
       window.dispatchEvent(new Event('wb-jobs'));
     } catch (err) { errToast(err); }
@@ -479,8 +499,10 @@ async function youtubeEp(p: string, e: Episode) {
   if (v === 'zh' || v === 'en') location.href = `${base}/subtitles.srt?lang=${v}`;
   else if (v === 'dl') location.href = info.nosub_url;
   else if (v === 'export') {
+    const speed = await renderSpeed(tx('YouTube 版'));
+    if (!speed) return;
     try {
-      await api.post(`${base}/run`, {kind: 'export', nosub: true});
+      await api.post(`${base}/run`, {kind: 'export', nosub: true, speed});
       toast(tx('已加入队列：导出 YouTube 版（无字幕），进度在右下角状态栏和左边的任务队列'));
       window.dispatchEvent(new Event('wb-jobs'));
     } catch (err) { errToast(err); }
