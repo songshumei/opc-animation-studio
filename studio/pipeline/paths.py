@@ -12,6 +12,7 @@ $STUDIO_LOCAL        this machine's data, never in git (default <repo>):
 STUDIO_WORKSPACE / STUDIO_LOCAL come from the environment or <repo>/local.env; relative paths are relative to <repo>.
 """
 import os
+import sys
 import shutil
 import subprocess
 from pathlib import Path
@@ -81,6 +82,54 @@ def node_env(**extra) -> dict:
             env["LD_LIBRARY_PATH"] = str(CHROME_LIBS)
     env.update({k: v for k, v in extra.items() if v is not None})
     return env
+
+
+MAC = sys.platform == "darwin"
+
+
+def total_memory_gb() -> float:
+    """This machine's RAM in GB (0 if it can't be told)."""
+    try:
+        if WINDOWS:
+            import ctypes
+
+            class MS(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong), ("ullTotalPhys", ctypes.c_ulonglong),
+                            ("ullAvailPhys", ctypes.c_ulonglong), ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                            ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong), ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+            m = MS()
+            m.dwLength = ctypes.sizeof(MS)
+            ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
+            return m.ullTotalPhys / 2**30
+        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30
+    except Exception:
+        return 0.0
+
+
+def render_plan() -> dict:
+    """How the renderer uses this machine. local.env:
+      STUDIO_RENDER_SPEED = half (default: about half the cores, the computer stays usable) | full (all but one core)
+      STUDIO_RENDER_GPU   = auto (default: on for Mac, off elsewhere) | on | off
+    Each parallel frame is one more Chrome page (~0.5 GB), so RAM caps it too."""
+    cores = os.cpu_count() or 2
+    full = env("STUDIO_RENDER_SPEED", "half").strip().lower() == "full"
+    n = max(2, cores - 1) if full else max(2, cores // 2)
+    mem = total_memory_gb()
+    if mem:
+        n = min(n, max(1, int((mem - 3) / 0.5)))
+    n = max(1, min(n, cores))
+    g = env("STUDIO_RENDER_GPU", "auto").strip().lower()
+    gpu = MAC if g == "auto" else g in ("on", "1", "yes", "true")
+    gl = os.environ.get("REMOTION_GL") or ("angle" if gpu else "swangle")
+    return {"concurrency": n, "cores": cores, "mem_gb": round(mem), "full": full, "gl": gl}
+
+
+def render_env() -> dict:
+    """The renderer's environment for render_plan()."""
+    r = render_plan()
+    return {"RENDER_CONCURRENCY": str(r["concurrency"]), "REMOTION_GL": r["gl"],
+            "RENDER_PLAN": f"{r['concurrency']} 路并行（{r['cores']} 核 {r['mem_gb']} GB，{'全速' if r['full'] else '留一半给别的程序'}）· "
+                           f"{'GPU 画画面' if r['gl'] == 'angle' else 'CPU 画画面'}"}
 
 
 def low_priority(cmd: list) -> tuple[list, dict]:

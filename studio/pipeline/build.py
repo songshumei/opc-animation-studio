@@ -32,7 +32,7 @@ import tomllib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from paths import (FFMPEG, LIBRARY, MEDIA, NODE, PROJECTS, PUBLIC, RENDER, ROOT, node_env,  # noqa: E402
+from paths import (FFMPEG, LIBRARY, MEDIA, NODE, PROJECTS, PUBLIC, RENDER, ROOT, node_env, render_env,  # noqa: E402
                    episode_cache, episode_dir, episode_export, parse_episode)
 from voice import FPS, LINE_GAP, SEG_GAP, TAIL, make_sfx, tts  # noqa: E402
 import voice  # noqa: E402
@@ -616,7 +616,7 @@ def render(P, ids=None, stills=False, on_line=None, on_proc=None):
     jf = P.out / f"_jobs{'-draft' if P.draft else '-nosub' if getattr(P, 'nosub', False) else ''}.json"
     jf.write_text(json.dumps(jobs, ensure_ascii=False), encoding="utf-8")
     cmd = [NODE, "scripts/render-shots.mjs", str(jf)] + (["--stills"] if stills else [])
-    env = node_env(REMOTION_GL=os.environ.get("REMOTION_GL"))
+    env = node_env(**render_env())
     proc = subprocess.Popen(cmd, cwd=RENDER, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
     if on_proc:
         on_proc(proc)

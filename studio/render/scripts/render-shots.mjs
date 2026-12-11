@@ -11,7 +11,11 @@ if (!jobs.length) process.exit(0);
 const serveUrl = await bundle({entryPoint: path.resolve('src/index.ts')});
 // each bundle is ~120 MB in /tmp and Remotion never removes it: delete ours on exit (2026-12-07: they filled the disk)
 process.on('exit', () => fs.rmSync(serveUrl, {recursive: true, force: true}));
+// GPU (angle: Metal on a Mac) or CPU (swangle) drawing, and how many frames at once: set by the studio from the
+// machine's cores and RAM (pipeline/paths.py render_plan; STUDIO_RENDER_SPEED / STUDIO_RENDER_GPU in local.env)
 const chromiumOptions = {gl: process.env.REMOTION_GL || 'swangle'};
+const concurrency = Math.max(1, Number(process.env.RENDER_CONCURRENCY) || 2);
+if (!stills && process.env.RENDER_PLAN) console.log(`渲染：${process.env.RENDER_PLAN}`);
 const browser = await openBrowser('chrome', {chromiumOptions});
 for (const [i, j] of jobs.entries()) {
   const t0 = Date.now();
@@ -21,7 +25,7 @@ for (const [i, j] of jobs.entries()) {
   if (stills) {
     await renderStill({composition, serveUrl, inputProps, output: j.out, frame: Math.floor(j.spec.dur * (j.at ?? 0.6)), scale: j.scale ?? 0.5, puppeteerInstance: browser, chromiumOptions});
   } else {
-    await renderMedia({composition, serveUrl, inputProps, codec: 'h264', crf: 18, muted: true, outputLocation: j.out, concurrency: 2, frameRange: j.frames ?? null, scale: j.scale ?? 1, puppeteerInstance: browser, chromiumOptions,
+    await renderMedia({composition, serveUrl, inputProps, codec: 'h264', crf: 18, muted: true, outputLocation: j.out, concurrency, frameRange: j.frames ?? null, scale: j.scale ?? 1, puppeteerInstance: browser, chromiumOptions,
       onProgress: ({renderedFrames}) => {
         // machine-readable progress for the studio server (one line at most every 2 s)
         const now = Date.now();
