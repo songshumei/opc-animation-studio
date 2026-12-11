@@ -464,3 +464,8 @@ a.btn { text-decoration: none; }
 .help-doc .markdown-body { margin: 0 auto; }
 .help-lang { position: sticky; top: 0; display: flex; justify-content: flex-end; padding: 8px 16px 0; z-index: 1; }
 .markdown-body img { max-width: 100%; border: 1px solid var(--border); border-radius: 6px; margin: 6px 0; }
+
+/* 项目列表：导出按钮只在鼠标移上去时出现 */
+.proj-row .proj-export { visibility: hidden; margin-left: 2px; }
+.proj-row:hover .proj-export { visibility: visible; }
+.modal-text { white-space: pre-line; }

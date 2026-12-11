@@ -50,9 +50,9 @@ type Choice = {label: string; value: string; kind?: 'primary' | 'secondary' | 'd
 type DlgState = {title: string; fields: Field[]; ok: string; text?: string; choices?: Choice[]; resolve: (v: Record<string, string> | null) => void} | null;
 let dlg: DlgState = null;
 const dl = new Set<() => void>();
-export function ask(title: string, fields: Field[], ok = tx('确定')): Promise<Record<string, string> | null> {
+export function ask(title: string, fields: Field[], ok = tx('确定'), text?: string): Promise<Record<string, string> | null> {
   return new Promise((resolve) => {
-    dlg = {title, fields, ok, resolve};
+    dlg = {title, fields, ok, text, resolve};
     dl.forEach((f) => f());
   });
 }

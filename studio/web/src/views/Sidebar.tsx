@@ -35,6 +35,66 @@ export function Projects({onPicked, onFold, folded}: {onPicked: () => void; onFo
   const s = useStore();
   const t = useTabs();
   const cur = t.active?.startsWith('wb:') ? t.active.slice(3) : '';
+  // 导出：项目打成一个 zip（项目、用到的资产和配乐；可选带上已渲染的镜头），拿到另一台机器上「导入项目」接着编辑
+  const exportProject = async (p: {id: string; title: string}) => {
+    let sz: any;
+    try {
+      sz = await api.get(`/api/projects/${encodeURIComponent(p.id)}/export/size`);
+      if (!Number.isFinite(sz?.base_mb)) throw new Error(tx('服务器还不支持导出项目：重启一下程序（停止再启动）再试'));
+    } catch (e) {
+      return errToast(e);
+    }
+    const opts = [{value: '0', label: tx('不带（约 {0} MB；新机器上导出成片前要重新渲染）', Math.max(1, Math.round(sz.base_mb)))}];
+    if (sz.renders) opts.push({value: '1', label: tx('带上 {0} 个已渲染的镜头（约 {1} MB；新机器上不用重新渲染）', sz.renders, Math.round(sz.base_mb + sz.renders_mb))});
+    const v = await ask(tx('导出项目「{0}」', p.title), [{name: 'renders', label: tx('已经渲染好的镜头'), value: '0', options: opts}], tx('导出'),
+      tx('得到一个 .zip：项目本身，加上它用到的资产库素材和配乐。在另一台机器的项目列表里点「导入项目」选它，就能接着编辑。'));
+    if (!v) return;
+    toast(tx('正在打包，打好后浏览器会开始下载'));
+    location.href = `/api/projects/${encodeURIComponent(p.id)}/export?renders=${v.renders}`;
+  };
+  const importProject = () => {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = '.zip,application/zip';
+    inp.onchange = async () => {
+      const f = inp.files?.[0];
+      if (!f) return;
+      toast(tx('正在上传 {0}…', f.name));
+      let s: any;
+      try {
+        const r = await fetch('/api/projects/import', {method: 'POST', headers: {'Content-Type': 'application/zip', 'X-Studio-Via': 'web'}, body: f});
+        s = await r.json().catch(() => ({}));
+        if (!r.ok || s.error) throw new Error(s.error || s.detail || r.statusText);
+      } catch (e) {
+        return errToast(e);
+      }
+      const names = (xs: any[]) => xs.slice(0, 8).map((x) => x.name).join('、') + (xs.length > 8 ? tx(' 等') : '');
+      const lines = [tx('项目「{0}」，{1} 个文件，导出于 {2}', s.title, s.files, String(s.exported || '').slice(0, 16).replace('T', ' '))];
+      if (s.renders) lines.push(tx('带了 {0} 个已渲染的镜头', s.renders));
+      if (s.assets_new.length) lines.push(tx('资产库会新加 {0} 个：{1}', s.assets_new.length, names(s.assets_new)));
+      if (s.assets_same) lines.push(tx('资产库里已经有、内容一样的 {0} 个，不动', s.assets_same));
+      if (s.media_new) lines.push(tx('配乐、参考图新加 {0} 个', s.media_new));
+      if (s.title_taken) lines.push(tx('这台机器上已经有叫这个名字的项目，导入后会叫「{0}（导入）」', s.title));
+      if (s.newer_program) lines.push(tx('注意：导出它的程序和这台的版本不一样（可能更新）。最好先更新程序（再运行一次安装命令），再导入。'));
+      const fields: any[] = [];
+      if (s.exists) fields.push({name: 'mode', label: tx('这台机器上已经有这个项目「{0}」', s.here_title), value: 'new',
+        options: [{value: 'new', label: tx('另存成新项目（原来的不动）')}, {value: 'overwrite', label: tx('覆盖这台机器上的')}]});
+      if (s.assets_diff.length) fields.push({name: 'assets', label: tx('资产库里有 {0} 个素材两边不一样：{1}', s.assets_diff.length, names(s.assets_diff)), value: 'keep',
+        options: [{value: 'keep', label: tx('保留这台机器上的')}, {value: 'theirs', label: tx('用导入的覆盖')}]});
+      const v = await ask(tx('导入项目'), fields, tx('导入'), lines.join('\n'));
+      if (!v) return;
+      try {
+        const r = await api.post('/api/projects/import/apply', {token: s.token, mode: v.mode || 'new', assets: v.assets || 'keep'});
+        await loadProjects();
+        toast(tx('已导入「{0}」', r.title));
+        openWorkbench(r.id);
+        onPicked();
+      } catch (e) {
+        errToast(e);
+      }
+    };
+    inp.click();
+  };
   const newProject = async () => {
     const v = await ask(tx('新建项目（系列）'), [
       {name: 'title', label: tx('名称（如 唐朝历史）')},
@@ -59,6 +119,7 @@ export function Projects({onPicked, onFold, folded}: {onPicked: () => void; onFo
         <span>{tx('项目')}</span>
         <div className="actions">
           <button className="icon-btn" title={tx('新建项目（系列）')} onClick={(e) => (e.stopPropagation(), newProject())}><i className="codicon codicon-add" /></button>
+          <button className="icon-btn" title={tx('导入项目：选另一台机器上「导出项目」得到的 .zip')} onClick={(e) => (e.stopPropagation(), importProject())}><i className="codicon codicon-cloud-upload" /></button>
           <button className="icon-btn" title={tx('刷新')} onClick={(e) => (e.stopPropagation(), loadProjects().catch(errToast))}><i className="codicon codicon-refresh" /></button>
         </div>
       </div>
@@ -69,9 +130,11 @@ export function Projects({onPicked, onFold, folded}: {onPicked: () => void; onFo
               <i className="codicon codicon-project" />
               <span className="label">{p.title}</span>
               <span className="desc">{p.episodes.length} {tx('集')}</span>
+              <button className="icon-btn proj-export" title={tx('导出项目：打成一个 .zip，拿到另一台机器上接着编辑')} onClick={(e) => (e.stopPropagation(), exportProject(p))}><i className="codicon codicon-cloud-download" /></button>
             </div>
           ))}
           <div className="row dim" onClick={newProject}><i className="codicon codicon-add" /><span className="label">{tx('新建项目')}</span></div>
+          <div className="row dim" onClick={importProject}><i className="codicon codicon-cloud-upload" /><span className="label">{tx('导入项目')}</span></div>
         </div>
       </div>}
     </section>

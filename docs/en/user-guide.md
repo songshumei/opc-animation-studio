@@ -212,6 +212,8 @@ The 🔀 Versions panel lists every uncommitted change (yours and the AI's). Whe
 
 ## 5. Everyday tasks
 
+**Carry a project to another machine**: in the project list, hover over the project and click the download icon on the right, “Export project”. You get a `.zip` with the project plus the library assets and music it uses. You can include the rendered shots, so the other machine can export the video without re-rendering (the file gets much bigger). On the other machine click the upload icon “Import project” at the top of the project list and pick the zip: it first shows what is inside; if that machine already has the project you choose “import as new” or “replace”, and for library assets that differ you choose which side to keep. Voice-over and drafts are not in the file; the other machine makes them again by itself.
+
 **The voice mispronounces a word**: tell the AI chat "XX is read wrong, it should be duō zhòng". The AI adds it to the project's **pronunciation table**: the voice gets a spelling with the same sound that it reads correctly, while subtitles and script keep the original text.
 
 **What happens when you change a line**: the line is re-voiced → the timeline shifts → shots after it need re-rendering. Drafts are redone automatically; the final version is re-rendered at the next export.

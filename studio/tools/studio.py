@@ -220,13 +220,13 @@ def setup(args):
     if "--check" in args:
         say("环境没问题"); return
 
-    say("== Python 包")
+    say("== 程序用的 Python 组件（fastapi、numpy 等，约 100 MB；不是重新下载 Python）")
     if not VPY.exists():
         run([base_python(), "-m", "venv", VENV], check=True)
     pip_install(["--upgrade", "pip"])
     pip_install(["-r", STUDIO / "requirements.txt"])
 
-    say("== Node 包（Remotion 渲染 + 网页，第一次会下载几百 MB）")
+    say("== 渲染用的 Node 组件（Remotion，第一次约 300 MB）")
     npm_ci()
     link_dir(STUDIO / "web" / "node_modules", STUDIO / "render" / "node_modules")
 

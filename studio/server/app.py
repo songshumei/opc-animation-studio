@@ -730,6 +730,8 @@ from . import subs_api  # noqa: E402
 app.include_router(subs_api.router)
 from . import qc_api  # noqa: E402
 app.include_router(qc_api.router)
+from . import transfer_api  # noqa: E402
+app.include_router(transfer_api.router)
 
 # ---------------- files ----------------
 
