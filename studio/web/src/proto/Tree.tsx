@@ -292,14 +292,14 @@ async function approveShot(e: Episode, sid: string, fp: string | null) {
 }
 
 /** Every export asks how hard to use the computer: half the cores (it stays usable) or full speed. Remembered in this browser. */
-async function renderSpeed(title: string): Promise<string | null> {
+async function renderSpeed(title: string, intro = ''): Promise<string | null> {
   let pl: any;
   try { pl = await api.get('/api/render/plan'); } catch (err) { errToast(err); return null; }
   const last = localStorage.getItem('render-speed') || pl.default;
   const v = await ask(title, [{name: 'speed', label: tx('渲染速度（这台电脑 {0} 核）', pl.half.cores), value: last, options: [
     {value: 'half', label: tx('留一半给别的程序：同时用 {0} 个核，电脑还能正常用', pl.half.concurrency)},
     {value: 'full', label: tx('全速：同时用 {0} 个核，快很多，但这段时间电脑会很卡', pl.full.concurrency)}]}], tx('开始导出'),
-    pl.half.concurrency === pl.full.concurrency ? tx('这台电脑核数少（或内存小），两种速度其实一样。') : undefined);
+    [intro, pl.half.concurrency === pl.full.concurrency ? tx('这台电脑核数少（或内存小），两种速度其实一样。') : ''].filter(Boolean).join('\n\n') || undefined);
   if (!v) return null;
   localStorage.setItem('render-speed', v.speed);
   return v.speed;
@@ -309,8 +309,11 @@ async function exportEp(p: string, e: Episode) {
   const shots = e.st?.shots ?? [];
   const todo = shots.filter((s) => s.full !== 'fresh').length;
   const un = shots.filter((s) => !s.approved).length;
-  if (!(await confirmBox(tx('导出正式版'), tx('导出「{0}」正式版：要用 1080p 重渲 {1} 个镜头再拼接，CPU 上可能要很久。', e.title, todo) + (un ? tx('\n注意：还有 {0} 个镜头没确认。', un) : '') + tx('\n现在开始？'), tx('下一步')))) return;
-  const speed = todo ? await renderSpeed(tx('导出正式版')) : 'half';
+  const warn = un ? tx('\n注意：还有 {0} 个镜头没确认。', un) : '';
+  // one dialog: what will happen and, when shots need rendering, how hard to use the computer
+  let speed: string | null = 'half';
+  if (todo) speed = await renderSpeed(tx('导出正式版'), tx('导出「{0}」正式版：要用 1080p 重渲 {1} 个镜头再拼接，CPU 上可能要很久。', e.title, todo) + warn);
+  else if (!(await confirmBox(tx('导出正式版'), tx('导出「{0}」正式版：镜头都已经是最新的，只需要拼接，很快。', e.title) + warn, tx('开始导出')))) speed = null;
   if (!speed) return;
   try {
     await api.post(`/api/episodes/${p}/${e.id}/run`, {kind: 'export', speed});

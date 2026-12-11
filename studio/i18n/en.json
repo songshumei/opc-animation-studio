@@ -630,6 +630,7 @@
  "导出": "Export",
  "导出 YouTube 版：不带中文字幕的视频 + 中、英文字幕文件（.srt）": "Export the YouTube version: video without burnt-in subtitles + Chinese and English subtitle files (.srt)",
  "导出「{0}」正式版：要用 1080p 重渲 {1} 个镜头再拼接，CPU 上可能要很久。": "Export the final \"{0}\": re-renders {1} shots at 1080p and joins them; this can take long on a CPU.",
+ "导出「{0}」正式版：镜头都已经是最新的，只需要拼接，很快。": "Export “{0}”: every shot is already up to date, so it is only joined together; quick.",
  "导出分镜表为 CSV（每个镜头一行：画面内容、屏幕文字，留了“你的意见”一列）": "Export the shot list as CSV (one row per shot: picture, on-screen text, and a \"your comments\" column)",
  "导出成片": "Export film",
  "导出整集": "Export episode",
