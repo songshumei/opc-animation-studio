@@ -6,7 +6,7 @@ import threading
 import time
 
 from fastapi import APIRouter, Body, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
 from . import hub
 from .config import PROJECTS
@@ -177,13 +177,20 @@ def delete_image(aid: str, style: str, file: str, request: Request):
 
 
 @router.get("/api/assets/{aid}/{style}/{file}")
-def asset_file(aid: str, style: str, file: str):
+def asset_file(aid: str, style: str, file: str, request: Request):
     if "/" in file or ".." in aid + style + file:
         raise HTTPException(400, "路径不对")
     p = A.resolve(aid, style, file)
     if not p:
         raise HTTPException(404, "没有这张图")
-    return FileResponse(p, headers={"Cache-Control": "no-cache"})
+    # pictures are big (often ~2 MB): when the page asks again and the file has not changed, answer "not modified"
+    # instead of sending it all again (each reload of the workbench re-asks for every picture it shows)
+    st = p.stat()
+    etag = f'"{st.st_mtime_ns:x}-{st.st_size:x}"'
+    headers = {"Cache-Control": "no-cache", "ETag": etag}
+    if etag in request.headers.get("if-none-match", ""):
+        return Response(status_code=304, headers=headers)
+    return FileResponse(p, headers=headers)
 
 
 # ---------------- groups ----------------
