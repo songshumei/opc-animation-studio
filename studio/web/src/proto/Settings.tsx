@@ -2,7 +2,7 @@
 import React, {useEffect, useState} from 'react';
 import {api} from '../api';
 import {errToast} from '../ui';
-import {EText, saveProject} from './edit';
+import {EText, pushUndo, reloadNow, saveProject} from './edit';
 import {Series} from './model';
 import {tx} from '../i18n';
 
@@ -41,6 +41,27 @@ const Row = ({label, hint, children}: {label: string; hint?: string; children: R
     <div className="pw-set-v">{children}</div>
   </div>
 );
+
+/** Episodes that set this themselves: the project setting above does not reach them. One click makes them follow it. */
+function OwnSettings({S, keys}: {S: Series; keys: string[]}) {
+  const show = (k: string, v: any) => k === 'bgm' ? (v ? String(v).replace(/^bgm\//, '') : tx('不要配乐')) : k === 'bgm_volume' ? `${Math.round(Number(v) * 100)}%` : String(v);
+  const name: Record<string, string> = {voice: tx('配音'), rate: tx('语速'), bgm: tx('背景音乐'), bgm_volume: tx('音量')};
+  const rows = Object.entries(S.ownSettings ?? {}).map(([e, o]) => [e, keys.filter((k) => k in o).map((k) => [k, o[k]])] as const).filter(([, ks]) => ks.length);
+  const follow = async (e: string, ks: string[]) => {
+    try {
+      const r = await api.post(`/api/episodes/${S.id}/${e}/follow-defaults`, {keys: ks});
+      pushUndo(r.undo, r.label);
+    } catch (err) {
+      errToast(err);
+    }
+    reloadNow();
+  };
+  return <>{rows.map(([e, ks]) => (
+    <div key={e} className="pw-set-own">
+      <i className="codicon codicon-warning" /> {tx('{0} 单独设置了', e)}{ks.map(([k, v]) => `${name[k]}「${show(k, v)}」`).join('、')}{tx('，上面的设置对它不起作用')}
+      <button className="btn secondary" onClick={() => follow(e, ks.map(([k]) => k))}>{tx('改成跟随项目设置')}</button>
+    </div>))}</>;
+}
 
 export function SeriesSettings({S}: {S: Series}) {
   const c = S.config, g = c.generate ?? {}, d = c.defaults ?? {}, o = S.options;
@@ -109,6 +130,7 @@ export function SeriesSettings({S}: {S: Series}) {
           {['-10%', '-5%', '+0%', '+5%', '+10%', '+15%', '+20%'].map((r) => <option key={r} value={r}>{r === '+0%' ? tx('正常') : r}</option>)}
         </select>
         <Listen key={`${d.voice}${d.rate}`} src={() => api.get(`/api/voice-sample?voice=${encodeURIComponent(d.voice)}&rate=${encodeURIComponent(d.rate)}`).then((r: any) => r.url)} />
+        <OwnSettings S={S} keys={['voice', 'rate']} />
       </Row>
       {(c.langs ?? []).includes('en') && c.lang !== 'en' && (() => {
         const ve = d.voice_en || 'en-US-AndrewMultilingualNeural', re = d.rate_en || '+0%';
@@ -134,6 +156,7 @@ export function SeriesSettings({S}: {S: Series}) {
         <input type="range" min={0} max={0.3} step={0.01} value={vol ?? d.bgm_volume ?? 0.08} onChange={(e) => setVol(Number(e.target.value))}
           onPointerUp={() => vol !== null && vol !== d.bgm_volume && save('defaults.bgm_volume', vol).finally(() => setVol(null))} />
         <span className="dim">{Math.round((vol ?? d.bgm_volume ?? 0) * 100)}%</span>
+        <OwnSettings S={S} keys={['bgm', 'bgm_volume']} />
       </Row>
       <Row label={tx('统一画风')} hint={tx('资产库里的画风：角色、场景、道具和镜头画面都用它，所以前后一致')}>
         <ArtStyle value={d.art_style ?? ''} onSave={(v) => save('defaults.art_style', v)} />

@@ -15,7 +15,8 @@ export type Episode = {id: string; title: string; total: number; target: number;
 export type Series = {id: string; title: string; pitch: string; episodes: Episode[]; knowledge: KItem[]; minutes: number; projectVersion: string | null;
   story: {main: string; links: string; version: string | null; path: string | null}; config: any;
   knowledgeText: string; knowledgeVersion: string | null; flow: any; hint: string;
-  options: {voices: [string, string][]; gates: [string, string][]; levels: string[]; bgms: string[]; hook_kinds: string[]; langs: [string, string][]}};
+  options: {voices: [string, string][]; gates: [string, string][]; levels: string[]; bgms: string[]; hook_kinds: string[]; langs: [string, string][]};
+  ownSettings: Record<string, Record<string, any>>};   // episode -> the voice / rate / music settings it sets itself
 
 const epOf = (t: string, n: number): number | null => {
   const m = t.match(/ep(\d+)/);
@@ -66,7 +67,7 @@ export async function loadSeries(p: string): Promise<Series> {
   const eps: Episode[] = d.episodes.map((doc: any) => buildEpisode(doc.episode, doc, doc.status, (cfg.minutes || 10) * 60 * 30));
   const knowledge = d.knowledge ? parseKnowledge(d.knowledge, cfg.episodes || eps.length) : [];
   return {id: p, title: cfg.title, pitch: cfg.pitch, episodes: eps, knowledge, minutes: cfg.minutes || 10,
-    projectVersion: d.project_version, story: d.story, config: cfg, knowledgeText: d.knowledge ?? '', knowledgeVersion: d.knowledge_version ?? null, flow: d.flow, hint: d.hint, options: d.options};
+    projectVersion: d.project_version, story: d.story, config: cfg, knowledgeText: d.knowledge ?? '', knowledgeVersion: d.knowledge_version ?? null, flow: d.flow, hint: d.hint, options: d.options, ownSettings: d.own_settings ?? {}};
 }
 
 const ID_RE2 = /[上下神]\d{2}|[A-H]\d+/g;

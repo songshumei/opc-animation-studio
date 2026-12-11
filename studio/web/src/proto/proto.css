@@ -547,3 +547,7 @@
 .pw-sterr { display: flex; flex-direction: column; gap: 6px; border-color: var(--err, #f14c4c); }
 .pw-sterr b { color: var(--err, #f14c4c); }
 .pw-sterr .dim { white-space: pre-wrap; word-break: break-all; }
+
+/* 系列设置：某一集自己设置了配音 / 配乐，项目设置管不到它 */
+.pw-set-own { flex-basis: 100%; display: flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--warn, #cca700); font-size: 12px; }
+.pw-set-own .btn { margin-left: 6px; padding: 1px 8px; }

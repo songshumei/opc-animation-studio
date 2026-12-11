@@ -218,10 +218,23 @@ def api_wb(p: str):
     out = wb.load(p)
     info = api_project(p)
     out["flow"], out["hint"], out["options"] = info["flow"], info["hint"], info["options"]
+    out["own_settings"] = {}
     for ep in out["episodes"]:
         ep["status"] = jobs.status(p, ep["episode"])
         ep["status_error"] = None if ep["status"] else jobs.status_error(p, ep["episode"])
+        own = wb.own_settings(p, ep["episode"])
+        if own:   # shown in 系列设置: the project default for these does not reach this episode
+            out["own_settings"][ep["episode"]] = own
     return out
+
+
+@app.post("/api/episodes/{p}/{e}/follow-defaults")
+def api_follow_defaults(p: str, e: str, request: Request, body: dict = Body(...)):
+    """keys: which of voice / rate / bgm / bgm_volume the episode stops setting itself."""
+    _ep(p, e)
+    r = wb.follow_defaults(p, e, list(body.get("keys") or []), actor(request))
+    jobs.enqueue("refresh", p, e, {"auto_draft": False}, actor(request))
+    return _op(request, "follow_defaults", f"{p}/{e}", body, r)
 
 
 @app.post("/api/wb/{p}/ops/{e}")

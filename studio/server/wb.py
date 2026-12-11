@@ -170,6 +170,34 @@ def new_episode(p, eid, text, actor):
     return {"undo": token, "commit": c, "label": label}
 
 
+OWN = ("voice", "rate", "bgm", "bgm_volume")   # episode settings that win over the project's [defaults]
+
+
+def own_settings(p, e) -> dict:
+    """The settings an episode sets itself in [episode] (so the project's default for them does not apply to it)."""
+    try:
+        em = tomllib.loads((episode_dir(p, e) / "script.toml").read_text(encoding="utf-8")).get("episode", {})
+    except Exception:  # noqa: BLE001
+        return {}
+    return {k: em[k] for k in OWN if k in em}
+
+
+def follow_defaults(p, e, keys, actor):
+    """Drop an episode's own voice / rate / music settings, so it follows the project settings again. Undoable."""
+    import tomlkit
+    f = episode_dir(p, e) / "script.toml"
+    doc = tomlkit.parse(f.read_text(encoding="utf-8"))
+    em = doc.get("episode")
+    gone = [k for k in keys if k in OWN and em is not None and k in em]
+    if not gone:
+        raise workspace.Invalid("这一集没有单独设置这些")
+    for k in gone:
+        del em[k]
+    label = f"{e} 跟随项目设置（{'、'.join(gone)}）"
+    token, c = _write_all({f: tomlkit.dumps(doc)}, label, actor, p)
+    return {"undo": token, "commit": c, "label": label}
+
+
 def split_episode(p, e, seg, new, title, actor):
     """Move segment `seg` and every segment after it, with their lines, scenes and shots, into a new episode `new`.
     Ids stay as they are, so the voice-over and rendered clips move along and are used as they are (no re-render).
