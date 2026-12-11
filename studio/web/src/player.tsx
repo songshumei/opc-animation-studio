@@ -3,7 +3,7 @@ import React, {useMemo} from 'react';
 import {Player} from '@remotion/player';
 import {AbsoluteFill, Html5Audio, Sequence} from 'remotion';
 import {ShotView} from '@render/shot';
-import type {EpStatus, ShotStatus} from './api';
+import type {EpStatus, MusicClip, ShotStatus} from './api';
 import {tx} from './i18n';
 
 /** Shown inside the player when a shot fails to draw (instead of Remotion's bare ⚠️). */
@@ -34,28 +34,31 @@ class ShotGuard extends React.Component<{id: string; children: React.ReactNode},
 
 // from: frame in 30-fps units, relative to the composition start; len: how long it plays (frames), so its <audio> tag is let go
 // afterwards (an unbounded Sequence stays mounted, and an episode's narration + sound effects passed the 32 shared tags)
-type Clip = {url: string; from: number; volume?: number; len?: number};
+// trim: frames of the file to skip at its start; gainAt: volume by frame (relative to the composition), for music fades
+type Clip = {url: string; from: number; volume?: number; len?: number; trim?: number; gainAt?: (f: number) => number};
 
 // blocks: same as the server draft (15 fps, 3D as plain blocks). Frame numbers in specs stay in 30-fps units.
 const k = (blocks: boolean) => (f: number) => (blocks ? Math.round(f / 2) : f);
 
 const AudioClips: React.FC<{clips: Clip[]; blocks: boolean}> = ({clips, blocks}) => {
   const K = k(blocks);
+  const unit = blocks ? 2 : 1;
   return (
     <>
-      {clips.map((c, i) =>
-        c.from >= 0 ? (
-          <Sequence key={i} from={K(c.from)} durationInFrames={c.len ? Math.max(1, K(c.len)) : undefined} premountFor={K(60)} style={{pointerEvents: 'none'}}>
+      {clips.map((c, i) => {
+        const start = Math.max(0, c.from);
+        const skip = (c.trim ?? 0) + Math.max(0, -c.from);
+        const len = c.len ? c.len - Math.max(0, -c.from) : undefined;
+        if (len !== undefined && len <= 0) return null;
+        const vol = c.gainAt ? (f: number) => c.gainAt!(start + f * unit) : c.volume ?? 1;
+        return (
+          <Sequence key={i} from={K(start)} durationInFrames={len ? Math.max(1, K(len)) : undefined} premountFor={c.from > 0 ? K(60) : undefined} style={{pointerEvents: 'none'}}>
             {/* premount: the <audio> loads 2 s early; pauseWhenBuffering: if it still isn't ready, the player waits instead of
                 skipping ahead (which cut off the first words of every freshly voiced line) */}
-            <Html5Audio src={c.url} volume={c.volume ?? 1} pauseWhenBuffering />
+            <Html5Audio src={c.url} volume={vol} trimBefore={skip ? K(skip) : undefined} pauseWhenBuffering={c.from > 0} />
           </Sequence>
-        ) : (
-          <Sequence key={i} from={0} durationInFrames={c.len ? Math.max(1, K(c.len + c.from)) : undefined} style={{pointerEvents: 'none'}}>
-            <Html5Audio src={c.url} volume={c.volume ?? 1} trimBefore={K(-c.from)} />
-          </Sequence>
-        ),
-      )}
+        );
+      })}
     </>
   );
 };
@@ -88,12 +91,28 @@ export function clipsFor(st: EpStatus, from: number, dur: number, music: boolean
   const out: Clip[] = [];
   for (const l of st.lines) if (l.audio && l.from < from + dur && l.from + l.speech > from) out.push({url: l.audio, from: l.from - from, len: l.speech + 15});
   for (const s of st.sfx) if (s.from >= from && s.from < from + dur) out.push({url: s.url, from: s.from - from, volume: s.volume, len: SFX_LEN});
-  if (music && st.bgm) {
-    // the track is shorter than an episode: loop it (as the final render does) and line it up with the episode clock,
-    // so a part that starts at minute 5 hears minute 5 of the loop, not silence after the track ends
-    const L = st.bgm.len || 0;
-    if (L <= 0) out.push({url: st.bgm.url, from: -from, volume: st.bgm.volume});
-    else for (let t = Math.floor(from / L) * L; t < from + dur; t += L) out.push({url: st.bgm.url, from: t - from, volume: st.bgm.volume, len: L});
+  if (music) for (const m of st.music ?? []) out.push(...musicPieces(m, from, dur));
+  return out;
+}
+
+/** One music clip inside [from, from+dur), as audio pieces: the track loops when the clip is longer than it, and the
+ *  volume follows the clip's fades (frames relative to `from`). */
+export function musicPieces(m: MusicClip, from: number, dur: number): Clip[] {
+  const a = Math.max(m.from, from), b = Math.min(m.to, from + dur);
+  if (a >= b) return [];
+  const gainAt = (f: number) => {
+    const t = f + from;   // episode frame
+    const k = Math.min(1, m.fade_in ? (t - m.from) / m.fade_in : 1, m.fade_out ? (m.to - t) / m.fade_out : 1);
+    return m.gain * Math.max(0, k);
+  };
+  const out: Clip[] = [];
+  const L = m.len > 0 ? m.len : Infinity;
+  let t = a;
+  while (t < b) {
+    const pos = (Math.round(m.in * 30) + (t - m.from)) % L;   // where in the track episode frame t is
+    const n = Math.min(b - t, L - pos);
+    out.push({url: m.url, from: t - from, len: n, trim: pos, gainAt});
+    t += n;
   }
   return out;
 }

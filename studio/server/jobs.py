@@ -18,16 +18,7 @@ from . import db, hub, workspace
 from .config import CACHE, EXPORTS, PUBLIC, episode_cache
 
 import build  # studio/pipeline/build.py (on sys.path via config)
-import voice  # studio/pipeline/voice.py
 
-_BGM_LEN = {}
-
-
-def _bgm_len(rel):
-    """Music length in frames (30 fps), so the preview can loop it like the final render's -stream_loop."""
-    if rel not in _BGM_LEN:
-        _BGM_LEN[rel] = int(voice.duration(build.MEDIA / rel) * 30)
-    return _BGM_LEN[rel]
 
 PRIORITY = {"refresh": 10, "draft": 20, "assemble": 30, "full": 40, "qc": 50, "export": 60}
 _status: dict[tuple, dict] = {}        # (project, episode) -> status shown in the UI
@@ -131,6 +122,8 @@ def _make_status(P, rendering=None):
             "approved": bool(a and a["fp"] == s["_fp_full"]), "approved_by": a["by"] if a else None,
             "approved_stale": bool(a and a["fp"] != s["_fp_full"]),
             "fp": s["_fp_full"], "spec": s["_full_spec"], "board": s.get("board") or {}, "note": _shot_note(P, s["id"]),
+            # as written in the shot file (the spec's overlays may sit on beats): what the timeline edits
+            "raw": {"sfx": s.get("sfx", []), "overlays": s.get("overlays", []), "weight": s.get("weight", 1.0)},
             "draft_url": _url(draft_clip) if draft_clip.exists() else None,
             "full_url": _url(full_clip) if full_clip.exists() else None,
         })
@@ -145,36 +138,32 @@ def _make_status(P, rendering=None):
         "project": P.proj, "episode": P.ep, "total": P.total, "fps": 30, "shots": shots, "lines": lines,
         "missing_lines": P.missing_lines,
         "sfx": [{"name": n, "from": f, "volume": v, "url": f"/rp/sfx/{n}.wav"} for n, f, v in P.sfx_events],
-        "bgm": _music(P.meta),
+        "music": _music(P),
+        "beats": _beats(P),
+        "beat_sync": bool(P.meta.get("beat_sync")),
         "ep_draft_url": _url(ep_draft) if ep_draft.exists() else None,
         "ep_full_url": _url(ep_full) if ep_full.exists() else None,
         "updated": time.time(),
     }
 
 
-def _music(meta):
-    return {"url": f"/files/media/{meta['bgm']}", "volume": meta.get("bgm_volume", 0.08), "len": _bgm_len(meta["bgm"])} if meta.get("bgm") else None
+def _music(P):
+    """The music clips for the timeline and the preview (frames at 30 fps; len = the track's length, it loops)."""
+    out = []
+    for c, (fi, fo) in zip(P.music, build.music_fades(P.music, P.total)):
+        out.append({"i": c["i"], "track": c["track"], "file": c["file"], "url": f"/files/media/{c['file']}",
+                    "from": c["_from"], "to": c["_to"], "in": c["in"], "volume": c["volume"], "gain": round(c["gain"], 5),
+                    "len": round(c["len"] * 30), "fade_in": round(fi * 30), "fade_out": round(fo * 30),
+                    "start": c["start"], "end": c["end"], "legacy": c["legacy"], "broken": bool(c.get("broken")),
+                    "bpm": (c["map"] or {}).get("bpm")})
+    return out
 
 
-def music_changed(project, episodes):
-    """Only the project's music (or its volume) changed: the preview plays the music file itself, so put the new one
-    into each episode's status right away instead of waiting for a whole refresh."""
-    import project as projcfg
-    try:
-        import tomllib
-    except ModuleNotFoundError:  # Python 3.10
-        import tomli as tomllib
-    for e in episodes:
-        st = _status.get((project, e))
-        if not st:
-            continue
-        try:
-            script = tomllib.loads((build.PROJECTS / project / "episodes" / e / "script.toml").read_text(encoding="utf-8"))
-            st["bgm"] = _music(projcfg.episode_meta(project, script)[0])
-        except Exception:  # noqa: BLE001 - the queued refresh still brings it
-            continue
-        st["updated"] = time.time()
-        hub.publish({"type": "status", "project": project, "episode": e})
+def _beats(P):
+    """The episode's beats and bar lines (frames), from the clips' beat maps: the timeline's ruler and its snapping."""
+    T = P.total / 30
+    return {"beats": [round(x * 30) for x in P.beatline.times("beats", 0, T)],
+            "bars": [round(x * 30) for x in P.beatline.times("bars", 0, T)]} if P.beatline else {"beats": [], "bars": []}
 
 
 def status(project, episode):

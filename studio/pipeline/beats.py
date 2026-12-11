@@ -2,11 +2,15 @@
 
 A beat map sits next to its track as <name>.beats.json (bgm/x.mp3 -> bgm/x.beats.json):
     {"version": 1, "source": "generator" | "analysis", "duration": 187.23, "bpm": 112.8,
-     "beats": [...], "heavy": [...], "accents": [...]}          (seconds from the start of the track)
+     "beats": [...], "heavy": [...], "accents": [...], "bars": [...], "rms": 0.21}   (seconds from the start of the track)
 - beats:   every beat. A cut snaps to these.
+- bars:    the first beat of every bar (the timeline ruler; music clips switch on them).
+- rms:     the track's overall level (mono RMS, full scale 1): clips are levelled by it, so tracks sound equally loud.
 - heavy:   the heavy hits (beats 1 and 3 of a bar). A cut prefers them; the camera gives a small push on them.
 - accents: strong onsets, beats or not. Keywords pulse and overlays land on them.
-The music loops under the episode, so the map repeats every `duration` seconds.
+A track loops when a clip is longer than it, so the map repeats every `duration` seconds.
+An episode may play several tracks one after another (music clips, see Line below): its beat timeline is made of
+the maps of the clips, each shifted to where its clip plays.
 
 Our own tracks write their map when they are generated (exact). Any other track is analysed here once and the map
 is saved beside it: onsets from spectral flux, tempo from the onset autocorrelation, beats by dynamic programming
@@ -38,17 +42,33 @@ def load(audio: Path, analyse: bool = True) -> dict | None:
         try:
             bm = json.loads(side.read_text(encoding="utf-8"))
             if bm.get("version") == VERSION and bm.get("beats"):
+                if ("bars" not in bm or "rms" not in bm) and audio.is_file():   # maps written before bars and rms existed
+                    bm = _complete(bm, audio)
+                    _save(side, bm)
                 return bm
-        except (OSError, ValueError):
+        except (OSError, ValueError, subprocess.CalledProcessError):
             pass
     if not analyse or not audio.is_file():
         return None
     bm = analyse_file(audio)
+    _save(side, bm)
+    return bm
+
+
+def _save(side: Path, bm: dict):
     try:
         side.write_text(json.dumps(bm, ensure_ascii=False), encoding="utf-8")
     except OSError:
-        pass   # read-only media: use it this time, analyse again next time
-    return bm
+        pass   # read-only media: use it this time, work it out again next time
+
+
+def _complete(bm: dict, audio: Path) -> dict:
+    """Add bars and rms to an older map. A generator's map starts on a downbeat (4 beats a bar); an analysed one is
+    analysed again (a few seconds)."""
+    if bm.get("source") != "generator":
+        return analyse_file(audio)
+    x = _decode(audio)
+    return {**bm, "bars": bm["beats"][::4], "rms": round(float(np.sqrt(np.mean(x ** 2))), 4)}
 
 
 # ---------- analysis ----------
@@ -139,6 +159,12 @@ def analyse(x: np.ndarray, sr: int = SR) -> dict:
         strong = lowb[ph::2]
         thr = 0.5 * float(np.percentile(strong, 75)) if len(strong) else 0
         heavy = [float(beats[i]) for i in range(ph, len(beats), 2) if lowb[i] >= thr]
+    # bars: of beats 1 and 3, beat 1 is the one with the stronger onsets overall (kick + crash + chord changes)
+    bars = []
+    if len(beats) >= 8:
+        fb = np.array([full[max(0, int(b) - 2): int(b) + 3].max() for b in beat_f]) + lowb / (lowb.max() + 1e-9) * full.max()
+        q = max((ph, ph + 2), key=lambda q: fb[q::4].mean())
+        bars = [float(beats[i]) for i in range(q % 4, len(beats), 4)]
     # accents: onset peaks in the top quarter of strength, at least 120 ms apart
     pk = [i for i in range(1, len(full) - 1) if full[i] > full[i - 1] and full[i] >= full[i + 1]]
     thr = np.percentile(full[pk], 75) if pk else 0
@@ -153,18 +179,20 @@ def analyse(x: np.ndarray, sr: int = SR) -> dict:
         if i / fps - last >= 0.12:
             accents.append(round(i / fps + c0, 3))
             last = i / fps
-    return {"version": VERSION, "source": "analysis", "duration": round(len(x) / SR, 3), "bpm": round(60 * fps / period, 2),
-            "beats": [round(float(b), 3) for b in beats], "heavy": [round(h, 3) for h in heavy], "accents": accents}
+    return {"version": VERSION, "source": "analysis", "duration": round(len(x) / SR, 3), "bpm": round(float(60 * fps / period), 2),
+            "beats": [round(float(b), 3) for b in beats], "heavy": [round(h, 3) for h in heavy], "accents": accents,
+            "bars": [round(b, 3) for b in bars], "rms": round(float(np.sqrt(np.mean(x ** 2))), 4)}
 
 
 def analyse_file(audio: Path) -> dict:
     return analyse(_decode(Path(audio)))
 
 
-# ---------- using a map on the episode timeline ----------
+# ---------- using maps on the episode timeline ----------
 
 def times(bm: dict, kind: str, t0: float, t1: float) -> list[float]:
-    """Episode times (seconds) of one kind of event in [t0, t1): the map repeated every `duration` (the music loops)."""
+    """Times (seconds) of one kind of event in [t0, t1) of a track's own clock, the map repeated every `duration`
+    (a clip longer than its track loops it)."""
     ev, dur = bm.get(kind) or [], float(bm.get("duration") or 0)
     if not ev or dur <= 0:
         return []
@@ -176,9 +204,38 @@ def times(bm: dict, kind: str, t0: float, t1: float) -> list[float]:
     return out
 
 
-def snap(bm: dict, t: float, window: float, lo: float | None = None, hi: float | None = None, forward: bool = False) -> float:
+class Line:
+    """An episode's beat timeline: the beat maps of the music clips, each where its clip plays.
+    clips: [(start, end, in, map)] in seconds (end may be inf); where clips overlap, the one that started last counts."""
+
+    def __init__(self, clips):
+        self.clips = sorted([c for c in clips if c[3] and c[1] > c[0]], key=lambda c: c[0])
+        pts = sorted({c[0] for c in self.clips} | {c[1] for c in self.clips if c[1] != float("inf")})
+        self.parts = []   # (a, b, clip): who is heard from a to b
+        for a, b in zip(pts, pts[1:] + [float("inf")]):
+            on = [c for c in self.clips if c[0] <= a < c[1]]
+            if on:
+                self.parts.append((a, b, max(on, key=lambda c: c[0])))
+
+    def __bool__(self):
+        return bool(self.parts)
+
+    def times(self, kind: str, t0: float, t1: float) -> list[float]:
+        out = []
+        for a, b, (s, e, i, bm) in self.parts:
+            lo, hi = max(a, t0), min(b, t1)
+            if lo < hi:
+                out += [x - i + s for x in times(bm, kind, lo - s + i, hi - s + i)]
+        return out
+
+
+def _times(src, kind, t0, t1):
+    return src.times(kind, t0, t1) if isinstance(src, Line) else times(src, kind, t0, t1)
+
+
+def snap(src, t: float, window: float, lo: float | None = None, hi: float | None = None, forward: bool = False) -> float:
     """The beat to move a cut at time t to: a heavy hit within `window` if there is one, else the nearest beat;
-    t itself when no beat is close. lo/hi bound the result; forward: only later times (a cut after a pause)."""
+    t itself when no beat is close. src: a track's map or an episode's Line. lo/hi bound the result; forward: only later."""
     a = t if forward else t - window
     b = t + window
     if lo is not None:
@@ -188,12 +245,23 @@ def snap(bm: dict, t: float, window: float, lo: float | None = None, hi: float |
     if a > b:
         return t
     for kind in ("heavy", "beats"):
-        c = [x for x in times(bm, kind, a, b + 1e-9)]
+        c = _times(src, kind, a, b + 1e-9)
         if c:
             return min(c, key=lambda x: abs(x - t))
     return t
 
 
-def local_frames(bm: dict, kind: str, t0: float, t1: float, fps: int) -> list[int]:
+def nearest(src, kind: str, t: float, window: float, lo: float | None = None, hi: float | None = None) -> float:
+    """The event of one kind nearest t within `window` (bounded by lo/hi), else t."""
+    a, b = t - window, t + window
+    if lo is not None:
+        a = max(a, lo)
+    if hi is not None:
+        b = min(b, hi)
+    c = _times(src, kind, a, b + 1e-9) if a <= b else []
+    return min(c, key=lambda x: abs(x - t)) if c else t
+
+
+def local_frames(src, kind: str, t0: float, t1: float, fps: int) -> list[int]:
     """Shot-local frame numbers of the events inside a shot that runs from t0 to t1 (episode seconds)."""
-    return [int(round((x - t0) * fps)) for x in times(bm, kind, t0, t1)]
+    return [int(round((x - t0) * fps)) for x in _times(src, kind, t0, t1)]

@@ -8,8 +8,8 @@ import {errToast, setWbWhere, toast} from '../ui';
 import {Episode, fmt, KItem, loadSeries, Scene, Series, yearLabel} from './model';
 import {doUndo, setReload, useUndo} from './edit';
 import {KIND_CLS, StoryTree} from './Tree';
-import {ShotCanvas} from './Canvas';
-import {ShotEditor} from '../editors/ShotEditor';
+import {Timeline, TlObj} from './Timeline';
+import {PreviewEdit} from './PreviewEdit';
 import './proto.css';
 import {tx} from '../i18n';
 
@@ -25,9 +25,10 @@ export function Workbench({project}: {project: string}) {
   const [open, setOpen] = useState<Set<string>>(() => new Set(['series', 'ep:ep01', 'seg:ep01:02']));
   const [sel, setSel] = useState<Sel>(null);
   const [silent, setSilent] = useState(false);
-  const [shotTab, setShotTab] = useState<'edit' | 'canvas'>('edit');
+  const [selObj, setSelObj] = useState<TlObj | null>(null);   // the timeline's selected object (dragged on the preview)
   const [pvMode, setPvMode] = useState<'blocks' | 'full'>('blocks');
-  const [split, setSplit] = useState(() => Number(localStorage.getItem('pw-split')) || 0.38);
+  // the preview + timeline column's share of the window (its height when portrait, its width when landscape)
+  const [split, setSplit] = useState(() => Number(localStorage.getItem('pw-split2')) || 0.6);
   const [size, setSize] = useState({w: 1200, h: 800});
   const [histEp, setHistEp] = useState('ep01');
   const box = useRef<HTMLDivElement>(null);
@@ -36,8 +37,8 @@ export function Workbench({project}: {project: string}) {
   const loop = useRef<{from: number; to: number} | null>(null);
   // what the preview is limited to: a scene, a whole segment, or (null) the whole episode
   const [range, setRange] = useState<{from: number; to: number; label: string; play?: boolean} | null>(null);
-  const rangeRef = useRef<{from: number} | null>(null);
-  rangeRef.current = range;
+  const rangeRef = useRef<{from: number; to?: number} | null>(null);
+  rangeRef.current = range as any;
   /** player frame (15 fps, relative to the range) for an episode frame (30 fps) */
   const pf = (f: number) => Math.max(0, Math.round((f - (rangeRef.current?.from ?? 0)) / 2));
   const rangeEp = useRef<string | undefined>(undefined);
@@ -128,6 +129,21 @@ export function Workbench({project}: {project: string}) {
     return () => clearInterval(t);
   }, []);
 
+  // the episode frame (30 fps) at the preview's playhead, and seeking to one (leaving a part-only range when outside it)
+  const getFrame = useRef(() => {
+    const p = playerRef.current;
+    return p ? p.getCurrentFrame() * 2 + (rangeRef.current?.from ?? 0) : 0;
+  }).current;
+  const isPlaying = useRef(() => !!playerRef.current?.isPlaying?.()).current;
+  const seek = (f: number) => {
+    const r = rangeRef.current as any;
+    if (r && (f < r.from || f >= (r.to ?? Infinity))) {
+      loop.current = null;
+      setRange(null);
+      rangeRef.current = null;
+      setTimeout(() => playerRef.current?.seekTo(Math.max(0, Math.round(f / 2))), 120);
+    } else playerRef.current?.seekTo(pf(f));
+  };
   const kmap = useMemo(() => Object.fromEntries((S?.knowledge ?? []).map((k) => [k.id, k])), [S]);
   const epCur = S ? S.episodes.find((e) => e.id === (sel?.ep ?? 'ep01')) ?? S.episodes[0] : null;
   const quiet = useQuiet(epCur?.st ?? null, silent);
@@ -197,10 +213,7 @@ export function Workbench({project}: {project: string}) {
     const shot = e.st?.shots.find((x) => x.id === f.shot);
     const sc = e.scenes.find((x) => x.lines.some((l) => l.id === shot?.line));
     goTo(`${e.id}.shots`, e.id, sc ? `line:${e.id}:${shot!.line}` : undefined);
-    if (sc) {
-      setSel({ep: e.id, scene: sc.id, line: shot!.line, shot: f.shot});
-      setShotTab('edit');
-    }
+    if (sc) setSel({ep: e.id, scene: sc.id, line: shot!.line, shot: f.shot});
     return true;
   };
   const play = (e: Episode, from: number, to: number, label = '') => {
@@ -238,38 +251,29 @@ export function Workbench({project}: {project: string}) {
     rangeRef.current = {from: sc.from};
     setTimeout(() => playerRef.current?.seekTo(pf(l.from)), 150);
   };
-  const pickShot = (e: Episode, sc: Scene, shot: string) => setSel({ep: e.id, scene: sc.id, shot});
+  const pickShot = (e: Episode, sc: Scene, shot: string) => {
+    setSel({ep: e.id, scene: sc.id, shot});
+    const s = e.st?.shots.find((x) => x.id === shot);
+    if (s && e.id === ep.id) seek(s.from);
+  };
   const dragSplit = (ev: React.MouseEvent) => {
     ev.preventDefault();
     const r = box.current!.getBoundingClientRect();
     const move = (m: MouseEvent) => {
-      const k = portrait ? (m.clientY - r.top) / r.height : 1 - (m.clientX - r.left) / r.width;
-      setSplit(Math.max(0.18, Math.min(0.7, k)));
+      const k = portrait ? (m.clientY - r.top) / r.height : (m.clientX - r.left) / r.width;
+      setSplit(Math.max(0.25, Math.min(0.85, k)));
+      localStorage.setItem('pw-split2', String(Math.max(0.25, Math.min(0.85, k))));
     };
-    const up = () => (window.removeEventListener('mousemove', move), window.removeEventListener('mouseup', up), localStorage.setItem('pw-split', String(split)));
+    const up = () => (window.removeEventListener('mousemove', move), window.removeEventListener('mouseup', up));
     window.addEventListener('mousemove', move);
     window.addEventListener('mouseup', up);
   };
 
   const st = ep.st;
-  const shotSel = sel?.shot && st ? st.shots.find((s) => s.id === sel.shot) : null;
 
   const preview = (
     <div className="pw-preview">
-      {shotSel && st ? (
-        <div className="pw-shotpane">
-          <div className="pw-pv-bar">
-            <button className="icon-btn" title={tx('回到整集预览')} onClick={() => setSel({...sel!, shot: undefined})}><i className="codicon codicon-arrow-left" /></button>
-            <span className="seg-btns">
-              <button className={shotTab === 'edit' ? 'on' : ''} onClick={() => setShotTab('edit')} title={tx('镜头设置：模板、参数、画面提示词、草稿和确认（会保存）')}><i className="codicon codicon-settings" /></button>
-              <button className={shotTab === 'canvas' ? 'on' : ''} onClick={() => setShotTab('canvas')} title={tx('画布（试验）：关键帧画布，第二期才会保存，现在只能试')}><i className="codicon codicon-symbol-color" /></button>
-            </span>
-          </div>
-          {shotTab === 'edit'
-            ? <div className="pw-shoted"><ShotEditor project={project} episode={ep.id} shot={shotSel.id} tabKey={`wb-shot:${project}/${ep.id}/${shotSel.id}`} onDeleted={() => setSel({...sel!, shot: undefined})} /></div>
-            : <ShotCanvas st={st} shot={shotSel} line={ep.scenes.flatMap((s) => s.lines).find((l) => l.id === shotSel.line)!} onClose={() => setShotTab('edit')} />}
-        </div>
-      ) : (
+      {(
         <>
           <div className="pw-pv-bar">
             <span className="pw-crumb">
@@ -295,7 +299,8 @@ export function Workbench({project}: {project: string}) {
               <i className={`codicon ${silent ? 'codicon-mute' : 'codicon-unmute'}`} /></button>
           </div>
           {pvMode === 'full' && st?.ep_full_url ? <video key={st.ep_full_url} className="pw-fullvid" src={st.ep_full_url} controls /> :
-           quiet && quiet.lines.length ? <EpisodePlayer st={quiet} blocks playerRef={playerRef} range={range} /> :
+           quiet && quiet.lines.length ? <div className="pv-wrap"><EpisodePlayer st={quiet} blocks playerRef={playerRef} range={range} />
+             <PreviewEdit project={project} episode={ep.id} obj={selObj} getFrame={getFrame} /></div> :
            !st && ep.doc?.status_error ? <div className="card pw-novid pw-sterr"><b><i className="codicon codicon-error" /> {tx('这一集的状态算不出来，所以分镜、时间和预览都是空的')}</b>
              <div className="dim">{tx('原因：')}{ep.doc.status_error}</div>
              <div className="dim">{tx('打开左边的「任务队列」能看到完整的出错信息；把它发到 AI 对话里，或者截图给维护的人。')}</div></div> :
@@ -305,6 +310,18 @@ export function Workbench({project}: {project: string}) {
           {scene && <SceneInfo sc={scene} kmap={kmap} ep={ep} />}
         </>
       )}
+    </div>
+  );
+  // the preview gets what the timeline (at least TL_MIN px high) leaves: its width follows from the height left over
+  const TL_MIN = 340, BARS = 110;
+  const stageH = portrait ? split * size.h : size.h, stageW = portrait ? size.w : split * size.w;
+  const pvW = Math.max(320, Math.min(stageW - 24, ((stageH - TL_MIN - BARS) * 16) / 9));
+  const stage = (
+    <div className="pw-stage" style={portrait ? {flex: `0 0 ${split * 100}%`, minHeight: 0} : {flex: `0 0 ${split * 100}%`, minWidth: 0}}>
+      <div style={{flex: '0 1 auto', minHeight: 0, overflow: 'auto', width: '100%', maxWidth: pvW + 24, margin: '0 auto'}}>{preview}</div>
+      {st && st.lines.length > 0 && pvMode !== 'full' &&
+        <Timeline project={project} ep={ep} st={st} getFrame={getFrame} isPlaying={isPlaying} seek={seek} selShot={sel?.shot} onSelect={setSelObj}
+          onPickShot={(id) => { focusRef.current({ep: ep.id, shot: id}); const s = st.shots.find((x) => x.id === id); if (s) seek(s.from); }} />}
     </div>
   );
 
@@ -352,19 +369,10 @@ export function Workbench({project}: {project: string}) {
         </Pop>
       </div>
       <div ref={box} className={`pw-body ${portrait ? 'portrait' : 'landscape'}`}>
-        {portrait ? (
-          <>
-            <div style={{flex: `0 0 ${split * 100}%`, minHeight: 0, overflow: 'auto'}}>{preview}</div>
-            <div className="pw-sash h" onMouseDown={dragSplit} />
-            {content}
-          </>
-        ) : (
-          <>
-            {content}
-            <div className="pw-sash v" onMouseDown={dragSplit} />
-            <div style={{flex: `0 0 ${split * 100}%`, minWidth: 0, overflow: 'auto'}}>{preview}</div>
-          </>
-        )}
+        {/* 剪映 layout: preview over the timeline; the series tree below them (portrait) or on the right (landscape) */}
+        {stage}
+        <div className={`pw-sash ${portrait ? 'h' : 'v'}`} onMouseDown={dragSplit} />
+        {content}
       </div>
     </div>
   );

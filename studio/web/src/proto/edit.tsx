@@ -78,6 +78,7 @@ async function save(url: string, body: any, label: string) {
   }
 }
 export const saveOps = (p: string, e: string, base: string, ops: any[], label: string) => save(`/api/wb/${p}/ops/${e}`, {base, ops}, label);
+export const saveShots = (p: string, e: string, shots: Record<string, any[]>, label: string) => save(`/api/wb/${p}/shots/${e}`, {shots, label}, label);
 export const saveProject = (p: string, base: string | null, fields: any, label: string) => save(`/api/wb/${p}/project`, {base, fields}, label);
 export const saveKnowledge = (p: string, base: string | null, text: string) => save(`/api/wb/${p}/knowledge`, {base, text}, tx('知识地图'));
 export const saveStory = (p: string, base: string | null, key: string, text: string, label: string) => save(`/api/wb/${p}/story`, {base, key, text}, label);

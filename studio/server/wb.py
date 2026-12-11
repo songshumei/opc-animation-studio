@@ -360,6 +360,65 @@ def _scene_lines(doc, sid):
     return [ln for ln in _aot(doc, "line") if ln.get("scene") == sid]
 
 
+MUSIC_FIELDS = {"track", "file", "start", "end", "in", "volume"}
+
+
+def _anchor(v, line_ids, what):
+    """{line, off}: a music clip's start or end, tied to a line (so re-voicing never shifts the music off its line)."""
+    if not isinstance(v, dict) or v.get("line") not in line_ids:
+        raise workspace.Invalid(f"配乐片段的{what}要落在一句上（没有这一句：{(v or {}).get('line') if isinstance(v, dict) else v}）")
+    t = tomlkit.inline_table()
+    t["line"] = str(v["line"])
+    t["off"] = round(float(v.get("off") or 0), 3)
+    return t
+
+
+def _music_op(doc, kind, op) -> str:
+    """[[music]]: the episode's music clips (see build.music_clips)."""
+    from paths import MEDIA
+    clips = _aot(doc, "music")
+    ids = {str(x["id"]) for x in _aot(doc, "line")}
+    if kind == "music_del":
+        i = int(op["i"])
+        if not 0 <= i < len(clips):
+            raise workspace.Invalid("没有这段配乐")
+        name = clips[i].get("file", "")
+        del clips[i]
+        return f"删除配乐 {str(name).split('/')[-1]}"
+    f = op.get("fields") or {}
+    if set(f) - MUSIC_FIELDS:
+        raise workspace.Invalid(f"配乐片段没有这个字段：{'、'.join(set(f) - MUSIC_FIELDS)}")
+    if kind == "music_add":
+        t = tomlkit.table()
+        clips.append(t)
+        for k in ("file", "start"):
+            if not f.get(k):
+                raise workspace.Invalid("新的配乐片段要有曲子和开始的句子")
+    else:
+        i = int(op["i"])
+        if not 0 <= i < len(clips):
+            raise workspace.Invalid("没有这段配乐")
+        t = clips[i]
+    for k, v in f.items():
+        if k == "file":
+            v = str(v)
+            if ".." in v or not (MEDIA / v).is_file():
+                raise workspace.Invalid(f"找不到这首曲子：{v}")
+        elif k in ("start", "end"):
+            if v is None:
+                t.pop(k, None)
+                continue
+            v = _anchor(v, ids, "开始" if k == "start" else "结束")
+        elif k == "track":
+            v = max(1, min(20, int(v)))
+        elif k == "in":
+            v = round(max(0.0, float(v)), 3)
+        elif k == "volume":
+            v = round(max(0.0, min(4.0, float(v))), 3)
+        t[k] = v
+    return ("新增配乐 " if kind == "music_add" else "调整配乐 ") + str(t.get("file", "")).split("/")[-1]
+
+
 def apply_ops(p, e, ops: list, base, actor):
     workspace.check_id(p)
     workspace.check_id(e)
@@ -529,6 +588,8 @@ def apply_ops(p, e, ops: list, base, actor):
                     del scenes[k]
             labels.append(f"删除段 {i}")
             story_dirty = True
+        elif kind in ("music_add", "music_set", "music_del"):
+            labels.append(_music_op(doc, kind, op))
         else:
             raise workspace.Invalid(f"不认识的操作：{kind}")
     files = {sp: tomlkit.dumps(doc)}
@@ -537,3 +598,106 @@ def apply_ops(p, e, ops: list, base, actor):
         files[story.path(p)] = story.render(p, _episodes(p), {e: files[sp]})
     token, c = _write_all(files, f"{e}：" + "、".join(dict.fromkeys(labels)), actor, p)
     return {"undo": token, "commit": c, "new": new_ids, "version": workspace.version_of(sp)}
+
+
+# ---------------- the timeline: objects inside shots ----------------
+# What a shot file holds that the timeline shows and edits: overlays, sound effects, the 火柴人 actors / props / effects,
+# the camera, and the weight (its share of its line's time). Anything else is left to the shot editor.
+SHOT_ROOTS = [("overlays",), ("sfx",), ("camera",), ("weight",), ("params", "actors"), ("params", "props"), ("params", "fx")]
+
+
+def _shot_value(v, inline: bool):
+    """A JSON value as TOML: tables inside arrays written inline (as the shot files do), lists of numbers kept short."""
+    if isinstance(v, dict):
+        t = tomlkit.inline_table() if inline else tomlkit.table()
+        for k, x in v.items():
+            if x is not None:
+                t[k] = _shot_value(x, True)
+        return t
+    if isinstance(v, list):
+        a = tomlkit.array()
+        for x in v:
+            a.append(_shot_value(x, True))
+        return a
+    if isinstance(v, float):
+        return round(v, 4)
+    return v
+
+
+def _walk(doc, path, make=False):
+    """The container at path (a list of keys / indexes) inside a shot document."""
+    cur = doc
+    for k in path:
+        if isinstance(k, int):
+            if not 0 <= k < len(cur):
+                raise workspace.Invalid("镜头里没有这一项（可能刚被别处改过，刷新后再试）")
+            cur = cur[k]
+        else:
+            if k not in cur:
+                if not make:
+                    raise workspace.Invalid(f"镜头里没有 {k}")
+                cur[k] = tomlkit.table()
+            cur = cur[k]
+    return cur
+
+
+def patch_shots(p, e, shots: dict, label: str, actor):
+    """shots: {shot id: [ops]}; op = {op: set | del | add, path: [...], value}. set path = the key to set (the last item);
+    add path = the list to append to; del path = the item to remove. One request = one undo step (a sound effect moved
+    from one shot to the next is a del in one and an add in the other)."""
+    files = {}
+    for sid, ops in shots.items():
+        workspace.check_id(sid, "镜头编号")
+        f = episode_dir(p, e) / "shots" / f"{sid}.toml"
+        if not f.exists():
+            raise workspace.Invalid(f"没有这个镜头：{sid}")
+        doc = tomlkit.parse(f.read_text(encoding="utf-8"))
+        for op in ops:
+            path = list(op.get("path") or [])
+            if not any(tuple(path[:len(r)]) == r for r in SHOT_ROOTS):
+                raise workspace.Invalid(f"时间轴不能改镜头的这一项：{'.'.join(map(str, path))}")
+            kind = op.get("op")
+            if kind == "set":
+                if len(path) == 1 and path[0] == "weight":
+                    doc["weight"] = round(max(0.05, float(op["value"])), 3)
+                    continue
+                parent = _walk(doc, path[:-1], make=True)
+                k = path[-1]
+                if op.get("value") is None:
+                    if isinstance(k, int):
+                        raise workspace.Invalid("要删一项请用 del")
+                    parent.pop(k, None)
+                else:
+                    parent[k] = _shot_value(op["value"], inline=isinstance(parent, (tomlkit.items.InlineTable, tomlkit.items.Array)))
+            elif kind == "add":
+                lst = doc.get(path[0]) if len(path) == 1 else None
+                if len(path) == 1 and path[0] in ("overlays", "sfx"):   # [[overlays]] / [[sfx]]: arrays of tables
+                    if lst is None:
+                        doc[path[0]] = tomlkit.aot()
+                        lst = doc[path[0]]
+                    lst.append(_shot_value(op["value"], inline=False))
+                else:
+                    try:
+                        lst = _walk(doc, path)
+                    except workspace.Invalid:
+                        parent = _walk(doc, path[:-1], make=True)
+                        parent[path[-1]] = tomlkit.array()
+                        lst = parent[path[-1]]
+                    lst.append(_shot_value(op["value"], inline=True))
+            elif kind == "del":
+                parent = _walk(doc, path[:-1])
+                k = path[-1]
+                if isinstance(k, int):
+                    if not 0 <= k < len(parent):
+                        raise workspace.Invalid("镜头里没有这一项（可能刚被别处改过，刷新后再试）")
+                    del parent[k]
+                else:
+                    parent.pop(k, None)
+            else:
+                raise workspace.Invalid(f"不认识的操作：{kind}")
+        text = tomlkit.dumps(doc)
+        tomllib.loads(text)   # never write a file that doesn't parse
+        files[f] = text
+    lab = f"{e}：{label or '时间轴'}"
+    token, c = _write_all(files, lab, actor, p)
+    return {"undo": token, "commit": c, "label": lab}

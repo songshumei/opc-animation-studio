@@ -241,18 +241,45 @@ def api_follow_defaults(p: str, e: str, request: Request, body: dict = Body(...)
 def api_wb_ops(p: str, e: str, request: Request, body: dict = Body(...)):
     _ep(p, e)
     r = wb.apply_ops(p, e, body.get("ops") or [], body.get("base"), actor(request))
+    if any(str(o.get("op", "")).startswith("music_") for o in body.get("ops") or []):
+        jobs.enqueue("refresh", p, e, {"auto_draft": False}, actor=actor(request))   # the clips move on the timeline at once
     return _op(request, "wb_ops", f"{p}/{e}", body.get("ops"), r)
+
+
+@app.post("/api/wb/{p}/shots/{e}")
+def api_wb_shots(p: str, e: str, request: Request, body: dict = Body(...)):
+    """The timeline edits objects inside shots: {shots: {id: [ops]}, label} (see wb.patch_shots)."""
+    _ep(p, e)
+    r = wb.patch_shots(p, e, body.get("shots") or {}, body.get("label") or "", actor(request))
+    jobs.enqueue("refresh", p, e, {"auto_draft": False}, actor=actor(request))
+    return _op(request, "wb_shots", f"{p}/{e}", body.get("shots"), r)
+
+
+@app.get("/api/sounds")
+def api_sounds():
+    """The music library (media/bgm, with tempo and length when a beat map exists) and the sound effects (render/public/sfx)."""
+    import beats
+    music = []
+    for x in sorted((MEDIA / "bgm").glob("*")):
+        if x.suffix.lower() not in (".mp3", ".m4a", ".wav", ".ogg"):
+            continue
+        side = beats.sidecar(x)
+        bm = {}
+        if side.is_file():
+            try:
+                bm = json.loads(side.read_text(encoding="utf-8"))
+            except ValueError:
+                bm = {}
+        music.append({"file": str(x.relative_to(MEDIA)), "name": x.stem, "url": f"/files/media/{x.relative_to(MEDIA)}",
+                      "bpm": bm.get("bpm"), "secs": bm.get("duration")})
+    sfx = sorted(x.stem for x in (PUBLIC / "sfx").glob("*.wav"))
+    return {"music": music, "sfx": sfx}
 
 
 @app.post("/api/wb/{p}/project")
 def api_wb_project(p: str, request: Request, body: dict = Body(...)):
     r = wb.set_project(p, body.get("fields") or {}, body.get("base"), actor(request))
     if r.pop("defaults"):  # voice / music / style feed every episode: recompute their status (no auto re-render)
-        fields = set(body.get("fields") or {})
-        # (with 对拍 on, a new track moves the cuts: that needs the full refresh below)
-        if fields <= {"defaults.bgm_volume"} or (fields <= {"defaults.bgm", "defaults.bgm_volume"} and not project.load(p)["defaults"].get("beat_sync")):
-            jobs.music_changed(p, wb._episodes(p))   # music only: the preview switches at once (the watcher still refreshes later)
-            return _op(request, "wb_project", p, body.get("fields"), r)
         for e in wb._episodes(p):
             jobs.enqueue("refresh", p, e, {"auto_draft": False}, actor=actor(request))
     return _op(request, "wb_project", p, body.get("fields"), r)

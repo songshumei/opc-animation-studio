@@ -331,6 +331,58 @@ def language_version(proj, script, shots, v):
     return {**script, "line": lines}, shots, no_line, sorted(no_text)
 
 
+MUSIC_LEVEL = 0.40   # every track is levelled to this RMS (about our v23 epic track) before the volumes (beats.py measures each)
+
+
+def music_clips(script, meta):
+    """The episode's music clips: [[music]] in the script, each {track, file, start {line, off}, end {line, off}?, in, volume}.
+    An episode without any plays its old single music setting (episode or series bgm) under the whole episode: one clip
+    flagged legacy (the timeline shows it; the first edit there writes it into the script).
+    Adds: i (its index in [[music]]), path, map (beat map or None), len (seconds), gain (level x volume x series level)."""
+    lines = script.get("line", [])
+    raw = [dict(m) for m in script.get("music", [])]
+    for i, m in enumerate(raw):
+        m["i"] = i
+    if not raw and meta.get("bgm") and lines:
+        raw = [{"i": None, "track": 1, "file": meta["bgm"], "start": {"line": lines[0]["id"], "off": 0}, "in": 0, "volume": 1.0, "legacy": True}]
+    base = float(meta.get("bgm_volume", 0.08))
+    out = []
+    for m in raw:
+        f = MEDIA / str(m.get("file", ""))
+        if not m.get("file") or not f.is_file():
+            continue
+        bm = None
+        try:
+            bm = beats.load(f)
+        except Exception as e:  # noqa: BLE001  (a track ffmpeg can't read: no beats, still played)
+            print(f"节拍表：{m['file']} 读不出（{e}）", file=sys.stderr)
+        n = float(bm.get("duration") or 0) if bm else voice.duration(f)
+        rms = float(bm.get("rms") or 0) if bm else 0
+        start = dict(m.get("start") or {"line": lines[0]["id"] if lines else "", "off": 0})
+        out.append({"i": m["i"], "track": int(m.get("track", 1)), "file": str(m["file"]), "path": f, "start": start,
+                    "end": dict(m["end"]) if m.get("end") else None, "in": float(m.get("in", 0)), "volume": float(m.get("volume", 1.0)),
+                    "legacy": bool(m.get("legacy")), "map": bm, "len": n,
+                    "gain": base * float(m.get("volume", 1.0)) * (MUSIC_LEVEL / rms if rms > 1e-4 else 1.0)})
+    return out
+
+
+XFADE_MAX = 4.0     # seconds
+
+
+def music_fades(clips, total):
+    """(fade in, fade out) seconds for each clip: where it overlaps a clip on another track, the overlap (a cross-fade,
+    at most XFADE_MAX: a longer overlap plays both); at the episode's end a 1.5 s fade; elsewhere 0.05 s (no click)."""
+    out = []
+    for c in clips:
+        fi = max([(o["_to"] - c["_from"]) for o in clips if o is not c and o["_from"] < c["_from"] < o["_to"]] or [0]) / FPS
+        fo = max([(c["_to"] - o["_from"]) for o in clips if o is not c and c["_from"] < o["_from"] < c["_to"]] or [0]) / FPS
+        if not fo and c["_to"] >= total:
+            fo = 1.5
+        d = (c["_to"] - c["_from"]) / FPS
+        out.append((min(d / 2, XFADE_MAX, max(fi, 0.05)), min(d / 2, XFADE_MAX, max(fo, 0.05))))
+    return out
+
+
 def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, nosub=False, version=None):
     """Voice the narration (cached per text), lay out the timeline and fingerprint every shot.
 
@@ -354,15 +406,15 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
         d = project.load(proj)["defaults"]
         meta = {**meta, "voice": d.get(f"voice_{version}") or project.VOICE_DEFAULT[version], "rate": d.get(f"rate_{version}", "+0%"),
                 "voices": {"观众": "en-US-AvaNeural", "角色": "en-US-BrianNeural", **script.get("episode", {}).get(f"voices_{version}", {})}}
-    # 主拍换镜、起音动局部: with beat_sync on and a track that has a beat map, cuts land on beats and each shot gets the
-    # heavy hits and accents inside it (shot-local frames). Off (the default), nothing below changes and fingerprints stay.
-    bm = None
-    if meta.get("beat_sync") and meta.get("bgm") and (MEDIA / meta["bgm"]).is_file():
-        try:
-            bm = beats.load(MEDIA / meta["bgm"])
-        except Exception as e:  # noqa: BLE001  (a track ffmpeg can't read: no beat sync, the episode still builds)
-            print(f"节拍表：{meta['bgm']} 读不出（{e}），这次不对拍", file=sys.stderr)
-    P.beatmap = bm
+    # music: the clips on the music tracks (see music_clips). 主拍换镜、起音动局部 (beat_sync on): cuts land on the beats of
+    # whatever clip is playing there, and each shot gets the heavy hits and accents inside it. Off, cuts are not moved.
+    clips = music_clips(script, meta)
+    sync = bool(meta.get("beat_sync")) and any(c["map"] for c in clips)
+    by_start = {}
+    for c in clips:
+        by_start.setdefault(c["start"]["line"], []).append(c)
+    started = []
+    bm = None     # the beat timeline of the clips started so far (while the lines are laid out)
     FIG = project.load(proj)["defaults"].get("figure")   # 火柴人画法 for the whole project ("cover" = 封面风格); a shot's own params.figure wins
     (out / "shots").mkdir(parents=True, exist_ok=True)
     (out / "voice").mkdir(parents=True, exist_ok=True)
@@ -394,12 +446,12 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
         nxt = lines[i + 1] if i + 1 < len(lines) else None
         span = d + (LINE_GAP if nxt and nxt["seg"] == ln["seg"] else SEG_GAP)
         cut = None
-        if bm and t:
+        if sync and bm and t:
             # the cut into this line lands on a beat: one in the pause before it (the picture changes a moment before the
             # voice, nothing gets longer), else the next one, the pause growing by at most BEAT_PAUSE
             prev = timing[lines[i - 1]["id"]]
             quiet = (prev["from"] + prev["speech"] + 2) / FPS   # the voice before has finished
-            back = beats.times(bm, "heavy", quiet, t / FPS + 1e-9) or beats.times(bm, "beats", quiet, t / FPS + 1e-9)
+            back = bm.times("heavy", quiet, t / FPS + 1e-9) or bm.times("beats", quiet, t / FPS + 1e-9)
             if back:
                 cut = round(back[-1] * FPS)
             else:
@@ -412,8 +464,28 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
         if cut is not None and cut < f0:
             timing[ln["id"]]["cut"] = cut
         t = f1
+        if ln["id"] in by_start:   # clips that start at this line: from here on their beats count
+            for c in by_start[ln["id"]]:
+                c["_from"] = max(0, f0 + round(c["start"].get("off", 0) * FPS))
+                started.append(c)
+            bm = beats.Line([(c["_from"] / FPS, float("inf"), c["in"], c["map"]) for c in started])
     total = t + round(TAIL * FPS)
-
+    # where each clip plays (frames); a clip whose line is gone starts at the top / runs to the end, and is flagged
+    for c in clips:
+        if "_from" not in c:
+            c["_from"], c["broken"] = 0, True
+        e = c.get("end")
+        if e and e.get("line") in timing:
+            c["_to"] = timing[e["line"]]["from"] + round(e.get("off", 0) * FPS)
+        else:
+            c["_to"] = total
+            if e:
+                c["broken"] = True
+        c["_to"] = max(c["_from"] + 1, min(total, c["_to"]))
+    clips.sort(key=lambda c: (c["_from"], c["track"]))
+    line_all = beats.Line([(c["_from"] / FPS, c["_to"] / FPS, c["in"], c["map"]) for c in clips])
+    bm = line_all if sync and line_all else None
+    P.music, P.beatline, P.beatmap = clips, line_all, bm
     # 2. shots -> frames (a line's time is split among its shots by weight)
     by_line = {}
     for s in shots:
@@ -577,8 +649,8 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
             # accents -> 【keywords】 pop and the picture pushes in a little with them (shot.tsx / overlays.tsx)
             sync = {"heavy": beats.local_frames(bm, "heavy", t0s, t1s, FPS), "accents": beats.local_frames(bm, "accents", t0s, t1s, FPS)}
             # an overlay comes in on the accent nearest its own time (within BEAT_WINDOW)
-            overlays = [{**o, "at": round(beats.snap({**bm, "heavy": [], "beats": bm.get("accents")}, t0s + o.get("at", 0) * s["_dur"] / FPS,
-                                                     BEAT_WINDOW, t0s, t1s - 0.5) * FPS - s["_from"]) / s["_dur"]} if s["_dur"] > 30 else o
+            overlays = [{**o, "at": round(beats.nearest(bm, "accents", t0s + o.get("at", 0) * s["_dur"] / FPS,
+                                                        BEAT_WINDOW, t0s, t1s - 0.5) * FPS - s["_from"]) / s["_dur"]} if s["_dur"] > 30 else o
                         for o in overlays]
         spec = {"id": s["id"], "template": template, "dur": s["_dur"], "transition": s.get("transition", "cut"),
                 "camera": cam, "params": params, "overlays": overlays,
@@ -797,6 +869,31 @@ def louder(mix, audio):
     print(f"响度 {i0:.1f} → {i:.1f} LUFS（目标 {LUFS:.0f}），峰值 {tp:.1f} dBTP")
 
 
+def music_inputs(P, t0, t1, pre, inputs, filters, labels):
+    """Add the music clips that play inside [t0, t1) to an ffmpeg mix (inputs / filters / labels are extended).
+    The first clip of the export also plays under the cover (pre frames; it starts that much earlier in its track), so the
+    music is already there when the picture starts."""
+    for c, (fi, fo) in zip(P.music, music_fades(P.music, P.total)):
+        a, b = max(c["_from"], t0), min(c["_to"], t1)
+        if a >= b:
+            continue
+        ss = c["in"] + (a - c["_from"]) / FPS
+        delay = (a - t0 + pre) / FPS
+        under = pre / FPS if a == t0 and pre else 0
+        ss, delay = ss - under, delay - under
+        d = (b - a) / FPS + under
+        n_ = c["len"] or 0
+        ss = ss % n_ if n_ else max(0.0, ss)
+        fi_ = fi if a == c["_from"] else 0.05     # a segment cut out of a clip has no cross-fade at its edges
+        fo_ = fo if b == c["_to"] else 0.05
+        inputs += ["-stream_loop", "-1", "-ss", f"{ss:.3f}", "-i", str(c["path"])]
+        n = len([x for x in inputs if x == "-i"]) - 1
+        ms = round(delay * 1000)
+        filters.append(f"[{n}:a]atrim=0:{d:.3f},asetpts=PTS-STARTPTS,afade=t=in:d={fi_:.3f},afade=t=out:st={max(0, d - fo_):.3f}:d={fo_:.3f},"
+                       f"volume={c['gain']:.5f},adelay={ms}|{ms},aresample=48000[a{n}]")
+        labels.append(f"[a{n}]")
+
+
 def assemble(P, seg=None):
     """Concatenate every clip and mix narration, sound effects and music. Returns the output path or None.
     seg: only that segment -> exports/<p>/<e>/seg-<seg>[-nosub].mp4 (its own narration, sfx and the music from that point)."""
@@ -829,17 +926,7 @@ def assemble(P, seg=None):
         ms = round((fr - t0 + pre) / FPS * 1000)
         filters.append(f"[{n}:a]adelay={ms}|{ms},volume={vol},aresample=48000[a{n}]")
         labels.append(f"[a{n}]")
-    meta = P.meta
-    if meta.get("bgm") and (MEDIA / meta["bgm"]).is_file():
-        sync = bool(getattr(P, "beatmap", None))
-        bl = voice.duration(MEDIA / meta["bgm"]) if (seg or sync) else 0   # a segment picks the music up where the episode is at that moment
-        # beat sync: the cuts were laid on the music with the episode's first frame at the music's start, so the music
-        # under the cover starts that much earlier (the track loops seamlessly)
-        ss = ((t0 - pre) / FPS) % bl if sync and bl else (t0 / FPS) % bl if seg and bl else 0
-        inputs += ["-stream_loop", "-1", *(["-ss", f"{ss:.3f}"] if ss else []), "-i", str(MEDIA / meta["bgm"])]
-        n = len([x for x in inputs if x == "-i"]) - 1
-        filters.append(f"[{n}:a]volume={meta.get('bgm_volume', 0.08)},aresample=48000[a{n}]")
-        labels.append(f"[a{n}]")
+    music_inputs(P, t0, t1, pre, inputs, filters, labels)
     dur_s = (t1 - t0 + pre) / FPS
     graph = ";".join(filters) + f";{''.join(labels)}amix=inputs={len(labels)}:normalize=0:duration=longest,atrim=0:{dur_s:.3f}[mix]"
     mix, audio = out / f"_mix{tag}.wav", out / f"audio{tag}.m4a"

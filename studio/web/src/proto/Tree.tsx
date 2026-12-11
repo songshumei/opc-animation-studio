@@ -2,6 +2,7 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import ReactDOM from 'react-dom';
 import {CodeEditor} from '../lazy';
+import {ShotEditor} from '../editors/ShotEditor';
 import {MarkdownView} from '../markdown';
 import {api} from '../api';
 import {ask, choose, confirmBox, errToast, openAsset, openFile, toast, useStore} from '../ui';
@@ -692,7 +693,10 @@ function SceneNode({e, sc, first, kmap, isOpen, toggle, sel, pickScene, pickLine
 
 function LineRow({e, sc, l, i, kmap, isOpen, sel, pickLine, pickShot, ops, act, board}: any) {
   const set = (fields: any, what: string) => ops(e, [{op: 'set', kind: 'line', id: l.id, fields}], tx('句 {0} {1}', l.id, what));
+  // the shot picked here or on the timeline: its settings open right under its line (no separate page)
+  const shotHere = sel?.ep === e.id && sel?.shot && l.shots.includes(sel.shot) ? sel.shot : null;
   return (
+    <>
     <tr className={sel?.line === l.id ? 'cur' : ''} data-k={`line:${e.id}:${l.id}`} onClick={() => pickLine(e, sc, l.id)}>
       <td className="pw-t"><b className="pw-lv">{tx('句')}</b> {fmt(l.from)}<div className="dim">{l.id}</div></td>
       <td className="pw-say">
@@ -731,7 +735,7 @@ function LineRow({e, sc, l, i, kmap, isOpen, sel, pickLine, pickShot, ops, act, 
           {l.shots.map((id: string) => {
             const ss = e.st?.shots.find((x: any) => x.id === id);
             return isOpen(`shots:${sc.id}`) ? (
-              <div key={id} className={`pw-thumb ${ss && unagreed(ss) ? 'pend' : ''}`} onClick={(ev) => (ev.stopPropagation(), pickShot(e, sc, id))} title={tx('点击：在画布里编辑这个镜头')}>
+              <div key={id} className={`pw-thumb ${ss && unagreed(ss) ? 'pend' : ''}`} onClick={(ev) => (ev.stopPropagation(), pickShot(e, sc, id))} title={tx('点击：打开这个镜头的设置，预览跳到这里')}>
                 <div className="pw-thumb-img">{ss?.template}{ss && unagreed(ss) && <span className="pw-pend-tag">{tx('待审')}</span>}</div>
                 <span><i className={`dot ${ss && !ss.notes?.length ? 'ok' : 'stale'}`} title={ss?.notes?.join(tx('；')) || tx('没有要处理的问题')} />{id} · {ss ? fmt(ss.dur) : ''}</span>
                 {ss && (ss.approved
@@ -748,6 +752,16 @@ function LineRow({e, sc, l, i, kmap, isOpen, sel, pickLine, pickShot, ops, act, 
       </td>
       {board?.cell}
     </tr>
+    {shotHere && (
+      <tr className="pw-shotset-row" data-k={`shot:${e.id}:${shotHere}`}>
+        <td colSpan={4}>
+          <div className="pw-shotset">
+            <ShotEditor key={shotHere} project={e.doc.project} episode={e.id} shot={shotHere} tabKey={`wb-shot:${e.doc.project}/${e.id}/${shotHere}`} />
+          </div>
+        </td>
+      </tr>
+    )}
+    </>
   );
 }
 

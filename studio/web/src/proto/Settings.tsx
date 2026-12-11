@@ -66,7 +66,6 @@ function OwnSettings({S, keys}: {S: Series; keys: string[]}) {
 export function SeriesSettings({S}: {S: Series}) {
   const c = S.config, g = c.generate ?? {}, d = c.defaults ?? {}, o = S.options;
   const save = (k: string, v: any) => saveProject(S.id, null, {[k]: v}, tx('系列设置'));
-  const [vol, setVol] = useState<number | null>(null);
   const Level = ({k, v}: {k: string; v: string}) => (
     <span className="seg-btns">{o.levels.map((l) => <button key={l} className={v === l ? 'on' : ''} onClick={() => v !== l && save(k, l)}>{tx(l)}</button>)}</span>
   );
@@ -146,22 +145,6 @@ export function SeriesSettings({S}: {S: Series}) {
             <Listen key={`${ve}${re}`} src={() => api.get(`/api/voice-sample?voice=${encodeURIComponent(ve)}&rate=${encodeURIComponent(re)}`).then((r: any) => r.url)} />
           </Row>);
       })()}
-      <Row label={tx('背景音乐')} hint={tx('workspace/media/bgm/ 下的文件')}>
-        <select className="text" value={d.bgm ?? ''} onChange={(e) => save('defaults.bgm', e.target.value)}>
-          <option value="">{tx('不要配乐')}</option>
-          {o.bgms.map((b) => <option key={b} value={b}>{b.replace(/^bgm\//, '')}</option>)}
-        </select>
-        {d.bgm && <Listen key={d.bgm} src={() => `/files/media/${d.bgm}`} />}
-        <span className="pw-fk" style={{margin: '0 6px 0 12px'}}>{tx('音量')}</span>
-        <input type="range" min={0} max={0.3} step={0.01} value={vol ?? d.bgm_volume ?? 0.08} onChange={(e) => setVol(Number(e.target.value))}
-          onPointerUp={() => vol !== null && vol !== d.bgm_volume && save('defaults.bgm_volume', vol).finally(() => setVol(null))} />
-        <span className="dim">{Math.round((vol ?? d.bgm_volume ?? 0) * 100)}%</span>
-        <OwnSettings S={S} keys={['bgm', 'bgm_volume']} />
-      </Row>
-      <Row label={tx('对拍')} hint={tx('主拍换镜、起音动局部：换镜落在配乐的拍上，关键词和叠加层跟着起音，关键词跳时画面轻推一下。打开或换配乐后，镜头时间会变，要重新渲染')}>
-        <label className="check"><input type="checkbox" checked={!!d.beat_sync} disabled={!d.bgm} onChange={(e) => save('defaults.beat_sync', e.target.checked)} />{tx('跟配乐节拍走')}</label>
-        {!d.bgm && <span className="dim" style={{marginLeft: 8}}>{tx('先选一首配乐')}</span>}
-      </Row>
       <Row label={tx('统一画风')} hint={tx('资产库里的画风：角色、场景、道具和镜头画面都用它，所以前后一致')}>
         <ArtStyle value={d.art_style ?? ''} onSave={(v) => save('defaults.art_style', v)} />
       </Row>

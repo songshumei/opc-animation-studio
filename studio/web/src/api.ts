@@ -45,12 +45,21 @@ export type ShotStatus = {
   image: string | null; draft: 'fresh' | 'stale'; full: 'fresh' | 'stale'; approved: boolean; approved_by: string | null;
   approved_stale: boolean; fp: string; spec: any; draft_url: string | null; full_url: string | null;
   board: Board; note: string;
+  raw?: {sfx: {name: string; at?: number; volume?: number}[]; overlays: any[]; weight: number};
 };
 export type EpStatus = {
   project: string; episode: string; total: number; fps: number; shots: ShotStatus[];
   lines: {id: string; from: number; to: number; speech: number; audio: string | null; text: string; seg: string}[];
   missing_lines: string[]; sfx: {name: string; from: number; volume: number; url: string}[];
-  bgm: {url: string; volume: number; len?: number} | null; ep_draft_url: string | null; ep_full_url: string | null; pending?: boolean;
+  music?: MusicClip[]; beats?: {beats: number[]; bars: number[]}; beat_sync?: boolean;
+  ep_draft_url: string | null; ep_full_url: string | null; pending?: boolean;
+};
+/** A clip on a music track (frames at 30 fps). i: its index in the script's [[music]] (null: the old single-music
+ *  setting shown as one clip, legacy); in: seconds into the track; len: the track's length (it loops); gain: final level. */
+export type MusicClip = {
+  i: number | null; track: number; file: string; url: string; from: number; to: number; in: number; volume: number; gain: number;
+  len: number; fade_in: number; fade_out: number; start: {line: string; off: number}; end: {line: string; off: number} | null;
+  legacy: boolean; broken: boolean; bpm?: number | null;
 };
 export type EpDoc = {
   project: string; episode: string; meta: any; segments: Record<string, string>; questions: Record<string, string>;
