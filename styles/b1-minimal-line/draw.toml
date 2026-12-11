@@ -14,3 +14,5 @@ on a plain near-white background, lots of empty space. NO people, no text."""
 
 hand = """A close-up of a hand (single thin line arm, small oval hand) doing something with an object, drawn in the \
 same fine pen line."""
+
+rig = """A character for cut-out animation, {view}: the thin black stick arms and legs will be redrawn by code, so they must be EASY TO SEPARATE: both arms held clearly AWAY from the body and the robe (no part of an arm in front of or behind the body, a clear gap between arm and robe), hands empty and not touching anything; both legs clearly visible below the hem with a little gap between them, shoes flat on the ground. No props in the hands, nothing crossing the body."""

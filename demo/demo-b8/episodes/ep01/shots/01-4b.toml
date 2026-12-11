@@ -5,9 +5,14 @@ beat = "full"
 
 [params]
 bg = "#2a1a12"
-camera = {keys = [{at = 0, zoom = 1.1, x = 160}, {at = 0.5, zoom = 1.02, x = 80, ease = "smooth"}]}
+camera = {keys = [{at = 0, zoom = 1.06, x = 120}, {at = 0.6, zoom = 1.02, x = 0, ease = "smooth"}]}
 layers = [
   {type = "image", id = "hall", src = "art/hall.webp", x = 960, y = 540, w = 2016, depth = 0.4},
   {type = "fx", kind = "godrays", x = 1560, y = 300, at = 0},
-  {type = "image", id = "greet", src = "art/duke-greet.webp", x = 1160, y = 990, w = 640, anchor = [0.5, 1], idle = true, moves = [{kind = "nod", at = 0.15, amp = 1.4, pivot = [0.25, 0.9]}, {kind = "nod", at = 0.55, amp = 1.2, pivot = [0.25, 0.9]}], face = {eyes = [[0.6531, 0.3133], [0.709, 0.3161]], eye = [0.0175, 0.0395], skin = "#f6ede9", blink = [0.4, 0.8]}},
+  {type = "puppet", id = "guest", x = 1330, y = 1000, s = 1, body = {src = "art/guest-walk-body.webp", w = 415.9, at = [0.5057, 0.7768], whole = true, facing = -1, face = {eyes = [[0.2369, 0.288], [0.326, 0.2904]], eye = [0.0272, 0.0657], skin = "#f6ede9", blink = true}}, shoulder = [51.7, 289.9], arm = [23.7, 23.7], handR = 26.6, hip = [8, 118], leg = [53.4, 53.4], foot = {w = 60.8, h = 30.4, color = "#34211b"}, ink = "#090502", lw = 8.1, hand = "round", dir = -1, acts = [{at = 0.4, until = 0.62, pose = "bow", lean = 12}, {at = 0.74, to = 700, until = 1}]},
+  {type = "puppet", id = "duke", x = -250, y = 990, s = 1, body = {src = "art/duke-walk-body.webp", w = 408.5, at = [0.5345, 0.8074], whole = true, facing = 1, face = {eyes = [[0.5923, 0.2393], [0.6833, 0.2389]], eye = [0.0253, 0.0516], skin = "#f4eeec", blink = true}}, shoulder = [49.2, 327.1], arm = [46.4, 46.4], handR = 30, hip = [8.7, 109.3], leg = [49.1, 49.1], foot = {w = 57.9, h = 29.7, color = "#2b1b17"}, ink = "#000000", lw = 8.9, hand = "round", acts = [{at = 0, to = 980, until = 0.3, run = true}, {at = 0.33, until = 0.6, pose = "bow", lean = 16}, {at = 0.62, dir = -1}, {at = 0.62, until = 0.74, pose = "offer"}, {at = 0.74, to = 380, until = 1}]},
 ]
+
+[[sfx]]
+name = "whoosh"
+at = 0.02

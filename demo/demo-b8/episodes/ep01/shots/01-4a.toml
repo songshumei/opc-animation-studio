@@ -9,7 +9,7 @@ camera = {keys = [{at = 0, zoom = 1}, {at = 0.35, zoom = 1.04, x = 160, y = -30,
 layers = [
   {type = "image", id = "gate", src = "art/gate.webp", x = 960, y = 540, w = 2016, depth = 0.5},
   {type = "group", id = "doorway", x = 1088, y = 343, depth = 0.5, clip = [284, 298], children = [{type = "image", id = "doors", src = "art/doors-leaves.webp", x = 142, y = 149, w = 290, reveal = {kind = "doors", at = 0.12, until = 0.45}}]},
-  {type = "image", id = "guest", src = "art/guest.webp", x = 1015, y = 660, w = 150, anchor = [0.5, 1], depth = 0.55, idle = true, face = {eyes = [[0.2211, 0.2744], [0.3522, 0.2773]], eye = [0.0404, 0.0919], skin = "#f6ece9", blink = [0.3]}},
+  {type = "puppet", id = "guest", x = 640, y = 662, s = 0.55, body = {src = "art/guest-walk-body.webp", w = 415.9, at = [0.5057, 0.7768], whole = true, facing = -1, face = {eyes = [[0.2369, 0.288], [0.326, 0.2904]], eye = [0.0272, 0.0657], skin = "#f6ede9", blink = true}}, shoulder = [51.7, 289.9], arm = [23.7, 23.7], handR = 26.6, hip = [8, 118], leg = [53.4, 53.4], foot = {w = 60.8, h = 30.4, color = "#34211b"}, ink = "#090502", lw = 8.1, hand = "round", depth = 0.55, dir = 1, acts = [{at = 0, to = 1010, until = 0.2}, {at = 0.48, until = 0.62, pose = "bow", lean = 14}, {at = 0.66, to = 1220, until = 0.86}]},
 ]
 
 [[sfx]]

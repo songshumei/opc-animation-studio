@@ -104,6 +104,15 @@ camera = {keys = [{at = 0, x = 160, y = 90, zoom = 1}, {at = 0.35, x = 175, y = 
 {type = "image", id = "duke", src = "art/duke-shock.png", x = 860, y = 1110, w = 780, anchor = [0.5, 1], idle = true, moves = [{kind = "recoil", at = 0.08}], face = {eyes = [[0.53, 0.42], [0.68, 0.42]], eye = [0.038, 0.071], mouth = [0.63, 0.55], mouthW = 0.065, skin = "#ebe2dc", look = [{at = 0.25, x = 0}, {at = 0.35, x = 0.35}], blink = [0.6]}},
 ```
 
+**手脚真的动：代码手脚**（B8 / B1 这种棍子手脚、白球手的角色）。整张画只能挪、晃，手脚不会动；要走路、跑、挥手、拱手、跳，就让手脚由代码画：
+1. `art.toml` 里加一张 `kind = "rig"` 的图，写 `view = "front"`（正面）或 `"right"` / `"left"`（侧面朝右 / 朝左）。提示词会要求手脚伸开、不碰身子（走路的姿势最好拆）。
+2. 画好后 `drawing_jobs.py <项目> post` 会用 `studio/tools/strip_limbs.py` 去掉手脚只留身子（存成 `…-body.webp`），量出肩、胯、手脚长短、线宽、球手、鞋，连同脸打出一行 `puppet`。手贴在身上、拿着东西、拄拐杖的图拆不了，工具会说找到几只手几条腿。
+3. 把这一行贴进镜头，改 `x`（两脚中间）、`y`（地面）、`s`（1 = 600 像素高），加 `acts`：`{at, to, until}` 走到 x（`run = true` 跑），`{at, until, pose}` 比划（`wave` 挥手、`bow` 拱手、`cheer` 欢呼、`point` 指、`shrug` 摊手、`hips` 叉腰、`think` 托腮、`hold` 捧、`cross` 抱臂、`offer` 递），`lean` 躬身 / 前倾（度），`jump` 跳（像素），`dir` 转身，`talk = true` 说话嘴动（脸有 `mouth` 时）。
+
+```toml
+{type = "puppet", id = "guest", x = 300, y = 1000, s = 1.25, body = {src = "art/guest-walk-body.webp", w = 241, at = [0.57, 0.73], whole = true, facing = -1, face = {eyes = [[0.15, 0.32], [0.31, 0.32]], eye = [0.053, 0.11], blink = true}}, shoulder = [39, 329], arm = [42, 42], handR = 28, hip = [9, 114], leg = [52, 52], foot = {w = 53, h = 26, color = "#130d0c"}, ink = "#000000", lw = 9, acts = [{at = 0, to = 900, until = 0.5}, {at = 0.6, until = 0.85, pose = "bow", lean = 14}]},
+```
+
 **竖屏 9:16**：项目或剧集写 `aspect = "9:16"`，画面变成 1080×1920（目前只支持 layers 模板）。坐标按 1080 宽、1920 高写；字幕自动变短、往上挪（手机下方被按钮挡住）。**背景要另出竖的图**（横图放大铺满会糊，质检会提醒），人物图可以共用。从构图开始按竖屏设计：全身镜头头到脚、脚落地，近景用半身图并让它的底边在画外。
 
 ```toml

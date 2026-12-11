@@ -17,6 +17,18 @@ name = "客人"
 look = "a young scholar guest: clean-shaven young face, black hair in a simple bun with a plain wooden pin, light brown robe with a dark green sash, a bundle of bamboo slips tied with a cord"
 refs = ["art/guest.webp"]
 
+[[character]]
+id = "elder"
+name = "老先生"
+look = "an old scholar visitor: long white beard, white hair in a bun with a brown cord, grey-blue robe over a cream under-robe, red sash with a round green jade pendant"
+refs = ["art/guests.webp"]
+
+[[character]]
+id = "farmer"
+name = "农夫"
+look = "a young farmer visitor: wide conical straw hat, black hair, olive-green robe with a dark sash, a woven basket of greens on his back (straps over the shoulders)"
+refs = ["art/guests.webp"]
+
 [[image]]
 out = "art/duke-sheet.webp"
 kind = "sheet"
@@ -114,5 +126,44 @@ refs_note = "the same gatehouse, keep its look"
 
 [[image]]
 out = "art/doors-leaves.webp"
+opaque = true
 kind = "prop"
 draw = "(not drawn: cut from doors.png, only the two door leaves, for the doors opening in the gate)"
+
+# ---- 给代码手脚用的图（kind = "rig"）：手脚伸开不碰身子，post 去掉手脚、打出 puppet ----
+[[image]]
+out = "art/duke-walk.webp"
+kind = "rig"
+view = "right"
+who = ["duke"]
+draw = "he walks calmly to the right in a mid stride: one arm swinging forward, the other back; a calm, kind face"
+
+[[image]]
+out = "art/guest-walk.webp"
+kind = "rig"
+view = "left"
+who = ["guest"]
+draw = "he walks to the left in a mid stride, the bundle of bamboo slips tied on his BACK (not in his hands); a polite, slightly shy face"
+
+[[image]]
+out = "art/elder-walk.webp"
+kind = "rig"
+view = "right"
+who = ["elder"]
+draw = "only the old scholar (the other visitors in the reference are NOT drawn): he walks to the right in a mid stride, WITHOUT a walking stick; a calm, wise face"
+
+[[image]]
+out = "art/farmer-walk.webp"
+kind = "rig"
+view = "right"
+who = ["farmer"]
+draw = "only the farmer with the straw hat (the other visitors in the reference are NOT drawn): he walks to the right in a mid stride, the basket on his back; a cheerful face"
+
+# 佩剑的客人：从 guests.webp 里裁出来的（手脚本来就伸开），不用另画
+[[image]]
+out = "art/sword-walk.webp"
+kind = "rig"
+view = "left"
+refs = ["art/guests.webp"]
+refs_note = "only the young man with the sword from this picture"
+draw = "the young man with the sword at his waist walks to the left in a mid stride; a serious face"

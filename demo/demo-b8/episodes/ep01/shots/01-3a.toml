@@ -5,15 +5,20 @@ beat = "full"
 
 [params]
 bg = "#2a1a12"
-camera = {keys = [{at = 0, zoom = 1.08, x = -260, y = 40}, {at = 0.4, zoom = 1.08, x = -260, y = 40}, {at = 0.62, zoom = 1.18, x = 60, y = 20, ease = "back"}]}
+camera = {keys = [{at = 0, zoom = 1.08, x = -260, y = 40}, {at = 0.4, zoom = 1.08, x = -260, y = 40}, {at = 0.62, zoom = 1.1, x = 120, y = 20, ease = "back"}]}
 layers = [
   {type = "image", id = "hall", src = "art/hall.webp", x = 960, y = 540, w = 2016, depth = 0.4},
   {type = "fx", kind = "godrays", x = 1560, y = 300, at = 0},
   {type = "image", id = "duke", src = "art/duke-eat.webp", x = 600, y = 980, w = 560, anchor = [0.5, 1], until = 0.42, idle = true, face = {eyes = [[0.6433, 0.2579]], eye = [0.0183, 0.03], skin = "#f1e7e2", blink = [0.15]}},
-  {type = "image", id = "rise", src = "art/duke-rise.webp", x = 700, y = 990, w = 520, anchor = [0.5, 1], at = 0.42, moves = [{kind = "pop", at = 0.42}, {kind = "hop", at = 0.44, amp = 0.8}], keys = [{at = 0.42, x = 640}, {at = 0.62, x = 760, ease = "out"}]},
-  {type = "fx", kind = "speed", x = 760, y = 700, at = 0.42, until = 0.7},
+  {type = "image", id = "rise", src = "art/duke-rise.webp", x = 700, y = 990, w = 520, anchor = [0.5, 1], at = 0.42, until = 0.6, moves = [{kind = "pop", at = 0.42}, {kind = "hop", at = 0.44, amp = 0.8}], keys = [{at = 0.42, x = 640}, {at = 0.6, x = 740, ease = "out"}]},
+  {type = "puppet", id = "run", x = 760, y = 990, s = 0.95, body = {src = "art/duke-walk-body.webp", w = 408.5, at = [0.5345, 0.8074], whole = true, facing = 1, face = {eyes = [[0.5923, 0.2393], [0.6833, 0.2389]], eye = [0.0253, 0.0516], skin = "#f4eeec", blink = true}}, shoulder = [49.2, 327.1], arm = [46.4, 46.4], handR = 30, hip = [8.7, 109.3], leg = [49.1, 49.1], foot = {w = 57.9, h = 29.7, color = "#2b1b17"}, ink = "#000000", lw = 8.9, hand = "round", at = 0.6, acts = [{at = 0.6, to = 2300, until = 0.95, run = true}]},
+  {type = "fx", kind = "speed", x = 900, y = 700, at = 0.42, until = 0.9},
 ]
 
 [[sfx]]
 name = "whoosh"
 at = 0.42
+
+[[sfx]]
+name = "whoosh"
+at = 0.62

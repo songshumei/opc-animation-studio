@@ -27,9 +27,12 @@ from paths import PROJECTS  # noqa: E402
 
 EXAMPLE = '''# 这部片子要画的图。studio/tools/drawing_jobs.py 按它给每张图拼出完整提示词、列出要附的参考图。
 # kind：sheet 设定图 · cel 全身整姿势（透明底）· bust 胸像 / 半身（透明底）· hand 手部接触特写（透明底）·
-#       prop 道具（透明底）· bg 背景（不透明、没有人）
+#       prop 道具（透明底）· bg 背景（不透明、没有人）·
+#       rig 给代码手脚用的全身图（透明底，手脚伸开、不碰身子；view = "front" | "right" | "left"）：
+#           post 会用 strip_limbs 去掉手脚、只留身子，打出一行 puppet（手脚由代码画，能走、跑、比划）
 # 先画每个角色的设定图（sheet），定稿后写进 character.refs，之后每张图都会附上它。
 # out 写 .webp（小，带透明）；生图工具给的 PNG 存成同名 .png，post 会自动转。
+# 本来就不透明的图（比如从别的图裁下来的整块门板）写 opaque = true，post 不会去"清理背景"。
 
 [style]
 pack = "b8-myth-cel"     # 不写就用项目的 style_pack
@@ -71,8 +74,11 @@ KIND = {
     "prop": ("Draw ONE object with a REAL transparent background (alpha channel; do NOT paint a checkerboard, no text), "
              "lit from the same direction as the scenes."),
     "bg": "Draw ONE background painting, {ratio}, filling the whole picture.",
+    "rig": ("Draw ONE picture with a REAL transparent background (alpha channel; do NOT paint a checkerboard, no floor, "
+            "no text). Full figure from the top of the head to the feet, nothing cut off."),
 }
-TRANSPARENT = {"sheet", "cel", "bust", "hand", "prop"}
+TRANSPARENT = {"sheet", "cel", "bust", "hand", "prop", "rig"}
+VIEW = {"front": "FRONT view, facing the viewer", "right": "SIDE view facing RIGHT", "left": "SIDE view facing LEFT"}
 
 
 def load(proj):
@@ -136,10 +142,12 @@ def jobs(proj):
             lines.append(f"Image{'s %d-%d' % (i, i + len(extra) - 1) if len(extra) > 1 else ' %d' % i}: {im.get('refs_note', 'more reference')}.")
         if kind == "hand":
             lines.append(draw.get("hand", "").strip())
+        if kind == "rig":
+            lines.append(draw.get("rig", "").strip().format(view=VIEW[im.get("view", "front")]))
         lines.append(KIND[kind].format(ratio="16:9 landscape" if aspect != "9:16" else "9:16 portrait (tall)"))
         lines.append(im["draw"].strip())
         target = pd / im["out"]
-        out.append({"out": im["out"], "kind": kind, "transparent": kind in TRANSPARENT,
+        out.append({"out": im["out"], "kind": kind, "view": im.get("view", "front"), "transparent": kind in TRANSPARENT and not im.get("opaque"),
                     "prompt": "\n\n".join(x for x in lines if x),
                     "attach": [str(p) for p in attach], "missing_refs": [str(p) for p in attach if not p.is_file()],
                     "unknown_characters": missing, "done": target.is_file()})
@@ -168,6 +176,11 @@ def post(proj):
         if (a < 20).mean() < 0.05:
             print(f"· {j['out']}：背景不是真透明，清理一下")
             subprocess.run([sys.executable, str(HERE / "clear_bg.py"), str(f), str(f)], check=False)
+        if j["kind"] == "rig":
+            r = subprocess.run([sys.executable, str(HERE / "strip_limbs.py"), str(f), "--view", j["view"]], capture_output=True, text=True)
+            print(f"· {j['out']} → 代码手脚（贴进 layers 的 layers 里，再加 acts）：")
+            print("  " + (r.stdout.strip() or r.stderr.strip()).replace("\n", "\n  "))
+            continue
         if j["kind"] in ("cel", "bust", "sheet"):
             r = subprocess.run([sys.executable, str(HERE / "find_face.py"), str(f)], capture_output=True, text=True)
             if "face =" in r.stdout:
