@@ -145,11 +145,36 @@ def _make_status(P, rendering=None):
         "project": P.proj, "episode": P.ep, "total": P.total, "fps": 30, "shots": shots, "lines": lines,
         "missing_lines": P.missing_lines,
         "sfx": [{"name": n, "from": f, "volume": v, "url": f"/rp/sfx/{n}.wav"} for n, f, v in P.sfx_events],
-        "bgm": {"url": f"/files/media/{P.meta['bgm']}", "volume": P.meta.get("bgm_volume", 0.08), "len": _bgm_len(P.meta["bgm"])} if P.meta.get("bgm") else None,
+        "bgm": _music(P.meta),
         "ep_draft_url": _url(ep_draft) if ep_draft.exists() else None,
         "ep_full_url": _url(ep_full) if ep_full.exists() else None,
         "updated": time.time(),
     }
+
+
+def _music(meta):
+    return {"url": f"/files/media/{meta['bgm']}", "volume": meta.get("bgm_volume", 0.08), "len": _bgm_len(meta["bgm"])} if meta.get("bgm") else None
+
+
+def music_changed(project, episodes):
+    """Only the project's music (or its volume) changed: the preview plays the music file itself, so put the new one
+    into each episode's status right away instead of waiting for a whole refresh."""
+    import project as projcfg
+    try:
+        import tomllib
+    except ModuleNotFoundError:  # Python 3.10
+        import tomli as tomllib
+    for e in episodes:
+        st = _status.get((project, e))
+        if not st:
+            continue
+        try:
+            script = tomllib.loads((build.PROJECTS / project / "episodes" / e / "script.toml").read_text(encoding="utf-8"))
+            st["bgm"] = _music(projcfg.episode_meta(project, script)[0])
+        except Exception:  # noqa: BLE001 - the queued refresh still brings it
+            continue
+        st["updated"] = time.time()
+        hub.publish({"type": "status", "project": project, "episode": e})
 
 
 def status(project, episode):

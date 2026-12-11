@@ -248,6 +248,9 @@ def api_wb_ops(p: str, e: str, request: Request, body: dict = Body(...)):
 def api_wb_project(p: str, request: Request, body: dict = Body(...)):
     r = wb.set_project(p, body.get("fields") or {}, body.get("base"), actor(request))
     if r.pop("defaults"):  # voice / music / style feed every episode: recompute their status (no auto re-render)
+        if set(body.get("fields") or {}) <= {"defaults.bgm", "defaults.bgm_volume"}:
+            jobs.music_changed(p, wb._episodes(p))   # music only: the preview switches at once (the watcher still refreshes later)
+            return _op(request, "wb_project", p, body.get("fields"), r)
         for e in wb._episodes(p):
             jobs.enqueue("refresh", p, e, {"auto_draft": False}, actor=actor(request))
     return _op(request, "wb_project", p, body.get("fields"), r)
