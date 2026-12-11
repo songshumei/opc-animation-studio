@@ -211,6 +211,30 @@ export function StoryTree({S, kmap, isOpen, toggle, sel, pickScene, pickLine, pi
   );
 }
 
+/** Split an episode: this segment and the ones after it become a new episode (ids, voice-over and rendered clips move along). */
+async function splitEp(S: Series, e: Episode, g: Segment) {
+  const have = new Set(S.episodes.map((x) => x.id));
+  let k = S.episodes.length + 1, id = '';
+  do id = `ep${String(k++).padStart(2, '0')}`; while (have.has(id));
+  const i = e.segments.findIndex((x) => x.id === g.id);
+  const moving = e.segments.slice(i);
+  const nShots = moving.reduce((a, x) => a + x.scenes.reduce((b: number, sc: Scene) => b + sc.lines.reduce((c: number, l: any) => c + l.shots.length, 0), 0), 0);
+  const v = await ask(tx('从这一段起拆成新的一集'), [{name: 'title', label: tx('新一集的标题'), value: `${e.title}（${tx('下')}）`}], tx('拆分'),
+    tx('「{0}」拆成两集：\n· {1}：留下前 {2} 段\n· {3}（新的一集）：{4}，共 {5} 段、{6} 个镜头\n\n配音和已经渲染好的镜头一起搬过去，不用重新渲染。句子和镜头的编号不变，所以新的一集从第 {7} 段开始。封面留在 {1}，新的一集要另做封面。拆错了可以按 Ctrl+Z 撤销。',
+      e.title, e.id, i, id, moving.map((x) => x.title).join('、'), moving.length, nShots, g.id));
+  if (!v) return;
+  try {
+    const r = await api.post(`/api/episodes/${S.id}/${e.id}/split`, {seg: g.id, id, title: v.title});
+    pushUndo(r.undo, r.label);
+    const n = Math.max(Number(S.config.episodes) || 1, S.episodes.length);
+    if (n < S.episodes.length + 1) await saveProject(S.id, null, {episodes: S.episodes.length + 1}, tx('计划集数'));
+    toast(tx('已拆分：{0} 段、{1} 句、{2} 个镜头移到了 {3}', r.segments, r.lines, r.shots, id));
+  } catch (err) {
+    errToast(err);
+  }
+  reload();
+}
+
 /** Delete an episode after a confirm that says what goes with it. Also lowers the planned episode count, so it doesn't come back as a "计划中" row. */
 async function deleteEp(S: Series, e: any) {
   const nLines = e.scenes.reduce((a: number, s: any) => a + s.lines.length, 0);
@@ -594,6 +618,7 @@ function SegmentNode({S, e, g, kmap, isOpen, toggle, sel, pickScene, pickLine, p
         <span className="pw-acts">
           {nlines > 0 && act(tx('导出这一段的视频（正式版或 YouTube 无字幕版），也能下载已经导出的'), 'export', () => exportSeg(S.id, e, g))}
           {act(tx('在这一段最后加一场'), 'add', () => ops(e, [{op: 'add_scene', seg: g.id}], tx('段 {0} 加一场', g.id)))}
+          {e.segments[0]?.id !== g.id && S.episodes[S.episodes.length - 1]?.id === e.id && act(tx('从这一段起拆成新的一集（这一段和后面的段都移过去，配音和已渲染的镜头一起带走）'), 'split-horizontal', () => splitEp(S, e, g))}
           {!g.scenes.length && act(tx('删除这一段（只能删空的段）'), 'trash', () => confirmBox(tx('删除这一段'), tx('删除「{0}」？（Ctrl+Z 可撤销）', g.title), tx('删除'), true).then((ok) => ok && ops(e, [{op: 'del_segment', id: g.id}], tx('删除段 {0}', g.id))))}
         </span>
       </div>

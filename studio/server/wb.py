@@ -61,14 +61,18 @@ def load(p: str):
 # ---------------- snapshots / undo ----------------
 
 def _write_all(files: dict, label: str, actor: str, p: str):
-    """files: {Path: new text}. Writes and records an undo snapshot (no version: that is 提交). -> (token, None)"""
+    """files: {Path: new text, or None to delete it}. Writes and records an undo snapshot (no version: that is 提交). -> (token, None)"""
     snap = []
     for f, text in files.items():
         before = f.read_text(encoding="utf-8") if f.exists() else None
         if before == text:
             continue
         snap.append({"path": workspace.rel(f), "before": before, "after": text})
-        f.write_text(text, encoding="utf-8")
+        if text is None:
+            f.unlink()
+        else:
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(text, encoding="utf-8")
     if not snap:
         return None, None
     c = workspace.commit(list(files), label, actor)
@@ -164,6 +168,78 @@ def new_episode(p, eid, text, actor):
     label = f"新建 {eid}"
     token, c = _write_all({f: text}, label, actor, p)
     return {"undo": token, "commit": c, "label": label}
+
+
+def split_episode(p, e, seg, new, title, actor):
+    """Move segment `seg` and every segment after it, with their lines, scenes and shots, into a new episode `new`.
+    Ids stay as they are, so the voice-over and rendered clips move along and are used as they are (no re-render).
+    Episode settings (voice, music, style, questions) are copied. Undoable (Ctrl+Z); the moved cache stays in `new`."""
+    import os
+    import tomlkit
+    from .config import episode_cache
+    src = episode_dir(p, e)
+    dst = episode_dir(p, new)
+    sf = src / "script.toml"
+    if not sf.exists():
+        raise workspace.Invalid(f"没有这一集：{e}")
+    later = sorted(x.name for x in src.parent.iterdir() if x.name > e and (x / "script.toml").is_file())
+    if later:   # the new episode would sort after them: episodes play, export and carry questions in id order
+        raise workspace.Invalid(f"只能拆最后一集：{e} 后面还有 {'、'.join(later)}，拆出来的新一集会排到它们后面，顺序就乱了")
+    if new <= e:
+        raise workspace.Invalid(f"新一集的编号要排在 {e} 后面")
+    if (dst / "script.toml").exists():   # (an empty folder is what undoing a split leaves behind)
+        raise workspace.Invalid(f"{new} 已经有了，换一个编号")
+    text = sf.read_text(encoding="utf-8")
+    old, neu = tomlkit.parse(text), tomlkit.parse(text)
+    order = [str(g["id"]) for g in old.get("segment", [])] or [str(k) for k in old.get("segments", {})]
+    if seg not in order:
+        raise workspace.Invalid(f"{e} 里没有第 {seg} 段")
+    i = order.index(seg)
+    if i == 0:
+        raise workspace.Invalid("从第一段起拆，原来这一集就空了：选后面的某一段")
+    moved = set(order[i:])
+    for doc, keep in ((old, lambda s: s not in moved), (neu, lambda s: s in moved)):
+        for key, field in (("line", "seg"), ("scene", "seg"), ("segment", "id")):
+            aot = doc.get(key)
+            for k in range(len(aot) - 1, -1, -1) if aot is not None else []:
+                if not keep(str(aot[k].get(field, ""))):
+                    del aot[k]
+        segs = doc.get("segments")
+        for k in [k for k in (segs or {}) if not keep(str(k))]:
+            del segs[k]
+    lines = {str(x["id"]) for x in neu.get("line", [])}
+    if title:
+        neu["episode"]["title"] = title
+    # shots go with their line
+    files = {sf: tomlkit.dumps(old), dst / "script.toml": tomlkit.dumps(neu)}
+    shots = set()
+    for f in sorted((src / "shots").glob("*.toml")):
+        t = f.read_text(encoding="utf-8")
+        try:
+            line = str(tomllib.loads(t).get("line", ""))
+        except Exception:  # noqa: BLE001
+            continue
+        if line in lines:
+            files[f] = None
+            files[dst / "shots" / f.name] = t
+            shots.add(f.stem)
+    (dst / "shots").mkdir(parents=True, exist_ok=True)
+    label = f"拆分：{e} 第 {seg} 段起 → {new}"
+    token, c = _write_all(files, label, actor, p)
+    # the voice-over (cache/<e>/[en/]voice/<line>-<hash>.mp3) and the clips (cache/<e>/[en/]<kind>/<shot>.*) move along
+    cs, cd = episode_cache(p, e), episode_cache(p, new)
+    n = 0
+    for f in sorted(cs.rglob("*")) if cs.is_dir() else []:
+        if not f.is_file():
+            continue
+        name = f.name.split(".")[0]
+        hit = (f.parent.name == "voice" and name.rsplit("-", 1)[0] in lines) or (f.parent.name != "voice" and name in shots)
+        if hit:
+            to = cd / f.relative_to(cs)
+            to.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(f, to)
+            n += 1
+    return {"undo": token, "commit": c, "label": label, "id": new, "segments": len(moved), "lines": len(lines), "shots": len(shots), "cached": n}
 
 
 def delete_episode(p, eid, actor):

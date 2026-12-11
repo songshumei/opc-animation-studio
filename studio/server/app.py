@@ -326,6 +326,18 @@ def api_new_episode(p: str, request: Request, body: dict = Body(...)):
     return _op(request, "new_episode", f"{p}/{eid}", body, r)
 
 
+@app.post("/api/episodes/{p}/{e}/split")
+def api_split_episode(p: str, e: str, request: Request, body: dict = Body(...)):
+    """From segment `seg` on, into a new episode `id` (title optional)."""
+    _ep(p, e)
+    new = body.get("id", "")
+    workspace.check_id(new, "剧集编号")
+    r = wb.split_episode(p, e, str(body.get("seg", "")), new, (body.get("title") or "").strip(), actor(request))
+    for x in (e, new):
+        jobs.enqueue("refresh", p, x, {"auto_draft": False}, actor(request))
+    return _op(request, "split_episode", f"{p}/{e}", body, r)
+
+
 @app.delete("/api/projects/{p}/episodes/{eid}")
 def api_del_episode(p: str, eid: str, request: Request):
     workspace.check_id(p)

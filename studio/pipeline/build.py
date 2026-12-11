@@ -55,6 +55,26 @@ def _hash_files(files):
     return h.hexdigest()[:12]
 
 
+def _earlier_questions(proj, epname) -> dict:
+    """Questions the episodes before this one opened or closed, as they stand when this one starts (long ago: at -90).
+    A series keeps its open questions across episodes, and an episode split in two shows the same HUD as before."""
+    out = {}
+    edir = PROJECTS / proj / "episodes"
+    for ep in sorted(edir.iterdir()) if edir.is_dir() else []:
+        if ep.name >= epname or not (ep / "script.toml").is_file():
+            continue
+        try:
+            doc = tomllib.loads((ep / "script.toml").read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            continue
+        qs = doc.get("questions", {})
+        for ln in doc.get("line", []):
+            for state, key in (("new", "opens"), ("closed", "closes")):
+                for q in ln.get(key, []):
+                    out[q] = {"id": q, "text": qs.get(q, q), "state": state, "at": -90}
+    return out
+
+
 def _adopt(clip, stamp, fp, fp_old) -> bool:
     """A clip rendered when its fingerprint was worked out the old way, for exactly what the shot is now: keep it."""
     try:
@@ -383,6 +403,7 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
             g["_from"], g["_dur"] = cur, end - cur
             cur = end
     P.missing_lines = [l["id"] for l in lines if l["id"] not in by_line]
+    carried = _earlier_questions(proj, epname)
     # a line without shots of its own continues the shot before it (one shot may carry several lines;
     # 2026-12-07: before this, those lines were black in the preview)
     last = None
@@ -441,7 +462,7 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
             notes.append("弹幕已停用，这个镜头里的弹幕不会显示（删掉那段 [[overlays]] 即可）")
         notes = list(dict.fromkeys(notes))
         # HUD: state of questions/year at this shot, times local to the shot
-        qstate = {}
+        qstate = {q: {**v, "text": script.get("questions", {}).get(q, v["text"])} for q, v in carried.items()}
         year = None
         past_own = False
         subs = []
