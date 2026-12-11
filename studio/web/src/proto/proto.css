@@ -535,3 +535,10 @@
 
 .pw-scene-h { flex-wrap: nowrap; }
 .pw-scene-h > .pw-point-t { flex: 1 1 0; min-width: 120px; }
+/* 窄的时候前面的说明栏和名字先收窄（截断），右边的待审 / 播放 / 操作几栏宽度不变，段和场两行永远对齐 */
+.pw-c-info, .pw-c-plan, .pw-c-lines { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.pw-row.l2 > .pw-name { flex: 0 1 auto; min-width: 48px; overflow: hidden; text-overflow: ellipsis; }
+.pw-scene-h > .pw-point-t { min-width: 64px; }
+.pw-row.l2 > .pw-goal { flex: 0 12 auto; min-width: 0; }
+.pw-row.l0 > .pw-name, .pw-row.l1 > .pw-name, .pw-row.l0 > .dim, .pw-row.l1 > .dim, .pw-row.l1 > .warn, .pw-row.l1 > .pw-st:not(.ok) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pw-row.l0 > .pw-name, .pw-row.l1 > .pw-name { min-width: 48px; }

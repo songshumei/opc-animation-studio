@@ -86,7 +86,7 @@ function ReviewPill({where, list, big}: {where: string; list: RevList; big?: boo
         <i className={`codicon ${pend ? 'codicon-eye' : 'codicon-pass'}`} /> {label} <i className="codicon codicon-chevron-down pw-pend-chev" />
       </button>
       {at && ReactDOM.createPortal(
-        <div ref={menu} className="pw-revmenu" style={{top: at.bottom + 4, left: Math.max(8, Math.min(at.right - W, window.innerWidth - W - 8)), width: W}}
+        <div ref={menu} className="pw-revmenu" style={{top: at.bottom + 4, left: Math.max(8, Math.min(at.left, window.innerWidth - W - 8)), width: W}}
           onClick={(ev) => ev.stopPropagation()}>
           <div className="pw-revmenu-h">{tx('{0}：{1} 个镜头', where, all.length)}<span className="dim">{tx('待审 {0} · 已同意 {1}', pend, done)}</span></div>
           <button className="pw-revmenu-i yes" disabled={!pend} onClick={() => go(true)}>
