@@ -469,3 +469,6 @@ a.btn { text-decoration: none; }
 .proj-row .proj-export { visibility: hidden; margin-left: 2px; }
 .proj-row:hover .proj-export { visibility: visible; }
 .modal-text { white-space: pre-line; }
+
+/* 项目列表：和下面的资产区一样，左边留 10px */
+.proj-tree > .row { padding-left: 10px; }

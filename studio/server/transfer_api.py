@@ -4,10 +4,12 @@ zip 里有：
   projects/<p>/…            项目本身（剧本、分镜、镜头、封面、项目自己的图片）
   library/assets/<id>/…     项目用到的资产库素材（资产库是几个项目共用的：只带用到的）
   media/…                   项目用到的配乐、参考图（项目文件里写到的 media 路径）
+  cache/<e>/voice/…         当前用到的配音（总是带：新机器上不用一句句重新合成，时长也和原来一模一样，
+                            否则重新合成的配音长短稍有不同，时间轴一动，带过去的镜头就对不上了）
   cache/<e>/shots/…         （勾选时）已经渲染好的镜头，新机器上不用重渲
   manifest.json             版本、每个文件的修改时间（还原后镜头缓存的指纹才对得上）、资产卡
 
-配音、草稿、静帧不带：新机器上几分钟就能重新生成。导入先上传、看清楚会发生什么，再确认。"""
+草稿、静帧不带：新机器上会自己重新生成。导入先上传、看清楚会发生什么，再确认。"""
 from __future__ import annotations
 
 import json
@@ -115,6 +117,25 @@ def _render_files(pid: str) -> list[tuple[Path, str]]:
     return out
 
 
+def _voice_files(pid: str) -> list[tuple[Path, str]]:
+    """The voice-over each episode uses now (cache/projects/<p>/<e>/voice/*.mp3), not the older takes of edited lines."""
+    import build  # studio/pipeline
+    out = []
+    edir = PROJECTS / pid / "episodes"
+    for ep in sorted(edir.iterdir()) if edir.is_dir() else []:
+        if not (ep / "script.toml").is_file():
+            continue
+        try:
+            P = build.plan(pid, ep.name, draft=True)
+        except Exception:  # noqa: BLE001  (an episode that does not build yet: its voice is made on the other machine)
+            continue
+        for tm in P.timing.values():
+            f = tm.get("audio")
+            if f and Path(f).is_file():
+                out.append((Path(f), f"cache/{ep.name}/voice/{Path(f).name}"))
+    return out
+
+
 def _plan(pid: str, renders: bool) -> list[tuple[Path, str]]:
     pdir = PROJECTS / pid
     items = [(f, f"projects/{pid}/{f.relative_to(pdir).as_posix()}") for f in _files(pdir)]
@@ -122,6 +143,7 @@ def _plan(pid: str, renders: bool) -> list[tuple[Path, str]]:
         d = A.ROOT_DIR / aid
         items += [(f, f"library/assets/{aid}/{f.relative_to(d).as_posix()}") for f in _files(d)]
     items += [(MEDIA / m, f"media/{m}") for m in _media_refs(pdir)]
+    items += _voice_files(pid)
     if renders:
         items += _render_files(pid)
     return items
@@ -259,6 +281,7 @@ def _summary(z: zipfile.ZipFile, m: dict) -> dict:
         "assets_diff": [{"id": a, "name": m["assets"][a].get("name", a)} for a in diff],
         "media_new": len(media_new),
         "renders": sum(1 for n in z.namelist() if n.startswith("cache/") and n.endswith(".mp4")),
+        "voice": sum(1 for n in z.namelist() if n.startswith("cache/") and "/voice/" in n),
         "newer_program": newer,
     }
 
@@ -338,8 +361,8 @@ def import_apply(request: Request, body: dict = Body(...)):
                 put(info, A.ROOT_DIR / Path(*parts[2:]))
             elif parts[0] == "media" and not (MEDIA / Path(*parts[1:])).exists():
                 put(info, MEDIA / Path(*parts[1:]))
-            elif parts[0] == "cache" and len(parts) == 4:
-                put(info, CACHE / "projects" / target / parts[1] / "shots" / parts[3])
+            elif parts[0] == "cache" and len(parts) == 4 and parts[2] in ("shots", "voice"):
+                put(info, CACHE / "projects" / target / parts[1] / parts[2] / parts[3])
         if take:
             with A._lock:
                 d = A.load()

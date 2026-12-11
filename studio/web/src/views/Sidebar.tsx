@@ -38,6 +38,7 @@ export function Projects({onPicked, onFold, folded}: {onPicked: () => void; onFo
   // 导出：项目打成一个 zip（项目、用到的资产和配乐；可选带上已渲染的镜头），拿到另一台机器上「导入项目」接着编辑
   const exportProject = async (p: {id: string; title: string}) => {
     let sz: any;
+    toast(tx('正在计算导出大小…'));
     try {
       sz = await api.get(`/api/projects/${encodeURIComponent(p.id)}/export/size`);
       if (!Number.isFinite(sz?.base_mb)) throw new Error(tx('服务器还不支持导出项目：重启一下程序（停止再启动）再试'));
@@ -47,7 +48,7 @@ export function Projects({onPicked, onFold, folded}: {onPicked: () => void; onFo
     const opts = [{value: '0', label: tx('不带（约 {0} MB；新机器上导出成片前要重新渲染）', Math.max(1, Math.round(sz.base_mb)))}];
     if (sz.renders) opts.push({value: '1', label: tx('带上 {0} 个已渲染的镜头（约 {1} MB；新机器上不用重新渲染）', sz.renders, Math.round(sz.base_mb + sz.renders_mb))});
     const v = await ask(tx('导出项目「{0}」', p.title), [{name: 'renders', label: tx('已经渲染好的镜头'), value: '0', options: opts}], tx('导出'),
-      tx('得到一个 .zip：项目本身，加上它用到的资产库素材和配乐。在另一台机器的项目列表里点「导入项目」选它，就能接着编辑。'));
+      tx('得到一个 .zip：项目本身、配音，加上它用到的资产库素材和配乐。在另一台机器的项目列表里点「导入项目」选它，就能接着编辑。'));
     if (!v) return;
     toast(tx('正在打包，打好后浏览器会开始下载'));
     location.href = `/api/projects/${encodeURIComponent(p.id)}/export?renders=${v.renders}`;
@@ -70,6 +71,7 @@ export function Projects({onPicked, onFold, folded}: {onPicked: () => void; onFo
       }
       const names = (xs: any[]) => xs.slice(0, 8).map((x) => x.name).join('、') + (xs.length > 8 ? tx(' 等') : '');
       const lines = [tx('项目「{0}」，{1} 个文件，导出于 {2}', s.title, s.files, String(s.exported || '').slice(0, 16).replace('T', ' '))];
+      if (s.voice) lines.push(tx('带了 {0} 句配音（不用重新合成）', s.voice));
       if (s.renders) lines.push(tx('带了 {0} 个已渲染的镜头', s.renders));
       if (s.assets_new.length) lines.push(tx('资产库会新加 {0} 个：{1}', s.assets_new.length, names(s.assets_new)));
       if (s.assets_same) lines.push(tx('资产库里已经有、内容一样的 {0} 个，不动', s.assets_same));
@@ -124,7 +126,7 @@ export function Projects({onPicked, onFold, folded}: {onPicked: () => void; onFo
         </div>
       </div>
       {!folded && <div className="view-body">
-        <div className="tree">
+        <div className="tree proj-tree">
           {s.projects.map((p) => (
             <div key={p.id} className={`row proj-row ${cur === p.id ? 'cur' : ''}`} onClick={() => (openWorkbench(p.id), onPicked())} title={tx('在工作台里打开')}>
               <i className="codicon codicon-project" />
