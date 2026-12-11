@@ -72,13 +72,21 @@ esac
 
 # 1. check what this machine already has; only what is missing or too old gets installed (inside the project folder)
 py_ok()  { command -v python3 >/dev/null 2>&1 && python3 -c 'import sys, venv, ensurepip; sys.exit(0 if sys.version_info >= (3, 11) else 1)' >/dev/null 2>&1; }
+why_python() {  # a python3 that is there but not usable: say why (too old / without venv or ensurepip)
+  command -v python3 >/dev/null 2>&1 || return 0
+  python3 -c 'import sys, importlib.util as u
+m = [n for n in ("venv", "ensurepip") if not u.find_spec(n)]
+v = "%d.%d.%d" % sys.version_info[:3]
+if sys.version_info < (3, 11): print("    找到 %s：版本 %s，低于 3.11，不能用" % (sys.executable, v))
+elif m: print("    找到 %s：%s，但缺少 %s（Debian / Ubuntu 要另装 python3-venv），不能用" % (sys.executable, v, "、".join(m)))' 2>/dev/null || true
+}
 node_ok() { command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1 && node -e 'process.exit(+process.versions.node.split(".")[0] >= 20 ? 0 : 1)' >/dev/null 2>&1; }
 git_ok() { command -v git >/dev/null 2>&1 && git --version >/dev/null 2>&1; }
 TOOLBIN="$DIR/.tools/pixi-home/bin"   # where missing tools go
 export PATH="$TOOLBIN:$PATH"           # (also picked up by studio/tools/env.sh)
 NEED=()
 say "1/4 检查这台电脑上已有的软件"
-if py_ok;   then echo "  ✓ Python $(python3 -c 'import platform; print(platform.python_version())')（用你已经装的）"; else echo "  · Python：没有或低于 3.11 → 自动安装 3.12"; NEED+=("python=3.12"); fi
+if py_ok;   then echo "  ✓ Python $(python3 -c 'import platform; print(platform.python_version())')（用你已经装的）"; else echo "  · Python：没有能用的（要 3.11 或更新）→ 自动安装 3.12，只装在安装文件夹里"; why_python; NEED+=("python=3.12"); fi
 if node_ok; then echo "  ✓ Node $(node -v)（用你已经装的）"; else echo "  · Node.js：没有或低于 20 → 自动安装 22"; NEED+=("nodejs=22"); fi
 if git_ok;  then echo "  ✓ $(git --version)（用你已经装的）"; else echo "  · git：没有 → 自动安装"; NEED+=("git"); fi
 

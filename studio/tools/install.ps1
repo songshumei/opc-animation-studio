@@ -73,6 +73,18 @@ function Find-Python {
   foreach ($c in @(@($own), @('py', '-3'), @('python'), @('python3'))) { if (Probe $c $PyTest) { return ,$c } }   # (the Microsoft Store 'python' stub fails the test)
   return $null
 }
+# a Python that is there but not usable: say why (too old / a trimmed one without venv or ensurepip, like the embeddable zip)
+$PyWhy = @('-c', 'import sys,importlib.util as u;print(''|''.join([''%d.%d.%d''%sys.version_info[:3],sys.executable]+[n for n in (''venv'',''ensurepip'') if not u.find_spec(n)]))')
+function Why-Python {
+  foreach ($c in @(@('py', '-3'), @('python'), @('python3'))) {
+    if (-not (Get-Command $c[0] -ErrorAction SilentlyContinue)) { continue }
+    try { $rest = @($c | Select-Object -Skip 1) + $PyWhy; $o = & $c[0] @rest 2>$null | Select-Object -First 1 } catch { $o = $null }
+    if (-not $o -or $o -notmatch '^\d+\.\d+\.\d+\|') { continue }   # (the Microsoft Store stub prints nothing useful)
+    $p = "$o".Trim().Split('|'); $v = $p[0]; $exe = $p[1]
+    if ([version]$v -lt [version]'3.11') { Write-Host "    找到 $exe：版本 $v，低于 3.11，不能用" }
+    elseif ($p.Count -gt 2) { Write-Host "    找到 $exe：$v，但缺少 $($p[2..($p.Count - 1)] -join '、')（像是精简版 Python），不能用" }
+  }
+}
 function Node-Ok { if ($Force -and -not $script:ToolsDone) { return $false }; (Probe @('node') @('-e', 'process.exit(parseInt(process.versions.node) >= 20 ? 0 : 1)')) -and (Get-Command npm -ErrorAction SilentlyContinue) }
 function Git-Ok  { if ($Force -and -not $script:ToolsDone) { return $false }; Probe @('git') @('--version') }
 
@@ -84,7 +96,7 @@ $env:PATH = (Join-Path $env:PIXI_HOME 'bin') + ';' + $env:PATH   # tools install
 Say '1/4 检查这台电脑上已有的软件'
 $need = @()
 $py = Find-Python
-if ($py)       { Write-Host "  ✓ Python（用你已经装的：$($py -join ' ')）" } else { Write-Host '  · Python：没有或低于 3.11 → 自动安装 3.12'; $need += 'python=3.12' }
+if ($py)       { Write-Host "  ✓ Python（用你已经装的：$($py -join ' ')）" } else { Write-Host '  · Python：没有能用的（要 3.11 或更新）→ 自动安装 3.12，只装在安装文件夹里'; Why-Python; $need += 'python=3.12' }
 if (Node-Ok)   { Write-Host "  ✓ Node $(node -v)（用你已经装的）" }      else { Write-Host '  · Node.js：没有或低于 20 → 自动安装 22'; $need += 'nodejs=22' }
 if (Git-Ok)    { Write-Host '  ✓ git（用你已经装的）' }                  else { Write-Host '  · git：没有 → 自动安装'; $need += 'git' }
 
