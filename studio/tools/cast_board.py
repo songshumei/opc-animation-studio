@@ -6,7 +6,10 @@
 第三排是手部特写和道具。每张下面写图名。每次新画了角色图、或者换了画风参考，都重新拼一张看一遍。
 """
 import sys
-import tomllib
+try:
+    import tomllib
+except ModuleNotFoundError:   # Python 3.10
+    import tomli as tomllib
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont

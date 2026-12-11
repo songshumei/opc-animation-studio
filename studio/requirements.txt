@@ -2,6 +2,7 @@
 fastapi>=0.115
 uvicorn[standard]>=0.30
 tomlkit>=0.13
+tomli>=2.0; python_version < "3.11"   # tomllib is built in from 3.11
 edge-tts>=7.0
 imageio-ffmpeg>=0.5
 numpy>=2.0

@@ -434,7 +434,10 @@ def api_script_csv(p: str, e: str):
     """The episode's narration as a spreadsheet (UTF-8 with BOM so Excel / WPS open the Chinese correctly)."""
     import csv
     import io
-    import tomllib
+    try:
+        import tomllib
+    except ModuleNotFoundError:   # Python 3.10
+        import tomli as tomllib
     from urllib.parse import quote
     _ep(p, e)
     d = tomllib.loads((episode_dir(p, e) / "script.toml").read_text(encoding="utf-8"))
@@ -489,7 +492,10 @@ def api_storyboard_csv(p: str, e: str):
     """基础分镜表: one row per shot - which lines it covers, what the picture shows, what text is on screen. For review in Excel / WPS."""
     import csv
     import io
-    import tomllib
+    try:
+        import tomllib
+    except ModuleNotFoundError:   # Python 3.10
+        import tomli as tomllib
     from urllib.parse import quote
     _ep(p, e)
     d = tomllib.loads((episode_dir(p, e) / "script.toml").read_text(encoding="utf-8"))

@@ -39,7 +39,7 @@ curl -fsSL https://raw.githubusercontent.com/songshumei/opc-animation-studio/mai
 
 已经装过的，再运行安装命令时会认出原来那份（包括 2026 年 12 月以前默认装在用户目录下 `animation-studio` 的），直接回车就是更新它，不用搬。
 
-两种安装都会自己装好一切，装完在浏览器里打开。不需要管理员密码，也不改系统：电脑上已有合适版本的 Python（3.11+）、Node（20+）、git 就直接用，缺的才自动装进安装文件夹。第一次要下载几百 MB。
+两种安装都会自己装好一切，装完在浏览器里打开。不需要管理员密码，也不改系统：电脑上已有合适版本的 Python（3.10+）、Node（20+）、git 就直接用，缺的才自动装进安装文件夹。第一次要下载几百 MB。
 
 - 更新：再运行一次安装命令（Windows 也可以双击 `studio\tools\update-studio.bat`）。你的内容在 `workspace/`，不会被动到。
 - 以前装过、想要示例项目：把安装文件夹里的 `demo/demo-zhou` 复制到 `workspace/projects/` 下面。

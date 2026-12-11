@@ -370,7 +370,10 @@ def resolve(aid: str, style: str, file: str) -> Path | None:
 
 def usage(projects_dir: Path) -> dict[str, list[dict]]:
     """asset id -> [{project, episode, shot}] for every shot that uses it (characters or [image] scene/prop)."""
-    import tomllib
+    try:
+        import tomllib
+    except ModuleNotFoundError:   # Python 3.10
+        import tomli as tomllib
     out: dict[str, list[dict]] = {}
     for f in projects_dir.glob("*/episodes/*/shots/*.toml"):
         try:

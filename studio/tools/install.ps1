@@ -4,7 +4,7 @@
 #
 # 开始时问两件事（直接回车 = 默认）：装在哪个文件夹下（默认当前文件夹，在里面建 opc-animation-studio）、你的作品 workspace 放哪
 # （默认安装文件夹里）。已经装过的，回车就是更新原来那份。不问：先设 $env:CSS_DIR（和 $env:CSS_WORKSPACE）。不需要管理员权限，不改系统：
-# 电脑上已有合适版本的 Python（3.11+）、Node（20+）、git 就直接用；缺的或太旧的才自动装，只装在这个文件夹里。
+# 电脑上已有合适版本的 Python（3.10+）、Node（20+）、git 就直接用；缺的或太旧的才自动装，只装在这个文件夹里。
 # 再运行一次 = 更新到最新版，你的内容（workspace\）不动。装好后桌面上有快捷方式（中文系统叫「动画工作室」），双击就启动。
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is very slow with the progress bar on
@@ -66,7 +66,7 @@ function Probe($cmd, $test) {
   if (-not (Get-Command $exe -ErrorAction SilentlyContinue)) { return $false }
   try { $rest = @($cmd | Select-Object -Skip 1) + $test; & $exe @rest 2>$null | Out-Null; return $LASTEXITCODE -eq 0 } catch { return $false }
 }
-$PyTest = @('-c', 'import sys, venv, ensurepip; sys.exit(0 if sys.version_info >= (3, 11) else 1)')
+$PyTest = @('-c', 'import sys, venv, ensurepip; sys.exit(0 if sys.version_info >= (3, 10) else 1)')
 function Find-Python {
   if ($Force -and -not $script:ToolsDone) { return $null }
   $own = Join-Path $env:PIXI_HOME 'bin\python.exe'   # one this script installed earlier comes first
@@ -81,7 +81,7 @@ function Why-Python {
     try { $rest = @($c | Select-Object -Skip 1) + $PyWhy; $o = & $c[0] @rest 2>$null | Select-Object -First 1 } catch { $o = $null }
     if (-not $o -or $o -notmatch '^\d+\.\d+\.\d+\|') { continue }   # (the Microsoft Store stub prints nothing useful)
     $p = "$o".Trim().Split('|'); $v = $p[0]; $exe = $p[1]
-    if ([version]$v -lt [version]'3.11') { Write-Host "    找到 $exe：版本 $v，低于 3.11，不能用" }
+    if ([version]$v -lt [version]'3.10') { Write-Host "    找到 $exe：版本 $v，低于 3.10，不能用" }
     elseif ($p.Count -gt 2) { Write-Host "    找到 $exe：$v，但缺少 $($p[2..($p.Count - 1)] -join '、')（像是精简版 Python），不能用" }
   }
 }
@@ -96,7 +96,22 @@ $env:PATH = (Join-Path $env:PIXI_HOME 'bin') + ';' + $env:PATH   # tools install
 Say '1/4 检查这台电脑上已有的软件'
 $need = @()
 $py = Find-Python
-if ($py)       { Write-Host "  ✓ Python（用你已经装的：$($py -join ' ')）" } else { Write-Host '  · Python：没有能用的（要 3.11 或更新）→ 自动安装 3.12，只装在安装文件夹里'; Why-Python; $need += 'python=3.12' }
+# a Python on this computer (not one this script installed before) on a first install: use it, or install 3.12 into the
+# install folder? Enter = use it. Without asking: $env:CSS_PYTHON = 'local' or 'install'.
+$ownPy = Join-Path $env:PIXI_HOME 'bin\python.exe'
+if ($py -and $py[0] -ne $ownPy -and -not (Test-Path (Join-Path $Dir '.venv'))) {
+  $rest = @($py | Select-Object -Skip 1) + $PyWhy; $info = "$(& $py[0] @rest 2>$null | Select-Object -First 1)".Trim().Split('|')
+  $choice = "$env:CSS_PYTHON".ToLower()
+  if (-not $choice -and $Ask) {
+    Write-Host "`n  电脑上有 Python $($info[0])（$($info[1])）" -ForegroundColor Cyan
+    $in = Read-Host '  直接回车 = 用它；输入 2 = 另装一个 Python 3.12，只放在安装文件夹里，不影响电脑上原来的'
+    $choice = if ($in.Trim() -eq '2') { 'install' } else { 'local' }
+  }
+  if ($choice -eq 'install') { $py = $null; $PyChosen = $true }
+}
+if ($py)           { Write-Host "  ✓ Python（用电脑上的：$($py -join ' ')）" }
+elseif ($PyChosen) { Write-Host '  · Python：按你的选择，另装 3.12 到安装文件夹里'; $need += 'python=3.12' }
+else               { Write-Host '  · Python：没有能用的（要 3.10 或更新）→ 自动安装 3.12，只装在安装文件夹里'; Why-Python; $need += 'python=3.12' }
 if (Node-Ok)   { Write-Host "  ✓ Node $(node -v)（用你已经装的）" }      else { Write-Host '  · Node.js：没有或低于 20 → 自动安装 22'; $need += 'nodejs=22' }
 if (Git-Ok)    { Write-Host '  ✓ git（用你已经装的）' }                  else { Write-Host '  · git：没有 → 自动安装'; $need += 'git' }
 

@@ -6,7 +6,10 @@ to cache/llm/deepseek.jsonl with its token counts and an estimated cost.
 """
 import json
 import time
-import tomllib
+try:
+    import tomllib
+except ModuleNotFoundError:   # Python 3.10
+    import tomli as tomllib
 import urllib.request
 
 from fastapi import APIRouter, Body, HTTPException, Request

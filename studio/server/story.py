@@ -4,7 +4,10 @@ Two of its chapters are written by people (系列主线, 上下集衔接与伏�
 The per-episode chapters are generated from each episode's script.toml ([[segment]] plans), so the segment plan
 has one home; story.md stays a readable whole for reviewing the series."""
 import re
-import tomllib
+try:
+    import tomllib
+except ModuleNotFoundError:   # Python 3.10
+    import tomli as tomllib
 
 from .config import PROJECTS
 

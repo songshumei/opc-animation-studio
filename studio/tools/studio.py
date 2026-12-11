@@ -29,7 +29,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 STUDIO = ROOT / "studio"
 WINDOWS = os.name == "nt"
-NEED_PY = (3, 11)
+NEED_PY = (3, 10)
 NEED_NODE = 20
 
 
@@ -114,7 +114,7 @@ def node_ok():
 
 
 def base_python():
-    """A Python ≥ 3.11 to make the venv with: this one if new enough, else python3 / python / py on PATH."""
+    """A Python ≥ 3.10 to make the venv with: this one if new enough, else python3 / python / py on PATH."""
     if sys.version_info >= NEED_PY:
         return sys.executable
     for n in ("python3", "python", "py"):

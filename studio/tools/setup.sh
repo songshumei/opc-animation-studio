@@ -7,8 +7,8 @@ set -e
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$ROOT/studio/tools/env.sh"   # PATH with the tools install.sh had to add
 for p in python3 python "$PY"; do
-  if command -v "$p" >/dev/null 2>&1 && "$p" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; then
+  if command -v "$p" >/dev/null 2>&1 && "$p" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null; then
     exec "$p" "$STUDIO/tools/studio.py" setup "$@"
   fi
 done
-echo "✗ 需要 Python 3.11 或更新版本"; exit 1
+echo "✗ 需要 Python 3.10 或更新版本"; exit 1

@@ -52,7 +52,10 @@ def list_assets(project: str | None = None):
     # what the project's scenes ask for by name (script.toml [[scene]] assets) and whether the library has it
     wanted = {}
     if project:
-        import tomllib
+        try:
+            import tomllib
+        except ModuleNotFoundError:   # Python 3.10
+            import tomli as tomllib
         for f in (PROJECTS / project / "episodes").glob("*/script.toml"):
             try:
                 sc = tomllib.loads(f.read_text(encoding="utf-8")).get("scene", [])

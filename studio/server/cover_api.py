@@ -5,7 +5,10 @@
 Edits go through wb._write_all (undo + 版本 like every other edit). No image API is called here: pictures are uploaded.
 """
 import time
-import tomllib
+try:
+    import tomllib
+except ModuleNotFoundError:   # Python 3.10
+    import tomli as tomllib
 
 import tomlkit
 from fastapi import APIRouter, Body, HTTPException, Request

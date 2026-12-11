@@ -13,7 +13,10 @@ import hashlib
 import json
 import subprocess
 import time
-import tomllib
+try:
+    import tomllib
+except ModuleNotFoundError:   # Python 3.10
+    import tomli as tomllib
 
 import project as projcfg
 
@@ -99,7 +102,10 @@ def _upstream(key):
 
 def _script(p, ep):
     f = episode_dir(p, ep) / "script.toml"
-    import tomllib
+    try:
+        import tomllib
+    except ModuleNotFoundError:   # Python 3.10
+        import tomli as tomllib
     return tomllib.loads(f.read_text(encoding="utf-8")) if f.exists() else None
 
 

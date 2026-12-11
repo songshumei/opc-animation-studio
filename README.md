@@ -41,7 +41,7 @@ It asks the same two questions. From then on start it with `studio/tools/start.s
 
 Running the install command again finds an existing install (including one from before December 2026 in `animation-studio` in your home folder); press Enter to update it, nothing needs to move.
 
-Both installers set up everything themselves and open the browser when done. No admin password, no changes to the system: Python (3.11+), Node (20+) and git already on the computer are used as they are; only missing ones are installed, inside the install folder. The first install downloads a few hundred MB.
+Both installers set up everything themselves and open the browser when done. No admin password, no changes to the system: Python (3.10+), Node (20+) and git already on the computer are used as they are; only missing ones are installed, inside the install folder. The first install downloads a few hundred MB.
 
 - Update: run the install command again (on Windows you can also double-click `studio\tools\update-studio.bat`). Your content in `workspace/` is never touched.
 - Installed earlier and want the example project: copy `demo/demo-zhou` from the install folder into `workspace/projects/`.

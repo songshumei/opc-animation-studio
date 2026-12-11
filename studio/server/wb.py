@@ -15,7 +15,10 @@ import json
 import re
 import secrets
 import time
-import tomllib
+try:
+    import tomllib
+except ModuleNotFoundError:   # Python 3.10
+    import tomli as tomllib
 
 import tomlkit
 
