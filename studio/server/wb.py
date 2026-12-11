@@ -75,6 +75,7 @@ def _write_all(files: dict, label: str, actor: str, p: str):
             f.write_text(text, encoding="utf-8")
     if not snap:
         return None, None
+    workspace.note_own(files)
     c = workspace.commit(list(files), label, actor)
     UNDO.mkdir(parents=True, exist_ok=True)
     token = f"{int(time.time())}-{secrets.token_hex(4)}"

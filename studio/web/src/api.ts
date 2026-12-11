@@ -118,6 +118,7 @@ export const store = {
   fsTick: 0,
   chatTick: 0,
   statusTick: 0,
+  projTick: {} as Record<string, number>,   // project -> changes seen ('*': something every project uses)
   assetsTick: 0,
 };
 /** The asset library changed here: reload it now (don't rely on the server's push arriving). */
@@ -142,6 +143,12 @@ export async function loadJobs() {
   store.jobs = await api.get('/api/jobs');
   emit();
 }
+function bumpProject(p: string) {
+  store.projTick[p] = (store.projTick[p] ?? 0) + 1;
+}
+/** changes seen for one project (its own files and status, plus anything every project uses) */
+export const projTick = (p: string) => (store.projTick[p] ?? 0) + (store.projTick['*'] ?? 0);
+
 export async function loadEpisode(p: string, e: string) {
   store.episodes[`${p}/${e}`] = await api.get(`/api/episodes/${p}/${e}`);
   emit();
@@ -178,6 +185,7 @@ export function connect() {
     if (ev.type === 'jobs') loadJobs();
     else if (ev.type === 'status') {
       store.statusTick++;
+      bumpProject(ev.project);
       delete store.progress[`${ev.project}/${ev.episode}`];
       if (store.episodes[`${ev.project}/${ev.episode}`]) loadEpisode(ev.project, ev.episode);
       emit();
@@ -197,6 +205,8 @@ export function connect() {
       emit();
     } else if (ev.type === 'fs') {
       store.fsTick++;
+      if (!ev.own)   // (a save from this app: the page that saved has reloaded already)
+        for (const x of ev.paths as string[]) bumpProject(/projects\/([^/]+)\//.exec(x)?.[1] ?? '*');
       for (const key of Object.keys(store.episodes)) {
         const [p, e] = key.split('/');
         if (ev.paths.some((x: string) => x.includes(`projects/${p}/episodes/${e}/`))) loadEpisode(p, e);

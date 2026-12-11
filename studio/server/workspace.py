@@ -317,6 +317,18 @@ def set_approval(proj, ep, sid, fp: str | None, actor):
     return commit([p], f"{ep} {'确认' if fp else '取消确认'}镜头 {sid}", actor)
 
 
+OWN_WRITES: dict[str, int | None] = {}   # path -> mtime_ns the app itself just wrote (None: it deleted it)
+
+
+def note_own(paths):
+    """Called after the app writes files itself (the page that saved already reloads; the watcher need not make it reload again)."""
+    for f in paths:
+        try:
+            OWN_WRITES[str(f)] = Path(f).stat().st_mtime_ns
+        except FileNotFoundError:
+            OWN_WRITES[str(f)] = None
+
+
 def snapshot_mtimes() -> dict:
     """Cheap change detection for the watcher."""
     out = {}

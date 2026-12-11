@@ -197,8 +197,10 @@ def _refresh(project, episode, auto_draft=True, actor="系统"):
         hub.publish({"type": "status", "project": project, "episode": episode})
         raise
     _status_err.pop((project, episode), None)
+    old = _status.get((project, episode))
     _status[(project, episode)] = st
-    hub.publish({"type": "status", "project": project, "episode": episode})
+    if old is None or {k: v for k, v in old.items() if k != "updated"} != {k: v for k, v in st.items() if k != "updated"}:
+        hub.publish({"type": "status", "project": project, "episode": episode})   # (nothing new: the page need not reload)
     # auto_draft is ignored since 2026-12-07: the workbench preview is drawn live in the browser from the shot specs,
     # so videos are rendered only when someone asks (a shot's 出草稿 / 导出正式版), never as a side effect of an edit.
     return P

@@ -48,7 +48,10 @@ def loop():
         if changed:
             pending |= changed
             last_change = time.time()
-            hub.publish({"type": "fs", "paths": [str(Path(c).relative_to(PROJECTS.parent.parent)) for c in changed][:50]})
+            own = all(c in workspace.OWN_WRITES and workspace.OWN_WRITES[c] == cur.get(c) for c in changed)
+            for c in changed:
+                workspace.OWN_WRITES.pop(c, None)
+            hub.publish({"type": "fs", "own": own, "paths": [str(Path(c).relative_to(PROJECTS.parent.parent)) for c in changed][:50]})
             continue
         if not pending or time.time() - last_change < AUTO_DRAFT_DELAY:
             continue

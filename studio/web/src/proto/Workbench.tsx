@@ -3,7 +3,7 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {EpStatus} from '../api';
 import {EpisodePlayer} from '../lazy';
-import {store, subscribe} from '../api';
+import {projTick, subscribe} from '../api';
 import {errToast, setWbWhere, toast} from '../ui';
 import {Episode, fmt, KItem, loadSeries, Scene, Series, yearLabel} from './model';
 import {doUndo, setReload, useUndo} from './edit';
@@ -48,21 +48,27 @@ export function Workbench({project}: {project: string}) {
 
   const U = useUndo(project);
   const reload = useRef(() => {});
-  reload.current = () => void loadSeries(project).then(setS).catch(errToast);
+  const seq = useRef(0);
+  const load = () => {
+    const n = ++seq.current;
+    void loadSeries(project).then((x) => n === seq.current && setS(x)).catch(errToast);   // (an older answer never wins)
+  };
+  // a save, its status update and the file watcher arrive within moments of each other: one reload for all of them
+  const timer = useRef<any>(null);
+  reload.current = () => (clearTimeout(timer.current), timer.current = setTimeout(load, 250));
   useEffect(() => {
-    reload.current();
+    load();
     setReload(() => reload.current());
-    // re-read when the files change elsewhere (AI, editor, another window) or a draft / voice job finishes
-    let t: any, last = [store.fsTick, store.statusTick];
+    // re-read when this project's files change elsewhere (AI, editor, another window) or its status changes
+    let last = projTick(project);
     const un = subscribe(() => {
-      const now = [store.fsTick, store.statusTick];
-      if (now[0] !== last[0] || now[1] !== last[1]) {
+      const now = projTick(project);
+      if (now !== last) {
         last = now;
-        clearTimeout(t);
-        t = setTimeout(() => reload.current(), 400);
+        reload.current();
       }
     });
-    return () => (un(), clearTimeout(t));
+    return () => (un(), clearTimeout(timer.current));
   }, [project]);
   // the explorer's project row opens the workbench with the settings showing
   // the explorer (and the old links) open things here: the settings, an episode, or a shot
