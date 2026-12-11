@@ -377,21 +377,26 @@
 .pw-c-info { width: 132px; }
 .pw-c-plan { width: 128px; }
 .pw-c-stale { width: 108px; justify-content: flex-end; }
-.pw-c-pend { width: 74px; justify-content: flex-end; }
-.pw-c-rev { width: 128px; justify-content: flex-end; }
-.pw-rev { display: inline-flex; gap: 4px; flex: none; }
-.pw-rev-b { font: inherit; font-size: 11px; line-height: 16px; padding: 1px 7px; border-radius: 9px; cursor: pointer; white-space: nowrap;
-  background: transparent; display: inline-flex; align-items: center; gap: 3px; }
-.pw-rev-b .codicon { font-size: 12px; }
-.pw-rev-b.yes { color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 55%, transparent); }
-.pw-rev-b.yes:hover { background: color-mix(in srgb, var(--ok) 18%, transparent); }
-.pw-rev-b.no { color: var(--fg-muted); border: 1px solid var(--border, rgba(128,128,128,.4)); }
-.pw-rev-b.no:hover { color: #e07b1a; border-color: #e07b1a; }
-/* 待审：橙色，每一层都有（系列 / 集用「还有 N 镜待审」，段 / 场用「待审 N」，镜头上一个小标签） */
-.pw-pend { display: inline-flex; align-items: center; gap: 3px; flex: none; white-space: nowrap; font-size: 11px; font-weight: 600; line-height: 16px;
-  color: #fff; background: #e07b1a; border-radius: 9px; padding: 0 7px; }
-.pw-pend.big { font-size: 12px; padding: 1px 9px; }
+.pw-c-pend { width: 84px; justify-content: flex-end; }
+.pw-pend { display: inline-flex; align-items: center; gap: 3px; flex: none; white-space: nowrap; font: inherit; font-size: 11px; font-weight: 600; line-height: 16px;
+  padding: 1px 6px 1px 7px; border-radius: 9px; color: #fff; background: #e07b1a; border: 1px solid #e07b1a; cursor: pointer; }
+.pw-pend:hover, .pw-pend.open { background: #c96a10; border-color: #c96a10; }
+.pw-pend.done { color: var(--ok); background: transparent; border-color: color-mix(in srgb, var(--ok) 50%, transparent); font-weight: 500; }
+.pw-pend.done:hover, .pw-pend.done.open { background: color-mix(in srgb, var(--ok) 15%, transparent); }
+.pw-pend.big { font-size: 12px; padding: 1px 7px 1px 9px; }
 .pw-pend .codicon { font-size: 12px; }
+.pw-pend .pw-pend-chev { font-size: 10px; opacity: .8; margin-left: -1px; }
+.pw-revmenu { position: fixed; z-index: 1000; background: var(--bg); color: var(--fg); border: 1px solid var(--border, rgba(128,128,128,.4)); border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0,0,0,.25); padding: 4px; font-size: 12px; box-sizing: border-box; }
+.pw-revmenu-h { display: flex; flex-direction: column; gap: 1px; padding: 5px 8px 6px; border-bottom: 1px solid var(--border, rgba(128,128,128,.25)); margin-bottom: 3px; font-weight: 600; }
+.pw-revmenu-h .dim { font-weight: 400; font-size: 11px; }
+.pw-revmenu-i { display: grid; grid-template-columns: 18px auto 1fr; align-items: center; gap: 6px; width: 100%; padding: 6px 8px; border: 0; border-radius: 4px;
+  background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pw-revmenu-i .dim { font-size: 11px; text-align: right; }
+.pw-revmenu-i:hover:not(:disabled) { background: var(--hover); }
+.pw-revmenu-i:disabled { opacity: .45; cursor: default; }
+.pw-revmenu-i.yes .codicon { color: var(--ok); }
+.pw-revmenu-i.no .codicon { color: #e07b1a; }
 .pw-pend-tag { display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 7px; font-size: 10px; font-weight: 600; line-height: 14px; color: #fff; background: #e07b1a; }
 .pw-thumb.pend { outline: 2px solid #e07b1a; outline-offset: -2px; }
 .pw-thumb-img .pw-pend-tag { position: absolute; top: 3px; left: 3px; margin: 0; }
@@ -527,3 +532,6 @@
 .pw-en { display: flex; gap: 6px; align-items: baseline; margin-top: 3px; font-size: 12.5px; color: var(--fg-muted); }
 .pw-en-k { flex: none; font-size: 10px; font-weight: 700; padding: 0 4px; border-radius: 3px; border: 1px solid var(--border); }
 .pw-en.missing .pw-en-k { color: var(--warn); border-color: var(--warn); }
+
+.pw-scene-h { flex-wrap: nowrap; }
+.pw-scene-h > .pw-point-t { flex: 1 1 0; min-width: 120px; }

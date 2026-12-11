@@ -30,58 +30,72 @@ export function Refs({refs, kmap}: {refs: string[]; kmap: Record<string, KItem>}
   );
 }
 
-/** 待审：分镜还没点「同意」的镜头。scenes 不给就是整集。 */
+/** 待审：分镜还没点「同意」的镜头。 */
 const unagreed = (s: any) => !s.board?.agreed;
-const pendingOf = (e: Episode, scenes?: Scene[]) => {
-  const all = e.st?.shots ?? [];
-  if (!scenes) return all.filter(unagreed).length;
-  const ids = new Set(scenes.flatMap((sc) => sc.lines.flatMap((l: any) => l.shots ?? [])));
-  return all.filter((s) => ids.has(s.id) && unagreed(s)).length;
-};
 
-/** 高层级的「同意 / 不同意」：把下面所有镜头一起改。eps：每集和这一集里要改的镜头（不给就是整集）。 */
-async function reviewAll(where: string, list: {e: Episode; scenes?: Scene[]}[], on: boolean) {
-  const pick = list.map(({e, scenes}) => {
-    const ids = scenes ? new Set(scenes.flatMap((sc) => sc.lines.flatMap((l: any) => l.shots ?? []))) : null;
-    const shots = (e.st?.shots ?? []).filter((s) => (!ids || ids.has(s.id)) && (on ? unagreed(s) : !unagreed(s)));
-    return {e, shots};
-  }).filter((x) => x.shots.length);
+type RevList = {e: Episode; scenes?: Scene[]}[];
+/** 这一层下面的镜头（每集一组）。 */
+const scoped = (list: RevList) => list.map(({e, scenes}) => {
+  const ids = scenes ? new Set(scenes.flatMap((sc) => sc.lines.flatMap((l: any) => l.shots ?? []))) : null;
+  return {e, shots: (e.st?.shots ?? []).filter((s) => !ids || ids.has(s.id))};
+});
+
+/** 高层级的「全部同意 / 全部不同意」：把下面所有镜头的分镜一起改，每集一次提交，Ctrl+Z 撤销。 */
+async function reviewAll(list: RevList, on: boolean) {
+  const pick = scoped(list).map(({e, shots}) => ({e, shots: shots.filter((s) => (on ? unagreed(s) : !unagreed(s)))})).filter((x) => x.shots.length);
   const n = pick.reduce((a, x) => a + x.shots.length, 0);
-  if (!n) return toast(on ? tx('{0}：没有待审的分镜', where) : tx('{0}：没有已同意的分镜', where));
-  const ok = await confirmBox(on ? tx('全部同意') : tx('全部不同意'),
-    on ? tx('{0}：把 {1} 个待审的分镜全部标成同意？（Ctrl+Z 可撤销）', where, n)
-       : tx('{0}：把 {1} 个已同意的分镜全部取消同意、改回待审？（写过的意见不动；Ctrl+Z 可撤销）', where, n),
-    on ? tx('全部同意') : tx('全部不同意'), !on);
-  if (!ok) return;
+  if (!n) return;
   try {
     for (const {e, shots} of pick) {
       const r = await api.post(`/api/episodes/${e.doc.project}/${e.id}/board_many`, {shots: shots.map((s) => s.id), agreed: on});
       pushUndo(r.undo, r.label);
     }
-    toast(on ? tx('已同意 {0} 个分镜', n) : tx('{0} 个分镜已改回待审', n));
+    toast(on ? tx('已同意 {0} 个分镜（Ctrl+Z 撤销）', n) : tx('{0} 个分镜已改回待审（Ctrl+Z 撤销）', n));
   } catch (err) {
     errToast(err);
   }
   setTimeout(reload, 600);
 }
 
-/** 同意 / 不同意 两个按钮（高层级用）。 */
-function ReviewBtns({where, list}: {where: string; list: {e: Episode; scenes?: Scene[]}[]}) {
-  const has = list.some(({e}) => (e.st?.shots ?? []).length);
-  if (!has) return null;
+/** 高层级的审核标记：橙色「待审 N」（big：「还有 N 镜待审」），全同意了是绿色「已审」。
+ *  点它弹出小菜单：全部同意 / 全部不同意。下面没有镜头就不显示。 */
+function ReviewPill({where, list, big}: {where: string; list: RevList; big?: boolean}) {
+  const [at, setAt] = useState<DOMRect | null>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!at) return;
+    const close = (ev: Event) => { if (!(ev.target instanceof Node && menu.current?.contains(ev.target))) setAt(null); };
+    const key = (ev: KeyboardEvent) => ev.key === 'Escape' && setAt(null);
+    document.addEventListener('mousedown', close, true);
+    document.addEventListener('scroll', close, true);
+    document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('mousedown', close, true); document.removeEventListener('scroll', close, true); document.removeEventListener('keydown', key); };
+  }, [at]);
+  const all = scoped(list).flatMap((x) => x.shots);
+  if (!all.length) return null;
+  const pend = all.filter(unagreed).length;
+  const done = all.length - pend;
+  const label = pend ? (big ? tx('还有 {0} 镜待审', pend) : tx('待审 {0}', pend)) : big ? tx('全部已审') : tx('已审');
+  const go = (on: boolean) => { setAt(null); reviewAll(list, on); };
+  const W = 248;
   return (
-    <span className="pw-rev" onClick={(ev) => ev.stopPropagation()}>
-      <button className="pw-rev-b yes" title={tx('{0}：下面所有待审的分镜一起同意', where)} onClick={() => reviewAll(where, list, true)}><i className="codicon codicon-check-all" /> {tx('同意')}</button>
-      <button className="pw-rev-b no" title={tx('{0}：下面所有已同意的分镜一起取消同意、改回待审', where)} onClick={() => reviewAll(where, list, false)}><i className="codicon codicon-close" /> {tx('不同意')}</button>
-    </span>
+    <>
+      <button className={`pw-pend ${pend ? '' : 'done'} ${big ? 'big' : ''} ${at ? 'open' : ''}`}
+        title={tx('{0}：{1} 个镜头，待审 {2}，已同意 {3}。点击：全部同意或全部不同意', where, all.length, pend, done)}
+        onClick={(ev) => { ev.stopPropagation(); setAt(at ? null : (ev.currentTarget as HTMLElement).getBoundingClientRect()); }}>
+        <i className={`codicon ${pend ? 'codicon-eye' : 'codicon-pass'}`} /> {label} <i className="codicon codicon-chevron-down pw-pend-chev" />
+      </button>
+      {at && ReactDOM.createPortal(
+        <div ref={menu} className="pw-revmenu" style={{top: at.bottom + 4, left: Math.max(8, Math.min(at.right - W, window.innerWidth - W - 8)), width: W}}
+          onClick={(ev) => ev.stopPropagation()}>
+          <div className="pw-revmenu-h">{tx('{0}：{1} 个镜头', where, all.length)}<span className="dim">{tx('待审 {0} · 已同意 {1}', pend, done)}</span></div>
+          <button className="pw-revmenu-i yes" disabled={!pend} onClick={() => go(true)}>
+            <i className="codicon codicon-check-all" /><span>{tx('全部同意')}</span><span className="dim">{pend ? tx('{0} 个待审的分镜', pend) : tx('没有待审的')}</span></button>
+          <button className="pw-revmenu-i no" disabled={!done} onClick={() => go(false)}>
+            <i className="codicon codicon-close" /><span>{tx('全部不同意')}</span><span className="dim">{done ? tx('{0} 个改回待审，意见不动', done) : tx('没有已同意的')}</span></button>
+        </div>, document.body)}
+    </>
   );
-}
-
-/** 橙色「待审 N」（big：「还有 N 镜待审」），没有待审的不显示。 */
-function Pending({n, big}: {n: number; big?: boolean}) {
-  if (!n) return null;
-  return <span className={`pw-pend ${big ? 'big' : ''}`} title={tx('分镜还没「同意」的镜头：看过分镜没问题就点「同意」，要改就「写意见」')}>
-    <i className="codicon codicon-eye" /> {big ? tx('还有 {0} 镜待审', n) : tx('待审 {0}', n)}</span>;
 }
 
 const PLAN_FIELDS: [string, string, boolean][] = [
@@ -110,8 +124,7 @@ export function StoryTree({S, kmap, isOpen, toggle, sel, pickScene, pickLine, pi
         <EText className="pw-name" value={S.title} onSave={(v) => saveProject(p, S.projectVersion, {title: v}, tx('系列名称'))} />
         <span className="dim">{tx('{0} 集 × {1} 分钟 · 知识地图 {2} 条', S.episodes.length, S.minutes, S.knowledge.length)}</span>
         <span className="spacer" />
-        <Pending n={S.episodes.reduce((a, e) => a + pendingOf(e), 0)} big />
-        <ReviewBtns where={tx('整个系列')} list={S.episodes.map((e) => ({e}))} />
+        <ReviewPill where={tx('整个系列')} list={S.episodes.map((e) => ({e}))} big />
         <button className={`pw-gear ${isOpen('settings') ? 'on' : ''}`} title={tx('系列设置：观众、集数、AI 写作要求、配音、配乐、画风')} onClick={(ev) => (ev.stopPropagation(), toggle('settings'), !isOpen('series') && toggle('series'))}>
           <i className="codicon codicon-settings-gear" /></button>
         <button className={`pw-gear ${isOpen('flow') ? 'on' : ''}`} title={tx('制作流程：每一步做到哪了、哪一步等你确认')} onClick={(ev) => (ev.stopPropagation(), toggle('flow'), !isOpen('series') && toggle('series'))}>
@@ -147,9 +160,7 @@ export function StoryTree({S, kmap, isOpen, toggle, sel, pickScene, pickLine, pi
               <span className="dim">{tx('{0} 段 · {1} 场 · {2} 句', e.segments.length, e.scenes.filter((s) => s.sid).length, e.scenes.reduce((a, s) => a + s.lines.length, 0))}</span>
               <span className="spacer" />
               <span className="pw-st">{shots.length ? tx('{0} 镜 · {1} 镜已确认', shots.length, shots.filter((s) => s.approved).length) : tx('还没有镜头')}</span>
-              {shots.length > 0 && (pendingOf(e) ? <Pending n={pendingOf(e)} big />
-                : <span className="pw-st ok" title={tx('每个分镜都同意了')}><i className="codicon codicon-pass" /> {tx('全部已审')}</span>)}
-              <ReviewBtns where={tx('这一集')} list={[{e}]} />
+              <ReviewPill where={tx('这一集')} list={[{e}]} big />
               {e.st?.ep_full_url && <span className="pw-st ok" title={tx('已经导出过正式版（在 exports 文件夹）')}><i className="codicon codicon-device-camera-video" /> {tx('已导出')}</span>}
               <button className={`pw-gear ${isOpen(`dl:${e.id}`) ? 'on' : ''}`} title={tx('已导出的视频：整集、各段、YouTube 无字幕版和字幕文件，点了下载或在线看')}
                 onClick={(ev) => (ev.stopPropagation(), toggle(`dl:${e.id}`))}><i className="codicon codicon-cloud-download" /></button>
@@ -538,8 +549,7 @@ function SegmentNode({S, e, g, kmap, isOpen, toggle, sel, pickScene, pickLine, p
         {/* fixed-width columns on the right so every 段 row lines up */}
         <span className="pw-c pw-c-info">{g.scenes.length ? <span className="dim">{tx('{0} 场', g.scenes.filter((s: Scene) => s.sid).length)}{nlines ? ` · ${fmt(g.from)}–${fmt(g.to)}` : tx(' · 还没有旁白')}</span> : <span className="warn">{tx('还没有分场')}</span>}</span>
         <span className="pw-c pw-c-plan">{g.plan?.secs ? <SegTime g={g} /> : null}</span>
-        <span className="pw-c pw-c-pend"><Pending n={pendingOf(e, g.scenes)} /></span>
-        <span className="pw-c pw-c-rev"><ReviewBtns where={tx('这一段')} list={[{e, scenes: g.scenes}]} /></span>
+        <span className="pw-c pw-c-pend"><ReviewPill where={tx('这一段')} list={[{e, scenes: g.scenes}]} /></span>
         <span className="pw-c pw-c-stale"><TodoChip e={e} scenes={g.scenes} pickShot={pickShot} /></span>
         <span className="pw-c pw-c-play">{nlines > 0 && playSeg && <button className="icon-btn pw-segplay" title={tx('连播这一段：所有场接起来在上面预览（循环）')} onClick={(ev) => (ev.stopPropagation(), playSeg(e, g.id))}><i className="codicon codicon-play-circle" /></button>}</span>
         <span className="pw-acts">
@@ -581,8 +591,7 @@ function SceneNode({e, sc, first, kmap, isOpen, toggle, sel, pickScene, pickLine
         )}
         <span className="spacer" />
         <span className="pw-c pw-c-lines dim nowrap">{sc.lines.length} {tx('句 ·')} {fmt(sc.to - sc.from)}</span>
-        <span className="pw-c pw-c-pend"><Pending n={pendingOf(e, [sc])} /></span>
-        <span className="pw-c pw-c-rev">{sc.lines.some((l: any) => l.shots?.length) && <ReviewBtns where={tx('这一场')} list={[{e, scenes: [sc]}]} />}</span>
+        <span className="pw-c pw-c-pend"><ReviewPill where={tx('这一场')} list={[{e, scenes: [sc]}]} /></span>
         <span className="pw-c pw-c-stale"><TodoChip e={e} scenes={[sc]} pickShot={pickShot} /></span>
         <span className="pw-c pw-c-play">{sc.lines.length > 0 && playScene && <button className="icon-btn pw-segplay" title={tx('播放这一场（在上面预览，循环）')} onClick={(ev) => (ev.stopPropagation(), playScene(e, sc))}><i className="codicon codicon-play-circle" /></button>}</span>
         <span className="pw-acts">
