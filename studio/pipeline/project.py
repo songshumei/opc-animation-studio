@@ -73,6 +73,7 @@ voice_en = "en-US-AndrewMultilingualNeural"   # 英文版（「其他语言版�
 rate_en = "+0%"
 bgm = ""              # 相对 workspace/media/，如 bgm/xxx.mp3
 bgm_volume = 0.08
+beat_sync = false      # 对拍：换镜落在配乐的主拍上，重击时镜头轻推，关键词和叠加层跟起音（配乐要有节拍表，没有会自动分析）
 art_style = "cinema"  # 画风：资产库里的画风编号（cinema 电影感扁平插画 / explainer 扁平讲解动画）；角色、场景、道具和镜头画面都用它
 style = """
 画风：高级扁平插画，电影感构图，深墨蓝为主色调，鎏金与朱砂点缀，柔和体积光，细腻纸张纹理，
@@ -161,7 +162,7 @@ def brief(cfg: dict) -> str:
 def episode_meta(pid: str, script: dict) -> tuple[dict, str]:
     """(episode meta, style prompt) with the project's defaults filled in."""
     d = load(pid)["defaults"]
-    meta = {"voice": d["voice"], "rate": d["rate"], "bgm": d.get("bgm") or None, "bgm_volume": d["bgm_volume"],
+    meta = {"voice": d["voice"], "rate": d["rate"], "bgm": d.get("bgm") or None, "bgm_volume": d["bgm_volume"], "beat_sync": bool(d.get("beat_sync")),
             **script.get("episode", {})}
     style = script.get("style", {}).get("prompt") or d.get("style", "")
     if d.get("art_style"):  # the asset library's art style wins: shots, characters and scenes then match

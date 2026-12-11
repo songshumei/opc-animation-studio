@@ -179,7 +179,25 @@ export const subtitleText = (text: string) => text.replace(/[。，；、,.;]+(?
 
 /** One line, always: long narration is shown piece by piece (see subsplit.ts), timed by length within [from, to). */
 /** Subtitle colour per speaker: the narrator is white; the 观众 voice (the viewer asking) and characters get their own colours and a name tag. */
-export const Subtitle: React.FC<{text: string; f: number; from: number; to: number}> = ({text, f, from, to}) => {
+/** A beat bump: 0 before frame `at`, up to 1 over 2 frames, then dying away (decay in frames). */
+export const bump = (f: number, at: number, decay = 4) => { const k = f - at; return k < 0 ? 0 : k < 2 ? k / 2 : Math.exp(-(k - 2) / decay); };
+
+/** 对拍: each 【keyword】 pops once, on the first accent at or after the moment the voice reaches it (else at that moment). */
+const markedPulse = (text: string, f: number, p0: number, p1: number, accents: number[]) => {
+  const parts = text.split(/(【[^】]+】)/);
+  const len = Math.max(1, text.length);
+  let pos = 0;
+  return parts.map((s, i) => {
+    const at = p0 + (pos / len) * (p1 - p0);
+    pos += s.length;
+    if (!s.startsWith('【')) return <span key={i}>{s}</span>;
+    const hit = accents.find((a) => a >= at - 4 && a <= at + 15) ?? Math.round(at);
+    const b = bump(f, hit);
+    return <span key={i} style={{color: C.gold, display: 'inline-block', transform: `scale(${1 + 0.22 * b})`, textShadow: b > 0.05 ? `0 0 ${18 * b}px rgba(255,200,80,${0.8 * b})` : undefined}}>{s.slice(1, -1)}</span>;
+  });
+};
+
+export const Subtitle: React.FC<{text: string; f: number; from: number; to: number; accents?: number[]}> = ({text, f, from, to, accents}) => {
   // 9:16: shorter lines, and higher up (the bottom of a phone screen is covered by the app's buttons and captions)
   const {width, height} = useVideoConfig();
   const tall = height > width;
@@ -189,12 +207,15 @@ export const Subtitle: React.FC<{text: string; f: number; from: number; to: numb
   const pos = ((f - from) / Math.max(1, to - 6 - from)) * total;
   let i = 0;
   for (let acc = w[0]; i < pieces.length - 1 && pos >= acc; acc += w[++i]);
+  const span = Math.max(1, to - 6 - from) / total;
+  const p0 = from + w.slice(0, i).reduce((a, b) => a + b, 0) * span;   // when this piece shows, and when it gives way
+  const p1 = p0 + w[i] * span;
   return (
     <div style={{position: 'absolute', left: 0, right: 0, bottom: tall ? 400 : 56, display: 'flex', justifyContent: 'center'}}>
       <div style={{fontFamily: FONT, fontSize: tall ? 54 : 44, fontWeight: 700, color: C.white, textAlign: 'center', lineHeight: 1.45, whiteSpace: 'nowrap',
         letterSpacing: isLatin(text) ? 0 : 1, background: 'rgba(0,0,0,.55)', borderRadius: 14, padding: '4px 28px',
         WebkitTextStroke: '6px #000', paintOrder: 'stroke fill', textShadow: '0 2px 4px rgba(0,0,0,.6)'}}>
-        {marked(subtitleText(pieces[i]))}
+        {accents ? markedPulse(subtitleText(pieces[i]), f, p0, p1, accents) : marked(subtitleText(pieces[i]))}
       </div>
     </div>
   );

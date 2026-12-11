@@ -158,6 +158,10 @@ export function SeriesSettings({S}: {S: Series}) {
         <span className="dim">{Math.round((vol ?? d.bgm_volume ?? 0) * 100)}%</span>
         <OwnSettings S={S} keys={['bgm', 'bgm_volume']} />
       </Row>
+      <Row label={tx('对拍')} hint={tx('主拍换镜、起音动局部：换镜落在配乐的拍上，重击时镜头轻推，关键词和叠加层跟着起音。打开或换配乐后，镜头时间会变，要重新渲染')}>
+        <label className="check"><input type="checkbox" checked={!!d.beat_sync} disabled={!d.bgm} onChange={(e) => save('defaults.beat_sync', e.target.checked)} />{tx('跟配乐节拍走')}</label>
+        {!d.bgm && <span className="dim" style={{marginLeft: 8}}>{tx('先选一首配乐')}</span>}
+      </Row>
       <Row label={tx('统一画风')} hint={tx('资产库里的画风：角色、场景、道具和镜头画面都用它，所以前后一致')}>
         <ArtStyle value={d.art_style ?? ''} onSave={(v) => save('defaults.art_style', v)} />
       </Row>

@@ -39,6 +39,7 @@ from paths import (FFMPEG, LIBRARY, MEDIA, NODE, PROJECTS, PUBLIC, RENDER, ROOT,
                    episode_cache, episode_dir, episode_export, parse_episode)
 from voice import FPS, LINE_GAP, SEG_GAP, TAIL, make_sfx, tts  # noqa: E402
 import voice  # noqa: E402
+import beats  # noqa: E402
 import project  # noqa: E402
 DRAFT_W = 1280  # --draft renders at this width (720p), at 15 fps
 BG_TEMPLATES = {"set", "stage", "dig", "battle"}  # templates that accept params.bg
@@ -353,6 +354,15 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
         d = project.load(proj)["defaults"]
         meta = {**meta, "voice": d.get(f"voice_{version}") or project.VOICE_DEFAULT[version], "rate": d.get(f"rate_{version}", "+0%"),
                 "voices": {"观众": "en-US-AvaNeural", "角色": "en-US-BrianNeural", **script.get("episode", {}).get(f"voices_{version}", {})}}
+    # 主拍换镜、起音动局部: with beat_sync on and a track that has a beat map, cuts land on beats and each shot gets the
+    # heavy hits and accents inside it (shot-local frames). Off (the default), nothing below changes and fingerprints stay.
+    bm = None
+    if meta.get("beat_sync") and meta.get("bgm") and (MEDIA / meta["bgm"]).is_file():
+        try:
+            bm = beats.load(MEDIA / meta["bgm"])
+        except Exception as e:  # noqa: BLE001  (a track ffmpeg can't read: no beat sync, the episode still builds)
+            print(f"节拍表：{meta['bgm']} 读不出（{e}），这次不对拍", file=sys.stderr)
+    P.beatmap = bm
     FIG = project.load(proj)["defaults"].get("figure")   # 火柴人画法 for the whole project ("cover" = 封面风格); a shot's own params.figure wins
     (out / "shots").mkdir(parents=True, exist_ok=True)
     (out / "voice").mkdir(parents=True, exist_ok=True)
@@ -383,10 +393,24 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
             f, d = None, ln["hold"]
         nxt = lines[i + 1] if i + 1 < len(lines) else None
         span = d + (LINE_GAP if nxt and nxt["seg"] == ln["seg"] else SEG_GAP)
+        cut = None
+        if bm and t:
+            # the cut into this line lands on a beat: one in the pause before it (the picture changes a moment before the
+            # voice, nothing gets longer), else the next one, the pause growing by at most BEAT_PAUSE
+            prev = timing[lines[i - 1]["id"]]
+            quiet = (prev["from"] + prev["speech"] + 2) / FPS   # the voice before has finished
+            back = beats.times(bm, "heavy", quiet, t / FPS + 1e-9) or beats.times(bm, "beats", quiet, t / FPS + 1e-9)
+            if back:
+                cut = round(back[-1] * FPS)
+            else:
+                t = round(beats.snap(bm, t / FPS, BEAT_PAUSE, forward=True) * FPS)
+                prev["to"] = t   # the pause before grows: the line before (and its last shot) runs on to here
         # whole frames per line, so a change to one line never shifts the rounding of the lines after it
         f0 = t
         f1 = f0 + round(span * FPS)
         timing[ln["id"]] = {"from": f0, "to": f1, "speech": round(d * FPS), "audio": f, "line": ln}
+        if cut is not None and cut < f0:
+            timing[ln["id"]]["cut"] = cut
         t = f1
     total = t + round(TAIL * FPS)
 
@@ -400,6 +424,9 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
         cur = tm["from"]
         for k, (g, w) in enumerate(zip(group, ws)):
             end = tm["to"] if k == len(group) - 1 else cur + round((tm["to"] - tm["from"]) * w / sum(ws))
+            if bm and k < len(group) - 1:  # a cut inside a line moves to the nearest beat (no shot shorter than BEAT_MIN_SHOT)
+                lo, hi = (cur + BEAT_MIN_SHOT) / FPS, (tm["to"] - BEAT_MIN_SHOT * (len(group) - 1 - k)) / FPS
+                end = round(beats.snap(bm, end / FPS, BEAT_WINDOW, lo, hi) * FPS)
             g["_from"], g["_dur"] = cur, end - cur
             cur = end
     P.missing_lines = [l["id"] for l in lines if l["id"] not in by_line]
@@ -414,6 +441,14 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
             last["_dur"] = timing[l["id"]]["to"] - last["_from"]
     if shots:
         shots[-1]["_dur"] += total - (shots[-1]["_from"] + shots[-1]["_dur"])  # tail
+    # beat sync: a line's first shot starts at its early cut (in the pause, on a beat); the shot before ends there
+    for k in range(1, len(shots)):
+        tm = timing[shots[k]["line"]]
+        if "cut" in tm and shots[k]["_from"] == tm["from"] and shots[k - 1]["_dur"] - (tm["from"] - tm["cut"]) >= BEAT_MIN_SHOT:
+            dlt = tm["from"] - tm["cut"]
+            shots[k]["_from"] -= dlt
+            shots[k]["_dur"] += dlt
+            shots[k - 1]["_dur"] -= dlt
 
     # 3. per-shot spec (+ image), HUD state and fingerprint
     ch = code_hashes()
@@ -535,9 +570,21 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
         params = stage_art(params, proj, art)
         if size != ASPECTS["16:9"] and template not in PORTRAIT_OK:
             raise RuntimeError(f"竖屏（9:16）目前只支持 {' / '.join(sorted(PORTRAIT_OK))} 模板：镜头 {s['id']} 用的是 {template}")
+        overlays = s.get("overlays", [])
+        if bm:
+            t0s, t1s = s["_from"] / FPS, (s["_from"] + s["_dur"]) / FPS
+            # beats in the shot (shot-local frames; the music's frame 0 is the episode's, see assemble):
+            # heavy -> a small camera push, accents -> 【keywords】 pulse (shot.tsx / overlays.tsx)
+            sync = {"heavy": beats.local_frames(bm, "heavy", t0s, t1s, FPS), "accents": beats.local_frames(bm, "accents", t0s, t1s, FPS)}
+            # an overlay comes in on the accent nearest its own time (within BEAT_WINDOW)
+            overlays = [{**o, "at": round(beats.snap({**bm, "heavy": [], "beats": bm.get("accents")}, t0s + o.get("at", 0) * s["_dur"] / FPS,
+                                                     BEAT_WINDOW, t0s, t1s - 0.5) * FPS - s["_from"]) / s["_dur"]} if s["_dur"] > 30 else o
+                        for o in overlays]
         spec = {"id": s["id"], "template": template, "dur": s["_dur"], "transition": s.get("transition", "cut"),
-                "camera": cam, "params": params, "overlays": s.get("overlays", []),
+                "camera": cam, "params": params, "overlays": overlays,
                 "subtitle": sub, "subtitles": subs, "hud": hud}
+        if bm:
+            spec["beats"] = sync
         if size != ASPECTS["16:9"]:
             spec["size"] = list(size)
         if art:
@@ -608,6 +655,11 @@ def layer_sources(spec):
             if isinstance(src, str) and src and not src.startswith(("http", "data:", "#")):
                 yield name, src
 
+
+# beat sync (project setting 对拍): how far a cut may move to land on a beat, and the shortest shot that leaves
+BEAT_WINDOW = 0.25      # seconds, a cut inside a line
+BEAT_PAUSE = 0.6        # seconds, the most a pause between lines grows so the next line starts on a beat (one beat at 100 bpm)
+BEAT_MIN_SHOT = 15      # frames
 
 ASPECTS = {"16:9": (1920, 1080), "9:16": (1080, 1920)}
 PORTRAIT_OK = {"layers"}   # templates drawn for any frame size; the others assume 1920x1080
@@ -779,8 +831,12 @@ def assemble(P, seg=None):
         labels.append(f"[a{n}]")
     meta = P.meta
     if meta.get("bgm") and (MEDIA / meta["bgm"]).is_file():
-        bl = voice.duration(MEDIA / meta["bgm"]) if seg else 0   # a segment picks the music up where the episode is at that moment
-        inputs += ["-stream_loop", "-1", *(["-ss", f"{(t0 / FPS) % bl:.3f}"] if seg and bl else []), "-i", str(MEDIA / meta["bgm"])]
+        sync = bool(getattr(P, "beatmap", None))
+        bl = voice.duration(MEDIA / meta["bgm"]) if (seg or sync) else 0   # a segment picks the music up where the episode is at that moment
+        # beat sync: the cuts were laid on the music with the episode's first frame at the music's start, so the music
+        # under the cover starts that much earlier (the track loops seamlessly)
+        ss = ((t0 - pre) / FPS) % bl if sync and bl else (t0 / FPS) % bl if seg and bl else 0
+        inputs += ["-stream_loop", "-1", *(["-ss", f"{ss:.3f}"] if ss else []), "-i", str(MEDIA / meta["bgm"])]
         n = len([x for x in inputs if x == "-i"]) - 1
         filters.append(f"[{n}:a]volume={meta.get('bgm_volume', 0.08)},aresample=48000[a{n}]")
         labels.append(f"[a{n}]")
