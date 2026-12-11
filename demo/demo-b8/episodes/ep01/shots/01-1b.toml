@@ -1,0 +1,17 @@
+line = "01-1"
+weight = 1.0
+template = "layers"
+beat = "contact"
+
+[params]
+bg = "#2a1a12"
+camera = {keys = [{at = 0, zoom = 1}, {at = 1, zoom = 1.07, ease = "out"}]}
+layers = [
+  {type = "image", id = "hall", src = "art/hall.webp", x = 760, y = 560, w = 2600, blur = 7, depth = 0.4},
+  {type = "image", id = "hand", src = "art/hand-bowl.webp", x = 960, y = 1120, w = 900, anchor = [0.5, 1], keys = [{at = 0.15, y = 1120}, {at = 0.45, y = 1100, rot = -1.2, ease = "inOut"}, {at = 0.75, y = 1120, rot = 0, ease = "inOut"}]},
+  {type = "fx", kind = "steam", x = 1010, y = 620, n = 8},
+]
+
+[[sfx]]
+name = "tick"
+at = 0.62

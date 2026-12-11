@@ -1,0 +1,21 @@
+line = "01-4"
+weight = 1.0
+template = "layers"
+beat = "portal"
+
+[params]
+bg = "#2a1a12"
+camera = {keys = [{at = 0, zoom = 1}, {at = 0.35, zoom = 1.04, x = 160, y = -30, ease = "out"}, {at = 0.95, zoom = 2.6, x = 270, y = -50, ease = "in"}]}
+layers = [
+  {type = "image", id = "gate", src = "art/gate.webp", x = 960, y = 540, w = 2016, depth = 0.5},
+  {type = "group", id = "doorway", x = 1088, y = 343, depth = 0.5, clip = [284, 298], children = [{type = "image", id = "doors", src = "art/doors-leaves.webp", x = 142, y = 149, w = 290, reveal = {kind = "doors", at = 0.12, until = 0.45}}]},
+  {type = "image", id = "guest", src = "art/guest.webp", x = 1015, y = 660, w = 150, anchor = [0.5, 1], depth = 0.55, idle = true, face = {eyes = [[0.2211, 0.2744], [0.3522, 0.2773]], eye = [0.0404, 0.0919], skin = "#f6ece9", blink = [0.3]}},
+]
+
+[[sfx]]
+name = "whoosh"
+at = 0.12
+
+[[sfx]]
+name = "whoosh"
+at = 0.7

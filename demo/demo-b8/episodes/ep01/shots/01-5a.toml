@@ -1,0 +1,20 @@
+line = "01-5"
+weight = 1.9
+template = "layers"
+beat = "world"
+
+[params]
+bg = "#2a1a12"
+camera = {keys = [{at = 0, zoom = 1.32, x = 240, y = -40}, {at = 0.6, zoom = 1, x = 0, y = 0, ease = "smooth"}]}
+layers = [
+  {type = "image", id = "gate", src = "art/gate.webp", x = 960, y = 540, w = 2016, depth = 0.5},
+  {type = "fx", kind = "leaves", x = 60, y = 120, w = 700, h = 500, n = 10, wind = 40, depth = 0.6},
+  {type = "image", id = "guests", src = "art/guests.webp", x = 560, y = 1010, w = 520, anchor = [0.5, 1], depth = 1, at = 0.12, idle = true, reveal = {kind = "fade", at = 0.12, until = 0.3}, moves = [{kind = "hop", at = 0.3, amp = 0.4}]},
+  {type = "shape", shape = "rect", x = 1080, y = 140, w = 720, h = 190, r = 6, fill = "rgba(30,16,8,.62)", at = 0.5},
+  {type = "text", text = "一饭三吐哺", x = 1440, y = 236, size = 120, color = "#ffe9b0", font = "serif", write = true, at = 0.52},
+  {type = "fx", kind = "glitter", x = 1440, y = 236, at = 0.78},
+]
+
+[[sfx]]
+name = "ding"
+at = 0.78

@@ -8,9 +8,18 @@
 //             x/y = 镜头看向的偏移（像素），zoom 放大；at 是镜头比例。推完会停稳（keys 的最后一帧之后不动）
 //   layers  = [层, …]  按 z 从小到大画（同 z 按书写顺序）。每层都可以写 depth（视差：0 远景不动，1 主体，>1 前景）
 //     image   {type:"image", src, x, y, w, anchor?:[0.5,0.5], rot?, scale?, opacity?, flip?, keys?:[{at, x?, y?, rot?, scale?, opacity?, ease?}],
-//              states?:[{at, src, blend?}]        换一张整姿势图（blend = 交叉帧数，默认 4，0 = 硬切）
+//              states?:[{at, src, blend?, face?, pop?}]  换一张整姿势图（blend = 交叉帧数，默认 4，0 = 硬切；pop = 换的那一下弹一点）
 //              material?:{src, at, until, origin?:[u,v], mask?, glow?}   从 origin 点开始一圈圈变成另一张图（点石成金）
 //              reveal?:{kind:"radial"|"wipe"|"iris"|"doors"|"fade", at, until, origin?:[u,v], dir?:"left"|"right"|"up"|"down", out?:true}
+//              face?:{eyes:[[u,v],[u,v]], eye:[w,h], mouth?:[u,v], mouthW?, skin?, ink?, blink?:true|[at…], look?:[{at, x?, y?}], talk?:[[at,until]…]}
+//                    白面具脸（B8 / B1 那种纯白脸 + 黑椭圆眼）的表情：眨眼、眼珠左右看、说话嘴一张一合。
+//                    eyes / mouth 是图片里的位置（0..1，相对宽 / 高），eye = 眼睛的宽高（相对图片宽度）。
+//                    用 studio/tools/find_face.py 从图片里自动找出这一行。blink = true 每 2.5–4.5 秒眨一次；
+//                    look 的 x / y 以眼睛宽度为单位（±0.3 左右；shine = true 给眼珠加一个高光点）；states 里的每张图可以有自己的 face
+//              moves?:[{kind, at, until?, amp?, pivot?:[u,v]}]   整张图的小动作（不用多画图）：
+//                    breathe 呼吸 · hop 跳一下 · nod 点头 / 欠身 · shake 摇晃 · tremble 发抖 · lean 前倾（until 后回正）·
+//                    recoil 吓得往后一缩 · pop 一下弹大（强调）· sink 泄气往下一沉（until 后回）。amp 改幅度（默认 1）
+//              idle?:true          呼吸 + 眨眼（有 face 时），角色静着也不死板
 //              sway?:{amp, speed?, pivot?:[u,v]}   绕支点轻轻摆（树叶、旗子、灯笼）
 //              bob?:{amp, speed?}                  上下浮动
 //              blur?, tint?}
@@ -25,18 +34,22 @@
 //             一组层一起动；clip 裁成小窗；frame 画监控画框（左上 CAM 标签、右下走动的时间码）
 //   tv      = {intensity?: 0..1, glitch?: [{at, len?}]}   老电视质感（B3）：色散、荧光晕、扫描线、弧形屏框、偶尔信号抖动
 import React from 'react';
-import {AbsoluteFill, Img, staticFile} from 'remotion';
+import {AbsoluteFill, Img, staticFile, useVideoConfig} from 'remotion';
 import {FONT, SERIF, SceneProps} from '../theme';
-import {Cam, Key, W, H, clamp, handheld, keyed, lerp, parallax, rnd, seg, shake} from './kit';
+import {Cam, Key, clamp, handheld, keyed, lerp, parallax, rnd, seg, shake} from './kit';
 import {Fx, FxSpec} from './fx';
 import {Puppet, PuppetSpec, Rig, rigAt} from './puppet';
 
 type Base = {id?: string; z?: number; depth?: number; at?: number; until?: number};
 type ImageLayer = Base & {type: 'image'; src: string; x: number; y: number; w: number; anchor?: [number, number]; rot?: number; scale?: number; opacity?: number; flip?: boolean;
-  keys?: Key[]; states?: {at: number; src: string; blend?: number}[];
+  keys?: Key[]; states?: {at: number; src: string; blend?: number; face?: FaceSpec; pop?: boolean}[];
+  face?: FaceSpec; moves?: Move[]; idle?: boolean;
   material?: {src: string; at: number; until: number; origin?: [number, number]; mask?: string; glow?: string};
   reveal?: {kind: 'radial' | 'wipe' | 'iris' | 'doors' | 'fade'; at: number; until: number; origin?: [number, number]; dir?: 'left' | 'right' | 'up' | 'down'; out?: boolean};
   sway?: {amp: number; speed?: number; pivot?: [number, number]}; bob?: {amp: number; speed?: number}; blur?: number; tint?: string};
+export type FaceSpec = {eyes: [number, number][]; eye: [number, number]; mouth?: [number, number]; mouthW?: number; skin?: string; ink?: string;
+  blink?: boolean | number[]; shine?: boolean; look?: {at: number; x?: number; y?: number; ease?: string}[]; talk?: [number, number][]};
+export type Move = {kind: 'breathe' | 'hop' | 'nod' | 'shake' | 'tremble' | 'lean' | 'recoil' | 'pop' | 'sink'; at: number; until?: number; amp?: number; pivot?: [number, number]};
 type PropLayer = Base & {type: 'prop'; src: string; w: number; x: number; y: number; rot?: number; hold?: ({at: number; actor?: string; hand?: 'left' | 'right'; x?: number; y?: number; len?: number})[]};
 type TextLayer = Base & {type: 'text'; text: string; x: number; y: number; size?: number; color?: string; font?: 'serif' | 'sans' | string; write?: boolean; keys?: Key[]; stroke?: string};
 type ShapeLayer = Base & {type: 'shape'; shape: 'rect' | 'ellipse' | 'line' | 'path' | 'arrow'; x: number; y: number; w?: number; h?: number; r?: number; to?: [number, number]; d?: string;
@@ -69,15 +82,98 @@ const revealCss = (r: ImageLayer['reveal'], k: number, w: number, h: number): {s
   return {style: {WebkitMaskImage: m, maskImage: m}};
 };
 
+/** 眨眼：0 = 睁开，1 = 闭上。自动眨眼每 2.5–4.5 秒一次（按层位置错开，几个人不会同时眨），一次约 5 帧。 */
+const blinkAt = (F: FaceSpec, tSec: number, k: number, dur: number, seed: number) => {
+  const one = (t0: number) => { const d = tSec - t0; return d < 0 || d > 0.17 ? 0 : Math.sin((d / 0.17) * Math.PI); };
+  if (Array.isArray(F.blink)) return Math.max(0, ...F.blink.map((a) => one((a * dur) / 30)));
+  if (!F.blink) return 0;
+  let t = 0.6 + rnd(seed) * 1.5, out = 0;
+  for (let i = 0; t < tSec + 1 && i < 200; i++) { out = Math.max(out, one(t)); t += 2.5 + rnd(seed + i * 3.1) * 2; }
+  return out;
+};
+
+/** 白面具脸：在原图上盖一层眼皮 / 眼珠 / 嘴。坐标是图片内的比例，所以跟着这张图一起移动、旋转、缩放。 */
+const FaceView: React.FC<{F: FaceSpec; w: number; k: number; tSec: number; dur: number; seed: number; idle?: boolean}> = ({F, w, k, tSec, dur, seed, idle}) => {
+  const ink = F.ink ?? '#141010', skin = F.skin ?? '#fbf8f3';
+  const ew = F.eye[0] * w, eh = F.eye[1] * w;
+  const bl = blinkAt(idle && F.blink === undefined ? {...F, blink: true} : F, tSec, k, dur, seed);
+  const lk = F.look?.length ? keyed({x: 0, y: 0}, F.look, k) : null;
+  let mouth = 0;
+  for (const [a, u] of F.talk ?? []) if (k >= a && k < u) {
+    const t = tSec * 30;
+    mouth = Math.max(0, Math.sin(t * 0.9) * 0.6 + Math.sin(t * 0.37 + 1) * 0.4) * clamp((k - a) * dur / 3) * clamp((u - k) * dur / 3);
+  }
+  return (
+    <div style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
+      {F.eyes.map(([u, v], i) => {
+        const box = {position: 'absolute' as const, left: `${u * 100}%`, top: `${v * 100}%`, overflow: 'visible'};
+        const dx = (lk?.x ?? 0) * ew, dy = (lk?.y ?? 0) * ew;
+        return (
+          <svg key={i} style={box} width={1} height={1}>
+            {lk && <>
+              <ellipse cx={0} cy={0} rx={ew * 0.66} ry={eh * 0.62} fill={skin} />
+              <ellipse cx={dx} cy={dy} rx={ew / 2} ry={eh / 2} fill={ink} />
+              {F.shine && <circle cx={dx + ew * 0.16} cy={dy - eh * 0.2} r={Math.max(1, ew * 0.11)} fill="#fff" />}
+            </>}
+            {bl > 0.02 && <>
+              {/* 眼皮从上往下盖，下沿一道墨线；全闭时是一条弯线 */}
+              <rect x={-ew * 0.7 + Math.min(0, dx)} y={-eh * 0.68 + Math.min(0, dy)} width={ew * 1.4 + Math.abs(dx)} height={(eh * 1.36 + Math.abs(dy)) * bl} fill={skin} />
+              <path d={`M${-ew * 0.62 + dx},${-eh * 0.68 + eh * 1.36 * bl * 0.95 + dy} q${ew * 0.62},${eh * 0.22 * bl} ${ew * 1.24},0`} stroke={ink} strokeWidth={Math.max(1.5, ew * 0.16)} fill="none" strokeLinecap="round" />
+            </>}
+          </svg>
+        );
+      })}
+      {F.mouth && mouth > 0.04 && (
+        <svg style={{position: 'absolute', left: `${F.mouth[0] * 100}%`, top: `${F.mouth[1] * 100}%`, overflow: 'visible'}} width={1} height={1}>
+          <ellipse cx={0} cy={0} rx={(F.mouthW ?? F.eye[0] * 1.3) * w / 2} ry={((F.mouthW ?? F.eye[0] * 1.3) * w / 2) * (0.25 + 0.75 * mouth)} fill="#5e2422" stroke={ink} strokeWidth={Math.max(1.2, ew * 0.12)} />
+        </svg>
+      )}
+    </div>
+  );
+};
+
+/** 整张图的小动作：返回叠加的位移 / 旋转 / 缩放（围绕 pivot）。 */
+const movesAt = (L: ImageLayer, k: number, tSec: number, dur: number) => {
+  let dx = 0, dy = 0, rot = 0, sx = 1, sy = 1;
+  let pivot: [number, number] | undefined;
+  const ms = [...(L.moves ?? [])];
+  if (L.idle) ms.push({kind: 'breathe', at: 0});
+  const hasBreathe = ms.some((m) => m.kind === 'breathe');
+  for (const m of ms) {
+    const A = m.amp ?? 1, end = m.until ?? (m.kind === 'breathe' || m.kind === 'tremble' ? 1 : m.at + 12 / Math.max(1, dur));
+    if (k < m.at) continue;
+    const u = clamp((k - m.at) / Math.max(1e-6, end - m.at));
+    const fr = (k - m.at) * dur;
+    switch (m.kind) {
+      case 'breathe': if (k < end) { const b = Math.sin(tSec * 2 * Math.PI / 3.4 + L.x * 0.013); sy *= 1 + 0.011 * A * b; sx *= 1 - 0.004 * A * b; } break;
+      case 'tremble': if (k < end) { dx += (rnd(Math.floor(tSec * 30) + L.x) - 0.5) * 5 * A; dy += (rnd(Math.floor(tSec * 30) * 1.7 + L.y) - 0.5) * 3 * A; } break;
+      case 'hop': if (u < 1) { const h = Math.sin(u * Math.PI); dy -= h * 46 * A; const sq = u < 0.12 ? (1 - u / 0.12) : u > 0.88 ? (u - 0.88) / 0.12 : 0; sy *= 1 + 0.06 * h * A - 0.07 * sq; sx *= 1 - 0.03 * h * A + 0.05 * sq; } break;
+      case 'nod': if (u < 1) { rot += Math.sin(u * Math.PI * 2) * (1 - u) * 5 * A; pivot ??= m.pivot ?? [0.5, 0.62]; } break;
+      case 'shake': if (u < 1) { dx += Math.sin(u * Math.PI * 6) * (1 - u) * 9 * A; } break;
+      case 'lean': { const into = seg(fr, 0, 8, 'out'), back = m.until !== undefined ? seg(k, m.until, m.until + 8 / Math.max(1, dur), 'inOut') : 0; rot += 5 * A * (into - back * into); pivot ??= m.pivot ?? [0.5, 1]; } break;
+      case 'recoil': { const r = fr < 4 ? seg(fr, 0, 4, 'out') : 1 - 0.6 * seg(fr, 4, 16, 'out'); rot -= 6 * A * r; dx -= 14 * A * r; dy -= 10 * A * Math.sin(clamp(fr / 10) * Math.PI); pivot ??= m.pivot ?? [0.5, 1]; } break;
+      case 'pop': if (fr < 10) { const q = Math.sin(clamp(fr / 10) * Math.PI) * (1 - fr / 14); sx *= 1 + 0.05 * A * q; sy *= 1 + 0.05 * A * q; } break;
+      case 'sink': { const into = seg(fr, 0, 10, 'out'), back = m.until !== undefined ? seg(k, m.until, m.until + 10 / Math.max(1, dur), 'inOut') : 0; const q = into - back * into; sy *= 1 - 0.045 * A * q; sx *= 1 + 0.015 * A * q; dy += 4 * A * q; } break;
+    }
+  }
+  // 换姿势的那一下弹一点（states 里 pop = true）
+  for (const s of L.states ?? []) if (s.pop && k >= s.at) {
+    const fr = (k - s.at) * dur;
+    if (fr < 9) { const q = Math.sin(clamp(fr / 9) * Math.PI) * 0.035; sx *= 1 + q; sy *= 1 + q; }
+  }
+  if (!hasBreathe && !L.moves?.length && !L.states?.some((s) => s.pop)) return null;
+  return {dx, dy, rot, sx, sy, pivot: pivot ?? (L.anchor ?? [0.5, 1])};
+};
+
 const ImageView: React.FC<{L: ImageLayer; k: number; f: number; tSec: number; dur: number}> = ({L, k, f, tSec, dur}) => {
   const v = keyed({x: L.x, y: L.y, rot: L.rot ?? 0, scale: L.scale ?? 1, opacity: L.opacity ?? 1}, L.keys, k);
   if (v.opacity <= 0.001) return null;
   const [ax, ay] = L.anchor ?? [0.5, 0.5];
   // 姿势切换：一张整图换成下一张，交叉 blend 帧（默认 4 帧，不留残影）
-  let cur = L.src, prev: string | null = null, mix = 1;
+  let cur = L.src, prev: string | null = null, mix = 1, face = L.face;
   for (const s of L.states ?? []) {
     if (k < s.at) break;
-    prev = cur; cur = s.src;
+    prev = cur; cur = s.src; face = s.face ?? (s.src === L.src ? L.face : undefined);
     const bl = s.blend ?? 4;
     mix = bl <= 0 ? 1 : clamp((k - s.at) * dur / bl);
   }
@@ -118,6 +214,7 @@ const ImageView: React.FC<{L: ImageLayer; k: number; f: number; tSec: number; du
       {prev && mix < 1 && img(prev, 1 - mix, 'prev')}
       {img(cur, prev ? mix : 1, 'cur')}
       {material}
+      {face && (!prev || mix >= 1) && <FaceView F={face} w={L.w} k={k} tSec={tSec} dur={dur} seed={L.x * 0.37 + L.y * 0.11} idle={L.idle} />}
     </div>
   );
   const wrap: React.CSSProperties = {position: 'absolute', left: v.x + 0, top: v.y + bob, opacity: v.opacity, filter,
@@ -132,7 +229,13 @@ const ImageView: React.FC<{L: ImageLayer; k: number; f: number; tSec: number; du
       </div>
     );
   }
-  return <div style={wrap}>{inner()}</div>;
+  const mv = movesAt(L, k, tSec, dur);
+  if (!mv) return <div style={wrap}>{inner()}</div>;
+  return (
+    <div style={wrap}>
+      <div style={{transformOrigin: `${mv.pivot[0] * 100}% ${mv.pivot[1] * 100}%`, transform: `translate(${mv.dx}px, ${mv.dy}px) rotate(${mv.rot}deg) scale(${mv.sx}, ${mv.sy})`}}>{inner()}</div>
+    </div>
+  );
 };
 
 const TextView: React.FC<{L: TextLayer; k: number}> = ({L, k}) => {
@@ -290,6 +393,7 @@ export const TvFinish: React.FC<{f: number; dur: number; tv: {intensity?: number
 };
 
 export const LayersScene: React.FC<SceneProps> = ({f, dur, params}) => {
+  const {width: W, height: H} = useVideoConfig();   // 1920x1080, or 1080x1920 for a 9:16 episode
   const k = clamp(f / Math.max(1, dur));
   const tSec = f / 30;
   const layers: Layer[] = params.layers ?? [];
@@ -312,7 +416,7 @@ export const LayersScene: React.FC<SceneProps> = ({f, dur, params}) => {
         const {node, depth} = renderLayer(L, c);
         if (!node) return null;
         return (
-          <div key={L.id ?? i} style={{position: 'absolute', left: 0, top: 0, width: W, height: H, transformOrigin: '0 0', transform: parallax(cam, depth)}}>
+          <div key={L.id ?? i} style={{position: 'absolute', left: 0, top: 0, width: W, height: H, transformOrigin: '0 0', transform: parallax(cam, depth, W, H)}}>
             {node}
           </div>
         );

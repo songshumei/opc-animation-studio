@@ -1,0 +1,26 @@
+line = "01-2"
+weight = 0.9
+template = "layers"
+beat = "contact"
+
+[params]
+bg = "#2a1a12"
+camera = {keys = [{at = 0, zoom = 1.02}, {at = 1, zoom = 1.08, ease = "out"}], shake = [{at = 0.42, amp = 6, len = 5}, {at = 0.55, amp = 6, len = 5}, {at = 0.68, amp = 8, len = 6}]}
+layers = [
+  {type = "image", id = "doors", src = "art/doors.webp", x = 960, y = 540, w = 1500, moves = [{kind = "tremble", at = 0.42, until = 0.46}, {kind = "tremble", at = 0.55, until = 0.59}, {kind = "tremble", at = 0.68, until = 0.73}]},
+  {type = "fx", kind = "impact", x = 1180, y = 560, at = 0.42, until = 0.5},
+  {type = "fx", kind = "impact", x = 1180, y = 560, at = 0.55, until = 0.63},
+  {type = "fx", kind = "impact", x = 1180, y = 560, at = 0.68, until = 0.78},
+]
+
+[[sfx]]
+name = "tick"
+at = 0.42
+
+[[sfx]]
+name = "tick"
+at = 0.55
+
+[[sfx]]
+name = "tick"
+at = 0.68

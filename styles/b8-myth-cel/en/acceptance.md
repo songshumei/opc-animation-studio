@@ -16,3 +16,8 @@ First pass `_common/en/acceptance.md`.
 - [ ] [human] A style re-check of every character: still consistent after scaling, flipping and occlusion; no realistic hands suddenly appearing in close-ups.
 - [ ] [human] Cause and effect across the film: the opening question is paid off at the end in a way you can follow.
 - [ ] [auto] Character assets are full-pose images (`image` / `states`); no arms assembled from code joints.
+- [ ] [auto] Full-body pictures keep head and feet in frame; busts keep their bottom edge below the frame (QC "character framing").
+- [ ] [auto] The six kinds of shot: an empty opening shot, hand-and-prop close-ups 20%+, face close-ups 30%+, full-body shots at most 60% (QC "shot structure").
+- [ ] [auto + human] The cast board is up to date and someone has looked at it (QC "cast board").
+- [ ] [auto] Vertical video uses tall backgrounds (QC "vertical background").
+- [ ] [human] Characters breathe and blink when still; nothing looks like a sticker.

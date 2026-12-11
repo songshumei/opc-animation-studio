@@ -1,0 +1,17 @@
+line = "01-3"
+weight = 0.9
+template = "layers"
+beat = "close"
+
+[params]
+bg = "#2a1a12"
+camera = {keys = [{at = 0, zoom = 1.12}, {at = 0.3, zoom = 1.0, ease = "out"}]}
+layers = [
+  {type = "image", id = "hall", src = "art/hall.webp", x = 760, y = 560, w = 2600, blur = 7, depth = 0.4},
+  {type = "image", id = "spit", src = "art/duke-spit.webp", x = 880, y = 1110, w = 780, anchor = [0.5, 1], moves = [{kind = "pop", at = 0.05, amp = 1.6}, {kind = "shake", at = 0.12}]},
+  {type = "fx", kind = "sparks", x = 1180, y = 600, at = 0.08, until = 0.4, color = "#f2c94c", n = 14},
+]
+
+[[sfx]]
+name = "pop"
+at = 0.06

@@ -1,0 +1,16 @@
+# 出图用的英文描述（studio/tools/drawing_jobs.py 拼进每张图的提示词）。改画风规则时，中文的 anchor.md 和这里一起改。
+refs = ["ref/character-reference.jpg"]
+
+style = """Minimal hand-drawn line style called B1: thin black pen line on white, slightly irregular hand-drawn line, \
+only a little warm yellow, red, green and ink-blue hand colouring. No 3D, no gradients, no paper texture, no text."""
+
+body = """B1 character rules: a plain round head about one quarter of the standing height, only two small curved hair \
+tufts on top (other characters: different tufts, e.g. three short straight ones), close-set vertical black oval eyes, \
+strong exaggerated eyebrows and mouth; torso, arms and legs are single thin lines; small oval hands and feet. NO \
+clothes, NO collar, NO belt, NO bun, NO hat, NO blush. Big, clear acting with the whole body."""
+
+background = """A simple scene in the same B1 line style: a few objects drawn in fine pen line with light colouring \
+on a plain near-white background, lots of empty space. NO people, no text."""
+
+hand = """A close-up of a hand (single thin line arm, small oval hand) doing something with an object, drawn in the \
+same fine pen line."""

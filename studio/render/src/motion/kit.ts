@@ -101,7 +101,7 @@ export const fk2 = (x0: number, y0: number, a: number, b: number, l1: number, l2
 export type Cam = {x: number; y: number; zoom: number; shakeX?: number; shakeY?: number; rot?: number};
 export const W = 1920, H = 1080;
 /** 一个层在当前镜头下的变换（CSS transform 字符串），中心点是画面中心。 */
-export const parallax = (cam: Cam, depth: number) => {
+export const parallax = (cam: Cam, depth: number, W = 1920, H = 1080) => {
   const z = 1 + (cam.zoom - 1) * depth;
   const px = cam.x * depth - (cam.shakeX ?? 0), py = cam.y * depth - (cam.shakeY ?? 0);
   return `translate(${W / 2}px, ${H / 2}px) scale(${z}) rotate(${(cam.rot ?? 0) * depth}deg) translate(${-W / 2 - px / z}px, ${-H / 2 - py / z}px)`;

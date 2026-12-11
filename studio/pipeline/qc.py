@@ -40,7 +40,8 @@ def style_cfg(style):
     f = STYLES / (style or "") / "engine.toml"
     eng = tomllib.loads(f.read_text(encoding="utf-8")) if style and f.is_file() else {}
     cut = eng.get("cut", {})
-    return {"hold_max": cut.get("hold_max", 2.5), "shot_max": cut.get("shot_max"), "paper": (eng.get("paper") or {}).get("bg")}
+    return {"hold_max": cut.get("hold_max", 2.5), "shot_max": cut.get("shot_max"), "paper": (eng.get("paper") or {}).get("bg"),
+            "structure": eng.get("structure")}
 
 
 def _rgb(c):
@@ -194,7 +195,142 @@ def plan_checks(P, cfg):
                 add("fail", "纸面底色", f"底色是 {bg or '没写（默认色）'}，画风要求纸色 {paper}（写 bg = \"{paper}\"）", s["id"])
         if n and not bad:
             add("ok", "纸面底色", f"{n} 个分层镜头都是纸色 {paper}")
+    art_checks(P, cfg, add)
     return out
+
+
+# ---------------------------------------------------------------- 项目自己的图（art.toml）：构图、镜头结构、同板
+def _keyed(base, keys, k):
+    """keys = [{at, field…}]: the value of every field of base at k (linear between keys; enough for a check)."""
+    out = dict(base)
+    for f in base:
+        tr = [(0.0, base[f])]
+        for x in keys or []:
+            if isinstance(x.get(f), (int, float)):
+                if x.get("at", 0) <= 0:
+                    tr[0] = (0.0, x[f])
+                else:
+                    tr.append((x["at"], x[f]))
+        v = tr[-1][1]
+        for (t0, v0), (t1, v1) in zip(tr, tr[1:]):
+            if k <= t1:
+                v = v0 + (v1 - v0) * (0 if t1 == t0 else max(0, min(1, (k - t0) / (t1 - t0))))
+                break
+        if k <= tr[0][0]:
+            v = tr[0][1]
+        out[f] = v
+    return out
+
+
+def art_checks(P, cfg, add):
+    """Checks that need to know what each picture is (art.toml kind): a full-figure cel keeps head and feet in frame,
+    a bust's flat bottom edge stays below the frame, the shot mix of the style (B8: the six shot types), and whether
+    the cast board is newer than every character picture."""
+    from PIL import Image
+    pd = build.PROJECTS / P.proj
+    f = pd / "art.toml"
+    if not f.is_file():
+        return
+    art = tomllib.loads(f.read_text(encoding="utf-8"))
+    kinds = {im["out"]: im.get("kind", "cel") for im in art.get("image", [])}
+    W, H = getattr(P, "size", (1920, 1080))
+    sizes = {}
+
+    def kind_of(src):
+        parts = src.split("/", 2)   # proj/<p>/art/…
+        return kinds.get(parts[2]) if src.startswith("proj/") and len(parts) == 3 else None
+
+    bad, beats = 0, []
+    for s in P.shots:
+        spec = s["_spec"]
+        if spec["template"] != "layers":
+            continue
+        prm = spec["params"]
+        ks = {0.0, 1.0}
+        cam_keys = (prm.get("camera") or {}).get("keys") or []
+        ks |= {float(x["at"]) for x in cam_keys if "at" in x}
+        has = set()
+        for L in prm.get("layers") or []:
+            if L.get("type") != "image" or not isinstance(L.get("src"), str):
+                continue
+            kd = kind_of(L["src"])
+            if not kd:
+                continue
+            has.add(kd)
+            if kd not in ("cel", "bust"):
+                continue
+            img = PUBLIC / L["src"]
+            if not img.is_file():
+                continue
+            if img not in sizes:
+                with Image.open(img) as im:
+                    a = im.convert("RGBA").getchannel("A")
+                    sizes[img] = (im.width, im.height, a.getbbox() or (0, 0, im.width, im.height))
+            iw, ih, (bx0, by0, bx1, by1) = sizes[img]
+            ax, ay = L.get("anchor") or [0.5, 0.5]
+            d = L.get("depth", 1)
+            at, until = L.get("at", 0), L.get("until", 1)
+            for k in sorted(ks | {float(x["at"]) for x in L.get("keys") or [] if "at" in x}):
+                if not at <= k <= until:
+                    continue
+                c = _keyed({"x": 0, "y": 0, "zoom": 1}, cam_keys, k)
+                v = _keyed({"x": L["x"], "y": L["y"], "scale": L.get("scale", 1)}, L.get("keys"), k)
+                sc = L["w"] / iw * v["scale"]
+                top = v["y"] - ay * ih * sc + by0 * sc       # drawn part only (transparent margins don't count)
+                bot = v["y"] - ay * ih * sc + by1 * sc
+                z = 1 + (c["zoom"] - 1) * d
+                sy = lambda y: H / 2 + z * (y - H / 2) - c["y"] * d   # noqa: E731
+                if kd == "bust" and sy(bot) < H - 2:
+                    bad += 1
+                    add("fail", "半身底边", f"{L.get('id') or L['src']} 是半身图，它的平底在 {k:.2f} 处露在画面里（y={sy(bot):.0f}，要 ≥ {H}）：放低或放大", s["id"])
+                    break
+                if kd == "cel" and (sy(top) < -2 or sy(bot) > H + 2):
+                    bad += 1
+                    where = "头顶出画" if sy(top) < -2 else "脚出画"
+                    add("warn", "全身完整", f"{L.get('id') or L['src']} 是全身图，{k:.2f} 处{where}（要近景就用半身图 bust）", s["id"])
+                    break
+        bg = prm.get("bg")
+        for L in [{"src": bg}] + [L for L in prm.get("layers") or [] if L.get("type") == "image"]:
+            src = L.get("src")
+            if H > W and isinstance(src, str) and kind_of(src) == "bg" and (PUBLIC / src).is_file():
+                with Image.open(PUBLIC / src) as im:
+                    if im.width > im.height:
+                        bad += 1
+                        add("warn", "竖屏背景", f"竖屏用了横的背景图 {src.split('/')[-1]}（要放大近 2 倍才铺满，会糊）：出一张竖的", s["id"])
+        beat = s.get("beat") or ("contact" if "hand" in has else "close" if "bust" in has else "full" if "cel" in has else "world")
+        beats.append((s["id"], beat))
+    if not bad and beats:
+        add("ok", "角色构图", "全身图头脚都在画里，半身图的底边都在画外")
+
+    st = cfg.get("structure")
+    if st and beats:
+        n = len(beats)
+        share = {b: sum(1 for _, x in beats if x == b) / n for b in ("world", "contact", "close", "full")}
+        zh = {"world": "空镜（先拍地方）", "contact": "手和道具特写", "close": "表情近景", "full": "全身镜"}
+        msgs = []
+        if st.get("open_world") and beats[0][1] != "world":
+            msgs.append(f"开头 {beats[0][0]} 不是空镜：先拍地方、再拍人")
+        for b, lo in (st.get("min") or {}).items():
+            if share.get(b, 0) + 1e-9 < lo:
+                msgs.append(f"{zh.get(b, b)}只占 {share.get(b, 0):.0%}，至少 {lo:.0%}")
+        for b, hi in (st.get("max") or {}).items():
+            if share.get(b, 0) > hi + 1e-9:
+                msgs.append(f"{zh.get(b, b)}占 {share.get(b, 0):.0%}，最多 {hi:.0%}")
+        for m in msgs:
+            add("warn", "镜头结构", m)
+        if not msgs:
+            add("ok", "镜头结构", "、".join(f"{zh[b]} {share[b]:.0%}" for b in zh if share[b]))
+
+    if art.get("character"):
+        board = pd / "art" / "_cast-board.jpg"
+        imgs = [pd / im["out"] for im in art.get("image", []) if im.get("kind") in ("cel", "bust", "sheet", "hand") and (pd / im["out"]).is_file()]
+        newest = max((x.stat().st_mtime for x in imgs), default=0)
+        if not board.is_file():
+            add("warn", "全角色同板", "还没拼过同板对比图：python3 studio/tools/cast_board.py " + P.proj)
+        elif board.stat().st_mtime < newest:
+            add("warn", "全角色同板", "有角色图比同板对比图新：重新拼一张看一遍（studio/tools/cast_board.py）")
+        else:
+            add("ok", "全角色同板", "同板对比图是最新的（人要看过）")
 
 
 # ---------------------------------------------------------------- 成片检查

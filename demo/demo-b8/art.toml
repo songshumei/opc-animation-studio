@@ -1,0 +1,118 @@
+# 这部片子要画的图。studio/tools/drawing_jobs.py 按它给每张图拼出完整提示词、列出要附的参考图；
+# studio/tools/cast_board.py 把所有角色拼一张同板对比。kind 见 drawing_jobs.py example。
+
+[style]
+pack = "b8-myth-cel"
+note = "Western Zhou dynasty, ancient China, about 1000 BC: clothing, buildings and objects of that time (bronze vessels, lacquered wood, rammed-earth walls, tiled roofs)."
+
+[[character]]
+id = "duke"
+name = "周公"
+look = "the Duke of Zhou, a wise statesman in his forties: black hair in a topknot under a small black cloth crown with a green jade pin, long black hair to the shoulders, a long black beard and moustache, dark ink-blue knee-length robe with the collar crossing right over left, wide red sash, round green jade pendant with a red tassel"
+refs = ["art/duke-sheet.webp", "art/duke-front.webp"]
+
+[[character]]
+id = "guest"
+name = "客人"
+look = "a young scholar guest: clean-shaven young face, black hair in a simple bun with a plain wooden pin, light brown robe with a dark green sash, a bundle of bamboo slips tied with a cord"
+refs = ["art/guest.webp"]
+
+[[image]]
+out = "art/duke-sheet.webp"
+kind = "sheet"
+who = ["duke"]
+draw = "four pictures in one row: full figure front view standing calmly; full figure three-quarter view facing right; head-and-shoulders surprised (eyebrows high, eyes wide, mouth open); head-and-shoulders warm broad smile"
+
+[[image]]
+out = "art/duke-front.webp"
+kind = "cel"
+who = ["duke"]
+draw = "front view, standing calmly, arms relaxed at his sides"
+
+[[image]]
+out = "art/guest.webp"
+kind = "cel"
+who = ["guest"]
+draw = "three-quarter view facing left, standing, holding the bamboo slips under one arm, a little shy smile"
+
+[[image]]
+out = "art/hall.webp"
+kind = "bg"
+draw = "the inside of a Western Zhou noble's hall seen straight from the front at eye level: dark red lacquered pillars and beams, polished wooden floor with a woven reed mat, bronze ritual vessels on a stand at the back, a folding screen; empty floor space on the LEFT third; on the RIGHT a large open wooden doorway to a bright courtyard, warm afternoon sunlight streaming in across the floor; floor line at about 80% of the height"
+
+[[image]]
+out = "art/gate.webp"
+kind = "bg"
+draw = "outside the Duke's residence in the Western Zhou capital, early morning: a wide stone-paved courtyard in front of a large gatehouse with a tiled roof and red lacquered pillars, rammed-earth walls left and right, a big tree, a dirt road leading in from the bottom left, soft morning light and a little mist; the gate opening in the middle is DARK and EMPTY (the doors will be added separately); lots of open ground in the lower half"
+
+[[image]]
+out = "art/duke-eat.webp"
+kind = "cel"
+who = ["duke"]
+draw = "he kneels on a small reed mat behind a low dark-red lacquered table (side view, table in front of him to the LEFT), a bronze bowl of millet and chopsticks on the table. He has just heard someone at the door on the RIGHT: his head turns sharply to the right, eyebrows shoot up, eyes wide, mouth open; one fist still holds the chopsticks raised, the other rests on the table edge; torso twisting toward the right"
+
+[[image]]
+out = "art/duke-rise.webp"
+kind = "cel"
+who = ["duke"]
+draw = "a funny, energetic pose: he springs up from kneeling in a hurry, side view facing RIGHT, one leg stepping forward, upper body leaning toward the door, cheeks puffed, spitting out a mouthful of rice (a few rice grains flying from his mouth), one arm swinging forward, the other arm back; eyes determined"
+
+[[image]]
+out = "art/duke-greet.webp"
+kind = "cel"
+who = ["duke", "guest"]
+draw = "two characters, side view. LEFT: the Duke bows warmly toward the right, upper body bent forward, both fists raised together in front of his chest in the ancient cupped-fist salute, a big kind smile, eyes curved happily. RIGHT: the guest facing left bows back slightly, surprised and moved"
+
+[[image]]
+out = "art/duke-shock.webp"
+kind = "bust"
+who = ["duke"]
+draw = "head-and-shoulders, surprised: eyebrows high, eyes wide, mouth open, looking to the right"
+
+[[image]]
+out = "art/duke-smile.webp"
+kind = "bust"
+who = ["duke"]
+draw = "head-and-shoulders, warm broad smile, eyes curved happily"
+
+[[image]]
+out = "art/hand-bowl.webp"
+kind = "hand"
+who = ["duke"]
+draw = "close-up from above at a slant: the Duke's thin black stick arm enters from the top-left and its small round white fist holds a pair of chopsticks over a bronze bowl full of steaming yellow millet, which stands on the edge of a dark-red lacquered table (only the table corner is drawn); no face, no body"
+
+[[image]]
+out = "art/doors.webp"
+kind = "prop"
+draw = "a pair of CLOSED large double gate doors seen straight from the front, red lacquered wood with bronze studs and two round bronze ring knockers, slightly weathered, filling the picture, nothing around them"
+
+[[image]]
+out = "art/guests.webp"
+kind = "cel"
+draw = "three different visitors walking toward the left in a loose line, small full figures, same B8 rules (white mask faces, black stick arms and legs, small white fists, sleeveless robes): an old scholar with a white beard and a walking stick, a strong young man with a sword at his waist, a farmer-looking man with a straw hat carrying a basket; each a different robe colour"
+
+[[image]]
+out = "art/duke-spit.webp"
+kind = "bust"
+who = ["duke"]
+draw = "head-and-shoulders, a funny moment: cheeks puffed, he spits out a mouthful of yellow millet (a few grains flying out to the RIGHT), eyebrows up, eyes squeezed, turning toward the right"
+
+# 竖屏（aspect = "9:16"）用的背景：同样的地方，竖着画
+[[image]]
+out = "art/hall-tall.webp"
+kind = "bg"
+draw = "the same Western Zhou hall as the attached hall picture, painted as a TALL 9:16 portrait picture: red lacquered pillars left and right, a low table area in the lower middle, the open doorway with afternoon sun in the upper right, wooden floor in the lower third"
+refs = ["art/hall.webp"]
+refs_note = "the same hall, keep its look"
+
+[[image]]
+out = "art/gate-tall.webp"
+kind = "bg"
+draw = "the same gatehouse as the attached gate picture, painted as a TALL 9:16 portrait picture: the gatehouse with its tiled roof in the upper half (the gate opening DARK and EMPTY), a big tree on the left edge, the stone-paved courtyard filling the lower half"
+refs = ["art/gate.webp"]
+refs_note = "the same gatehouse, keep its look"
+
+[[image]]
+out = "art/doors-leaves.webp"
+kind = "prop"
+draw = "(not drawn: cut from doors.png, only the two door leaves, for the doors opening in the gate)"

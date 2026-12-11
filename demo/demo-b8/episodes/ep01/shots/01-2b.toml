@@ -1,0 +1,16 @@
+line = "01-2"
+weight = 0.9
+template = "layers"
+beat = "close"
+
+[params]
+bg = "#2a1a12"
+camera = {keys = [{at = 0, zoom = 1}, {at = 1, zoom = 1.05, ease = "out"}]}
+layers = [
+  {type = "image", id = "hall", src = "art/hall.webp", x = 760, y = 560, w = 2600, blur = 7, depth = 0.4},
+  {type = "image", id = "duke", src = "art/duke-shock.webp", x = 860, y = 1110, w = 780, anchor = [0.5, 1], idle = true, moves = [{kind = "recoil", at = 0.08}], face = {eyes = [[0.5286, 0.419], [0.6828, 0.4158]], eye = [0.0379, 0.0714], mouth = [0.6295, 0.547], mouthW = 0.0649, skin = "#ebe2dc", look = [{at = 0.25, x = 0}, {at = 0.35, x = 0.35}], blink = [0.6]}},
+]
+
+[[sfx]]
+name = "pop"
+at = 0.08

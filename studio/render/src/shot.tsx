@@ -14,7 +14,8 @@ export type ShotSpec = {
   params: any;
   overlays: any[];
   freeze?: number;
-  grade?: false | {leak?: number};   // false: no film grade (paper / flat style packs)
+  grade?: false | {leak?: number};
+  size?: [number, number];           // frame size for a 9:16 episode ([1080, 1920]); default 1920x1080   // false: no film grade (paper / flat style packs)
   subtitle?: {text: string; from: number; to: number; who?: string; ask?: boolean; idiom?: string; idiom_src?: string; say_x?: number}; // shot-local frames; who = speaker if not the narrator
   subtitles?: {text: string; from: number; to: number; who?: string; ask?: boolean; idiom?: string; idiom_src?: string; say_x?: number}[]; // every line the shot carries (its own + lines without shots after it)
   hud?: HudState;

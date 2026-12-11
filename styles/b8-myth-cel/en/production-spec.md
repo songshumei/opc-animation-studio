@@ -20,6 +20,18 @@ Read `_common/en/production-spec.md` first. The original told Greek myths; we us
 4. Follow how the effect reaches its target: carry the path with the same screen direction or a shared landmark; first show the target as it was, then watch it change.
 5. The ending pays off the opening question, settles, and leaves enough time to take it in.
 
+## Six kinds of shot (alternate them; don't let full-body standing shots take over)
+| Shot | How | Roughly how much |
+|---|---|---|
+| 1 The place before the people | An opening shot with nobody in it: buildings, a map, the sky; a slow push, with small movement such as leaves or dust | the first shot |
+| 2 Hand and prop close-up | No body: one drawn picture of "arm + small white fist + prop", the contact point lined up, the change starting from it (`material`) | 20% or more |
+| 3 Face close-up | A bust picture with its bottom edge below the frame; blinking, glancing, talking (`face`), a startled flinch (`recoil`) | 30% or more |
+| 4 Through the door | The door on its own layer, opened with `reveal` `doors`, the camera pushing into the doorway, then a cut inside | when the place changes |
+| 5 The climax move | Hold a beat, then snap into a strong new pose (`pop`, `hop`) with speed lines and a sound, then cut straight to a face close-up | 1–2 shots at the climax |
+| 6 Pull back to finish | From close to a wide shot, the people small, settle, leave room for the title | the last shot |
+
+Full-body standing shots should stay under 60%. QC works out these shares from the pictures each shot uses (the kind in `art.toml`); a shot can also say `beat = "world" / "contact" / "close" / "full" / "portal"`.
+
 ## Shot list (one row per shot)
 | Field | What to write |
 |---|---|
@@ -35,6 +47,9 @@ Read `_common/en/production-spec.md` first. The original told Greek myths; we us
 - Assets with asymmetric features (a sword, a hair bun on one side) must not simply be mirrored.
 
 ## In the studio
+- Pictures live in the project's `art/` folder, listed in `art.toml`; `studio/tools/drawing_jobs.py` builds each picture's prompt and the reference images to attach, `post` fixes fake transparent backgrounds and finds the faces; `studio/tools/cast_board.py` puts the whole cast side by side. See the layers section of `skills/animation-studio/references/code-styles.md`.
+- Characters stay alive when still: `idle = true` (breathing + blinking), `face` for blinking / glancing / talking, `moves` for nodding, hopping, trembling, flinching.
+- Vertical video: `aspect = "9:16"`. Draw tall backgrounds; design for the tall frame from the start: full-body shots head to feet, busts with their bottom edge below the frame, captions sit above the bottom 30%.
 - Template `layers`: scene foreground / middle / background as `image`s (`depth` 0.2 / 0.6 / 1 / 1.3), characters as full-pose `image` + `states` to change pose (4-frame cross-fade, no ghosting).
 - Substance changes like "touching stone into gold": `material = {src, at, until, origin}`, spreading in rings from the point of contact.
 - Pushing a door open, revealing: `reveal` with `doors` / `radial` / `wipe`.

@@ -23,7 +23,7 @@ const depths = (cs: string[]) => {
 };
 
 /** Cut a clause with no usable punctuation into near-equal pieces, nudging cuts out of brackets. */
-const cutEven = (s: string, max = SUB_MAX): string[] => {
+const cutEven = (s: string, max: number): string[] => {
   const cs = [...s];
   const n = Math.ceil(visLen(s) / max);
   if (n <= 1) return [s];
@@ -53,11 +53,11 @@ const CJK = /[㐀-鿿豈-﫿　-〿＀-￯]/;
 /** English text: has letters and no Chinese (numbers alone keep the Chinese layout, so Chinese series render exactly as before) */
 export const isLatin = (s: string) => /[A-Za-z]/.test(s) && !CJK.test(s.replace(/[【】]/g, ''));
 
-const splitLatin = (text: string): string[] => {
+const splitLatin = (text: string, MAXL = SUB_MAX_LATIN): string[] => {
   const words = text.trim().split(/\s+/).filter(Boolean);
   const L = words.map((w) => visLen(w) + 1); // with the space after it
   const total = L.reduce((a, b) => a + b, 0) - 1;
-  if (total <= SUB_MAX_LATIN) return [words.join(' ')];
+  if (total <= MAXL) return [words.join(' ')];
   // never cut inside 【highlight】: open[i] = still inside after words[0..i)
   const open: boolean[] = [false];
   let k = 0;
@@ -74,7 +74,7 @@ const splitLatin = (text: string): string[] => {
       for (let kk = 1; kk <= n; kk++)
         for (let j = i - 1, len = -1; j >= 0; j--) {
           len += L[j];
-          if (len > SUB_MAX_LATIN && j < i - 1) break; // one word longer than a line still goes alone
+          if (len > MAXL && j < i - 1) break; // one word longer than a line still goes alone
           if (cost[j][kk - 1] === Infinity) continue;
           const end = words[i - 1];
           const c = cost[j][kk - 1] + (len - target) ** 2 / 4 + (len < 12 ? 60 : 0) +
@@ -88,7 +88,7 @@ const splitLatin = (text: string): string[] => {
     for (let i = words.length, kk = n; kk > 0; kk--) { const j = from[i][kk]; out.unshift(words.slice(j, i).join(' ')); i = j; }
     return {out, score};
   };
-  for (let n = Math.max(1, Math.ceil(total / SUB_MAX_LATIN)); n <= words.length; n++) {
+  for (let n = Math.max(1, Math.ceil(total / MAXL)); n <= words.length; n++) {
     const r = best(n);
     if (!r) continue;
     const r2 = n + 1 <= words.length ? best(n + 1) : null;
@@ -97,8 +97,10 @@ const splitLatin = (text: string): string[] => {
   return [words.join(' ')];
 };
 
-export const splitSubtitle = (text: string): string[] => {
-  if (isLatin(text)) return splitLatin(text);
+/** narrow: a 9:16 frame (1080 wide) takes shorter lines. */
+export const splitSubtitle = (text: string, narrow = false): string[] => {
+  if (isLatin(text)) return splitLatin(text, narrow ? 26 : SUB_MAX_LATIN);
+  const SUB_MAX_ = narrow ? 13 : SUB_MAX;
   const cs = [...text.trim()];
   const d = depths(cs);
   // clauses end after a pause mark that is not inside brackets (a closing 】 right after it stays with it)
@@ -113,7 +115,7 @@ export const splitSubtitle = (text: string): string[] => {
   if (cur) clauses.push(cur);
   // balanced: the fewest lines that fit, cut where the line lengths come out most even (full stops preferred)
   // long clauses may also be cut in the middle (costs more than a cut at punctuation)
-  const units = clauses.flatMap((c) => cutEven(c, visLen(c) > 12 ? 10 : SUB_MAX));
+  const units = clauses.flatMap((c) => cutEven(c, visLen(c) > 12 ? 10 : SUB_MAX_));
   const L = units.map(visLen);
   const total = L.reduce((a, b) => a + b, 0);
   const strong = (u: string) => /[。！？!?；;][】”」]?$/.test(u);
@@ -128,7 +130,7 @@ export const splitSubtitle = (text: string): string[] => {
       for (let k = 1; k <= n; k++)
         for (let j = i - 1, len = 0; j >= 0; j--) {
           len += L[j];
-          if (len > SUB_MAX) break;
+          if (len > SUB_MAX_) break;
           if (cost[j][k - 1] === Infinity) continue;
           const end = units[i - 1];
           const c = cost[j][k - 1] + (len - target) ** 2 + (len < 5 ? 60 : 0) +
@@ -141,7 +143,7 @@ export const splitSubtitle = (text: string): string[] => {
     for (let i = units.length, k = n; k > 0; k--) { const j = from[i][k]; out.unshift(units.slice(j, i).join('')); i = j; }
     return {out, score};
   };
-  for (let n = Math.max(1, Math.ceil(total / SUB_MAX)); n <= units.length; n++) {
+  for (let n = Math.max(1, Math.ceil(total / SUB_MAX_)); n <= units.length; n++) {
     const r = best(n);
     if (!r) continue;
     const r2 = n + 1 <= units.length ? best(n + 1) : null; // one more line, if that reads clearly better

@@ -98,7 +98,14 @@ export function clipsFor(st: EpStatus, from: number, dur: number, music: boolean
   return out;
 }
 
+/** Frame size of a shot / episode: [1080, 1920] for a 9:16 episode (spec.size), else 1920x1080. A tall frame is shown
+ *  at most 70% of the window high, centred. */
+export const frameSize = (spec: any): [number, number] => (Array.isArray(spec?.size) ? spec.size : [1920, 1080]);
+const frameStyle = ([w, h]: [number, number]): React.CSSProperties =>
+  h > w ? {height: '70vh', aspectRatio: `${w} / ${h}`, margin: '0 auto', display: 'block', background: '#000'} : {width: '100%', aspectRatio: `${w} / ${h}`, background: '#000'};
+
 export const ShotPlayer: React.FC<{st: EpStatus; shot: ShotStatus; blocks: boolean}> = ({st, shot, blocks}) => {
+  const [fw, fh] = frameSize(shot.spec);
   const clips = useMemo(() => clipsFor(st, shot.from, shot.dur, false), [st, shot]);
   const inputProps = useMemo(() => ({spec: shot.spec, clips, blocks}), [shot.spec, clips, blocks]);
   return (
@@ -107,13 +114,13 @@ export const ShotPlayer: React.FC<{st: EpStatus; shot: ShotStatus; blocks: boole
       inputProps={inputProps}
       durationInFrames={Math.max(1, blocks ? Math.ceil(shot.dur / 2) : shot.dur)}
       fps={blocks ? 15 : 30}
-      compositionWidth={1920}
-      compositionHeight={1080}
+      compositionWidth={fw}
+      compositionHeight={fh}
       controls
       errorFallback={PreviewError}
       numberOfSharedAudioTags={32} // narration + music + several sound effects can overlap (the default 5 crashed the preview)
       loop
-      style={{width: '100%', aspectRatio: '16 / 9', background: '#000'}}
+      style={frameStyle([fw, fh])}
     />
   );
 };
@@ -126,6 +133,7 @@ export const EpisodePlayer: React.FC<{st: EpStatus; blocks: boolean; playerRef?:
     [st.shots, range, from, len]);
   const clips = useMemo(() => clipsFor(st, from, len, true), [st, from, len]);
   const inputProps = useMemo(() => ({shots, clips, blocks}), [shots, clips, blocks]);
+  const [fw, fh] = frameSize(st.shots[0]?.spec);
   return (
     <Player
       key={range ? `${from}-${len}` : 'all'}
@@ -134,14 +142,14 @@ export const EpisodePlayer: React.FC<{st: EpStatus; blocks: boolean; playerRef?:
       inputProps={inputProps}
       durationInFrames={Math.max(1, blocks ? Math.ceil(len / 2) : len)}
       fps={blocks ? 15 : 30}
-      compositionWidth={1920}
-      compositionHeight={1080}
+      compositionWidth={fw}
+      compositionHeight={fh}
       controls
       errorFallback={PreviewError}
       numberOfSharedAudioTags={32} // narration + music + several sound effects can overlap (the default 5 crashed the preview)
       loop={!!range}
       autoPlay={!!range?.play}
-      style={{width: '100%', aspectRatio: '16 / 9', background: '#000'}}
+      style={frameStyle([fw, fh])}
     />
   );
 };

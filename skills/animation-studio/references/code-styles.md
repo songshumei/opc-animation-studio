@@ -82,11 +82,29 @@ camera = {keys = [{at = 0, x = 160, y = 90, zoom = 1}, {at = 0.35, x = 175, y = 
 
 ## layers（分层动画：B1/B2/B4/B5/B6/B8，以及 B3）
 
-图片路径相对 `studio/render/public/`（生成的素材放进去）。图片还不存在的镜头不能渲染，静帧和导出都会先报出缺哪几张；没出图之前先用 `shape`、`puppet` 占位。
+**这部片子自己的图放在项目的 `art/` 文件夹里**（工作区里，跟着项目走、进版本管理），镜头里写 `src = "art/duke-eat.png"`；构建时自动拷到渲染用的位置，图重画了对应镜头会自动重渲。其他路径相对 `studio/render/public/`。图片还不存在的镜头不能渲染，静帧和导出都会先报出缺哪几张；没出图之前先用 `shape`、`puppet` 占位。
+
+**出图流程**（B1、B8 这类画好的素材）：
+1. 在项目里写 `art.toml`：角色（长相、定稿的参考图）和每张要画的图（kind：sheet 设定图 / cel 全身整姿势 / bust 半身 / hand 手部特写 / prop 道具 / bg 背景）。格式看 `python3 studio/tools/drawing_jobs.py example`。
+2. `python3 studio/tools/drawing_jobs.py <项目>` 列出待画的图，`--todo` 导出每张图的完整提示词和要附的参考图（画风包的参考图 + 角色定稿图）。用能附图的生图工具一张张画，存到 `out` 写的位置。**先画设定图，定稿后写进角色的 refs**，之后每张都附上。
+3. `python3 studio/tools/drawing_jobs.py <项目> post`：把画成棋盘格的假透明背景变成真透明（`clear_bg.py`），并打印每张脸的 `face = {…}`（`find_face.py`），贴进镜头就能眨眼、看、说话。
+4. `python3 studio/tools/cast_board.py <项目>` 把所有角色和画风参考拼成一张（`art/_cast-board.jpg`），看线条粗细、脸和手的画法、头身比例有没有画偏。新画了角色图就重拼一张；质检会提醒。
 
 分层镜头默认叠一层电影调色（暗角、暖色漏光、颗粒）。纸面和扁平画风（B1、B2、B3、B5、B6）的画风包 `engine.toml` 写了 `grade = false`，自动不叠；单个镜头也可以在镜头文件顶层写 `grade = false` 关掉。
 
 同一个角色换姿势、但两张图画布大小不同时，不要用 `states`（它沿用同一个宽度），改成两层：第一层 `until = 换的时刻`，第二层 `at = 换的时刻`，各自按人物实际高度设 `w`。注意 TOML 的 `{…}` 行内表格**不能换行**，一层写一行。人物换姿势用 `states`，物质变化用 `material`，揭开用 `reveal`。
+
+**让画好的角色活起来**（不用多画图）：
+- `idle = true`：轻轻呼吸，有 `face` 时自动眨眼。角色静着的镜头都加上，不会像贴纸。
+- `face = {…}`（白面具脸：纯白脸 + 黑椭圆眼，B8 / B1）：`blink = true` 自动眨眼或 `[0.4, 0.8]` 指定时刻；`look = [{at = 0.3, x = 0.35}]` 眼珠往右看（单位是眼睛宽度）；`talk = [[0.2, 0.9]]` 说话嘴一张一合（要有 `mouth`）。位置用 `find_face.py` 从图里找，别手量。
+- `moves = [{kind, at, until?, amp?}]`：`breathe` 呼吸、`hop` 跳一下、`nod` 点头 / 欠身、`shake` 摇晃、`tremble` 发抖（门被敲也用它）、`lean` 前倾、`recoil` 吓得一缩、`pop` 弹一下（强调）、`sink` 泄气一沉。`nod`、`lean` 可以给 `pivot = [u, v]`（绕哪一点转）。
+- 换姿势要有劲：`states = [{at = 0.4, src = "…", pop = true}]`，或两层衔接时下一层加 `moves = [{kind = "pop", at = …}]`。
+
+```toml
+{type = "image", id = "duke", src = "art/duke-shock.png", x = 860, y = 1110, w = 780, anchor = [0.5, 1], idle = true, moves = [{kind = "recoil", at = 0.08}], face = {eyes = [[0.53, 0.42], [0.68, 0.42]], eye = [0.038, 0.071], mouth = [0.63, 0.55], mouthW = 0.065, skin = "#ebe2dc", look = [{at = 0.25, x = 0}, {at = 0.35, x = 0.35}], blink = [0.6]}},
+```
+
+**竖屏 9:16**：项目或剧集写 `aspect = "9:16"`，画面变成 1080×1920（目前只支持 layers 模板）。坐标按 1080 宽、1920 高写；字幕自动变短、往上挪（手机下方被按钮挡住）。**背景要另出竖的图**（横图放大铺满会糊，质检会提醒），人物图可以共用。从构图开始按竖屏设计：全身镜头头到脚、脚落地，近景用半身图并让它的底边在画外。
 
 ```toml
 template = "layers"
@@ -95,11 +113,11 @@ template = "layers"
 bg = "#f6efe2"
 camera = {keys = [{at = 0, zoom = 1}, {at = 0.7, zoom = 1.12, x = 80}]}
 layers = [
-  {type = "image", src = "gen/p/hall-far.png", x = 960, y = 540, w = 2100, depth = 0.3},
-  {type = "image", id = "king", src = "gen/p/king-stand.png", x = 700, y = 980, w = 420, anchor = [0.5, 1], states = [{at = 0.45, src = "gen/p/king-point.png"}]},
-  {type = "image", src = "gen/p/ding.png", x = 1250, y = 960, w = 300, anchor = [0.5, 1], material = {src = "gen/p/ding-gold.png", at = 0.5, until = 0.8, origin = [0.3, 0.6]}},
+  {type = "image", src = "art/hall-far.png", x = 960, y = 540, w = 2100, depth = 0.3},
+  {type = "image", id = "king", src = "art/king-stand.png", x = 700, y = 980, w = 420, anchor = [0.5, 1], idle = true, states = [{at = 0.45, src = "art/king-point.png", pop = true}]},
+  {type = "image", src = "art/ding.png", x = 1250, y = 960, w = 300, anchor = [0.5, 1], material = {src = "art/ding-gold.png", at = 0.5, until = 0.8, origin = [0.3, 0.6]}},
   {type = "fx", kind = "glitter", x = 1250, y = 800, at = 0.6},
-  {type = "image", src = "gen/p/lantern.png", x = 1700, y = 200, w = 160, depth = 1.3, sway = {amp = 4, pivot = [0.5, 0]}},
+  {type = "image", src = "art/lantern.png", x = 1700, y = 200, w = 160, depth = 1.3, sway = {amp = 4, pivot = [0.5, 0]}},
 ]
 ```
 

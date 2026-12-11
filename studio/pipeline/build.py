@@ -22,6 +22,7 @@ so editing one 3D scene re-renders only the shots that use it. A clip is re-rend
 seed, model or the global style changes. Then all clips are concatenated and the audio is mixed.
 """
 import hashlib
+import shutil
 import json
 import os
 import re
@@ -310,6 +311,8 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
     pack = meta.get("style_pack") or project.load(proj)["defaults"].get("style_pack")
     pack_engine = ROOT / "styles" / str(pack) / "engine.toml"
     pack_grade = tomllib.loads(pack_engine.read_text(encoding="utf-8")).get("grade", True) if pack and pack_engine.is_file() else True
+    size = aspect_size(meta, proj)
+    P.size = size
     P.version_missing_lines, P.version_missing_text = [], []
     if version:
         script, shots, P.version_missing_lines, P.version_missing_text = language_version(proj, script, shots, version)
@@ -484,9 +487,17 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
             prev_stick = (bg, cam)
         else:
             prev_stick = None
+        art = []
+        params = stage_art(params, proj, art)
+        if size != ASPECTS["16:9"] and template not in PORTRAIT_OK:
+            raise RuntimeError(f"竖屏（9:16）目前只支持 {' / '.join(sorted(PORTRAIT_OK))} 模板：镜头 {s['id']} 用的是 {template}")
         spec = {"id": s["id"], "template": template, "dur": s["_dur"], "transition": s.get("transition", "cut"),
                 "camera": cam, "params": params, "overlays": s.get("overlays", []),
                 "subtitle": sub, "subtitles": subs, "hud": hud}
+        if size != ASPECTS["16:9"]:
+            spec["size"] = list(size)
+        if art:
+            spec["_art"] = art   # picture versions: a redrawn picture re-renders the shot
         if "freeze" in s:
             spec["freeze"] = s["freeze"]
         if s.get("grade", pack_grade) is False:   # no film grade (vignette, light leak, grain): paper and flat styles
@@ -510,7 +521,7 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
         if draft and not fresh and full_fresh:
             # the full-size clip is current: shrink it instead of rendering again (seconds, not minutes)
             sdir.mkdir(parents=True, exist_ok=True)
-            subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", str(big), "-vf", f"fps=15,scale={DRAFT_W}:-2", "-c:v", "libx264",
+            subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", str(big), "-vf", f"fps=15,scale={round(size[0] * DRAFT_W / max(size) / 2) * 2}:-2", "-c:v", "libx264",
                             "-crf", "23", "-preset", "veryfast", "-an", str(clip)], check=True)
             stamp.write_text(fp, encoding="utf-8")
             fresh = True
@@ -547,9 +558,46 @@ def layer_sources(spec):
                 yield name, src
 
 
+ASPECTS = {"16:9": (1920, 1080), "9:16": (1080, 1920)}
+PORTRAIT_OK = {"layers"}   # templates drawn for any frame size; the others assume 1920x1080
+
+
+def aspect_size(meta, proj):
+    """(w, h) of the episode's frame: [defaults] / episode aspect = "16:9" (default) or "9:16"."""
+    a = str(meta.get("aspect") or project.load(proj)["defaults"].get("aspect") or "16:9")
+    if a not in ASPECTS:
+        raise RuntimeError(f"aspect 只能是 {' / '.join(ASPECTS)}（现在是 {a}）")
+    return ASPECTS[a]
+
+
+def stage_art(obj, proj, used):
+    """A project's own pictures live in projects/<p>/art/ (in the workspace, so they go with the project).
+    Shots name them "art/…"; they are copied into studio/render/public/proj/<p>/art/ (when newer) and the
+    path is rewritten. used collects (path, mtime) so a redrawn picture changes the shot's fingerprint."""
+    if isinstance(obj, dict):
+        return {k: stage_art(v, proj, used) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [stage_art(v, proj, used) for v in obj]
+    if isinstance(obj, str) and obj.startswith("art/") and obj.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
+        src = PROJECTS / proj / obj
+        rel = f"proj/{proj}/{obj}"
+        dst = PUBLIC / rel
+        if src.is_file():
+            if not dst.exists() or dst.stat().st_mtime < src.stat().st_mtime:
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, dst)
+            used.append((obj, int(src.stat().st_mtime)))
+        return rel
+    return obj
+
+
 def missing_sources(shots):
-    """[(shot id, layer, path)] of pictures that don't exist yet: rendering such a shot fails, so say so first."""
-    return [(s["id"], n, src) for s in shots for n, src in layer_sources(s["_spec"]) if not (PUBLIC / src).is_file()]
+    """[(shot id, layer, path)] of pictures that don't exist yet: rendering such a shot fails, so say so first.
+    A project picture is named as the shot names it (art/…, in the project folder)."""
+    def name(src):
+        parts = src.split("/", 2)
+        return parts[2] if src.startswith("proj/") and len(parts) == 3 else src
+    return [(s["id"], n, name(src)) for s in shots for n, src in layer_sources(s["_spec"]) if not (PUBLIC / src).is_file()]
 
 
 def render(P, ids=None, stills=False, on_line=None, on_proc=None):
@@ -557,12 +605,12 @@ def render(P, ids=None, stills=False, on_line=None, on_proc=None):
     todo = [s for s in P.shots if (s["id"] in ids if ids is not None else s["_todo"])]
     miss = missing_sources(todo)
     if miss:
-        raise RuntimeError("这些镜头用的图片还不存在（路径相对 studio/render/public/），先生成或放好素材，或者先不渲染这几镜：\n"
+        raise RuntimeError("这些镜头用的图片还不存在（art/ 开头的在项目的 art 文件夹里，其他的相对 studio/render/public/），先生成或放好素材，或者先不渲染这几镜：\n"
                            + "\n".join(f"  {i} · {n}：{src}" for i, n, src in miss[:20]) + ("\n  …" if len(miss) > 20 else ""))
     if stills:
         jobs = [{"id": s["id"], "out": str(P.out / "stills" / f"{s['id']}.png"), "spec": s["_spec"], "at": float(__import__("os").environ.get("STILL_AT", 0.65))} for s in todo]
     else:
-        jobs = [{"id": s["id"], "out": str(s["_clip"]), "spec": s["_spec"], **({"scale": DRAFT_W / 1920} if P.draft else {})} for s in todo]
+        jobs = [{"id": s["id"], "out": str(s["_clip"]), "spec": s["_spec"], **({"scale": DRAFT_W / max(getattr(P, "size", (1920, 1080)))} if P.draft else {})} for s in todo]
     if not jobs:
         return []
     jf = P.out / f"_jobs{'-draft' if P.draft else '-nosub' if getattr(P, 'nosub', False) else ''}.json"
@@ -655,7 +703,7 @@ def assemble(P, seg=None):
     t0, t1 = (shots[0]["_from"], shots[-1]["_from"] + shots[-1]["_dur"]) if seg else (0, P.total)
     tag = ("-draft" if P.draft else "-nosub" if getattr(P, "nosub", False) else "") + (f"-seg{seg}" if seg else "")
     cov = cover_image(P) if not P.draft else None
-    intro = make_intro(cov, out / "_intro.mp4") if cov else None
+    intro = make_intro(cov, out / "_intro.mp4", *getattr(P, "size", (1920, 1080))) if cov else None
     pre = INTRO_FRAMES if intro else 0          # narration and sfx start after the cover; the music starts under it
     lst = out / f"_concat{tag}.txt"
     q = lambda f: "file '" + Path(f).as_posix().replace("'", "'\\''") + "'\n"

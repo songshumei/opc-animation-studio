@@ -1,0 +1,13 @@
+line = "01-4"
+weight = 1.0
+template = "layers"
+beat = "full"
+
+[params]
+bg = "#2a1a12"
+camera = {keys = [{at = 0, zoom = 1.1, x = 160}, {at = 0.5, zoom = 1.02, x = 80, ease = "smooth"}]}
+layers = [
+  {type = "image", id = "hall", src = "art/hall.webp", x = 960, y = 540, w = 2016, depth = 0.4},
+  {type = "fx", kind = "godrays", x = 1560, y = 300, at = 0},
+  {type = "image", id = "greet", src = "art/duke-greet.webp", x = 1160, y = 990, w = 640, anchor = [0.5, 1], idle = true, moves = [{kind = "nod", at = 0.15, amp = 1.4, pivot = [0.25, 0.9]}, {kind = "nod", at = 0.55, amp = 1.2, pivot = [0.25, 0.9]}], face = {eyes = [[0.6531, 0.3133], [0.709, 0.3161]], eye = [0.0175, 0.0395], skin = "#f6ede9", blink = [0.4, 0.8]}},
+]

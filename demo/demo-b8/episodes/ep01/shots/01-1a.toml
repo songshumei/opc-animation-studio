@@ -1,0 +1,13 @@
+line = "01-1"
+weight = 1.1
+template = "layers"
+beat = "world"
+
+[params]
+bg = "#2a1a12"
+camera = {keys = [{at = 0, zoom = 1, x = -60}, {at = 0.85, zoom = 1.14, x = 150, y = -30, ease = "smooth"}]}
+layers = [
+  {type = "image", id = "gate", src = "art/gate.webp", x = 960, y = 540, w = 2016, depth = 0.5},
+  {type = "fx", kind = "leaves", x = 60, y = 120, w = 700, h = 500, n = 10, wind = 40, depth = 0.6},
+  {type = "fx", kind = "dust", x = 600, y = 300, w = 1100, h = 600, n = 26, depth = 0.7},
+]

@@ -180,15 +180,18 @@ export const subtitleText = (text: string) => text.replace(/[。，；、,.;]+(?
 /** One line, always: long narration is shown piece by piece (see subsplit.ts), timed by length within [from, to). */
 /** Subtitle colour per speaker: the narrator is white; the 观众 voice (the viewer asking) and characters get their own colours and a name tag. */
 export const Subtitle: React.FC<{text: string; f: number; from: number; to: number}> = ({text, f, from, to}) => {
-  const pieces = splitSubtitle(text);
+  // 9:16: shorter lines, and higher up (the bottom of a phone screen is covered by the app's buttons and captions)
+  const {width, height} = useVideoConfig();
+  const tall = height > width;
+  const pieces = splitSubtitle(text, tall);
   const w = pieces.map(pieceWeight);
   const total = w.reduce((a, b) => a + b, 0) || 1;
   const pos = ((f - from) / Math.max(1, to - 6 - from)) * total;
   let i = 0;
   for (let acc = w[0]; i < pieces.length - 1 && pos >= acc; acc += w[++i]);
   return (
-    <div style={{position: 'absolute', left: 0, right: 0, bottom: 56, display: 'flex', justifyContent: 'center'}}>
-      <div style={{fontFamily: FONT, fontSize: 44, fontWeight: 700, color: C.white, textAlign: 'center', lineHeight: 1.45, whiteSpace: 'nowrap',
+    <div style={{position: 'absolute', left: 0, right: 0, bottom: tall ? 400 : 56, display: 'flex', justifyContent: 'center'}}>
+      <div style={{fontFamily: FONT, fontSize: tall ? 54 : 44, fontWeight: 700, color: C.white, textAlign: 'center', lineHeight: 1.45, whiteSpace: 'nowrap',
         letterSpacing: isLatin(text) ? 0 : 1, background: 'rgba(0,0,0,.55)', borderRadius: 14, padding: '4px 28px',
         WebkitTextStroke: '6px #000', paintOrder: 'stroke fill', textShadow: '0 2px 4px rgba(0,0,0,.6)'}}>
         {marked(subtitleText(pieces[i]))}

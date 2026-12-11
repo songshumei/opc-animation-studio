@@ -75,7 +75,8 @@ export function ShotCanvas({st, shot, line, onClose}: {st: EpStatus; shot: ShotS
   }, [playing, dur]);
 
   const spec = useMemo(() => ({...shot.spec, subtitle: null, quote: undefined, hud: shot.spec.hud ? {...shot.spec.hud, year: undefined} : undefined, draft: true}), [shot]);
-  const K = sw / 1920;
+  const [fw, fh] = Array.isArray((shot.spec as any)?.size) ? (shot.spec as any).size as [number, number] : [1920, 1080];
+  const K = sw / fw;
   const sel = objs.find((o) => o.id === cur);
   const selNow = sel ? at(sel, t, mode) : null;
 
@@ -130,9 +131,9 @@ export function ShotCanvas({st, shot, line, onClose}: {st: EpStatus; shot: ShotS
         </select>
       </div>
       <div className="pc-main">
-        <div className="pc-stage" ref={stage} onMouseDown={() => setCur(null)}>
+        <div className="pc-stage" ref={stage} onMouseDown={() => setCur(null)} style={fh > fw ? {aspectRatio: `${fw} / ${fh}`, flex: '0 0 auto', height: '70vh', minWidth: 0} : undefined}>
           <Player ref={pref} component={ShotOnly as any} inputProps={{spec}} durationInFrames={Math.max(1, Math.ceil(shot.dur / 2))} fps={15}
-            compositionWidth={1920} compositionHeight={1080} style={{width: '100%', aspectRatio: '16 / 9'}} />
+            compositionWidth={fw} compositionHeight={fh} style={{width: '100%', aspectRatio: `${fw} / ${fh}`}} />
           {objs.map((o) => {
             const v = at(o, t, mode);
             if (v.o <= 0.01 && cur !== o.id) return null;

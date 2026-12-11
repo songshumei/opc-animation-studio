@@ -14,3 +14,11 @@ lines = 1
 [cut]
 transition = "cut"
 hold_max = 2.5
+
+# 镜头结构（质检按它提示）：开头先拍地方；手和道具的特写、表情近景要够多；全身站着的镜头别太多。
+# 每镜的类型按用到的图自动判断（art.toml 的 kind：hand → 特写、bust → 近景、cel → 全身、都没有 → 空镜），
+# 也可以在镜头里写 beat = "world" / "contact" / "close" / "full"。
+[structure]
+open_world = true
+min = {contact = 0.2, close = 0.3}
+max = {full = 0.6}

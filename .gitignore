@@ -34,6 +34,8 @@ __pycache__/
 /studio/render/public/geo/north-china-relief.png
 # AI 生成的图片（付费生成的缓存，按提示词指纹命名）
 /studio/render/public/gen/
+# 项目自己的图（projects/<p>/art/）构建时拷到这里给渲染用
+/studio/render/public/proj/
 /studio/render/public/bg/palace-night-qwen.png
 # 本机的 git 钩子（不公开）
 /.githooks/

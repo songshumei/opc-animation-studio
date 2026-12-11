@@ -1,0 +1,27 @@
+# B8 画风示例：一饭三吐哺（约 30 秒）。画好的分层素材 + 代码编排：图在 art/ 里，出图清单是 art.toml。
+# 随便改，改坏了重新安装即可恢复。
+
+title = "示例：B8 神话分层 · 一饭三吐哺"
+pitch = "30 秒看 B8 画风怎么做：画好的角色和场景分层叠起来，代码管镜头、眨眼、换姿势和小动作"
+lang = "zh"
+langs = []
+audience = "对这个领域没有背景知识的观众"
+episodes = 1
+minutes = 0.5
+
+[generate]
+gates = ["explore", "segments", "scenes", "lines"]
+tone = "好奇、带一点幽默，像朋友讲故事"
+humor = "适中"
+memes = "少"
+hook_secs = 6
+hook_kinds = ["悬念画面"]
+hook = ""
+notes = ""
+
+[defaults]
+voice = "zh-CN-YunxiNeural"
+rate = "+5%"
+bgm_volume = 0.08
+style_pack = "b8-myth-cel"
+aspect = "16:9"          # 竖屏改成 "9:16"（背景要另出竖的，见 art.toml 的 *-tall 图）

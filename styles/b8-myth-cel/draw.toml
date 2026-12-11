@@ -1,0 +1,19 @@
+# 出图用的英文描述（studio/tools/drawing_jobs.py 拼进每张图的提示词）。改画风规则时，中文的 anchor.md 和这里一起改。
+refs = ["ref/character-reference.jpg"]   # 每张图都附上（相对本画风包）
+
+style = """2D cartoon style called B8: painterly cel shading with dark brown outlines, grouped light and shadow blocks, \
+a painted texture, warm directional light. Not realistic, not 3D, not chibi, no global gold filter."""
+
+body = """B8 character rules: a long oval PURE WHITE mask-like face with simple black oval eyes, strong expressive \
+eyebrows and a small mouth; big, detailed, cel-shaded hair / beard / headwear. The robe is SLEEVELESS (cut at the \
+shoulders) or has only very short cap sleeves, so the arms are clearly visible as thin SOLID BLACK single lines from \
+the shoulders; the hands are SMALL round white fists, no bigger than an eye, NO fingers, no gloves; the legs are thin \
+solid black lines with small dark shoes. Every character follows these rules, but each keeps their own face shape, \
+age, hair, colours and costume."""
+
+background = """Background painting in the same B8 style: rich painted environment split into clear far, middle and \
+near areas, directional light, textured materials, calm empty space where the characters will stand. NO people, \
+no text."""
+
+hand = """A close-up of a hand doing something: the thin solid black stick arm enters from off-screen and ends in a \
+SMALL round white fist (no fingers); the object it touches is drawn large and detailed."""
