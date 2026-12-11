@@ -5,7 +5,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Easing, interpolate} from 'remotion';
 import {saveShots} from './edit';
-import type {TlObj} from './Timeline';
+import {uiScale, type TlObj} from './Timeline';
 import {tx} from '../i18n';
 
 const ease = Easing.inOut(Easing.cubic);
@@ -54,7 +54,7 @@ export function PreviewEdit({project, episode, obj, getFrame}: {project: string;
   const [W, setW] = useState(0);
   useEffect(() => {
     if (!box.current) return;
-    const ro = new ResizeObserver(([e]) => setW(e.contentRect.width));
+    const ro = new ResizeObserver(([e]) => setW((e.target as HTMLElement).clientWidth));   // (layout px: contentRect is off when the interface size zooms the page)
     ro.observe(box.current);
     return () => ro.disconnect();
   }, []);
@@ -81,9 +81,9 @@ export function PreviewEdit({project, episode, obj, getFrame}: {project: string;
   const down = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    const x0 = e.clientX, y0 = e.clientY;
+    const x0 = e.clientX, y0 = e.clientY, u = uiScale(box.current) * K * cam.zc;   // (screen px → picture px)
     let cur = {dx: 0, dy: 0};
-    const move = (m: MouseEvent) => setDrag((cur = {dx: (m.clientX - x0) / (K * cam.zc), dy: (m.clientY - y0) / (K * cam.zc)}));
+    const move = (m: MouseEvent) => setDrag((cur = {dx: (m.clientX - x0) / u, dy: (m.clientY - y0) / u}));
     const up = () => {
       window.removeEventListener('mousemove', move);
       window.removeEventListener('mouseup', up);

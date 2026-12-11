@@ -114,7 +114,7 @@ export function Workbench({project}: {project: string}) {
   useEffect(() => localStorage.setItem('pw-layout', layout), [layout]);
   useEffect(() => {
     if (!box.current) return;
-    const ro = new ResizeObserver(([e]) => setSize({w: e.contentRect.width, h: e.contentRect.height}));
+    const ro = new ResizeObserver(([e]) => setSize({w: (e.target as HTMLElement).clientWidth, h: (e.target as HTMLElement).clientHeight}));
     ro.observe(box.current);
     return () => ro.disconnect();
   }, [!!S]);
@@ -214,18 +214,18 @@ export function Workbench({project}: {project: string}) {
     }
     const e = S.episodes.find((x) => x.id === f?.ep);
     if (!e) return true;
-    if (!f.shot) {
+    if (!f.shot && !f.line) {
       goTo(`${e.id}.scenes`, e.id);
       return true;
     }
-    const shot = e.st?.shots.find((x) => x.id === f.shot);
+    const shot = f.shot ? e.st?.shots.find((x) => x.id === f.shot) : {line: f.line};
     const sc = e.scenes.find((x) => x.lines.some((l) => l.id === shot?.line));
     if (!sc) return true;
     // open only the way to this shot (its segment and scene); other scenes of the episode close, like an accordion
     const add = new Set([...open].filter((k) => !(k.startsWith('sc:') || k.startsWith('shots:') || k.startsWith(`seg:${e.id}:`))));
     for (const k of ['series', `ep:${e.id}`, `seg:${e.id}:${sc.seg}`, `sc:${sc.id}`, `shots:${sc.id}`]) add.add(k);
     setOpen(add);
-    setSel({ep: e.id, scene: sc.id, line: shot!.line, shot: f.shot});
+    setSel({ep: e.id, scene: sc.id, line: shot!.line, ...(f.shot ? {shot: f.shot} : {})});
     setTimeout(() => box.current?.querySelector(`.pw-content [data-k="line:${e.id}:${shot!.line}"]`)?.scrollIntoView({block: 'center'}), 250);
     return true;
   };
@@ -333,7 +333,8 @@ export function Workbench({project}: {project: string}) {
       <div style={{flex: '0 1 auto', minHeight: 0, overflow: 'auto', width: '100%', maxWidth: pvW + 24, margin: '0 auto'}}>{preview}</div>
       {st && st.lines.length > 0 && pvMode !== 'full' &&
         <Timeline project={project} ep={ep} st={st} getFrame={getFrame} isPlaying={isPlaying} seek={seek} selShot={sel?.shot} onSelect={setSelObj}
-          onPickShot={(id, f) => { focusRef.current({ep: ep.id, shot: id}); const s = st.shots.find((x) => x.id === id); if (s) seek(f ?? s.from); }} />}
+          onPickShot={(id, f) => { focusRef.current({ep: ep.id, shot: id}); const s = st.shots.find((x) => x.id === id); if (s) seek(f ?? s.from); }}
+          onPickLine={(id) => focusRef.current({ep: ep.id, line: id})} />}
     </div>
   );
 

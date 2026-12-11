@@ -736,8 +736,8 @@ function LineRow({e, sc, l, i, kmap, isOpen, sel, pickLine, pickShot, ops, act, 
             const ss = e.st?.shots.find((x: any) => x.id === id);
             return isOpen(`shots:${sc.id}`) ? (
               <div key={id} className={`pw-thumb ${ss && unagreed(ss) ? 'pend' : ''}`} onClick={(ev) => (ev.stopPropagation(), pickShot(e, sc, id))} title={tx('点击：打开这个镜头的设置，预览跳到这里')}>
-                <div className="pw-thumb-img">{ss?.template}{ss && unagreed(ss) && <span className="pw-pend-tag">{tx('待审')}</span>}</div>
-                <span><i className={`dot ${ss && !ss.notes?.length ? 'ok' : 'stale'}`} title={ss?.notes?.join(tx('；')) || tx('没有要处理的问题')} />{id} · {ss ? fmt(ss.dur) : ''}</span>
+                <span><i className={`dot ${ss && !ss.notes?.length ? 'ok' : 'stale'}`} title={ss?.notes?.join(tx('；')) || tx('没有要处理的问题')} />{id} · {ss ? fmt(ss.dur) : ''}
+                  {ss && unagreed(ss) && <span className="pw-pend-tag">{tx('待审')}</span>}</span>
                 {ss && (ss.approved
                   ? <button className="pw-shot-ok on" title={tx('{0} 已确认；点击取消确认', ss.approved_by ?? '')} onClick={(ev) => (ev.stopPropagation(), approveShot(e, id, null))}><i className="codicon codicon-check" /> {tx('已确认')}</button>
                   : <button className="pw-shot-ok" title={tx('在预览里看过，没问题')} onClick={(ev) => (ev.stopPropagation(), approveShot(e, id, ss.fp))}>{tx('确认这一镜')}</button>)}

@@ -22,6 +22,8 @@ type Sel = {kind: 'music'; m: MusicClip} | {kind: 'obj'; o: Obj} | {kind: 'sfx';
 type Drag = {key: string; from: number; to: number; track?: number; act?: number; actAt?: number} | null;
 type Lib = {music: {file: string; name: string; url: string; bpm: number | null; secs: number | null}[]; sfx: string[]};
 
+/** screen pixels per CSS pixel at el (the interface size setting zooms the page body) */
+export const uiScale = (el: HTMLElement | null) => (el && el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1) || 1;
 const fmtT = (f: number) => {
   const s = Math.max(0, f) / FPS;
   return `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
@@ -52,9 +54,9 @@ function nearest(sorted: number[], v: number, d: number): number | null {
   return best;
 }
 
-export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot, selShot, onSelect}: {
+export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot, onPickLine, selShot, onSelect}: {
   project: string; ep: Episode; st: EpStatus; getFrame: () => number; isPlaying: () => boolean; seek: (f: number) => void;
-  onPickShot: (id: string, f?: number) => void; selShot?: string; onSelect?: (o: TlObj | null) => void;
+  onPickShot: (id: string, f?: number) => void; onPickLine?: (id: string) => void; selShot?: string; onSelect?: (o: TlObj | null) => void;
 }) {
   const total = st.total;
   const box = useRef<HTMLDivElement>(null);
@@ -75,9 +77,12 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
   const maxLeft = Math.max(0, total * z - laneW + 40);
   const L = Math.min(left, maxLeft);
   const X = (f: number) => f * z - L;
+  // mouse coordinates are screen pixels; with the interface size (body zoom) not at 100% they differ from the CSS pixels
+  // the tracks are laid out in: divide by this
+  const uz = () => uiScale(box.current);
   const F = (clientX: number) => {
     const r = box.current!.getBoundingClientRect();
-    return Math.max(0, Math.min(total, (clientX - r.left - HEAD + L) / z));
+    return Math.max(0, Math.min(total, ((clientX - r.left) / uz() - HEAD + L) / z));
   };
   useEffect(() => localStorage.setItem('tl-zoom', String(z)), [z]);
   useEffect(() => localStorage.setItem('tl-snap', JSON.stringify(snap)), [snap]);
@@ -88,13 +93,14 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
   useEffect(() => (setOver({}), setBusy(false), setGone(new Set())), [st]);   // the new status has the saved positions
   useEffect(() => {
     if (!box.current) return;
-    const ro = new ResizeObserver(([e]) => setW(e.contentRect.width));
+    const ro = new ResizeObserver(([e]) => setW((e.target as HTMLElement).clientWidth));   // (layout px: contentRect is off when the interface size zooms the page)
     ro.observe(box.current);
     return () => ro.disconnect();
   }, []);
   useEffect(() => void api.get('/api/sounds').then(setLib).catch(() => {}), []);
   // the playhead follows the preview (drawn directly, not through React, so the tracks don't redraw 60 times a second)
   const follow = useRef(true);
+  const lastF = useRef(0);
   const Lref = useRef(L);
   Lref.current = L;
   useEffect(() => {
@@ -103,8 +109,11 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
       const f = getFrame();
       if (ph.current) ph.current.style.transform = `translateX(${HEAD + f * z - Lref.current}px)`;
       if (clock.current) clock.current.textContent = fmtT(f);
-      const x = f * z - Lref.current;
-      if (follow.current && (x > laneW - 30 || x < 0) && isPlaying()) setLeft(Math.max(0, f * z - laneW * 0.25));
+      // keep the playhead in view while playing, and when it jumps (a line or shot picked in the tree) out of view;
+      // scrolling the tracks by hand leaves the frame alone, so it doesn't pull the view back
+      const x = f * z - Lref.current, jumped = Math.abs(f - lastF.current) > 3;
+      if ((x > laneW - 30 || x < 0) && ((follow.current && isPlaying()) || (jumped && !isPlaying()))) setLeft(Math.max(0, f * z - laneW * (jumped ? 0.4 : 0.25)));
+      lastF.current = f;
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -238,11 +247,11 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
     e.stopPropagation();
     e.preventDefault();
     follow.current = false;
-    const x0 = e.clientX, len = f1 - f0;
+    const x0 = e.clientX, len = f1 - f0, k = uz();
     let cur: Drag = null;
     const lo = opts.min ?? 0, hi = opts.max ?? total;
     const move = (m: MouseEvent) => {
-      const d = (m.clientX - x0) / z;
+      const d = (m.clientX - x0) / k / z;
       let a = f0, b = f1;
       if (mode === 'move') {
         a = snapTo(f0 + d, [f0]);
@@ -281,7 +290,7 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
       const f = F(e.clientX);
       const nz = Math.max(laneW / Math.max(1, total) * 0.9, Math.min(12, z * (e.deltaY < 0 ? 1.2 : 1 / 1.2)));
       setZ(nz);
-      setLeft(Math.max(0, f * nz - (e.clientX - box.current!.getBoundingClientRect().left - HEAD)));
+      setLeft(Math.max(0, f * nz - ((e.clientX - box.current!.getBoundingClientRect().left) / uz() - HEAD)));
     } else {
       setLeft((l) => Math.max(0, Math.min(maxLeft, Math.min(l, maxLeft) + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY))));
     }
@@ -395,7 +404,7 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
   const voiceRow = (
     <Row name={tx('旁白')} h={26} cls="tl-voice">
       {st.lines.filter((l) => l.speech && vis(l.from, l.from + l.speech)).map((l) => (
-        <div key={l.id} className="tl-line" style={{left: X(l.from), width: Math.max(2, l.speech * z)}} title={`${l.id}：${l.text}`} onMouseDown={(e) => (e.stopPropagation(), seekDrag(e))}>
+        <div key={l.id} className="tl-line" style={{left: X(l.from), width: Math.max(2, l.speech * z)}} title={`${l.id}：${l.text}`} onMouseDown={(e) => (e.stopPropagation(), seekDrag(e), onPickLine?.(l.id))}>
           <span className="tl-lbl">{l.text.replace(/[【】]/g, '')}</span>
         </div>
       ))}
