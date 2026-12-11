@@ -110,7 +110,7 @@ export const ASSETS: Asset[] = [
   {name: '环绕', en: 'Orbit', kind: '运镜', scope: '公共', forms: '3D', state: 'todo', source: '待做', params: '目标 · 角度 · 高度 · 方向'},
   {name: '跟随', en: 'Follow', kind: '运镜', scope: '公共', forms: '3D', state: 'todo', source: '待做', params: '跟谁 · 前/后/侧 · 距离'},
   {name: '冲击震动', en: 'Impact shake', kind: '运镜', scope: '公共', forms: '2D · 3D', state: 'ok', source: '模板', params: '时刻 · 强度 · 时长'},
-  {name: 'the_mountain 配乐', en: 'BGM', kind: '声音', scope: '公共', forms: 'mp3', state: 'ok', source: 'Pixabay 授权'},
+  {name: '配乐示例', en: 'BGM', kind: '声音', scope: '公共', forms: 'mp3', state: 'ok', source: '自制'},
 ];
 
 export const CAMERA_TEMPLATES = ['定场', '推近', '拉远', '环绕', '跟随', '升起揭示', '俯冲', '揭示俯冲', '横移'];
