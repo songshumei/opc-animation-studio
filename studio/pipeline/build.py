@@ -55,6 +55,17 @@ def _hash_files(files):
     return h.hexdigest()[:12]
 
 
+def _adopt(clip, stamp, fp, fp_old) -> bool:
+    """A clip rendered when its fingerprint was worked out the old way, for exactly what the shot is now: keep it."""
+    try:
+        if clip.exists() and stamp.exists() and stamp.read_text(encoding="utf-8") == fp_old:
+            stamp.write_text(fp, encoding="utf-8")
+            return True
+    except OSError:
+        pass
+    return False
+
+
 def code_hashes():
     """template -> hash of the renderer code that template uses (see the caching note at the top)."""
     import re
@@ -393,6 +404,7 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
     done_imgs = {}
     sfx_events = []
     prev_stick = None  # (background, camera) of the shot before, when it was a 火柴人 shot
+    run_from = 0       # episode frame where the current run of same-place straight-cut 火柴人 shots starts
     for s in shots:
         notes = []
         tm = timing[s["line"]]
@@ -482,14 +494,22 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
         if template == "stick":
             if FIG and "figure" not in params:
                 params["figure"] = FIG
-            params["_t0"] = s["_from"]  # episode frame of the shot: idle motion runs on episode time across cuts (stick.tsx)
             bg = params.get("bg", "sky")
-            if prev_stick and prev_stick[0] == bg and s.get("transition", "cut") == "cut" and not cam.get("cut"):
+            cont = bool(prev_stick and prev_stick[0] == bg and s.get("transition", "cut") == "cut" and not cam.get("cut"))
+            if cont:
                 cam = _continue_camera(prev_stick[1], cam)
                 params["_cont"] = True  # same place, straight cut: name tags stay up (stick.tsx)
+            else:
+                run_from = s["_from"]
+            # _t0: idle motion (clouds, waves, breathing) runs on across a straight cut in the same place (stick.tsx).
+            # Counted from the start of that run, not of the episode: a line re-voiced elsewhere moves every shot after
+            # it in the episode, and with episode time each of them would have to be rendered again.
+            params["_t0"] = s["_from"] - run_from
+            legacy_t0 = s["_from"]   # (until 2026-12-11 it was episode time: clips rendered then are adopted below)
             prev_stick = (bg, cam)
         else:
             prev_stick = None
+            legacy_t0 = None
         art = []
         params = stage_art(params, proj, art)
         if size != ASPECTS["16:9"] and template not in PORTRAIT_OK:
@@ -509,7 +529,10 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
             sfx_events.append((e["name"], s["_from"] + round(s["_dur"] * e.get("at", 0)), e.get("volume", 0.55)))
         fp_full = sha([spec, ch(template)])
         big, bst = out / "shots" / f"{s['id']}.mp4", out / "shots" / f"{s['id']}.fp"
+        old = (lambda sp: {**sp, "params": {**sp["params"], "_t0": legacy_t0}}) if legacy_t0 not in (None, params.get("_t0")) else None
         full_fresh = big.exists() and bst.exists() and bst.read_text(encoding="utf-8") == fp_full
+        if not full_fresh and old:
+            full_fresh = _adopt(big, bst, fp_full, sha([old(spec), ch(template)]))
         if nosub:
             keep = lambda x: bool(x and (x.get("who") or x.get("ask")))  # noqa: E731
             spec = {**spec, "subtitle": spec["subtitle"] if keep(spec["subtitle"]) else None, "subtitles": [x for x in spec["subtitles"] if keep(x)]}
@@ -518,6 +541,10 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
         fp = sha([spec, ch(template)]) if (draft or nosub) else fp_full
         clip, stamp = sdir / f"{s['id']}.mp4", sdir / f"{s['id']}.fp"
         fresh = clip.exists() and stamp.exists() and stamp.read_text(encoding="utf-8") == fp
+        if not fresh and old and (draft or nosub):
+            fresh = _adopt(clip, stamp, fp, sha([old(spec), ch(template)]))
+        elif not fresh and old:
+            fresh = full_fresh
         if restamp and clip.exists() and not fresh:
             stamp.write_text(fp, encoding="utf-8")
             fresh = True
