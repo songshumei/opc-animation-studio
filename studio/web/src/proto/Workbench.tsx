@@ -220,8 +220,13 @@ export function Workbench({project}: {project: string}) {
     }
     const shot = e.st?.shots.find((x) => x.id === f.shot);
     const sc = e.scenes.find((x) => x.lines.some((l) => l.id === shot?.line));
-    goTo(`${e.id}.shots`, e.id, sc ? `line:${e.id}:${shot!.line}` : undefined);
-    if (sc) setSel({ep: e.id, scene: sc.id, line: shot!.line, shot: f.shot});
+    if (!sc) return true;
+    // open only the way to this shot (its segment and scene); other scenes of the episode close, like an accordion
+    const add = new Set([...open].filter((k) => !(k.startsWith('sc:') || k.startsWith('shots:') || k.startsWith(`seg:${e.id}:`))));
+    for (const k of ['series', `ep:${e.id}`, `seg:${e.id}:${sc.seg}`, `sc:${sc.id}`, `shots:${sc.id}`]) add.add(k);
+    setOpen(add);
+    setSel({ep: e.id, scene: sc.id, line: shot!.line, shot: f.shot});
+    setTimeout(() => box.current?.querySelector(`.pw-content [data-k="line:${e.id}:${shot!.line}"]`)?.scrollIntoView({block: 'center'}), 250);
     return true;
   };
   const play = (e: Episode, from: number, to: number, label = '') => {
@@ -315,7 +320,6 @@ export function Workbench({project}: {project: string}) {
            !st ? <div className="card dim pw-novid"><i className="codicon codicon-loading codicon-modifier-spin" /> {tx('正在计算这一集的状态（配音、时间轴）。第一次打开、刚导入的项目要等一会儿，算完分镜和预览就出来了')}</div> :
            <div className="card dim pw-novid">{ep.id ? tx('这一集还没有旁白，写了旁白就能在这里预览') : tx('还没有剧集')}</div>}
           <SegBar ep={ep} cur={scene} onPick={(sc) => pickScene(ep, sc)} />
-          {scene && <SceneInfo sc={scene} kmap={kmap} ep={ep} />}
         </>
       )}
     </div>
