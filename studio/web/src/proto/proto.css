@@ -377,6 +377,26 @@
 .pw-c-info { width: 132px; }
 .pw-c-plan { width: 128px; }
 .pw-c-stale { width: 108px; justify-content: flex-end; }
+.pw-c-pend { width: 74px; justify-content: flex-end; }
+.pw-c-rev { width: 128px; justify-content: flex-end; }
+.pw-rev { display: inline-flex; gap: 4px; flex: none; }
+.pw-rev-b { font: inherit; font-size: 11px; line-height: 16px; padding: 1px 7px; border-radius: 9px; cursor: pointer; white-space: nowrap;
+  background: transparent; display: inline-flex; align-items: center; gap: 3px; }
+.pw-rev-b .codicon { font-size: 12px; }
+.pw-rev-b.yes { color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 55%, transparent); }
+.pw-rev-b.yes:hover { background: color-mix(in srgb, var(--ok) 18%, transparent); }
+.pw-rev-b.no { color: var(--fg-muted); border: 1px solid var(--border, rgba(128,128,128,.4)); }
+.pw-rev-b.no:hover { color: #e07b1a; border-color: #e07b1a; }
+/* 待审：橙色，每一层都有（系列 / 集用「还有 N 镜待审」，段 / 场用「待审 N」，镜头上一个小标签） */
+.pw-pend { display: inline-flex; align-items: center; gap: 3px; flex: none; white-space: nowrap; font-size: 11px; font-weight: 600; line-height: 16px;
+  color: #fff; background: #e07b1a; border-radius: 9px; padding: 0 7px; }
+.pw-pend.big { font-size: 12px; padding: 1px 9px; }
+.pw-pend .codicon { font-size: 12px; }
+.pw-pend-tag { display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 7px; font-size: 10px; font-weight: 600; line-height: 14px; color: #fff; background: #e07b1a; }
+.pw-thumb.pend { outline: 2px solid #e07b1a; outline-offset: -2px; }
+.pw-thumb-img .pw-pend-tag { position: absolute; top: 3px; left: 3px; margin: 0; }
+.pw-thumb-img { position: relative; }
+.pw-shotchip.pend { border-color: #e07b1a; }
 .pw-c-play { width: 24px; justify-content: center; }
 .pw-c-lines { width: 74px; justify-content: flex-end; }
 .pw-row > .pw-acts, .pw-scene-h > .pw-acts { min-width: 48px; justify-content: flex-end; flex: 0 0 auto; }

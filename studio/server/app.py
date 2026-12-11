@@ -626,6 +626,45 @@ def api_approve(p: str, e: str, sid: str, request: Request, body: dict = Body(..
     return _op(request, "approve" if fp else "unapprove", f"{p}/{e}/{sid}", None, {"commit": c, "undo": token, "label": label})
 
 
+@app.post("/api/episodes/{p}/{e}/board_many")
+def api_board_many(p: str, e: str, request: Request, body: dict = Body(...)):
+    """高层级（系列 / 集 / 段 / 场）的「同意 / 不同意」：一批镜头的分镜一起改。body {shots: [sid…], agreed: bool}。
+    一次写、一次提交，Ctrl+Z 一步撤销。写过的意见不动。"""
+    import json as _json
+    import tomlkit
+    _ep(p, e)
+    ids = body.get("shots") or []
+    if not isinstance(ids, list) or not ids:
+        raise workspace.Invalid("没有要改的镜头")
+    on = bool(body.get("agreed"))
+    who = actor(request)
+    files, boards = {}, {}
+    for sid in ids:
+        workspace.check_id(sid, "镜头编号")
+        f = episode_dir(p, e) / "shots" / f"{sid}.toml"
+        if not f.exists():
+            raise workspace.Invalid(f"没有这个镜头：{sid}")
+        doc = tomlkit.parse(f.read_text(encoding="utf-8"))
+        if "board" not in doc:
+            doc["board"] = tomlkit.table()
+        bd = doc["board"]
+        bd["agreed"] = on
+        if on:
+            bd["agreed_by"] = who
+        files[f] = tomlkit.dumps(doc)
+        boards[sid] = _json.loads(_json.dumps(bd.unwrap(), ensure_ascii=False))
+    label = f"{e} 同意 {len(ids)} 个分镜" if on else f"{e} 取消同意 {len(ids)} 个分镜（改回待审）"
+    token, c = wb._write_all(files, label, who, p)
+    st = jobs.status(p, e)   # show it at once, as the single 同意 does
+    if st:
+        for x in st["shots"]:
+            if x["id"] in boards:
+                x["board"] = boards[x["id"]]
+        hub.publish({"type": "status", "project": p, "episode": e})
+    jobs.enqueue("refresh", p, e, {"auto_draft": False}, actor=who)
+    return _op(request, "board_many", f"{p}/{e}", {"n": len(ids), "agreed": on}, {"commit": c, "undo": token, "label": label})
+
+
 @app.post("/api/episodes/{p}/{e}/run")
 def api_run(p: str, e: str, request: Request, body: dict = Body(...)):
     """kind: refresh | draft | full | assemble | qc | export.  shots: [...] (draft/full), draft: bool (assemble)."""
