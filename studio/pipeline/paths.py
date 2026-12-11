@@ -122,14 +122,21 @@ def render_plan(speed: str | None = None) -> dict:
     g = env("STUDIO_RENDER_GPU", "auto").strip().lower()
     gpu = MAC if g == "auto" else g in ("on", "1", "yes", "true")
     gl = os.environ.get("REMOTION_GL") or ("angle" if gpu else "swangle")
-    return {"concurrency": n, "cores": cores, "mem_gb": round(mem), "full": full, "gl": gl}
+    # A shot is short (60-150 frames): with many frames at once it is drawn in a moment and then encoded on about one
+    # core while the rest wait. So several shots render at once, each with a few frames at once (same pages in all).
+    shots = max(1, round(n / PER_SHOT))
+    per = max(1, n // shots)
+    return {"concurrency": n, "cores": cores, "mem_gb": round(mem), "full": full, "gl": gl, "shots": shots, "per_shot": per}
+
+
+PER_SHOT = 4   # about this many frames at once in each shot when several shots render together
 
 
 def render_env(speed: str | None = None) -> dict:
     """The renderer's environment for render_plan()."""
     r = render_plan(speed)
-    return {"RENDER_CONCURRENCY": str(r["concurrency"]), "REMOTION_GL": r["gl"],
-            "RENDER_PLAN": f"{r['concurrency']} 路并行（{r['cores']} 核 {r['mem_gb']} GB，{'全速' if r['full'] else '留一半给别的程序'}）· "
+    return {"RENDER_CONCURRENCY": str(r["per_shot"]), "RENDER_PARALLEL": str(r["shots"]), "REMOTION_GL": r["gl"],
+            "RENDER_PLAN": f"同时 {r['shots']} 个镜头 × 每个 {r['per_shot']} 路（{r['cores']} 核 {r['mem_gb']} GB，{'全速' if r['full'] else '留一半给别的程序'}）· "
                            f"{'GPU 画画面' if r['gl'] == 'angle' else 'CPU 画画面'}"}
 
 

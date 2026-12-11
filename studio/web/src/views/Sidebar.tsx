@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {api, Job, loadProjects, ShotStatus, store, progText, planText} from '../api';
+import {api, Job, loadProjects, ShotStatus, store, progText, planText, progFrac, jobProg} from '../api';
 import {ask, errToast, openFile, openWorkbench, toast, useStore, useTabs} from '../ui';
 import {tx, LANG} from '../i18n';
 
@@ -187,7 +187,7 @@ export function Jobs() {
       <div className="view-body">
         {s.jobs.length === 0 && <div className="dim" style={{padding: '8px 20px'}}>{tx('没有任务')}</div>}
         {s.jobs.map((j) => {
-          const prog = j.state === 'running' ? s.progress[`${j.project}/${j.episode}`] : null;
+          const prog = jobProg(j);
           return (
             <div className="job" key={j.id}>
               <div className="head">
@@ -207,9 +207,13 @@ export function Jobs() {
                   {!!prog.n && <>
                     <div className="sub">{progText(j, prog)}</div>
                     {prog.plan && <div className="sub" title={tx('在 local.env 里改：STUDIO_RENDER_SPEED=full 全速（除了一个核全用上），half 留一半；改完重启程序')}>{planText(prog.plan)}</div>}
-                    <div className="progress"><i style={{width: `${(100 * Math.min(1, ((prog.i ?? 0) + (prog.total ? prog.done / prog.total : 0)) / prog.n))}%`, background: 'var(--ok)'}} /></div>
+                    <div className="progress"><i style={{width: `${100 * progFrac(prog)}%`, background: 'var(--ok)'}} /></div>
                   </>}
-                  {prog.phase === '拼接' ? <div className="sub">{tx('正在拼接视频和配音…')}</div> : prog.shot && <>
+                  {prog.phase === '拼接' ? <div className="sub">{tx('正在拼接视频和配音…')}</div> : prog.active ? prog.active.map(([id, d, t]) => (
+                    <div key={id} className="job-shot">
+                      <div className="sub">{tx('镜头')} {id}{tx('：')}{d}/{t} {tx('帧')}</div>
+                      <div className="progress thin"><i style={{width: `${t ? (100 * d) / t : 0}%`}} /></div>
+                    </div>)) : prog.shot && <>
                     <div className="sub">{tx('镜头')} {prog.shot}{tx('：')}{prog.done}/{prog.total} {tx('帧')}</div>
                     <div className="progress"><i style={{width: `${(100 * prog.done) / Math.max(1, prog.total)}%`, background: 'var(--link)'}} /></div>
                   </>}

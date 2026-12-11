@@ -472,3 +472,8 @@ a.btn { text-decoration: none; }
 
 /* 项目列表：和下面的资产区一样，左边留 10px */
 .proj-tree > .row { padding-left: 10px; }
+
+/* 任务队列：同时渲染的每个镜头一条细进度条 */
+.job-shot { margin-top: 3px; }
+.progress.thin { height: 3px; }
+.progress.thin i { background: var(--link); }

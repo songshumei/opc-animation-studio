@@ -183,10 +183,11 @@ def _refresh(project, episode, auto_draft=True, actor="系统"):
 
 def _progress(jid, project, episode):
     # whole-job position: i shots of n finished, phase 渲染 / 拼接 (set by the caller via on_line.state / on_line.phase)
-    state = {"i": 0, "n": 0, "phase": ""}
+    state = {"i": 0, "n": 0, "phase": "", "active": {}}   # active: shot id -> [frames done, frames], while it renders
 
     def send(prog):
-        prog = {**prog, "i": state["i"], "n": state["n"], "phase": state["phase"], "plan": state.get("plan")}
+        prog = {**prog, "i": state["i"], "n": state["n"], "phase": state["phase"], "plan": state.get("plan"),
+                "active": [[k, d, t] for k, (d, t) in state["active"].items()]}
         db.run("UPDATE jobs SET progress=? WHERE id=?", json.dumps(prog, ensure_ascii=False), jid)
         hub.publish({"type": "progress", "job": jid, "project": project, "episode": episode, **prog})
 
@@ -198,6 +199,7 @@ def _progress(jid, project, episode):
             prog = {"shot": "", "done": 0, "total": 0}
         elif line.startswith("PROGRESS "):
             _, sid, done, total = line.split()
+            state["active"][sid] = (int(done), int(total))
             prog = {"shot": sid, "done": int(done), "total": int(total)}
         elif line.startswith("[") and "]" in line:   # "[i/n] id 12.3s" -> one shot finished
             try:
@@ -208,6 +210,8 @@ def _progress(jid, project, episode):
             prog = {"finished": line}
             st = _status.get((project, episode))
             parts = line.split()
+            if len(parts) > 1:
+                state["active"].pop(parts[1], None)
             if st and len(parts) > 1:  # flip that shot to fresh right away, so "N 镜待更新" counts down as drafts land
                 for x in st["shots"]:
                     if x["id"] == parts[1] and x.get("draft") == "stale":

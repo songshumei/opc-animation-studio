@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {api, connect, loadProjects, progText, store} from './api';
+import {api, connect, loadProjects, progText, store, jobProg} from './api';
 import {FileEditor} from './editors/ShotEditor';
 import {activate, ask, closeTab, closeTabs, Dialog, errToast, openHelp, restoreTabs, toast, Toasts, useStore, useTabs} from './ui';
 import {MarkdownView} from './markdown';
@@ -161,7 +161,7 @@ export function App() {
   }, [s.historyTick, s.fsTick]);
   const running = s.jobs.find((j) => j.state === 'running');
   const queued = s.jobs.filter((j) => j.state === 'queued').length;
-  const prog = running ? s.progress[`${running.project}/${running.episode}`] : null;
+  const prog = running ? jobProg(running) : null;
 
   return (
     <div id="wb" className={hidden ? 'sidebar-hidden' : ''} style={{['--sidebar-w' as any]: `${width}px`}}>

@@ -58,12 +58,20 @@ export type EpDoc = {
   script_version: string; script_path: string; status: EpStatus | null;
 };
 /** i of n shots finished; done/total frames of the current shot; phase 渲染 / 拼接 (exports) */
-export type Plan = {concurrency: number; cores: number; mem_gb: number; full: boolean; gl: string};
-export type Prog = {shot: string; done: number; total: number; i?: number; n?: number; phase?: string; plan?: Plan | null};
+export type Plan = {concurrency: number; cores: number; mem_gb: number; full: boolean; gl: string; shots?: number; per_shot?: number};
+export type Prog = {shot: string; done: number; total: number; i?: number; n?: number; phase?: string; plan?: Plan | null;
+  active?: [string, number, number][]};   // every shot rendering right now: [id, frames done, frames]
+
+/** Share of the whole job done: finished shots plus the parts of the ones rendering now. */
+export function progFrac(p: Prog): number {
+  if (!p.n) return 0;
+  const part = p.active ? p.active.reduce((a, [, d, t]) => a + (t ? d / t : 0), 0) : (p.total ? p.done / p.total : 0);
+  return Math.min(1, ((p.i ?? 0) + part) / p.n);
+}
 
 /** How the renderer uses this computer: "渲染用 4 / 8 核（留一半给别的程序）· CPU 画画面". */
 export function planText(p: Plan): string {
-  return tx('渲染用 {0} / {1} 核', p.concurrency, p.cores) + (p.full ? tx('（全速）') : tx('（留一半给别的程序）')) +
+  return tx('渲染用 {0} / {1} 核', p.concurrency, p.cores) + (p.shots && p.shots > 1 ? tx('：同时 {0} 个镜头', p.shots) : '') + (p.full ? tx('（全速）') : tx('（留一半给别的程序）')) +
     (p.gl === 'angle' ? tx(' · GPU 画画面') : tx(' · CPU 画画面'));
 }
 
@@ -73,14 +81,22 @@ export function progText(j: {started: number | null}, p: Prog | null | undefined
   if (p.phase === '拼接') return tx('正在拼接视频和配音');
   const shot = p.total ? p.done / p.total : 0;
   if (!p.n) return p.shot ? `${p.shot} ${Math.round(100 * shot)}%` : '';
-  const f = Math.min(1, ((p.i ?? 0) + shot) / p.n);
-  let s = tx('第 {0}/{1} 镜 · 共 {2}%', Math.min(p.n, (p.i ?? 0) + 1), p.n, Math.round(100 * f));
+  const f = progFrac(p);
+  let s = tx('已完成 {0}/{1} 镜 · 共 {2}%', p.i ?? 0, p.n, Math.round(100 * f));
   const el = j.started ? Date.now() / 1000 - j.started : 0;
   if (f > 0.02 && el > 30) {
     const m = Math.round((el / f - el) / 60);
     s += tx(' · 约剩 {0}', m >= 60 ? `${Math.floor(m / 60)} 小时 ${m % 60} 分` : `${Math.max(1, m)} 分`);
   }
   return s;
+}
+
+/** A running job's progress: the live one, or (right after the page opens) the last one the server saved. */
+export function jobProg(j: Job): Prog | null {
+  if (j.state !== 'running') return null;
+  const live = store.progress[`${j.project}/${j.episode}`];
+  if (live) return live;
+  try { return typeof j.progress === 'string' ? JSON.parse(j.progress) : j.progress || null; } catch { return null; }
 }
 
 export type Job = {
@@ -167,7 +183,8 @@ export function connect() {
       emit();
     } else if (ev.type === 'progress' && (ev.shot || ev.phase)) {
       const k = `${ev.project}/${ev.episode}`, old = store.progress[k];
-      store.progress[k] = {shot: ev.shot || old?.shot || '', done: ev.shot ? ev.done : 0, total: ev.shot ? ev.total : 0, i: ev.i ?? 0, n: ev.n ?? 0, phase: ev.phase ?? ''};
+      store.progress[k] = {shot: ev.shot || old?.shot || '', done: ev.shot ? ev.done : 0, total: ev.shot ? ev.total : 0, i: ev.i ?? 0, n: ev.n ?? 0, phase: ev.phase ?? '',
+        plan: ev.plan ?? old?.plan ?? null, active: ev.active ?? undefined};
       emit();
     } else if (ev.type === 'chat' || ev.type === 'chat_agent') {
       store.chatTick++;

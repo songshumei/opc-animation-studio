@@ -16,9 +16,12 @@ process.on('exit', () => fs.rmSync(serveUrl, {recursive: true, force: true}));
 // machine's cores and RAM (pipeline/paths.py render_plan; STUDIO_RENDER_SPEED / STUDIO_RENDER_GPU in local.env)
 const chromiumOptions = {gl: process.env.REMOTION_GL || 'swangle'};
 const concurrency = Math.max(1, Number(process.env.RENDER_CONCURRENCY) || 2);
+// several shots at once (RENDER_PARALLEL), each with `concurrency` frames at once: one browser, a tab per frame
+const parallel = Math.max(1, Math.min(jobs.length, Number(process.env.RENDER_PARALLEL) || 1));
 if (!stills && process.env.RENDER_PLAN) console.log(`渲染：${process.env.RENDER_PLAN}`);
 const browser = await openBrowser('chrome', {chromiumOptions});
-for (const [i, j] of jobs.entries()) {
+let next = 0, done = 0;
+async function one(j) {
   const t0 = Date.now();
   const inputProps = {spec: j.spec};
   const composition = await selectComposition({serveUrl, id: 'shot', inputProps, puppeteerInstance: browser, chromiumOptions});
@@ -30,9 +33,13 @@ for (const [i, j] of jobs.entries()) {
       onProgress: ({renderedFrames}) => {
         // machine-readable progress for the studio server (one line at most every 2 s)
         const now = Date.now();
-        if (now - (j._last ?? 0) > 2000) { j._last = now; console.log(`PROGRESS ${j.id} ${renderedFrames} ${composition.durationInFrames}`); }
+        if (now - (j._last ?? 0) > 2000) { j._last = now; console.log(`PROGRESS ${j.id} ${renderedFrames} ${j.frames ? j.frames[1] - j.frames[0] + 1 : composition.durationInFrames}`); }
       }});
   }
-  console.log(`  [${i + 1}/${jobs.length}] ${j.id} ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+  done += 1;
+  console.log(`  [${done}/${jobs.length}] ${j.id} ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 }
+await Promise.all(Array.from({length: parallel}, async () => {
+  while (next < jobs.length) await one(jobs[next++]);
+}));
 await browser.close({silent: true});
