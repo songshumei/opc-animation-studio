@@ -1,5 +1,5 @@
 // The workbench tree in narration order, editable at every level: 系列 → 集 → 段 → 场 → 句 (→ 镜头 opens the canvas).
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import ReactDOM from 'react-dom';
 import {CodeEditor} from '../lazy';
 import {MarkdownView} from '../markdown';
@@ -62,6 +62,20 @@ async function reviewAll(list: RevList, on: boolean) {
 function ReviewPill({where, list, big}: {where: string; list: RevList; big?: boolean}) {
   const [at, setAt] = useState<DOMRect | null>(null);
   const menu = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{left: number; top: number} | null>(null);
+  // 界面大小（body 的 CSS zoom）不是 100% 时，按钮的屏幕坐标和菜单的 left/top 单位不一样：先放上去，量出实际位置，再挪到按钮左下角
+  useLayoutEffect(() => {
+    const m = menu.current;
+    if (!at || !m) return;
+    const r = m.getBoundingClientRect();
+    const k = r.width / (m.offsetWidth || r.width) || 1;           // 屏幕像素 / 菜单自己的像素
+    const cur = pos ?? {left: at.left, top: at.bottom};
+    const wantL = Math.max(8, Math.min(at.left, window.innerWidth - r.width - 8));
+    const flip = at.bottom + 4 + r.height > window.innerHeight - 8; // 下面放不下就放到按钮上面
+    const wantT = flip ? at.top - 4 - r.height : at.bottom + 4;
+    const next = {left: cur.left + (wantL - r.left) / k, top: cur.top + (wantT - r.top) / k};
+    if (Math.abs(next.left - cur.left) > 0.5 || Math.abs(next.top - cur.top) > 0.5) setPos(next);
+  }, [at, pos]);
   useEffect(() => {
     if (!at) return;
     const close = (ev: Event) => { if (!(ev.target instanceof Node && menu.current?.contains(ev.target))) setAt(null); };
@@ -82,11 +96,11 @@ function ReviewPill({where, list, big}: {where: string; list: RevList; big?: boo
     <>
       <button className={`pw-pend ${pend ? '' : 'done'} ${big ? 'big' : ''} ${at ? 'open' : ''}`}
         title={tx('{0}：{1} 个镜头，待审 {2}，已同意 {3}。点击：全部同意或全部不同意', where, all.length, pend, done)}
-        onClick={(ev) => { ev.stopPropagation(); setAt(at ? null : (ev.currentTarget as HTMLElement).getBoundingClientRect()); }}>
+        onClick={(ev) => { ev.stopPropagation(); setPos(null); setAt(at ? null : (ev.currentTarget as HTMLElement).getBoundingClientRect()); }}>
         <i className={`codicon ${pend ? 'codicon-eye' : 'codicon-pass'}`} /> {label} <i className="codicon codicon-chevron-down pw-pend-chev" />
       </button>
       {at && ReactDOM.createPortal(
-        <div ref={menu} className="pw-revmenu" style={{top: at.bottom + 4, left: Math.max(8, Math.min(at.left, window.innerWidth - W - 8)), width: W}}
+        <div ref={menu} className="pw-revmenu" style={{top: pos?.top ?? at.bottom, left: pos?.left ?? at.left, width: W, visibility: pos ? 'visible' : 'hidden'}}
           onClick={(ev) => ev.stopPropagation()}>
           <div className="pw-revmenu-h">{tx('{0}：{1} 个镜头', where, all.length)}<span className="dim">{tx('待审 {0} · 已同意 {1}', pend, done)}</span></div>
           <button className="pw-revmenu-i yes" disabled={!pend} onClick={() => go(true)}>
