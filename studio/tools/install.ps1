@@ -126,11 +126,14 @@ if ($need.Count) {
     Expand-Archive -Force $zip $Tools
     Remove-Item $zip
   }
+  # its download cache goes inside the install folder and is deleted afterwards (nothing left in your user folder)
+  $env:PIXI_CACHE_DIR = Join-Path $Tools 'cache'; $env:RATTLER_CACHE_DIR = $env:PIXI_CACHE_DIR
   foreach ($pkg in $need) {
     Write-Host "  安装 $pkg …"
     & $pixi global install --quiet $pkg | Out-Null
     if ($LASTEXITCODE) { Die "安装 $pkg 失败" }
   }
+  Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $env:PIXI_CACHE_DIR
   $script:ToolsDone = $true
   $py = Find-Python
   if (-not ($py -and (Node-Ok) -and (Git-Ok))) { Die '自动安装后检查还是不通过，请把上面的输出发给我们' }

@@ -1,0 +1,57 @@
+# 网页构建：网页用到的代码一变，就在这里构建一次，放到 Release「web-builds」里（web-<key>.zip）。
+# 安装和更新时直接下载构建好的网页，用户电脑上不用装 vite、TypeScript、代码编辑器这些构建工具（约 140 MB）。
+# key 来自网页读到的所有文件（studio.py web-key），代码一样，key 就一样。
+name: 网页构建
+on:
+  push:
+    branches: [main]
+    paths:
+      - "studio/web/**"
+      - "studio/render/src/**"
+      - "studio/i18n/**"
+      - "studio/render/package.json"
+      - "studio/render/package-lock.json"
+      - "studio/tools/studio.py"
+      - ".github/workflows/web-build.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: web-build
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 这个版本的网页已经构建过就跳过
+        id: key
+        run: |
+          key=$(python3 studio/tools/studio.py web-key)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+          gh release view web-builds >/dev/null 2>&1 || gh release create web-builds --title "Web builds" --notes "Ready-built web pages, downloaded by the installer. Do not edit."
+          if gh release view web-builds --json assets -q '.assets[].name' | grep -qx "web-$key.zip"; then echo "have=1" >> "$GITHUB_OUTPUT"; fi
+      - name: 构建
+        if: steps.key.outputs.have != '1'
+        run: |
+          cd studio/render && npm ci --no-audit --no-fund && cd ../..
+          ln -s ../render/node_modules studio/web/node_modules
+          python3 studio/tools/studio.py build-web --plain
+          cd studio/web/dist && zip -qr "../../../web-${{ steps.key.outputs.key }}.zip" . && cd ../../..
+          ls -la "web-${{ steps.key.outputs.key }}.zip"
+      - name: 上传
+        if: steps.key.outputs.have != '1'
+        run: gh release upload web-builds "web-${{ steps.key.outputs.key }}.zip" --clobber
+      - name: 只留最近 40 个版本
+        run: |
+          gh api "repos/${{ github.repository }}/releases/tags/web-builds" -q '.assets | sort_by(.created_at) | reverse | .[40:] | .[].id' |
+            while read -r id; do gh api -X DELETE "repos/${{ github.repository }}/releases/assets/$id"; done

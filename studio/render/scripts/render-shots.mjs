@@ -8,7 +8,8 @@ import path from 'node:path';
 const jobs = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const stills = process.argv.includes('--stills');
 if (!jobs.length) process.exit(0);
-const serveUrl = await bundle({entryPoint: path.resolve('src/index.ts')});
+// no webpack cache: it grows to ~300 MB in node_modules/.cache and saves only ~10 s per render
+const serveUrl = await bundle({entryPoint: path.resolve('src/index.ts'), enableCaching: false});
 // each bundle is ~120 MB in /tmp and Remotion never removes it: delete ours on exit (2026-12-07: they filled the disk)
 process.on('exit', () => fs.rmSync(serveUrl, {recursive: true, force: true}));
 // GPU (angle: Metal on a Mac) or CPU (swangle) drawing, and how many frames at once: set by the studio from the

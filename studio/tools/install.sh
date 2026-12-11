@@ -110,10 +110,13 @@ if [ ${#NEED[@]} -gt 0 ]; then
     mkdir -p "$DIR/.tools"
     fetch "https://github.com/prefix-dev/pixi/releases/latest/download/pixi-$PLAT.tar.gz" | tar -xz -C "$DIR/.tools"
   fi
+  # its download cache goes inside the install folder and is deleted afterwards (nothing left in your home folder)
+  export PIXI_CACHE_DIR="$DIR/.tools/cache" RATTLER_CACHE_DIR="$DIR/.tools/cache"
   for pkg in "${NEED[@]}"; do
     echo "  安装 $pkg …"
     "$PIXI" global install --quiet "$pkg" >/dev/null || die "安装 $pkg 失败"
   done
+  rm -rf "$DIR/.tools/cache"
   hash -r
   py_ok && node_ok && git_ok || die "自动安装后检查还是不通过，请把上面的输出发给我们"
 fi

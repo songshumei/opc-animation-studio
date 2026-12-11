@@ -7,7 +7,7 @@
   python studio/tools/studio.py restart
   python studio/tools/studio.py status
   python studio/tools/studio.py open              在浏览器里打开
-  python studio/tools/studio.py build-web         改了 studio/web/src 后重新构建网页
+  python studio/tools/studio.py build-web         改了 studio/web/src 后在本机重新构建网页（安装时是下载构建好的）
   python studio/tools/studio.py set-password <名字> [--role admin|editor|viewer]
   python studio/tools/studio.py fetch-sound       下载音效库（约 80 MB，CC0）
 
@@ -16,6 +16,9 @@ Linux / macOS 的 studio/tools/*.sh 和 Windows 的 *.bat 都只是调用这里�
 from __future__ import annotations
 
 import gzip
+import re
+import zipfile
+import hashlib
 import json
 import os
 import shutil
@@ -167,7 +170,7 @@ NPM_MIRROR = "https://registry.npmmirror.com"
 
 
 def pip_install(what: list):
-    cmd = [VPY, "-m", "pip", "install", "-q", "--retries", "8", "--timeout", "60", *what]
+    cmd = [VPY, "-m", "pip", "install", "-q", "--no-cache-dir", "--retries", "8", "--timeout", "60", *what]
     if run(cmd).returncode == 0:
         return
     if os.environ.get("PIP_INDEX_URL"):
@@ -177,8 +180,28 @@ def pip_install(what: list):
         die("Python 包下载失败。网络好些时再运行一次安装（已经下载的不会重下）")
 
 
-def npm_ci():
-    cmd = [which("npm"), "ci", "--no-audit", "--no-fund", "--fetch-retries", "5", "--fetch-timeout", "120000"]
+NPM_STAMP = STUDIO / "render" / "node_modules" / ".studio-npm"   # which lock file (and whether with the build tools) is installed
+
+
+def npm_ci(dev=False):
+    """The render / web packages. dev: also the tools that build the web page (only needed when it can't be downloaded)."""
+    lock = hashlib.sha1((STUDIO / "render" / "package-lock.json").read_bytes()).hexdigest()
+    have = NPM_STAMP.read_text(encoding="utf-8").split() if NPM_STAMP.exists() else []
+    if have[:1] == [lock] and (not dev or "dev" in have):
+        say("已经是最新，不用重新下载")
+        return
+    tmp = LOCAL / "cache" / "npm-download"   # npm's download cache: deleted afterwards, nothing left in your home folder
+    cmd = [which("npm"), "ci", "--no-audit", "--no-fund", "--fetch-retries", "5", "--fetch-timeout", "120000", "--cache", tmp]
+    if not dev:
+        cmd.append("--omit=dev")
+    try:
+        _npm_ci(cmd)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    NPM_STAMP.write_text(lock + (" dev" if dev else ""), encoding="utf-8")
+
+
+def _npm_ci(cmd):
     if run(cmd, cwd=STUDIO / "render").returncode == 0:
         return
     if os.environ.get("NPM_CONFIG_REGISTRY") or os.environ.get("npm_config_registry"):
@@ -206,6 +229,9 @@ def setup(args):
     say("== Node 包（Remotion 渲染 + 网页，第一次会下载几百 MB）")
     npm_ci()
     link_dir(STUDIO / "web" / "node_modules", STUDIO / "render" / "node_modules")
+
+    # Remotion's webpack cache: ~300 MB that only saves ~10 s per render
+    shutil.rmtree(STUDIO / "render" / "node_modules" / ".cache", ignore_errors=True)
 
     say("== 渲染用的 Chrome")
     if sys.platform.startswith("linux"):
@@ -241,8 +267,8 @@ def setup(args):
         say("工作区已经存在，不动")
         add_new_demos()
 
-    say("== 构建网页")
-    build_web([])
+    say("== 网页")
+    ensure_web()
     say("装好了。启动：" + ("双击桌面快捷方式或 studio\\tools\\start-studio.bat" if WINDOWS else "studio/tools/start.sh"))
 
 
@@ -273,18 +299,117 @@ def add_new_demos():
 
 
 # ---------------------------------------------------------------- web
-def build_web(args):
-    web = STUDIO / "web"
-    dist, old = web / "dist", web / ".old-assets"
-    # keep the old chunk files: a page opened before this build still loads its lazy parts (资产、编辑器、播放器) from them
+# Everything the web build reads. Its git object ids name the build: GitHub builds each version once
+# (.github/workflows/web-build.yml) and installs download it instead of fetching ~140 MB of build tools.
+WEB_INPUTS = ["studio/web", "studio/render/src", "studio/i18n", "studio/render/package.json", "studio/render/package-lock.json"]
+WEB_RELEASE = "web-builds"
+
+
+def web_key(args=None):
+    """The name of the web build for this code, or None if it has local changes (or git can't tell)."""
+    git = which("git")
+    key = None
+    if git:
+        r = run([git, "rev-parse", *[f"HEAD:{p}" for p in WEB_INPUTS]], cwd=ROOT, capture_output=True, text=True)
+        d = run([git, "status", "--porcelain", "--untracked-files=no", "--", *WEB_INPUTS], cwd=ROOT, capture_output=True, text=True)
+        if r.returncode == 0 and d.returncode == 0 and not d.stdout.strip():
+            key = hashlib.sha1(r.stdout.encode()).hexdigest()[:16]
+    if args is not None:   # (the web-key command, for the GitHub workflow)
+        print(key or "")
+    return key
+
+
+def github_repo():
+    """owner/name of the GitHub repository this install came from."""
+    if os.environ.get("CSS_REPO"):
+        return os.environ["CSS_REPO"]
+    git = which("git")
+    u = run([git, "remote", "get-url", "origin"], cwd=ROOT, capture_output=True, text=True).stdout.strip() if git else ""
+    m = re.search(r"github\.com[:/]([^/]+/[^/]+?)(\.git)?/?$", u)
+    return m.group(1) if m else "songshumei/opc-animation-studio"
+
+
+WEB_DIST = STUDIO / "web" / "dist"
+WEB_STAMP = WEB_DIST / ".key"
+
+
+def ensure_web():
+    """The web page for this code: already there, else downloaded ready-built, else built here."""
+    key = web_key()
+    if key and WEB_STAMP.exists() and WEB_STAMP.read_text(encoding="utf-8").strip() == key and (WEB_DIST / "index.html").exists():
+        say("网页已经是最新")
+        return
+    if key and download_web(key):
+        return
+    say("在本机构建网页" + ("（这个版本的网页还没在 GitHub 上构建好，或者下载不了）" if key else "（网页的代码改动过）"))
+    npm_ci(dev=True)
+    build_web([])
+    # the build tools were only needed for this: take them away again
+    tmp = LOCAL / "cache" / "npm-download"
+    if run([which("npm"), "prune", "--omit=dev", "--no-audit", "--no-fund", "--cache", tmp], cwd=STUDIO / "render").returncode == 0:
+        lock = hashlib.sha1((STUDIO / "render" / "package-lock.json").read_bytes()).hexdigest()
+        NPM_STAMP.write_text(lock, encoding="utf-8")
+    shutil.rmtree(tmp, ignore_errors=True)
+
+
+def download_web(key) -> bool:
+    url = f"https://github.com/{github_repo()}/releases/download/{WEB_RELEASE}/web-{key}.zip"
+    tmp = LOCAL / "cache" / f"web-{key}.zip"
+    tmp.parent.mkdir(parents=True, exist_ok=True)
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as r, open(tmp, "wb") as f:
+                shutil.copyfileobj(r, f)
+            with zipfile.ZipFile(tmp) as z:
+                if "index.html" not in z.namelist():
+                    raise ValueError("not a web build")
+                keep_old_assets()
+                shutil.rmtree(WEB_DIST, ignore_errors=True)
+                z.extractall(WEB_DIST)
+            break
+        except Exception as e:  # noqa: BLE001 - any failure: build it here instead
+            if getattr(e, "code", None) == 404 or attempt == 2:
+                tmp.unlink(missing_ok=True)
+                return False
+    tmp.unlink(missing_ok=True)
+    finish_web()
+    WEB_STAMP.write_text(key, encoding="utf-8")
+    say("网页：下载了构建好的版本")
+    return True
+
+
+def keep_old_assets():
+    """Keep the old chunk files: a page opened before this build still loads its lazy parts (资产、编辑器、播放器) from them."""
+    old = STUDIO / "web" / ".old-assets"
     old.mkdir(exist_ok=True)
-    if (dist / "assets").is_dir():
-        for f in (dist / "assets").iterdir():
+    if (WEB_DIST / "assets").is_dir():
+        for f in (WEB_DIST / "assets").iterdir():
             if f.is_file() and not (old / f.name).exists():
                 shutil.copy2(f, old / f.name)
     for f in old.iterdir():
         if time.time() - f.stat().st_mtime > 3 * 86400:
             f.unlink()
+
+
+def finish_web():
+    """Pre-compress (the server sends .gz without spending CPU per request) and put the old chunks back."""
+    old = STUDIO / "web" / ".old-assets"
+    for f in WEB_DIST.rglob("*"):
+        if f.is_file() and f.suffix in (".js", ".css", ".html", ".svg", ".ttf", ".json") and f.stat().st_size > 1024:
+            with open(f, "rb") as a, gzip.open(f.with_name(f.name + ".gz"), "wb", compresslevel=9) as b:
+                shutil.copyfileobj(a, b)
+    if old.is_dir():
+        for f in old.iterdir():
+            if not (WEB_DIST / "assets" / f.name).exists():
+                shutil.copy2(f, WEB_DIST / "assets" / f.name)
+
+
+def build_web(args):
+    """Build the web page here (after changing studio/web/src; needs the build tools: npm ci with dev packages)."""
+    web = STUDIO / "web"
+    if not (STUDIO / "render" / "node_modules" / "vite").is_dir():
+        npm_ci(dev=True)
+    keep_old_assets()
     r = run([which("node"), "node_modules/vite/bin/vite.js", "build"], cwd=web, capture_output=True, text=True,
             encoding="utf-8", errors="replace", env=env(VITE_CONFIG_NATIVE_IGNORE_WARNING="true"))
     for line in (r.stdout + r.stderr).splitlines():
@@ -292,14 +417,14 @@ def build_web(args):
             say(line)
     if r.returncode:
         die("网页构建失败")
-    # pre-compress, so the server can send .gz without spending CPU per request
-    for f in dist.rglob("*"):
-        if f.is_file() and f.suffix in (".js", ".css", ".html", ".svg", ".ttf", ".json") and f.stat().st_size > 1024:
-            with open(f, "rb") as a, gzip.open(f.with_name(f.name + ".gz"), "wb", compresslevel=9) as b:
-                shutil.copyfileobj(a, b)
-    for f in old.iterdir():
-        if not (dist / "assets" / f.name).exists():
-            shutil.copy2(f, dist / "assets" / f.name)
+    if "--plain" in args:   # (the GitHub workflow zips the plain build; installs compress it themselves)
+        return
+    finish_web()
+    key = web_key()
+    if key:
+        WEB_STAMP.write_text(key, encoding="utf-8")
+    else:
+        WEB_STAMP.unlink(missing_ok=True)
 
 
 # ---------------------------------------------------------------- server
@@ -378,7 +503,7 @@ def start(args):
     stop([], quiet=True)
     add_new_demos()
     if not (STUDIO / "web" / "dist" / "index.html").exists():
-        build_web([])
+        ensure_web()
     LOG.parent.mkdir(parents=True, exist_ok=True)
     h, p = host_port()
     if answering(0.5):
@@ -429,7 +554,7 @@ def fetch_sound(args):
 
 
 CMDS = {"setup": setup, "start": start, "stop": stop, "restart": start, "status": status, "open": open_browser,
-        "build-web": build_web, "set-password": set_password, "fetch-sound": fetch_sound}
+        "build-web": build_web, "web-key": web_key, "set-password": set_password, "fetch-sound": fetch_sound}
 
 if __name__ == "__main__":
     if hasattr(sys.stdout, "reconfigure"):
