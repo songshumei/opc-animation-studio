@@ -2,7 +2,8 @@
 #
 #   powershell -ExecutionPolicy Bypass -c "iwr -useb https://raw.githubusercontent.com/songshumei/opc-animation-studio/main/studio/tools/install.ps1 -OutFile $env:TEMP\css-install.ps1; & $env:TEMP\css-install.ps1"
 #
-# 装到 %USERPROFILE%\animation-studio（想换地方：先 $env:CSS_DIR='D:\别的\路径'）。不需要管理员权限，不改系统：
+# 开始时问两件事（直接回车 = 默认）：装在哪个文件夹下（默认当前文件夹，在里面建 opc-animation-studio）、你的作品 workspace 放哪
+# （默认安装文件夹里）。已经装过的，回车就是更新原来那份。不问：先设 $env:CSS_DIR（和 $env:CSS_WORKSPACE）。不需要管理员权限，不改系统：
 # 电脑上已有合适版本的 Python（3.11+）、Node（20+）、git 就直接用；缺的或太旧的才自动装，只装在这个文件夹里。
 # 再运行一次 = 更新到最新版，你的内容（workspace\）不动。装好后桌面上有快捷方式（中文系统叫「动画工作室」），双击就启动。
 $ErrorActionPreference = 'Stop'
@@ -13,7 +14,46 @@ $env:PYTHONUTF8 = '1'; $env:PYTHONIOENCODING = 'utf-8'
 $Repo   = if ($env:CSS_REPO)    { $env:CSS_REPO }    else { 'songshumei/opc-animation-studio' }
 $Branch = if ($env:CSS_BRANCH)  { $env:CSS_BRANCH }  else { 'main' }
 $GitUrl = if ($env:CSS_GIT_URL) { $env:CSS_GIT_URL } else { "https://github.com/$Repo.git" }
-$Dir    = if ($env:CSS_DIR)     { $env:CSS_DIR.TrimEnd('\') } else { Join-Path $HOME 'animation-studio' }
+$Name   = 'opc-animation-studio'
+
+# ---- where to install, where your work goes: asked once at the start (Enter = the default), then no more questions ----
+function Is-Install($d) { $d -and (Test-Path (Join-Path $d 'studio\tools\install.ps1')) }
+function Full-Path($p) {
+  $p = $p.Trim().Trim('"').Trim("'")
+  if ($p -eq '~' -or $p -like '~\*' -or $p -like '~/*') { $p = $HOME + $p.Substring(1) }
+  if (-not [IO.Path]::IsPathRooted($p)) { $p = Join-Path (Get-Location).Path $p }
+  [IO.Path]::GetFullPath($p).TrimEnd('\')
+}
+function Under($p) { $p = Full-Path $p; if ((Is-Install $p) -or (Split-Path $p -Leaf) -eq $Name) { $p } else { Join-Path $p $Name } }
+$Here = (Get-Location).Path
+# an admin PowerShell starts in C:\Windows\System32: nobody wants it there, offer the home folder instead
+foreach ($sys in @($env:SystemRoot, $env:ProgramFiles, ${env:ProgramFiles(x86)})) { if ($sys -and $Here -like "$sys*") { $Here = $HOME } }
+$Ask = (-not $env:CSS_DIR) -and (-not $env:CI) -and (-not $env:CSS_YES) -and [Environment]::UserInteractive
+# an earlier install (here, or the old default places) is updated unless you name another place
+$Found = @($Here, (Join-Path $Here $Name), (Join-Path $HOME $Name), (Join-Path $HOME 'animation-studio')) | Where-Object { Is-Install $_ } | Select-Object -First 1
+if ($env:CSS_DIR) { $Dir = Full-Path $env:CSS_DIR }
+elseif ($Found) {
+  $Dir = $Found
+  if ($Ask) {
+    Write-Host "`n已经装在：$Found" -ForegroundColor Cyan
+    $in = Read-Host "直接回车 = 更新这一份；要另外装一份，输入放在哪个文件夹下"
+    if ($in.Trim()) { $Dir = Under $in }
+  }
+} else {
+  $Dir = Join-Path $Here $Name
+  if ($Ask) {
+    Write-Host "`n① 装在哪个文件夹下？会在里面建 $Name" -ForegroundColor Cyan
+    $in = Read-Host "   直接回车 = $Here"
+    if ($in.Trim()) { $Dir = Under $in }
+  }
+}
+$Ws = if ($env:CSS_WORKSPACE) { Full-Path $env:CSS_WORKSPACE } else { $null }
+if ($Ask -and -not $Ws -and -not (Test-Path (Join-Path $Dir 'local.env'))) {
+  Write-Host "`n② 你的作品（项目、素材，叫 workspace）放在哪里？" -ForegroundColor Cyan
+  $in = Read-Host "   直接回车 = $Dir\workspace"
+  if ($in.Trim()) { $Ws = Full-Path $in }
+}
+if ($Ask) { Write-Host "`n好的，装到 $Dir$(if ($Ws) { "，作品放在 $Ws" })。下面不用再操作，等它装完。" }
 $Force  = $env:CSS_FORCE_TOOLS -eq '1'   # (tests) install Python / Node / git with pixi even if the machine has them
 
 function Say($m) { Write-Host "`n== $m" -ForegroundColor Cyan }
@@ -77,7 +117,7 @@ if (Test-Path (Join-Path $Dir '.git')) {
   git -C $Dir pull --ff-only
   if ($LASTEXITCODE) { Die "更新失败：$Dir 里的程序文件被改动过？" }
 } else {
-  if ((Test-Path $Dir) -and (Get-ChildItem -Force $Dir | Where-Object { $_.Name -ne '.tools' })) { Die "$Dir 已经存在而且不是空的。换个地方：先运行 `$env:CSS_DIR='D:\别的\路径'" }
+  if ((Test-Path $Dir) -and (Get-ChildItem -Force $Dir | Where-Object { $_.Name -ne '.tools' })) { Die "$Dir 已经存在而且不是空的。再运行一次安装，换一个文件夹" }
   Say "2/4 下载 Animation Studio → $Dir"
   # init + fetch instead of clone: the folder may already hold .tools (the Python / Node / git installed above)
   New-Item -ItemType Directory -Force $Dir | Out-Null
@@ -92,6 +132,11 @@ if (Test-Path (Join-Path $Dir '.git')) {
 }
 git -C $Dir config core.longpaths true
 Set-Location $Dir
+# a workspace somewhere else: written to local.env before setup reads it (an existing local.env is never changed)
+if ($Ws -and $Ws -ne (Join-Path $Dir 'workspace') -and -not (Test-Path 'local.env')) {
+  $t = [IO.File]::ReadAllText((Join-Path $Dir 'local.env.example'))
+  [IO.File]::WriteAllText((Join-Path $Dir 'local.env'), $t.TrimEnd() + "`r`n`r`n# 安装时选的作品位置`r`nSTUDIO_WORKSPACE=$Ws`r`n", (New-Object Text.UTF8Encoding $false))
+}
 
 # 3. packages, config, workspace with the demo, web page
 Say '3/4 安装程序包、建工作区（第一次要下载几百 MB，请稍等）'

@@ -27,7 +27,9 @@ An AI-assisted web studio for making **animated series, one episode at a time**:
 powershell -ExecutionPolicy Bypass -c "iwr -useb https://raw.githubusercontent.com/songshumei/opc-animation-studio/main/studio/tools/install.ps1 -OutFile $env:TEMP\css-install.ps1; & $env:TEMP\css-install.ps1"
 ```
 
-Afterwards there is a **Animation Studio** shortcut on the desktop; double-click it to start. The install folder (`%USERPROFILE%\animation-studio`) also has `studio\tools\stop-studio.bat` and `studio\tools\update-studio.bat`.
+It first asks two things; press Enter for the defaults: **which folder to install under** (default: the current folder, where it creates `opc-animation-studio`) and **where your work (the workspace) goes** (default: inside the install folder). After that nothing more to do.
+
+Afterwards there is a **Animation Studio** shortcut on the desktop; double-click it to start. The install folder also has `studio\tools\stop-studio.bat` and `studio\tools\update-studio.bat`.
 
 **macOS, Linux**: open a terminal, paste this line and press Enter:
 
@@ -35,7 +37,9 @@ Afterwards there is a **Animation Studio** shortcut on the desktop; double-click
 curl -fsSL https://raw.githubusercontent.com/songshumei/opc-animation-studio/main/studio/tools/install.sh | bash
 ```
 
-From then on start it with `~/animation-studio/studio/tools/start.sh` and stop it with `studio/tools/stop.sh`.
+It asks the same two questions. From then on start it with `studio/tools/start.sh` in the install folder and stop it with `studio/tools/stop.sh`.
+
+Running the install command again finds an existing install (including one from before December 2026 in `animation-studio` in your home folder); press Enter to update it, nothing needs to move.
 
 Both installers set up everything themselves and open the browser when done. No admin password, no changes to the system: Python (3.11+), Node (20+) and git already on the computer are used as they are; only missing ones are installed, inside the install folder. The first install downloads a few hundred MB.
 
@@ -48,7 +52,7 @@ Both installers set up everything themselves and open the browser when done. No 
 ## Five-minute start
 
 1. **Look at the example**: in the web page, open **「示例：周朝八百年」 (Example: 800 years of Zhou)** under Projects on the left. It is a 45-second opening with narration, voice and storyboard already written. Press ▶ in the preview on the right, then use the toolbar's "expand to a level" → "shots" to see the picture for every line.
-2. **Bring the AI online**: the web page's AI chat is answered by an AI coding assistant on your computer. Open the `animation-studio` folder with it and say **「上线网页对话」** ("go online for the web chat"). When the chat shows "AI online" you're set.
+2. **Bring the AI online**: the web page's AI chat is answered by an AI coding assistant on your computer. Open the install folder `opc-animation-studio` with it and say **「上线网页对话」** ("go online for the web chat"). When the chat shows "AI online" you're set.
 3. **Make your own**: Projects → "+ New project", then tell the AI chat "make a knowledge map for this project". Whenever you're unsure what's next, click "Production flow" on the series row of the workbench and look at "Next step".
 
 The full steps, where every button is and an FAQ: the **❓ Help** button at the bottom left of the web page, or the [user guide](docs/en/user-guide.md) ([中文](docs/zh-CN/user-guide.md)).

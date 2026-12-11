@@ -3,14 +3,55 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/songshumei/opc-animation-studio/main/studio/tools/install.sh | bash
 #
-# 装到 ~/animation-studio（想换地方：CSS_DIR=/别的/路径）。不需要管理员密码，不改系统：
+# 开始时问两件事（直接回车 = 默认）：装在哪个文件夹下（默认当前文件夹，在里面建 opc-animation-studio）、你的作品 workspace 放哪
+# （默认安装文件夹里）。已经装过的，回车就是更新原来那份。不问：CSS_DIR=…（和 CSS_WORKSPACE=…）。不需要管理员密码，不改系统：
 # 电脑上已有合适版本的 Python（3.11+）、Node（20+）、git 就直接用；缺的或太旧的才自动装，只装在这个文件夹里。再运行一次 = 更新到最新版，你的内容（workspace/）不动。
 set -euo pipefail
 
 REPO="${CSS_REPO:-songshumei/opc-animation-studio}"
 BRANCH="${CSS_BRANCH:-main}"
 GIT_URL="${CSS_GIT_URL:-https://github.com/$REPO.git}"
-DIR="${CSS_DIR:-$HOME/animation-studio}"
+NAME=opc-animation-studio
+
+# ---- where to install, where your work goes: asked once at the start (Enter = the default), then no more questions ----
+# (curl … | bash: stdin is the script, so the answers are read from the terminal)
+is_install() { [ -n "$1" ] && [ -f "$1/studio/tools/install.sh" ]; }
+full_path() {
+  local p="${1#"${1%%[![:space:]]*}"}"; p="${p%"${p##*[![:space:]]}"}"; p="${p%\"}"; p="${p#\"}"; p="${p%\'}"; p="${p#\'}"
+  case "$p" in "~") p="$HOME" ;; "~/"*) p="$HOME/${p#\~/}" ;; esac
+  case "$p" in /*) ;; *) p="$PWD/$p" ;; esac
+  mkdir -p "$p" 2>/dev/null && p="$(cd "$p" && pwd)"
+  printf '%s' "${p%/}"
+}
+under() { local p; p="$(full_path "$1")"; if is_install "$p" || [ "$(basename "$p")" = "$NAME" ]; then printf '%s' "$p"; else printf '%s' "$p/$NAME"; fi; }
+ask() {  # ask PROMPT -> the answer (empty = Enter)
+  local a=""; printf '%s' "$1" >/dev/tty; IFS= read -r a </dev/tty || true; printf '%s' "$a"
+}
+HERE="$PWD"
+case "$HERE" in /|/usr*|/bin*|/sbin*|/etc*|/System*|/Applications*) HERE="$HOME" ;; esac
+ASK=""; [ -z "${CSS_DIR:-}" ] && [ -z "${CI:-}" ] && [ -z "${CSS_YES:-}" ] && (: </dev/tty) 2>/dev/null && ASK=1
+FOUND=""
+for d in "$HERE" "$HERE/$NAME" "$HOME/$NAME" "$HOME/animation-studio"; do is_install "$d" && { FOUND="$d"; break; }; done
+if [ -n "${CSS_DIR:-}" ]; then DIR="$CSS_DIR"
+elif [ -n "$FOUND" ]; then
+  DIR="$FOUND"
+  if [ -n "$ASK" ]; then
+    printf '\n已经装在：%s\n' "$FOUND" >/dev/tty
+    a="$(ask "直接回车 = 更新这一份；要另外装一份，输入放在哪个文件夹下：")"; [ -n "$a" ] && DIR="$(under "$a")"
+  fi
+else
+  DIR="$HERE/$NAME"
+  if [ -n "$ASK" ]; then
+    printf '\n① 装在哪个文件夹下？会在里面建 %s\n' "$NAME" >/dev/tty
+    a="$(ask "   直接回车 = $HERE：")"; [ -n "$a" ] && DIR="$(under "$a")"
+  fi
+fi
+WS="${CSS_WORKSPACE:+$(full_path "$CSS_WORKSPACE")}"
+if [ -n "$ASK" ] && [ -z "$WS" ] && [ ! -f "$DIR/local.env" ]; then
+  printf '\n② 你的作品（项目、素材，叫 workspace）放在哪里？\n' >/dev/tty
+  a="$(ask "   直接回车 = $DIR/workspace：")"; [ -n "$a" ] && WS="$(full_path "$a")"
+fi
+[ -n "$ASK" ] && printf '\n好的，装到 %s%s。下面不用再操作，等它装完。\n' "$DIR" "${WS:+，作品放在 $WS}" >/dev/tty
 
 say() { printf '\n\033[1;34m== %s\033[0m\n' "$*"; }
 die() { printf '\n\033[1;31m✗ %s\033[0m\n' "$*" >&2; exit 1; }
@@ -63,12 +104,16 @@ if [ -d "$DIR/.git" ]; then
   say "2/4 更新代码"
   git -C "$DIR" pull --ff-only || die "更新失败：$DIR 里的程序文件被改动过？"
 else
-  [ -e "$DIR" ] && [ -n "$(ls -A "$DIR" 2>/dev/null | grep -v '^\.tools$')" ] && die "$DIR 已经存在而且不是空的。换个地方：CSS_DIR=/别的/路径"
+  [ -e "$DIR" ] && [ -n "$(ls -A "$DIR" 2>/dev/null | grep -v '^\.tools$')" ] && die "$DIR 已经存在而且不是空的。再运行一次安装，换一个文件夹"
   say "2/4 下载 Animation Studio → $DIR"
   git clone --depth 1 -b "$BRANCH" "$GIT_URL" "$TMP/src"
   mkdir -p "$DIR"; cp -a "$TMP/src/." "$DIR/"
 fi
 cd "$DIR"
+# a workspace somewhere else: written to local.env before setup reads it (an existing local.env is never changed)
+if [ -n "$WS" ] && [ "$WS" != "$DIR/workspace" ] && [ ! -f local.env ]; then
+  { cat local.env.example; printf '\n# 安装时选的作品位置\nSTUDIO_WORKSPACE=%s\n' "$WS"; } > local.env
+fi
 # 3. packages, config, workspace with the demo, web page
 say "3/4 安装程序包、建工作区（第一次要下载几百 MB，请稍等）"
 studio/tools/setup.sh

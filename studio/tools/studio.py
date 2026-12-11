@@ -160,6 +160,34 @@ def link_dir(link: Path, target: Path):
         link.symlink_to(os.path.relpath(target, link.parent))
 
 
+# Slow or blocked connections to the official servers (common in mainland China): wait longer, retry, and then try a
+# mirror once. A mirror the user set (PIP_INDEX_URL / npm config) is left alone.
+PIP_MIRROR = "https://pypi.tuna.tsinghua.edu.cn/simple"
+NPM_MIRROR = "https://registry.npmmirror.com"
+
+
+def pip_install(what: list):
+    cmd = [VPY, "-m", "pip", "install", "-q", "--retries", "8", "--timeout", "60", *what]
+    if run(cmd).returncode == 0:
+        return
+    if os.environ.get("PIP_INDEX_URL"):
+        die("Python 包下载失败（用的是你设的 PIP_INDEX_URL），网络好些时再运行一次安装")
+    say(f"官方 Python 包服务器连不上或太慢，换国内镜像再试：{PIP_MIRROR}")
+    if run(cmd + ["-i", PIP_MIRROR]).returncode:
+        die("Python 包下载失败。网络好些时再运行一次安装（已经下载的不会重下）")
+
+
+def npm_ci():
+    cmd = [which("npm"), "ci", "--no-audit", "--no-fund", "--fetch-retries", "5", "--fetch-timeout", "120000"]
+    if run(cmd, cwd=STUDIO / "render").returncode == 0:
+        return
+    if os.environ.get("NPM_CONFIG_REGISTRY") or os.environ.get("npm_config_registry"):
+        die("Node 包下载失败（用的是你设的 npm 镜像），网络好些时再运行一次安装")
+    say(f"官方 npm 服务器连不上或太慢，换国内镜像再试：{NPM_MIRROR}")
+    if run(cmd + ["--registry", NPM_MIRROR], cwd=STUDIO / "render").returncode:
+        die("Node 包下载失败。网络好些时再运行一次安装")
+
+
 def setup(args):
     os.chdir(ROOT)
     if not (ROOT / "local.env").exists():
@@ -172,11 +200,11 @@ def setup(args):
     say("== Python 包")
     if not VPY.exists():
         run([base_python(), "-m", "venv", VENV], check=True)
-    run([VPY, "-m", "pip", "install", "-q", "--upgrade", "pip"], check=True)
-    run([VPY, "-m", "pip", "install", "-q", "-r", STUDIO / "requirements.txt"], check=True)
+    pip_install(["--upgrade", "pip"])
+    pip_install(["-r", STUDIO / "requirements.txt"])
 
     say("== Node 包（Remotion 渲染 + 网页，第一次会下载几百 MB）")
-    run([which("npm"), "ci", "--no-audit", "--no-fund"], cwd=STUDIO / "render", check=True)
+    npm_ci()
     link_dir(STUDIO / "web" / "node_modules", STUDIO / "render" / "node_modules")
 
     say("== 渲染用的 Chrome")

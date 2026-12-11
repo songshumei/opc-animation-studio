@@ -166,7 +166,7 @@ export function Chat({onClose}: {onClose?: () => void} = {}) {
           <div className="dim" style={{padding: 16, lineHeight: 1.7}}>
             {tx('在这里和 AI 讨论剧本、起名、改镜头，也可以直接让它写分段、分场、旁白、分镜。')}
             <br />{tx('会自动带上你当前打开的标签（项目 / 剧集 / 镜头），AI 知道你在说哪一处。')}
-            {!a.online && <><br /><br /><b>{tx('AI 还没上线：')}</b>{tx('在电脑上打开 AI 编程助手（打开 animation-studio 这个文件夹），对它说「上线网页对话」。上线后这里会显示「AI 在线」。离线时发的消息会保留，上线后接着处理。详见左边「帮助」里的《使用手册》。')}</>}
+            {!a.online && <><br /><br /><b>{tx('AI 还没上线：')}</b>{tx('在电脑上打开 AI 编程助手（打开安装文件夹 opc-animation-studio），对它说「上线网页对话」。上线后这里会显示「AI 在线」。离线时发的消息会保留，上线后接着处理。详见左边「帮助」里的《使用手册》。')}</>}
           </div>
         )}
         {c.msgs.map((m) => (

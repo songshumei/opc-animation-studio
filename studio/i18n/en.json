@@ -548,7 +548,7 @@
  "在工作台里打开": "Open in the workbench",
  "在新标签页里播放": "Play in a new tab",
  "在时间轴上点一下移动播放头，再改对象，就在那一刻打关键帧。": "Click the timeline to move the playhead, then change an object to keyframe it at that moment.",
- "在电脑上打开 AI 编程助手（打开 animation-studio 这个文件夹），对它说「上线网页对话」。上线后这里会显示「AI 在线」。离线时发的消息会保留，上线后接着处理。详见左边「帮助」里的《使用手册》。": "start the AI coding assistant on your computer (in the animation-studio folder) and tell it 「上线网页对话」 (go online for the web chat). This then shows \"AI online\". Messages sent while offline are kept and handled afterwards. See the user guide under Help on the left.",
+ "在电脑上打开 AI 编程助手（打开安装文件夹 opc-animation-studio），对它说「上线网页对话」。上线后这里会显示「AI 在线」。离线时发的消息会保留，上线后接着处理。详见左边「帮助」里的《使用手册》。": "start the AI coding assistant on your computer (in the install folder opc-animation-studio) and tell it 「上线网页对话」 (go online for the web chat). This then shows \"AI online\". Messages sent while offline are kept and handled afterwards. See the user guide under Help on the left.",
  "在角色工坊里换原型、人种、画风，再存回这张卡": "Change archetype, ethnicity and style in the character workshop, then save back to this card",
  "在计划的 {0} 集之外再加一集（计划集数会变成 {1}）": "Add one more episode beyond the planned {0} (the plan becomes {1})",
  "在这一段最后加一场": "Add a scene at the end of this segment",

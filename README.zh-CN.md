@@ -25,7 +25,9 @@ AI 辅助、把一个题材做成**一集一集的动画短片**的网页工作�
 powershell -ExecutionPolicy Bypass -c "iwr -useb https://raw.githubusercontent.com/songshumei/opc-animation-studio/main/studio/tools/install.ps1 -OutFile $env:TEMP\css-install.ps1; & $env:TEMP\css-install.ps1"
 ```
 
-装好后桌面上会多一个 **「动画工作室」**，以后双击它就启动。安装文件夹（`%USERPROFILE%\animation-studio`）里还有 `studio\tools\stop-studio.bat`（停止）和 `studio\tools\update-studio.bat`（更新）。
+开始时会问两件事，直接回车就用默认：**装在哪个文件夹下**（默认是当前文件夹，在里面建 `opc-animation-studio`），**你的作品（workspace）放在哪里**（默认在安装文件夹里）。之后不用再操作。
+
+装好后桌面上会多一个 **「动画工作室」**，以后双击它就启动。安装文件夹里还有 `studio\tools\stop-studio.bat`（停止）和 `studio\tools\update-studio.bat`（更新）。
 
 **macOS、Linux**：打开「终端」，粘贴这一句回车：
 
@@ -33,7 +35,9 @@ powershell -ExecutionPolicy Bypass -c "iwr -useb https://raw.githubusercontent.c
 curl -fsSL https://raw.githubusercontent.com/songshumei/opc-animation-studio/main/studio/tools/install.sh | bash
 ```
 
-以后启动运行 `~/animation-studio/studio/tools/start.sh`，停止运行 `studio/tools/stop.sh`。
+同样会先问装在哪、作品放哪。以后启动运行安装文件夹里的 `studio/tools/start.sh`，停止运行 `studio/tools/stop.sh`。
+
+已经装过的，再运行安装命令时会认出原来那份（包括 2026 年 12 月以前默认装在用户目录下 `animation-studio` 的），直接回车就是更新它，不用搬。
 
 两种安装都会自己装好一切，装完在浏览器里打开。不需要管理员密码，也不改系统：电脑上已有合适版本的 Python（3.11+）、Node（20+）、git 就直接用，缺的才自动装进安装文件夹。第一次要下载几百 MB。
 
@@ -46,7 +50,7 @@ curl -fsSL https://raw.githubusercontent.com/songshumei/opc-animation-studio/mai
 ## 五分钟上手
 
 1. **看示例**：网页左边「项目」里点开 **「示例：周朝八百年」**。这是一段 45 秒的开场，旁白、配音、分镜都写好了。点右边预览的 ▶ 播放，再点工具栏的「一键展开到某一层」→「镜头」，看每句话配了什么画面。
-2. **让 AI 上线**：网页里的「AI 对话」由你电脑上的 AI 编程助手回复。用它打开 `animation-studio` 文件夹，对它说 **「上线网页对话」**。网页 AI 对话顶上显示「AI 在线」就好了。
+2. **让 AI 上线**：网页里的「AI 对话」由你电脑上的 AI 编程助手回复。用它打开安装文件夹 `opc-animation-studio`，对它说 **「上线网页对话」**。网页 AI 对话顶上显示「AI 在线」就好了。
 3. **做自己的**：「项目」→「＋ 新建项目」，然后在 AI 对话里说「给这个项目做知识地图」。不知道下一步做什么，点工作台「系列」那一行右边的「制作流程」，看「下一步」。
 
 完整步骤、每个按钮在哪、常见问题，见网页左下角 **❓ 帮助**，或直接看[使用手册](docs/zh-CN/user-guide.md)（[English](docs/en/user-guide.md)）。

@@ -69,7 +69,7 @@ Steps marked with a 🛡 shield are **gates**: when the AI finishes one, it stop
 
 The **AI chat** in the web page needs an AI assistant behind it: an **AI coding assistant** installed on your computer that can read and write a folder.
 
-1. On your computer, start the AI coding assistant and **open the `animation-studio` folder** (the install put it in your home folder).
+1. On your computer, start the AI coding assistant and **open the install folder `opc-animation-studio`** (where you chose at install time; installs from before December 2026 have it in your home folder as `animation-studio`).
 2. Tell it: **"go online for the web chat"** (or in Chinese 「上线网页对话」).
 3. Back in the web page, open 💬 AI chat; when the top shows **AI online** you're set.
 
@@ -276,7 +276,7 @@ Every style has its own production spec and acceptance criteria (`styles/<style>
 ## 8. FAQ
 
 **The AI chat keeps showing "AI offline"**
-The AI coding assistant isn't running, or didn't open the `animation-studio` folder. Follow section 3 and say "go online for the web chat" again.
+The AI coding assistant isn't running, or didn't open the install folder (`opc-animation-studio`). Follow section 3 and say "go online for the web chat" again.
 
 **The preview shows nothing / keeps spinning**
 Check the status bar, bottom right, for queued jobs. A shot you just changed needs its draft first: seconds to minutes.
