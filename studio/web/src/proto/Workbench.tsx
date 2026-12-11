@@ -289,7 +289,12 @@ export function Workbench({project}: {project: string}) {
               <i className={`codicon ${silent ? 'codicon-mute' : 'codicon-unmute'}`} /></button>
           </div>
           {pvMode === 'full' && st?.ep_full_url ? <video key={st.ep_full_url} className="pw-fullvid" src={st.ep_full_url} controls /> :
-           quiet && quiet.lines.length ? <EpisodePlayer st={quiet} blocks playerRef={playerRef} range={range} /> : <div className="card dim pw-novid">{ep.id ? tx('这一集还没有旁白，写了旁白就能在这里预览') : tx('还没有剧集')}</div>}
+           quiet && quiet.lines.length ? <EpisodePlayer st={quiet} blocks playerRef={playerRef} range={range} /> :
+           !st && ep.doc?.status_error ? <div className="card pw-novid pw-sterr"><b><i className="codicon codicon-error" /> {tx('这一集的状态算不出来，所以分镜、时间和预览都是空的')}</b>
+             <div className="dim">{tx('原因：')}{ep.doc.status_error}</div>
+             <div className="dim">{tx('打开左边的「任务队列」能看到完整的出错信息；把它发到 AI 对话里，或者截图给维护的人。')}</div></div> :
+           !st ? <div className="card dim pw-novid"><i className="codicon codicon-loading codicon-modifier-spin" /> {tx('正在计算这一集的状态（配音、时间轴）。第一次打开、刚导入的项目要等一会儿，算完分镜和预览就出来了')}</div> :
+           <div className="card dim pw-novid">{ep.id ? tx('这一集还没有旁白，写了旁白就能在这里预览') : tx('还没有剧集')}</div>}
           <SegBar ep={ep} cur={scene} onPick={(sc) => pickScene(ep, sc)} />
           {scene && <SceneInfo sc={scene} kmap={kmap} ep={ep} />}
         </>

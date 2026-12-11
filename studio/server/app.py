@@ -220,6 +220,7 @@ def api_wb(p: str):
     out["flow"], out["hint"], out["options"] = info["flow"], info["hint"], info["options"]
     for ep in out["episodes"]:
         ep["status"] = jobs.status(p, ep["episode"])
+        ep["status_error"] = None if ep["status"] else jobs.status_error(p, ep["episode"])
     return out
 
 

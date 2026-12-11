@@ -156,9 +156,22 @@ def status(project, episode):
     return _status.get((project, episode))
 
 
+_status_err = {}   # (project, episode) -> why its status could not be worked out (shown in the workbench, not left blank)
+
+
+def status_error(project, episode):
+    return _status_err.get((project, episode))
+
+
 def _refresh(project, episode, auto_draft=True, actor="系统"):
-    P = build.plan(project, episode, draft=True)
-    st = _make_status(P)
+    try:
+        P = build.plan(project, episode, draft=True)
+        st = _make_status(P)
+    except Exception as e:  # noqa: BLE001
+        _status_err[(project, episode)] = f"{type(e).__name__}: {e}"[:800]
+        hub.publish({"type": "status", "project": project, "episode": episode})
+        raise
+    _status_err.pop((project, episode), None)
     _status[(project, episode)] = st
     hub.publish({"type": "status", "project": project, "episode": episode})
     # auto_draft is ignored since 2026-12-07: the workbench preview is drawn live in the browser from the shot specs,

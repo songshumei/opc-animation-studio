@@ -542,3 +542,8 @@
 .pw-row.l2 > .pw-goal { flex: 0 12 auto; min-width: 0; }
 .pw-row.l0 > .pw-name, .pw-row.l1 > .pw-name, .pw-row.l0 > .dim, .pw-row.l1 > .dim, .pw-row.l1 > .warn, .pw-row.l1 > .pw-st:not(.ok) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pw-row.l0 > .pw-name, .pw-row.l1 > .pw-name { min-width: 48px; }
+
+/* 这一集的状态算不出来：在预览区说清楚，而不是留空 */
+.pw-sterr { display: flex; flex-direction: column; gap: 6px; border-color: var(--err, #f14c4c); }
+.pw-sterr b { color: var(--err, #f14c4c); }
+.pw-sterr .dim { white-space: pre-wrap; word-break: break-all; }
