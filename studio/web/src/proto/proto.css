@@ -626,3 +626,4 @@
 .pw-stage .pw-preview { flex: 0 0 auto; }
 .pw-stage .tl { flex: 1; min-height: 300px; }
 .pw-shotset { margin: 4px 0 8px 24px; border: 1px solid var(--border); border-radius: 6px; height: 480px; display: flex; flex-direction: column; overflow: hidden; }
+.tl-busy { font-size: 11px; white-space: nowrap; }

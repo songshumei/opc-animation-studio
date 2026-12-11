@@ -130,12 +130,20 @@ export function Workbench({project}: {project: string}) {
   }, []);
 
   // the episode frame (30 fps) at the preview's playhead, and seeking to one (leaving a part-only range when outside it)
+  // (the preview runs at 15 fps: right after a seek, report the exact frame asked for, so the timeline's playhead lands
+  // where it was clicked and not up to a frame off)
+  const want = useRef<{f: number; t: number} | null>(null);
   const getFrame = useRef(() => {
     const p = playerRef.current;
-    return p ? p.getCurrentFrame() * 2 + (rangeRef.current?.from ?? 0) : 0;
+    if (!p) return 0;
+    const g = p.getCurrentFrame() * 2 + (rangeRef.current?.from ?? 0), w = want.current;
+    if (w && (Date.now() - w.t < 600 || (!p.isPlaying?.() && Math.abs(w.f - g) <= 2))) return w.f;
+    want.current = null;
+    return g;
   }).current;
   const isPlaying = useRef(() => !!playerRef.current?.isPlaying?.()).current;
   const seek = (f: number) => {
+    want.current = {f, t: Date.now()};
     const r = rangeRef.current as any;
     if (r && (f < r.from || f >= (r.to ?? Infinity))) {
       loop.current = null;
@@ -321,7 +329,7 @@ export function Workbench({project}: {project: string}) {
       <div style={{flex: '0 1 auto', minHeight: 0, overflow: 'auto', width: '100%', maxWidth: pvW + 24, margin: '0 auto'}}>{preview}</div>
       {st && st.lines.length > 0 && pvMode !== 'full' &&
         <Timeline project={project} ep={ep} st={st} getFrame={getFrame} isPlaying={isPlaying} seek={seek} selShot={sel?.shot} onSelect={setSelObj}
-          onPickShot={(id) => { focusRef.current({ep: ep.id, shot: id}); const s = st.shots.find((x) => x.id === id); if (s) seek(s.from); }} />}
+          onPickShot={(id, f) => { focusRef.current({ep: ep.id, shot: id}); const s = st.shots.find((x) => x.id === id); if (s) seek(f ?? s.from); }} />}
     </div>
   );
 

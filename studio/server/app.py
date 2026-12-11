@@ -404,6 +404,9 @@ def api_file(path: str):
 @app.put("/api/file")
 def api_write_file(request: Request, body: dict = Body(...)):
     r = workspace.write_file(body["path"], body["text"], body.get("base"), actor(request), body.get("message"))
+    pe = re.match(r"projects/([^/]+)/episodes/([^/]+)/", str(body["path"]).replace(chr(92), "/"))
+    if pe:   # an edit in the script editor: the timeline follows at once, not after the watcher's quiet period
+        jobs.enqueue("refresh", pe[1], pe[2], {"auto_draft": False}, actor=actor(request))
     return _op(request, "write_file", body["path"], None, r)
 
 

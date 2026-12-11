@@ -641,6 +641,29 @@ def _walk(doc, path, make=False):
     return cur
 
 
+def _rematch(doc, path, match: dict):
+    """The timeline names an item by its place in a list (overlays[2]) and sends what it saw there (type, text, name...).
+    If the file changed since (an edit in the script, another page), find the item those fields describe instead."""
+    pi = next((i for i, k in enumerate(path) if isinstance(k, int)), None)
+    if pi is None:
+        return path
+    try:
+        lst = _walk(doc, path[:pi])
+    except workspace.Invalid:
+        lst = []
+
+    def same(x):
+        return hasattr(x, "get") and all(str(x.get(k, "")) == str("" if v is None else v) for k, v in match.items())
+    idx = path[pi]
+    if 0 <= idx < len(lst) and same(lst[idx]):
+        return path
+    hits = [i for i, x in enumerate(lst) if same(x)]
+    if not hits:
+        raise workspace.Invalid("这一项已经不在镜头里了（刚被脚本或别处改过），轨道马上会刷新")
+    best = min(hits, key=lambda i: abs(i - idx))
+    return path[:pi] + [best] + path[pi + 1:]
+
+
 def patch_shots(p, e, shots: dict, label: str, actor):
     """shots: {shot id: [ops]}; op = {op: set | del | add, path: [...], value}. set path = the key to set (the last item);
     add path = the list to append to; del path = the item to remove. One request = one undo step (a sound effect moved
@@ -656,6 +679,8 @@ def patch_shots(p, e, shots: dict, label: str, actor):
             path = list(op.get("path") or [])
             if not any(tuple(path[:len(r)]) == r for r in SHOT_ROOTS):
                 raise workspace.Invalid(f"时间轴不能改镜头的这一项：{'.'.join(map(str, path))}")
+            if op.get("match"):
+                path = _rematch(doc, path, op["match"])
             kind = op.get("op")
             if kind == "set":
                 if len(path) == 1 and path[0] == "weight":
@@ -691,6 +716,8 @@ def patch_shots(p, e, shots: dict, label: str, actor):
                     if not 0 <= k < len(parent):
                         raise workspace.Invalid("镜头里没有这一项（可能刚被别处改过，刷新后再试）")
                     del parent[k]
+                    if not len(parent) and len(path) >= 2:   # the last one gone: drop the key (no `overlays = []` left behind)
+                        _walk(doc, path[:-2]).pop(path[-2], None)
                 else:
                     parent.pop(k, None)
             else:

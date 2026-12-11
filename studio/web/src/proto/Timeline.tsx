@@ -54,7 +54,7 @@ function nearest(sorted: number[], v: number, d: number): number | null {
 
 export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot, selShot, onSelect}: {
   project: string; ep: Episode; st: EpStatus; getFrame: () => number; isPlaying: () => boolean; seek: (f: number) => void;
-  onPickShot: (id: string) => void; selShot?: string; onSelect?: (o: TlObj | null) => void;
+  onPickShot: (id: string, f?: number) => void; selShot?: string; onSelect?: (o: TlObj | null) => void;
 }) {
   const total = st.total;
   const box = useRef<HTMLDivElement>(null);
@@ -82,7 +82,10 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
   useEffect(() => localStorage.setItem('tl-zoom', String(z)), [z]);
   useEffect(() => localStorage.setItem('tl-snap', JSON.stringify(snap)), [snap]);
   useEffect(() => localStorage.setItem('tl-closed', JSON.stringify([...closed])), [closed]);
-  useEffect(() => setOver({}), [st]);   // the new status has the saved positions
+  // a save is on its way: the tracks still show the old status until the new one arrives (a second or a few)
+  const [busy, setBusy] = useState(false);
+  const [gone, setGone] = useState<Set<string>>(() => new Set());   // items deleted here, hidden until then
+  useEffect(() => (setOver({}), setBusy(false), setGone(new Set())), [st]);   // the new status has the saved positions
   useEffect(() => {
     if (!box.current) return;
     const ro = new ResizeObserver(([e]) => setW(e.contentRect.width));
@@ -122,8 +125,8 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
       (P.fx ?? []).forEach((x: any, i: number) => out.push({key: `${s.id}/f${i}`, cat: 'fx', shot: s, i, from: at(x.at), to: Math.max(at(x.at) + 6, at(Number(x.at ?? 0) + Number(x.len ?? 0.15))),
         label: x.kind, path: ['params', 'fx', i]}));
     }
-    return out;
-  }, [st]);
+    return out.filter((o) => !gone.has(o.key));
+  }, [st, gone]);
   const lanes = useMemo(() => {
     const r: Record<Cat, [Map<Obj, number>, number]> = {} as any;
     for (const [c] of CATS) r[c] = pack(objs.filter((o) => o.cat === c), 12);
@@ -132,8 +135,8 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
   const sfx = useMemo(() => {
     const out: Sfx[] = [];
     for (const s of st.shots) (s.raw?.sfx ?? []).forEach((x, i) => out.push({key: `${s.id}/s${i}`, shot: s, i, at: s.from + Math.round(s.dur * (x.at ?? 0)), name: x.name, volume: x.volume}));
-    return out;
-  }, [st]);
+    return out.filter((x) => !gone.has(x.key));
+  }, [st, gone]);
   const sfxLanes = useMemo(() => pack(sfx.map((x) => ({from: x.at, to: x.at + Math.ceil((14 + 7 * x.name.length) / z), x}))), [sfx, z]);   // (wide enough for its label)
   const music = st.music ?? [];
   const tracks = Math.max(1, ...music.map((m) => m.track)) + 1;   // one empty track to drop a new clip on
@@ -163,7 +166,8 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
   // ---------- saving ----------
   const legacyOps = () => music.filter((m) => m.legacy).map((m) => ({op: 'music_add', fields: {track: m.track, file: m.file, start: m.start, in: m.in, volume: m.volume}}));
   const musicSave = async (ops: any[], label: string) => {
-    try { await saveOps(project, ep.id, ep.version, [...legacyOps(), ...ops], label); } catch { /* toast shown */ }
+    setBusy(true);
+    try { await saveOps(project, ep.id, ep.version, [...legacyOps(), ...ops], label); } catch { setBusy(false); /* toast shown */ }
   };
   const musicFields = (m: MusicClip, from: number, to: number, track: number, inSec: number) => ({
     track, file: m.file, start: anchor(from), end: to >= total - 2 ? null : anchor(to), in: Math.max(0, Math.round(inSec * 1000) / 1000), volume: m.volume,
@@ -183,7 +187,26 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
     if (m.legacy) return void saveProject(project, null, {'defaults.bgm': ''}, tx('删除配乐')).catch(() => {});
     void saveOps(project, ep.id, ep.version, [{op: 'music_del', i: m.i}], tx('删除配乐')).catch(() => {});
   };
-  const shotOps = (ops: Record<string, any[]>, label: string) => void saveShots(project, ep.id, ops, label).catch(() => {});
+  // An item is sent by its place in a list (overlays[2]) plus what was seen there, so the server still finds it when the
+  // file changed meanwhile (an edit in the script editor) instead of touching the wrong one.
+  const IDENT: Record<string, string[]> = {overlays: ['type', 'text'], sfx: ['name'], 'params.actors': ['name'], 'params.props': ['kind'], 'params.fx': ['kind']};
+  const ident = (sid: string, path: (string | number)[]) => {
+    const pi = path.findIndex((k) => typeof k === 'number');
+    if (pi < 0) return undefined;
+    const root = path.slice(0, pi).join('.'), i = path[pi] as number, s = st.shots.find((x) => x.id === sid);
+    const item = root === 'overlays' ? s?.raw?.overlays[i] : root === 'sfx' ? s?.raw?.sfx[i] : (s?.spec?.params?.[String(path[1])] ?? [])[i];
+    const f = IDENT[root];
+    return item && f ? Object.fromEntries(f.map((k) => [k, (item as any)[k] ?? null])) : undefined;
+  };
+  const shotOps = (ops: Record<string, any[]>, label: string, hide: string[] = []) => {
+    const sent = Object.fromEntries(Object.entries(ops).map(([sid, xs]) => [sid, xs.map((o) => {
+      const m = ident(sid, o.path);
+      return m ? {...o, match: m} : o;
+    })]));
+    setBusy(true);
+    if (hide.length) setGone((g) => new Set([...g, ...hide]));
+    saveShots(project, ep.id, sent, label).catch(() => (setBusy(false), setGone(new Set())));
+  };
   const frac = (s: ShotStatus, f: number) => Math.round(Math.max(0, Math.min(1, (f - s.from) / Math.max(1, s.dur))) * 1000) / 1000;
   const moveSfx = (x: Sfx, f: number) => {
     const to = shotAt(f);
@@ -202,8 +225,8 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
   const delSel = () => {
     if (!sel) return;
     if (sel.kind === 'music') delMusic(sel.m);
-    if (sel.kind === 'sfx') shotOps({[sel.x.shot.id]: [{op: 'del', path: ['sfx', sel.x.i]}]}, tx('删除音效 {0}', sel.x.name));
-    if (sel.kind === 'obj') shotOps({[sel.o.shot.id]: [{op: 'del', path: sel.o.path}]}, tx('删除 {0}', sel.o.label));
+    if (sel.kind === 'sfx') shotOps({[sel.x.shot.id]: [{op: 'del', path: ['sfx', sel.x.i]}]}, tx('删除音效 {0}', sel.x.name), [sel.x.key]);
+    if (sel.kind === 'obj') shotOps({[sel.o.shot.id]: [{op: 'del', path: sel.o.path}]}, tx('删除 {0}', sel.o.label), [sel.o.key]);
     setSel(null);
   };
 
@@ -355,7 +378,7 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
         const a = prevKey && (drag?.key === prevKey || over[prevKey]) ? pos(prevKey, s.from, s.from).from : s.from;
         return (
           <div key={s.id} className={`tl-shot ${selShot === s.id ? 'sel' : ''} ${s.approved ? 'ok' : ''}`} style={{left: X(a), width: Math.max(2, (c - a) * z)}}
-            title={`${s.id} · ${s.template} · ${(s.dur / FPS).toFixed(1)} ${tx('秒')}`} onMouseDown={(e) => e.stopPropagation()} onClick={() => onPickShot(s.id)}>
+            title={`${s.id} · ${s.template} · ${(s.dur / FPS).toFixed(1)} ${tx('秒')}`} onMouseDown={(e) => e.stopPropagation()} onClick={(e) => onPickShot(s.id, Math.round(F(e.clientX)))}>
             <span className="tl-lbl">{s.id}</span>
             {cut && <span className="tl-cut" title={tx('拖动：改这两个镜头怎么分这句话的时间')} onMouseDown={(e) => startDrag(e, kk, s.from + s.dur, s.from + s.dur, 'move', {
               min: s.from + 15, max: next.from + next.dur - 15, done: (f) => {
@@ -372,7 +395,7 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
   const voiceRow = (
     <Row name={tx('旁白')} h={26} cls="tl-voice">
       {st.lines.filter((l) => l.speech && vis(l.from, l.from + l.speech)).map((l) => (
-        <div key={l.id} className="tl-line" style={{left: X(l.from), width: Math.max(2, l.speech * z)}} title={`${l.id}：${l.text}`} onMouseDown={(e) => (e.stopPropagation(), seek(l.from))}>
+        <div key={l.id} className="tl-line" style={{left: X(l.from), width: Math.max(2, l.speech * z)}} title={`${l.id}：${l.text}`} onMouseDown={(e) => (e.stopPropagation(), seekDrag(e))}>
           <span className="tl-lbl">{l.text.replace(/[【】]/g, '')}</span>
         </div>
       ))}
@@ -403,13 +426,13 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
         return (
           <div key={key} className={`tl-clip ${on ? 'sel' : ''} ${m.legacy ? 'legacy' : ''} ${m.broken ? 'broken' : ''}`}
             style={{left: X(p.from), width: Math.max(4, (p.to - p.from) * z)}}
-            title={`${name}${m.bpm ? ` · ${m.bpm} BPM` : ''} · ${tx('音量')} ${Math.round(m.volume * 100)}%${m.legacy ? tx('（旧的「背景音乐」设置，改一下就写进这一集）') : ''}${m.broken ? tx('（锚定的句子不见了，请重新拖一下）') : ''}`}
+            title={`${name}${m.bpm ? ` · ${m.bpm} BPM` : ''} · ${tx('音量')} ${Math.round(m.volume * 100)}%$${m.broken ? tx('（锚定的句子不见了，请重新拖一下）') : ''}`}
             onMouseDown={(e) => (setSel({kind: 'music', m}), startDrag(e, key, m.from, m.to, 'move', {track: m.track, trackOf: trackAtY, min: 0, max: total, done: done('move')}))}>
             <span className="tl-edge l" onMouseDown={(e) => (setSel({kind: 'music', m}), startDrag(e, key, m.from, m.to, 'l', {track: m.track, min: Math.max(0, m.from - Math.round(m.in * FPS)), done: done('l')}))} />
             {z >= 0.25 && inBeats.map((b) => <i key={b} className="tl-mbeat" style={{left: (b - p.from) * z}} />)}
             {m.fade_in > 2 && <i className="tl-fade in" style={{width: m.fade_in * z}} />}
             {m.fade_out > 2 && <i className="tl-fade out" style={{width: m.fade_out * z}} />}
-            <span className="tl-lbl"><i className="codicon codicon-music" /> {name}{m.legacy ? ` · ${tx('旧设置')}` : ''}</span>
+            <span className="tl-lbl"><i className="codicon codicon-music" /> {name}</span>
             <span className="tl-edge r" onMouseDown={(e) => (setSel({kind: 'music', m}), startDrag(e, key, m.from, m.to, 'r', {track: m.track, done: done('r')}))} />
           </div>
         );
@@ -489,6 +512,7 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
     <div className="tl" ref={box} tabIndex={0} onKeyDown={onKey} onWheel={onWheel}>
       <div className="tl-bar1">
         <span ref={clock} className="tl-clock">0:00.0</span>
+        {busy && <span className="tl-busy dim"><i className="codicon codicon-loading codicon-modifier-spin" /> {tx('更新中…')}</span>}
         <span className="dim">/ {fmtT(total)}</span>
         <button className="icon-btn" title={tx('缩小')} onClick={() => setZ((v) => Math.max(laneW / total * 0.9, v / 1.5))}><i className="codicon codicon-zoom-out" /></button>
         <input type="range" className="tl-zoom" min={Math.log(laneW / Math.max(1, total) * 0.9)} max={Math.log(12)} step={0.01} value={Math.log(z)}
@@ -534,7 +558,10 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
         <button className="btn secondary" onClick={addText} title={tx('在播放头所在的镜头加一行屏幕文字')}><i className="codicon codicon-symbol-text" /> {tx('文字')}</button>
       </div>
       <div className="tl-insp">{inspector()}</div>
-      <div className="tl-rows" ref={rowsRef} onMouseDown={(e) => { if (e.target === e.currentTarget) setSel(null); }}>
+      <div className="tl-rows" ref={rowsRef} onMouseDown={(e) => {   // a click on empty track space: deselect and move the playhead there
+        const t = e.target as HTMLElement;
+        if (t === e.currentTarget || t.classList.contains('tl-lane')) (setSel(null), seekDrag(e));
+      }}>
         <div className="tl-row tl-rrow"><div className="tl-head" />{ruler()}</div>
         {objRows}
         {shotRow}
