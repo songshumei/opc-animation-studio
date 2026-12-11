@@ -574,7 +574,7 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
         if bm:
             t0s, t1s = s["_from"] / FPS, (s["_from"] + s["_dur"]) / FPS
             # beats in the shot (shot-local frames; the music's frame 0 is the episode's, see assemble):
-            # heavy -> a small camera push, accents -> 【keywords】 pulse (shot.tsx / overlays.tsx)
+            # accents -> 【keywords】 pop and the picture pushes in a little with them (shot.tsx / overlays.tsx)
             sync = {"heavy": beats.local_frames(bm, "heavy", t0s, t1s, FPS), "accents": beats.local_frames(bm, "accents", t0s, t1s, FPS)}
             # an overlay comes in on the accent nearest its own time (within BEAT_WINDOW)
             overlays = [{**o, "at": round(beats.snap({**bm, "heavy": [], "beats": bm.get("accents")}, t0s + o.get("at", 0) * s["_dur"] / FPS,

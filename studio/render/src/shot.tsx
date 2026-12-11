@@ -1,6 +1,6 @@
 import React from 'react';
-import {AbsoluteFill, Freeze, useCurrentFrame} from 'remotion';
-import {AskCard, bump, Grade, HudState, IdiomCard, Overlay, SayBubble, Subtitle} from './overlays';
+import {AbsoluteFill, Freeze, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AskCard, bump, Grade, HudState, IdiomCard, keywordHits, Overlay, SayBubble, Subtitle} from './overlays';
 import {SCENES} from './scenes';
 import {C, DraftCtx, prog, rnd} from './theme';
 
@@ -20,7 +20,7 @@ export type ShotSpec = {
   subtitles?: {text: string; from: number; to: number; who?: string; ask?: boolean; idiom?: string; idiom_src?: string; say_x?: number}[]; // every line the shot carries (its own + lines without shots after it)
   hud?: HudState;
   draft?: boolean; // 15 fps, 720p, block-out 3D (see build.py --draft)
-  beats?: {heavy: number[]; accents: number[]}; // 对拍 (beat sync): shot-local frames of the music's heavy hits and accents
+  beats?: {heavy: number[]; accents: number[]}; // 对拍 (beat sync): shot-local frames of the music's heavy hits and accents (keywords pop on accents)
 };
 
 const Camera: React.FC<{cam: any; f: number; dur: number; children: React.ReactNode; cover?: boolean}> = ({cam, f, dur, children, cover}) => {
@@ -68,9 +68,13 @@ export const ShotView: React.FC<{spec: ShotSpec}> = ({spec}) => {
   const frozen = spec.freeze !== undefined && spec.freeze !== null;
   const scene = Scene ? <Scene f={frozen ? spec.freeze! : f} dur={spec.dur} params={spec.params} /> : null;
   const sub = spec.subtitle;
-  // 对拍: on each heavy hit of the music the picture pushes in a touch and settles back (not on a frozen shot)
-  const lastHeavy = frozen ? undefined : (spec.beats?.heavy ?? []).filter((h) => h <= f).slice(-1)[0];
-  const push = lastHeavy === undefined ? 1 : 1 + 0.018 * bump(f, lastHeavy, 5);
+  // 对拍: when a 【keyword】 pops (on an accent), the picture pushes in a touch and settles back. Only then: a push on
+  // every heavy hit was too busy (2026-12-11). Not on a frozen shot.
+  const {width, height} = useVideoConfig();
+  const pushes = frozen || !spec.beats ? [] : (spec.subtitles ?? (sub ? [sub] : [])).filter((x) => !x.who && !x.ask)
+    .flatMap((x) => keywordHits(x.text, x.from, x.to, height > width, spec.beats!.accents));
+  const lastPush = pushes.filter((h) => h <= f).sort((a, b) => a - b).slice(-1)[0];
+  const push = lastPush === undefined ? 1 : 1 + 0.018 * bump(f, lastPush, 5);
   return (
     <DraftCtx.Provider value={!!spec.draft}>
     <AbsoluteFill style={{overflow: 'hidden', background: C.ink}}>
