@@ -3,6 +3,7 @@
 // Ctrl + wheel zooms, the wheel scrolls; items are dragged (body = move, edges = trim) and snap to beats, bars, line
 // starts and the playhead. Every change is written straight into the script / shot files and can be undone.
 import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {createPortal} from 'react-dom';
 import {api, EpStatus, MusicClip, ShotStatus} from '../api';
 import {errToast} from '../ui';
 import {saveOps, saveProject, saveShots} from './edit';
@@ -54,19 +55,24 @@ function nearest(sorted: number[], v: number, d: number): number | null {
   return best;
 }
 
-export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot, onPickLine, selShot, onSelect}: {
+/** inspectorHost: where the selected item's settings go (the side panel's properties); undefined = a strip above the tracks,
+ *  null = nowhere (the panel shows something else). onTouch: something on the tracks was selected. */
+export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot, onPickLine, selShot, onSelect, inspectorHost, onTouch}: {
   project: string; ep: Episode; st: EpStatus; getFrame: () => number; isPlaying: () => boolean; seek: (f: number) => void;
   onPickShot: (id: string, f?: number) => void; onPickLine?: (id: string) => void; selShot?: string; onSelect?: (o: TlObj | null) => void;
+  inspectorHost?: HTMLElement | null; onTouch?: () => void;
 }) {
   const total = st.total;
   const box = useRef<HTMLDivElement>(null);
-  const [W, setW] = useState(800);
-  const [z, setZ] = useState(() => Number(localStorage.getItem('tl-zoom')) || 0.6);   // px per frame
+  const [W, setW] = useState(0);
+  const [z, setZ] = useState(0.6);   // px per frame (fitted to the width when it opens)
   const [left, setLeft] = useState(0);                                               // scroll (px)
   const [snap, setSnap] = useState(() => JSON.parse(localStorage.getItem('tl-snap') || '{"beat":true,"bar":true,"line":true}'));
-  const [closed, setClosed] = useState<Set<Cat>>(() => new Set(JSON.parse(localStorage.getItem('tl-closed') || '["actor","prop","fx"]')));
+  // objects (text, characters, props, effects): one summary track; opened, the current shot's objects by kind
+  const [objOpen, setObjOpen] = useState(() => localStorage.getItem('tl-obj') === '1');
+  const [curShot, setCurShot] = useState<string | null>(null);   // the shot under the playhead
   const [sel, setSel0] = useState<Sel>(null);
-  const setSel = (x: Sel) => (setSel0(x), onSelect?.(x?.kind === 'obj' ? x.o : null));
+  const setSel = (x: Sel) => (setSel0(x), onSelect?.(x?.kind === 'obj' ? x.o : null), x && onTouch?.());
   const [drag, setDrag] = useState<Drag>(null);
   const [over, setOver] = useState<Record<string, {from: number; to: number; track?: number}>>({});   // shown until the new status arrives
   const [lib, setLib] = useState<Lib | null>(null);
@@ -76,6 +82,10 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
   const laneW = Math.max(100, W - HEAD);
   const maxLeft = Math.max(0, total * z - laneW + 40);
   const L = Math.min(left, maxLeft);
+  // opens fitted to the width (the whole episode in view); the ⤢ button fits again
+  const fit = () => (setZ(laneW / Math.max(1, total)), setLeft(0));
+  const fitted = useRef(false);
+  useEffect(() => { if (!fitted.current && W > 0 && total > 0) (fitted.current = true, fit()); }, [W, total]);
   const X = (f: number) => f * z - L;
   // mouse coordinates are screen pixels; with the interface size (body zoom) not at 100% they differ from the CSS pixels
   // the tracks are laid out in: divide by this
@@ -84,9 +94,8 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
     const r = box.current!.getBoundingClientRect();
     return Math.max(0, Math.min(total, ((clientX - r.left) / uz() - HEAD + L) / z));
   };
-  useEffect(() => localStorage.setItem('tl-zoom', String(z)), [z]);
+  useEffect(() => localStorage.setItem('tl-obj', objOpen ? '1' : '0'), [objOpen]);
   useEffect(() => localStorage.setItem('tl-snap', JSON.stringify(snap)), [snap]);
-  useEffect(() => localStorage.setItem('tl-closed', JSON.stringify([...closed])), [closed]);
   // a save is on its way: the tracks still show the old status until the new one arrives (a second or a few)
   const [busy, setBusy] = useState(false);
   const [gone, setGone] = useState<Set<string>>(() => new Set());   // items deleted here, hidden until then
@@ -101,6 +110,7 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
   // the playhead follows the preview (drawn directly, not through React, so the tracks don't redraw 60 times a second)
   const follow = useRef(true);
   const lastF = useRef(0);
+  const curRef = useRef<string | null>(null);
   const Lref = useRef(L);
   Lref.current = L;
   useEffect(() => {
@@ -114,11 +124,13 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
       const x = f * z - Lref.current, jumped = Math.abs(f - lastF.current) > 3;
       if ((x > laneW - 30 || x < 0) && ((follow.current && isPlaying()) || (jumped && !isPlaying()))) setLeft(Math.max(0, f * z - laneW * (jumped ? 0.4 : 0.25)));
       lastF.current = f;
+      const cs = shotAt(f)?.id ?? null;
+      if (cs !== curRef.current) (curRef.current = cs, setCurShot(cs));
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [z, laneW, getFrame]);
+  }, [z, laneW, getFrame, st]);
 
   // ---------- what is on the tracks ----------
   const objs = useMemo(() => {
@@ -136,17 +148,14 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
     }
     return out.filter((o) => !gone.has(o.key));
   }, [st, gone]);
-  const lanes = useMemo(() => {
-    const r: Record<Cat, [Map<Obj, number>, number]> = {} as any;
-    for (const [c] of CATS) r[c] = pack(objs.filter((o) => o.cat === c), 12);
-    return r;
-  }, [objs]);
   const sfx = useMemo(() => {
     const out: Sfx[] = [];
     for (const s of st.shots) (s.raw?.sfx ?? []).forEach((x, i) => out.push({key: `${s.id}/s${i}`, shot: s, i, at: s.from + Math.round(s.dur * (x.at ?? 0)), name: x.name, volume: x.volume}));
     return out.filter((x) => !gone.has(x.key));
   }, [st, gone]);
-  const sfxLanes = useMemo(() => pack(sfx.map((x) => ({from: x.at, to: x.at + Math.ceil((14 + 7 * x.name.length) / z), x}))), [sfx, z]);   // (wide enough for its label)
+  const sfxNames = z > 0.5;   // zoomed out, a sound is just a dot (its name in the tooltip), so the track stays a couple of rows high
+  const sfxLanes = useMemo(() => sfxNames ? pack(sfx.map((x) => ({from: x.at, to: x.at + Math.ceil((14 + 7 * x.name.length) / z), x})))
+    : [new Map(sfx.map((x) => [{from: x.at, to: x.at, x}, 0])), 1] as const, [sfx, z, sfxNames]);
   const music = st.music ?? [];
   const tracks = Math.max(1, ...music.map((m) => m.track)) + 1;   // one empty track to drop a new clip on
   const beats = st.beats?.beats ?? [], bars = st.beats?.bars ?? [];
@@ -333,49 +342,58 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
       </div>
     );
   };
-  const objRows = CATS.map(([c, name]) => {
-    const [lane, n] = lanes[c];
-    const shut = closed.has(c);
-    const rows = shut ? 1 : n;
-    const items = objs.filter((o) => o.cat === c && vis(o.from, o.to));
-    return (
-      <Row key={c} name={<><i className={`codicon codicon-chevron-${shut ? 'right' : 'down'}`} />{tx(name)}</>} h={rows * 20 + 4} cls={`tl-obj c-${c}`}
-        onHead={() => setClosed((s) => { const n2 = new Set(s); n2.has(c) ? n2.delete(c) : n2.add(c); return n2; })} title={tx('点击展开或收起')}>
-        {items.map((o) => {
-          const k = shut ? 0 : lane.get(o) ?? 0;
-          const p = pos(o.key, o.from, o.to);
-          const s = o.shot;
-          const lim = {min: s.from, max: s.from + s.dur};
-          const done = (a: number, b: number) => {
-            const ops: any[] = [];
-            if (o.cat === 'text') ops.push({op: 'set', path: [...o.path, 'at'], value: frac(s, a)});
-            if (o.cat === 'prop') {
-              ops.push({op: 'set', path: [...o.path, 'at'], value: frac(s, a)});
-              if (b < s.from + s.dur - 1) ops.push({op: 'set', path: [...o.path, 'until'], value: frac(s, b)});
-            }
-            if (o.cat === 'fx') ops.push({op: 'set', path: [...o.path, 'at'], value: frac(s, a)}, {op: 'set', path: [...o.path, 'len'], value: Math.max(0.01, frac(s, b) - frac(s, a))});
-            if (ops.length) shotOps({[s.id]: ops}, tx('调整 {0}', o.label));
-          };
-          const on = sel?.kind === 'obj' && sel.o.key === o.key;
-          return (
-            <div key={o.key} className={`tl-item ${on ? 'sel' : ''}`} style={{left: X(p.from), width: Math.max(4, (p.to - p.from) * z), top: 2 + k * 20, height: 18}}
-              title={`${o.label} · ${s.id}`}
-              onMouseDown={(e) => { setSel({kind: 'obj', o}); if (o.cat !== 'actor') startDrag(e, o.key, o.from, o.to, 'move', {...lim, done}); else e.stopPropagation(); }}>
-              {o.cat !== 'actor' && o.cat !== 'text' && <span className="tl-edge l" onMouseDown={(e) => (setSel({kind: 'obj', o}), startDrag(e, o.key, o.from, o.to, 'l', {...lim, done}))} />}
-              <span className="tl-lbl">{o.label}</span>
-              {(o.keys ?? []).map((kf, j) => {
-                const kk = `${o.key}/k${j}`;
-                const kp = pos(kk, kf, kf);
-                return <span key={j} className="tl-key" style={{left: (kp.from - p.from) * z - 4}} title={tx('动作 {0}', j + 1)}
-                  onMouseDown={(e) => (setSel({kind: 'obj', o}), startDrag(e, kk, kf, kf, 'move', {...lim, done: (a) => shotOps({[s.id]: [{op: 'set', path: [...o.path, 'acts', j, 'at'], value: frac(s, a)}]}, tx('移动 {0} 的动作', o.label))}))} />;
-              })}
-              {o.cat !== 'actor' && o.cat !== 'text' && <span className="tl-edge r" onMouseDown={(e) => (setSel({kind: 'obj', o}), startDrag(e, o.key, o.from, o.to, 'r', {...lim, done}))} />}
-            </div>
-          );
-        })}
-      </Row>
-    );
-  });
+  const objEl = (o: Obj, k: number) => {
+      const p = pos(o.key, o.from, o.to);
+      const s = o.shot;
+      const lim = {min: s.from, max: s.from + s.dur};
+      const done = (a: number, b: number) => {
+        const ops: any[] = [];
+        if (o.cat === 'text') ops.push({op: 'set', path: [...o.path, 'at'], value: frac(s, a)});
+        if (o.cat === 'prop') {
+          ops.push({op: 'set', path: [...o.path, 'at'], value: frac(s, a)});
+          if (b < s.from + s.dur - 1) ops.push({op: 'set', path: [...o.path, 'until'], value: frac(s, b)});
+        }
+        if (o.cat === 'fx') ops.push({op: 'set', path: [...o.path, 'at'], value: frac(s, a)}, {op: 'set', path: [...o.path, 'len'], value: Math.max(0.01, frac(s, b) - frac(s, a))});
+        if (ops.length) shotOps({[s.id]: ops}, tx('调整 {0}', o.label));
+      };
+      const on = sel?.kind === 'obj' && sel.o.key === o.key;
+      return (
+        <div key={o.key} className={`tl-item ${on ? 'sel' : ''}`} style={{left: X(p.from), width: Math.max(4, (p.to - p.from) * z), top: 2 + k * 20, height: 18}}
+          title={`${o.label} · ${s.id}`}
+          onMouseDown={(e) => { setSel({kind: 'obj', o}); if (o.cat !== 'actor') startDrag(e, o.key, o.from, o.to, 'move', {...lim, done}); else e.stopPropagation(); }}>
+          {o.cat !== 'actor' && o.cat !== 'text' && <span className="tl-edge l" onMouseDown={(e) => (setSel({kind: 'obj', o}), startDrag(e, o.key, o.from, o.to, 'l', {...lim, done}))} />}
+          <span className="tl-lbl">{o.label}</span>
+          {(o.keys ?? []).map((kf, j) => {
+            const kk = `${o.key}/k${j}`;
+            const kp = pos(kk, kf, kf);
+            return <span key={j} className="tl-key" style={{left: (kp.from - p.from) * z - 4}} title={tx('动作 {0}', j + 1)}
+              onMouseDown={(e) => (setSel({kind: 'obj', o}), startDrag(e, kk, kf, kf, 'move', {...lim, done: (a) => shotOps({[s.id]: [{op: 'set', path: [...o.path, 'acts', j, 'at'], value: frac(s, a)}]}, tx('移动 {0} 的动作', o.label))}))} />;
+          })}
+          {o.cat !== 'actor' && o.cat !== 'text' && <span className="tl-edge r" onMouseDown={(e) => (setSel({kind: 'obj', o}), startDrag(e, o.key, o.from, o.to, 'r', {...lim, done}))} />}
+        </div>
+      );
+  };
+  const CATI: Record<Cat, number> = {text: 0, actor: 1, prop: 2, fx: 3};
+  const cur = curShot ? st.shots.find((x) => x.id === curShot) : undefined;
+  const objRows = [
+    <Row key="obj" name={<><i className={`codicon codicon-chevron-${objOpen ? 'down' : 'right'}`} />{tx('对象')}</>} h={18} cls="tl-objsum"
+      onHead={() => setObjOpen(!objOpen)} title={tx('文字、角色、道具、特效（每种一细条）。点名字展开：只列出播放头所在镜头的对象，可以拖')}>
+      {objs.filter((o) => vis(o.from, o.to)).map((o) => (
+        <div key={o.key} className={`tl-mini c-${o.cat}`} style={{left: X(o.from), width: Math.max(3, (o.to - o.from) * z - 1), top: 1 + CATI[o.cat] * 4}} title={`${o.label} · ${o.shot.id}`}
+          onMouseDown={(e) => (e.stopPropagation(), setObjOpen(true), seek(o.from))} />
+      ))}
+    </Row>,
+    ...(objOpen && cur ? CATS.map(([c, name]) => {
+      const mine = objs.filter((o) => o.cat === c && o.shot.id === cur.id);
+      if (!mine.length) return null;
+      const [lane, n] = pack(mine, 12);
+      return (
+        <Row key={c} name={<span className="tl-subhead">{tx(name)}</span>} h={n * 20 + 4} cls={`tl-obj c-${c}`}>
+          {mine.map((o) => objEl(o, lane.get(o) ?? 0))}
+        </Row>
+      );
+    }) : []),
+  ];
   const shotRow = (
     <Row name={tx('镜头')} h={40} cls="tl-shots">
       {st.shots.filter((s) => vis(s.from, s.from + s.dur)).map((s, k, arr) => {
@@ -457,7 +475,7 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
         return (
           <div key={x.key} className={`tl-sfxi ${on ? 'sel' : ''}`} style={{left: X(p.from) - 5, top: 2 + k * 20}} title={`${x.name} · ${x.shot.id}`}
             onMouseDown={(e) => (setSel({kind: 'sfx', x}), startDrag(e, x.key, x.at, x.at, 'move', {done: (a) => moveSfx(x, a)}))}>
-            <i className="codicon codicon-circle-filled" /> {x.name}
+            <i className="codicon codicon-circle-filled" />{sfxNames ? ` ${x.name}` : ''}
           </div>
         );
       })}
@@ -466,7 +484,7 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
 
   // ---------- the selected item's settings ----------
   const inspector = () => {
-    if (!sel) return <span className="dim">{tx('点轨道上的片段选中它：拖动移位置，拖两边改长短；Delete 删除。Ctrl+滚轮缩放，滚轮左右移动，点刻度跳到那里。')}</span>;
+    if (!sel) return null;
     if (sel.kind === 'music') {
       const m = sel.m;
       const set = (fields: any, label: string) => m.legacy
@@ -527,6 +545,8 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
         <input type="range" className="tl-zoom" min={Math.log(laneW / Math.max(1, total) * 0.9)} max={Math.log(12)} step={0.01} value={Math.log(z)}
           onChange={(e) => { const f = getFrame(), nz = Math.exp(Number(e.target.value)); setZ(nz); setLeft(Math.max(0, f * nz - laneW / 2)); }} title={tx('缩放（Ctrl+滚轮）')} />
         <button className="icon-btn" title={tx('放大')} onClick={() => setZ((v) => Math.min(12, v * 1.5))}><i className="codicon codicon-zoom-in" /></button>
+        <button className="icon-btn" title={tx('整集铺满宽度')} onClick={fit}><i className="codicon codicon-screen-normal" /></button>
+        <i className="codicon codicon-question tl-help" title={tx('点轨道上的片段选中它：拖动移位置，拖两边改长短；Delete 删除。Ctrl+滚轮缩放，滚轮左右移动，点刻度跳到那里。')} />
         <span className="tl-sep" />
         <span className="pw-fk">{tx('吸附')}</span>
         {([['bar', '小节'], ['beat', '拍'], ['line', '句子']] as const).map(([k, l]) => (
@@ -566,7 +586,8 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
         </span>
         <button className="btn secondary" onClick={addText} title={tx('在播放头所在的镜头加一行屏幕文字')}><i className="codicon codicon-symbol-text" /> {tx('文字')}</button>
       </div>
-      <div className="tl-insp">{inspector()}</div>
+      {inspectorHost === undefined ? (sel && <div className="tl-insp">{inspector()}</div>)
+        : inspectorHost && sel && createPortal(<div className="tl-insp side">{inspector()}</div>, inspectorHost)}
       <div className="tl-rows" ref={rowsRef} onMouseDown={(e) => {   // a click on empty track space: deselect and move the playhead there
         const t = e.target as HTMLElement;
         if (t === e.currentTarget || t.classList.contains('tl-lane')) (setSel(null), seekDrag(e));

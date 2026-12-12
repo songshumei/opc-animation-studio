@@ -17,8 +17,8 @@ import {tx} from '../i18n';
 
 type Sel = {ep: string; scene?: string; line?: string; shot?: string} | null;
 export const KIND_CLS = {event: 'k-ev', myth: 'k-my', chain: 'k-ch'};
-const hl = (t: string) => t.split(/(【[^】]+】)/).map((x, i) => (x.startsWith('【') ? <span key={i} className="pw-hl">{x.slice(1, -1)}</span> : x));
-const list = (v: string[] | undefined) => (v ?? []).join(tx('、'));
+export const hl = (t: string) => t.split(/(【[^】]+】)/).map((x, i) => (x.startsWith('【') ? <span key={i} className="pw-hl">{x.slice(1, -1)}</span> : x));
+export const list = (v: string[] | undefined) => (v ?? []).join(tx('、'));
 
 export function Refs({refs, kmap}: {refs: string[]; kmap: Record<string, KItem>}) {
   return (
@@ -32,7 +32,7 @@ export function Refs({refs, kmap}: {refs: string[]; kmap: Record<string, KItem>}
 }
 
 /** 待审：分镜还没点「同意」的镜头。 */
-const unagreed = (s: any) => !s.board?.agreed;
+export const unagreed = (s: any) => !s.board?.agreed;
 
 type RevList = {e: Episode; scenes?: Scene[]}[];
 /** 这一层下面的镜头（每集一组）。 */
@@ -999,7 +999,7 @@ function boardDot(e: any, id: string) {
   return b.comment_state === '待处理' ? 'stale' : b.agreed ? 'ok' : '';
 }
 
-function BoardBox({e, sc, id, pickShot, lines}: any) {
+export function BoardBox({e, sc, id, pickShot, lines}: any) {
   const ss = boardOf(e, id);
   // 同意 / 意见 show at once: the episode reload behind it is a big download (~600 KB) and takes seconds,
   // and a second click on the old state would undo the first. The server's board wins once it has changed.

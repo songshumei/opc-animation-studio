@@ -627,3 +627,42 @@
 .pw-stage .tl { flex: 1; min-height: 300px; }
 .pw-shotset { margin: 4px 0 8px 24px; border: 1px solid var(--border); border-radius: 6px; height: 480px; display: flex; flex-direction: column; overflow: hidden; }
 .tl-busy { font-size: 11px; white-space: nowrap; }
+
+/* ---- 剪辑 mode: side panel with 大纲 / 属性 ---- */
+.pw-mode button { padding: 0 8px; }
+.pw-side { display: flex; flex-direction: column; overflow: hidden !important; }
+.pw-tabs { display: flex; gap: 2px; padding: 4px 6px 0; border-bottom: 1px solid var(--border); flex: 0 0 auto; }
+.pw-tabs button { background: none; border: 1px solid transparent; border-bottom: none; color: var(--fg-muted); padding: 4px 12px; border-radius: 4px 4px 0 0; cursor: pointer; }
+.pw-tabs button.on { color: var(--fg); background: var(--bg-elev, rgba(255,255,255,.04)); border-color: var(--border); }
+.pw-tabb { flex: 1; min-height: 0; overflow: auto; }
+.ol { padding: 4px 0 20px; font-size: 13px; }
+.ol-ep { margin: 4px 8px; }
+.ol-seg { display: flex; align-items: center; gap: 4px; padding: 5px 8px; cursor: pointer; position: sticky; top: 0; background: var(--bg); z-index: 1; }
+.ol-sc { display: flex; align-items: center; gap: 6px; padding: 3px 8px 3px 20px; cursor: pointer; white-space: nowrap; }
+.ol-sc:hover, .ol-line:hover { background: rgba(255,255,255,.04); }
+.ol-sc.cur { background: rgba(80,140,255,.14); }
+.ol-sc .pw-role { font-size: 11px; padding: 0 5px; }
+.ol-no { color: var(--fg-muted); }
+.ol-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.ol-time { flex: 0 0 auto; }
+.ol-line { display: flex; gap: 8px; padding: 2px 8px 2px 44px; cursor: pointer; }
+.ol-line.cur { background: rgba(80,140,255,.22); color: var(--fg); }
+.ol-id { flex: 0 0 44px; }
+.pp { padding: 6px 10px 20px; display: flex; flex-direction: column; gap: 10px; }
+.pp-host:empty { display: none; }
+.tl-insp.side { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px; border: 1px solid var(--border); border-radius: 4px; }
+.pp-card { border: 1px solid var(--border); border-radius: 4px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.pp-h { display: flex; align-items: center; gap: 8px; }
+.pp-say { font-size: 14px; }
+.pp-who { font-size: 12px; font-weight: 700; color: #141820; background: #ffd98a; border-radius: 4px; padding: 0 6px; margin-right: 6px; }
+.pp-f { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.pp-chip { background: none; border: 1px solid var(--border); color: var(--fg-muted); border-radius: 10px; padding: 0 8px; cursor: pointer; font-size: 12px; }
+.pp-chip.on { border-color: var(--focus); color: var(--fg); }
+.pp-shot { display: flex; flex-direction: column; gap: 8px; }
+.pp-empty { padding: 20px 6px; }
+/* objects: one summary track (a thin bar per kind), opened = the current shot's objects */
+.tl-objsum .tl-head { cursor: pointer; }
+.tl-mini { position: absolute; height: 3px; border-radius: 1px; cursor: pointer; opacity: .85; }
+.tl-mini.c-text { background: #e0b44a; } .tl-mini.c-actor { background: #5fbf7a; } .tl-mini.c-prop { background: #9a7be0; } .tl-mini.c-fx { background: #e0784a; }
+.tl-subhead { padding-left: 12px; }
+.tl-help { color: var(--fg-muted); cursor: help; margin-left: 4px; }
