@@ -49,12 +49,13 @@ const Quote: React.FC<P> = ({o, f}) => {
   const key: string = o.key ?? '';
   const ki = key ? quote.indexOf(key) : -1;
   const under = lin(f, done + 2, done + 14);
-  const size = quote.length <= 14 ? 58 : quote.length <= 22 ? 50 : 42;
+  const sm = o.small ? 0.74 : 1;  // small: under a speech bubble (shot.tsx), so it fits between the bubble and the figures
+  const size = (quote.length <= 14 ? 58 : quote.length <= 22 ? 50 : 42) * sm;
   const k = lin(f, 0, 8);
   const ch = (a: number, b: number) => quote.slice(a, b).split('').map((c, j) => <span key={a + j} style={{opacity: a + j < typed ? 1 : 0}}>{c}</span>);
   return (
     <div style={{position: 'absolute', left: 0, right: 0, top: o.y ?? 60, display: 'flex', justifyContent: 'center', opacity: k, transform: `translateY(${(1 - k) * -14}px)`}}>
-      <div style={{...card, position: 'relative', maxWidth: 1500, padding: '18px 48px 16px 40px', borderLeft: `14px solid ${RED}`, fontFamily: SERIF}}>
+      <div style={{...card, position: 'relative', maxWidth: 1500, padding: o.small ? '10px 36px 9px 28px' : '18px 48px 16px 40px', borderLeft: `${o.small ? 10 : 14}px solid ${RED}`, fontFamily: SERIF}}>
         <div style={{fontSize: size, fontWeight: 800, lineHeight: 1.4, letterSpacing: 4}}>
           {ki < 0 ? ch(0, quote.length) : <>
             {ch(0, ki)}
@@ -64,7 +65,7 @@ const Quote: React.FC<P> = ({o, f}) => {
             {ch(ki + key.length, quote.length)}
           </>}
         </div>
-        {book && <div style={{fontSize: 32, fontWeight: 600, marginTop: 6, color: '#9a3b2e', letterSpacing: 2, opacity: lin(f, done, done + 8)}}>—— {book}</div>}
+        {book && <div style={{fontSize: 32 * sm, fontWeight: 600, marginTop: 6 * sm, color: '#9a3b2e', letterSpacing: 2, opacity: lin(f, done, done + 8)}}>—— {book}</div>}
         {o.seal !== false && <MiniSeal text={o.seal ?? '证'} f={f - done - 14} style={{right: -30, bottom: -30}} />}
       </div>
     </div>

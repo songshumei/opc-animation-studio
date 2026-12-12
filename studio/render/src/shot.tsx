@@ -104,7 +104,7 @@ export const ShotView: React.FC<{spec: ShotSpec}> = ({spec}) => {
           // 史料卡 (quote) likewise: it moves down under a speech bubble and steps aside for an idiom card
           if ((o.type === 'source' || o.type === 'quote') && now?.idiom) return null;
           const o2 = o.type === 'source' && now?.who && o.top === undefined ? {...o, top: 335, small: true}
-            : o.type === 'quote' && now?.who && o.y === undefined ? {...o, y: 345} : o;
+            : o.type === 'quote' && now?.who && o.y === undefined ? {...o, y: 362, small: true} : o;
           return <Overlay key={i} o={spec.template.startsWith('stick') ? {...o2, paper: true} : o2} f={f} dur={spec.dur} />;
         })}
           </AbsoluteFill>
