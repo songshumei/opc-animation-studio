@@ -7,7 +7,8 @@ import {KnowledgeBanner} from '../views/Estimate';
 import {choose, closeTab, confirmBox, errToast, setDirty, toast, useStore} from '../ui';
 import {tx} from '../i18n';
 
-export function ShotEditor({project, episode, shot, tabKey, onDeleted}: {project: string; episode: string; shot: string; tabKey: string; onDeleted?: () => void}) {
+/** compact: in the workbench's properties panel (its big preview shows the shot): no preview here, code over status */
+export function ShotEditor({project, episode, shot, tabKey, onDeleted, compact}: {project: string; episode: string; shot: string; tabKey: string; onDeleted?: () => void; compact?: boolean}) {
   const s = useStore();
   const key = `${project}/${episode}`;
   const doc = s.episodes[key];
@@ -95,9 +96,10 @@ export function ShotEditor({project, episode, shot, tabKey, onDeleted}: {project
           <button className="btn secondary" onClick={() => save(true)}>{tx('用我的覆盖')}</button>
         </div>
       )}
-      <div className="split">
+      <div className={compact ? 'shot-stack' : 'split'}>
         <div className="left">{file ? <CodeEditor value={text} language="toml" onChange={setText} onSave={() => save()} /> : <div className="dim" style={{padding: 20}}>{tx('加载中…')}</div>}</div>
         <div className="right">
+          {!compact && <>
           <div style={{display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8}}>
             <span className="seg-btns">
               <button className={mode === 'blocks' ? 'on' : ''} onClick={() => setMode('blocks')} title={tx('方块预览：用方块代替画面，最快')}><i className="codicon codicon-symbol-misc" /></button>
@@ -118,6 +120,7 @@ export function ShotEditor({project, episode, shot, tabKey, onDeleted}: {project
           ) : (
             <div className="card dim">{st ? tx('这个镜头还不在时间线上（保存后几秒刷新）') : tx('正在计算时间线…')}</div>
           )}
+          </>}
 
           {ss && (
             <div className="card" style={{marginTop: 12}}>

@@ -57,10 +57,10 @@ function nearest(sorted: number[], v: number, d: number): number | null {
 
 /** inspectorHost: where the selected item's settings go (the side panel's properties); undefined = a strip above the tracks,
  *  null = nowhere (the panel shows something else). onTouch: something on the tracks was selected. */
-export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot, onPickLine, selShot, onSelect, inspectorHost, onTouch}: {
+export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot, onPickLine, selShot, onSelect, inspectorHost, onTouch, onHasSel}: {
   project: string; ep: Episode; st: EpStatus; getFrame: () => number; isPlaying: () => boolean; seek: (f: number) => void;
   onPickShot: (id: string, f?: number) => void; onPickLine?: (id: string) => void; selShot?: string; onSelect?: (o: TlObj | null) => void;
-  inspectorHost?: HTMLElement | null; onTouch?: () => void;
+  inspectorHost?: HTMLElement | null; onTouch?: () => void; onHasSel?: (has: boolean) => void;
 }) {
   const total = st.total;
   const box = useRef<HTMLDivElement>(null);
@@ -72,7 +72,7 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
   const [objOpen, setObjOpen] = useState(() => localStorage.getItem('tl-obj') === '1');
   const [curShot, setCurShot] = useState<string | null>(null);   // the shot under the playhead
   const [sel, setSel0] = useState<Sel>(null);
-  const setSel = (x: Sel) => (setSel0(x), onSelect?.(x?.kind === 'obj' ? x.o : null), x && onTouch?.());
+  const setSel = (x: Sel) => (setSel0(x), onSelect?.(x?.kind === 'obj' ? x.o : null), onHasSel?.(!!x), x && onTouch?.());
   const [drag, setDrag] = useState<Drag>(null);
   const [over, setOver] = useState<Record<string, {from: number; to: number; track?: number}>>({});   // shown until the new status arrives
   const [lib, setLib] = useState<Lib | null>(null);

@@ -1,8 +1,7 @@
 // The workbench tree in narration order, editable at every level: 系列 → 集 → 段 → 场 → 句 (→ 镜头 opens the canvas).
-import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
+import React, {useContext, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import ReactDOM from 'react-dom';
 import {CodeEditor} from '../lazy';
-import {ShotEditor} from '../editors/ShotEditor';
 import {MarkdownView} from '../markdown';
 import {api} from '../api';
 import {ask, choose, confirmBox, errToast, openAsset, openFile, toast, useStore} from '../ui';
@@ -17,6 +16,9 @@ import {tx} from '../i18n';
 
 type Sel = {ep: string; scene?: string; line?: string; shot?: string} | null;
 export const KIND_CLS = {event: 'k-ev', myth: 'k-my', chain: 'k-ch'};
+/** true while the workbench's properties column is open beside the tree: the tree is narrow and the shot's board card
+ *  is shown there, so the board column beside the lines folds away */
+export const NarrowTree = React.createContext(false);
 export const hl = (t: string) => t.split(/(【[^】]+】)/).map((x, i) => (x.startsWith('【') ? <span key={i} className="pw-hl">{x.slice(1, -1)}</span> : x));
 export const list = (v: string[] | undefined) => (v ?? []).join(tx('、'));
 
@@ -693,8 +695,6 @@ function SceneNode({e, sc, first, kmap, isOpen, toggle, sel, pickScene, pickLine
 
 function LineRow({e, sc, l, i, kmap, isOpen, sel, pickLine, pickShot, ops, act, board}: any) {
   const set = (fields: any, what: string) => ops(e, [{op: 'set', kind: 'line', id: l.id, fields}], tx('句 {0} {1}', l.id, what));
-  // the shot picked here or on the timeline: its settings open right under its line (no separate page)
-  const shotHere = sel?.ep === e.id && sel?.shot && l.shots.includes(sel.shot) ? sel.shot : null;
   return (
     <>
     <tr className={sel?.line === l.id ? 'cur' : ''} data-k={`line:${e.id}:${l.id}`} onClick={() => pickLine(e, sc, l.id)}>
@@ -752,15 +752,6 @@ function LineRow({e, sc, l, i, kmap, isOpen, sel, pickLine, pickShot, ops, act, 
       </td>
       {board?.cell}
     </tr>
-    {shotHere && (
-      <tr className="pw-shotset-row" data-k={`shot:${e.id}:${shotHere}`}>
-        <td colSpan={4}>
-          <div className="pw-shotset">
-            <ShotEditor key={shotHere} project={e.doc.project} episode={e.id} shot={shotHere} tabKey={`wb-shot:${e.doc.project}/${e.id}/${shotHere}`} />
-          </div>
-        </td>
-      </tr>
-    )}
     </>
   );
 }
@@ -948,7 +939,9 @@ function useBoardCol(): [{open: boolean; w: number}, (v: {open: boolean; w: numb
 }
 
 function BoardTable({e, sc, kmap, isOpen, sel, pickLine, pickShot, ops, act}: any) {
-  const [col, setCol] = useBoardCol();
+  const [col0, setCol] = useBoardCol();
+  const narrow = useContext(NarrowTree);
+  const col = narrow ? {...col0, open: false} : col0;
   // spans: a line with shots starts a span; following lines without shots join it; lines before the scene's first shot form a 「缺分镜」 span
   const spans: {start: number; n: number; shots: string[]}[] = [];
   sc.lines.forEach((l: any, i: number) => {

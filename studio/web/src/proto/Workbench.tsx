@@ -7,9 +7,9 @@ import {projTick, subscribe} from '../api';
 import {errToast, setWbWhere, toast} from '../ui';
 import {Episode, fmt, KItem, loadSeries, Scene, Series, yearLabel} from './model';
 import {doUndo, setReload, useUndo} from './edit';
-import {KIND_CLS, StoryTree} from './Tree';
+import {KIND_CLS, NarrowTree, StoryTree} from './Tree';
 import {Timeline, TlObj} from './Timeline';
-import {Outline, Props} from './Side';
+import {Props} from './Side';
 import {PreviewEdit} from './PreviewEdit';
 import './proto.css';
 import {tx} from '../i18n';
@@ -28,9 +28,16 @@ export function Workbench({project}: {project: string}) {
   const [silent, setSilent] = useState(false);
   const [selObj, setSelObj] = useState<TlObj | null>(null);   // the timeline's selected object (dragged on the preview)
   // 写作: the whole series tree (planning, writing, review); 剪辑: an outline + the selected thing's properties beside the timeline
-  const [mode, setMode] = useState<'write' | 'edit'>(() => (localStorage.getItem('pw-mode') as any) || 'edit');
-  const [tab, setTab] = useState<'outline' | 'props'>('outline');
   const [host, setHost] = useState<HTMLDivElement | null>(null);   // where the timeline draws its selected item's settings
+  // the properties column (right of the tree): open while something is selected (a shot, or an item on the tracks), unless closed
+  const [tlHas, setTlHas] = useState(false);
+  const [ppClosed, setPpClosed] = useState(false);
+  const [ppW, setPpW] = useState(() => Number(localStorage.getItem('pw-pp-w')) || 440);
+  // the preview's share of the preview + tracks column (the divider between them can be dragged)
+  const [pvSplit, setPvSplit] = useState(() => Number(localStorage.getItem('pw-pv')) || 0.55);
+  const [pvH, setPvH] = useState(400);
+  const pvBox = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const [pvMode, setPvMode] = useState<'blocks' | 'full'>('blocks');
   // the preview + timeline column's share of the window (its height when portrait, its width when landscape)
   const [split, setSplit] = useState(() => Number(localStorage.getItem('pw-split2')) || 0.6);
@@ -117,7 +124,12 @@ export function Workbench({project}: {project: string}) {
     return () => window.removeEventListener('keydown', k);
   }, []);
   useEffect(() => localStorage.setItem('pw-layout', layout), [layout]);
-  useEffect(() => localStorage.setItem('pw-mode', mode), [mode]);
+  useEffect(() => {
+    if (!pvBox.current) return;
+    const ro = new ResizeObserver(([e]) => setPvH((e.target as HTMLElement).clientHeight));
+    ro.observe(pvBox.current);
+    return () => ro.disconnect();
+  }, [!!S]);
   useEffect(() => {
     if (!box.current) return;
     const ro = new ResizeObserver(([e]) => setSize({w: (e.target as HTMLElement).clientWidth, h: (e.target as HTMLElement).clientHeight}));
@@ -272,6 +284,7 @@ export function Workbench({project}: {project: string}) {
   };
   const pickShot = (e: Episode, sc: Scene, shot: string) => {
     setSel({ep: e.id, scene: sc.id, shot});
+    setPpClosed(false);
     const s = e.st?.shots.find((x) => x.id === shot);
     if (s && e.id === ep.id) seek(s.from);
   };
@@ -330,42 +343,65 @@ export function Workbench({project}: {project: string}) {
       )}
     </div>
   );
-  // the preview gets what the timeline (at least TL_MIN px high) leaves: its width follows from the height left over
-  const TL_MIN = mode === 'edit' ? 230 : 300, BARS = 110;
-  const stageH = portrait ? split * size.h : size.h, stageW = portrait ? size.w : split * size.w;
-  const pvW = Math.max(320, Math.min(stageW - 24, ((stageH - TL_MIN - BARS) * 16) / 9));
+  /** drag a divider: k(m) gives the new value from the mouse event; set stores it */
+  const dragWith = (ev: React.MouseEvent, k: (m: MouseEvent) => void) => {
+    ev.preventDefault();
+    const up = () => (window.removeEventListener('mousemove', k), window.removeEventListener('mouseup', up));
+    window.addEventListener('mousemove', k);
+    window.addEventListener('mouseup', up);
+  };
+  const dragPv = (ev: React.MouseEvent) => dragWith(ev, (m) => {
+    const r = stageRef.current!.getBoundingClientRect();
+    const v = Math.max(0.2, Math.min(0.85, (m.clientY - r.top) / r.height));
+    setPvSplit(v); localStorage.setItem('pw-pv', String(v));
+  });
+  const dragPp = (ev: React.MouseEvent) => {
+    const x0 = ev.clientX, w0 = ppW, k = box.current ? box.current.getBoundingClientRect().width / Math.max(1, box.current.clientWidth) : 1;
+    dragWith(ev, (m) => {
+      const v = Math.max(280, Math.min(900, w0 - (m.clientX - x0) / k));
+      setPpW(v); localStorage.setItem('pw-pp-w', String(v));
+    });
+  };
+  const hasTl = !!(st && st.lines.length > 0 && pvMode !== 'full');
+  const ppOpen = !ppClosed && (tlHas || !!sel?.shot);
+  // landscape with the properties column open: the preview column gives way so the tree (TREE_MIN) and the properties
+  // (PP_MIN) both fit; closing the properties brings the dragged split back
+  const TREE_MIN = 480, PP_MIN = 330;
+  const sp = !portrait && ppOpen ? Math.max(0.3, Math.min(split, (size.w - TREE_MIN - PP_MIN) / Math.max(1, size.w))) : split;
+  const rightW = portrait ? size.w : (1 - sp) * size.w;
+  // the preview fills its box: its width follows from the height left after its bars (no scrollbar)
+  const stageW = portrait ? size.w : sp * size.w;
+  const pvW = Math.max(240, Math.min(stageW - 24, ((pvH - 86) * 16) / 9));
+  const ppWide = Math.max(260, Math.min(ppW, rightW - TREE_MIN - 4));
   const stage = (
-    <div className="pw-stage" style={portrait ? {flex: `0 0 ${split * 100}%`, minHeight: 0} : {flex: `0 0 ${split * 100}%`, minWidth: 0}}>
-      <div style={{flex: '0 1 auto', minHeight: 0, overflow: 'auto', width: '100%', maxWidth: pvW + 24, margin: '0 auto'}}>{preview}</div>
-      {st && st.lines.length > 0 && pvMode !== 'full' &&
+    <div className="pw-stage" ref={stageRef} style={portrait ? {flex: `0 0 ${split * 100}%`, minHeight: 0} : {flex: `0 0 ${sp * 100}%`, minWidth: 0}}>
+      <div className="pw-pvbox" ref={pvBox} style={hasTl ? {flex: `0 0 ${pvSplit * 100}%`} : {flex: 1}}>
+        <div style={{width: '100%', maxWidth: pvW + 24, margin: '0 auto'}}>{preview}</div>
+      </div>
+      {hasTl && <div className="pw-sash h" onMouseDown={dragPv} title={tx('上下拖动，调整预览和轨道的高度')} />}
+      {hasTl && st &&
         <Timeline project={project} ep={ep} st={st} getFrame={getFrame} isPlaying={isPlaying} seek={seek} selShot={sel?.shot} onSelect={setSelObj}
-          onPickShot={(id, f) => { focusRef.current({ep: ep.id, shot: id}); setTab('props'); const s = st.shots.find((x) => x.id === id); if (s) seek(f ?? s.from); }}
-          onPickLine={(id) => (focusRef.current({ep: ep.id, line: id}), setTab('props'))}
-          inspectorHost={mode === 'write' ? undefined : tab === 'props' ? host : null} onTouch={() => setTab('props')} />}
+          onPickShot={(id, f) => { focusRef.current({ep: ep.id, shot: id}); setPpClosed(false); const s = st.shots.find((x) => x.id === id); if (s) seek(f ?? s.from); }}
+          onPickLine={(id) => focusRef.current({ep: ep.id, line: id})}
+          inspectorHost={ppOpen ? host : null} onTouch={() => setPpClosed(false)} onHasSel={setTlHas} />}
     </div>
   );
-
-  const side = (
-    <div className="pw-content pw-side">
-      <div className="pw-tabs">
-        <button className={tab === 'outline' ? 'on' : ''} onClick={() => setTab('outline')}><i className="codicon codicon-list-tree" /> {tx('大纲')}</button>
-        <button className={tab === 'props' ? 'on' : ''} onClick={() => setTab('props')}><i className="codicon codicon-settings" /> {tx('属性')}</button>
-      </div>
-      <div className="pw-tabb">
-        {tab === 'outline'
-          ? <Outline S={S} ep={ep} sel={sel} setEp={(id) => setSel({ep: id})}
-              onScene={(sc) => (setSel({ep: ep.id, scene: sc.id}), seek(sc.from))}
-              onLine={(sc, l) => (setSel({ep: ep.id, scene: sc.id, line: l.id}), seek(l.from))} />
-          : <Props S={S} ep={ep} sel={sel} kmap={kmap} setHost={setHost}
-              onPickShot={(id) => { const s = st?.shots.find((x) => x.id === id); setSel({...(sel as any), shot: id}); if (s) seek(s.from); }} />}
-      </div>
-    </div>
-  );
-  const content = mode === 'edit' ? side : (
-    <div className="pw-content">
+  const tree = (
+    <div className={`pw-content ${ppOpen ? 'pw-narrow' : ''}`}>
       {view === 'story' && <StoryTree S={S} kmap={kmap} isOpen={isOpen} toggle={toggle} sel={sel} pickScene={pickScene} pickLine={pickLine} pickShot={pickShot} goTo={goTo} playSeg={playSeg} playScene={playScene} />}
       {view === 'chain' && <ChainView S={S} pickScene={pickScene} sel={sel} kmap={kmap} />}
       {view === 'history' && <HistoryView S={S} ep={histEp} setEp={setHistEp} pickScene={pickScene} sel={sel} />}
+    </div>
+  );
+  const content = (
+    <div className="pw-right">
+      <NarrowTree.Provider value={ppOpen}>{tree}</NarrowTree.Provider>
+      {ppOpen && <>
+        <div className="pw-sash v" onMouseDown={dragPp} title={tx('左右拖动，调整属性栏宽度')} />
+        <div className="pw-props" style={{flex: `0 0 ${ppWide}px`}}>
+          <Props S={S} ep={ep} sel={sel} setHost={setHost} onClose={() => setPpClosed(true)} />
+        </div>
+      </>}
     </div>
   );
 
@@ -380,17 +416,13 @@ export function Workbench({project}: {project: string}) {
             title={U.redo.length ? tx('重做：{0}（Ctrl+Shift+Z）', U.redo[U.redo.length - 1].label) : tx('重做（没有可以重做的修改）')}><i className="codicon codicon-redo" /></button>
         </span>
         <span className="dim pw-last" title={tx('最近一次修改（已保存）')}>{U.undo.length > 0 ? tx('已保存：{0}', U.undo[U.undo.length - 1].label) : ''}</span>
-        <span className="seg-btns pw-mode">
-          <button className={mode === 'write' ? 'on' : ''} onClick={() => setMode('write')} title={tx('写作：完整的系列树，策划、写稿、审稿、设置和导出都在这里')}><i className="codicon codicon-edit" /> {tx('写作')}</button>
-          <button className={mode === 'edit' ? 'on' : ''} onClick={() => setMode('edit')} title={tx('剪辑：右边只有大纲和属性，配合预览和轨道剪片')}><i className="codicon codicon-play-circle" /> {tx('剪辑')}</button>
-        </span>
-        {mode === 'write' && <span className="seg-btns">
+        <span className="seg-btns">
           {([['story', tx('讲述顺序：系列 → 集 → 段 → 场 → 句，按观众听到的顺序'), 'list-tree'], ['chain', tx('因果链：知识地图里的每条链，在旁白里讲到了哪'), 'type-hierarchy'],
             ['history', tx('历史时间：横轴是讲述时间，纵轴是历史年代，看倒叙和跳跃'), 'graph-line']] as const).map(([k, l, i]) => (
             <button key={k} className={view === k ? 'on' : ''} onClick={() => setView(k)} title={l}><i className={`codicon codicon-${i}`} /></button>
           ))}
-        </span>}
-        {mode === 'write' && view === 'story' && (
+        </span>
+        {view === 'story' && (
           <Pop icon="unfold" title={tx('一键展开到某一层')}>
             {(close) => DEPTHS.map((d, i) => (
               <div key={d} className="pw-pop-item" onClick={() => (expandTo(i), close())}>
