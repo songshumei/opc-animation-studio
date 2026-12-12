@@ -65,6 +65,9 @@ export async function loadSeries(p: string): Promise<Series> {
   const d = await api.get(`/api/wb/${p}`);
   const cfg = d.config;
   const eps: Episode[] = d.episodes.map((doc: any) => buildEpisode(doc.episode, doc, doc.status, (cfg.minutes || 10) * 60 * 30));
+  // the English line under each line shows only when the series makes an English version (settings: other languages)
+  const en = (cfg.langs ?? []).includes('en') && cfg.lang !== 'en';
+  for (const e of eps) e.hasEn = en;
   const knowledge = d.knowledge ? parseKnowledge(d.knowledge, cfg.episodes || eps.length) : [];
   return {id: p, title: cfg.title, pitch: cfg.pitch, episodes: eps, knowledge, minutes: cfg.minutes || 10,
     projectVersion: d.project_version, story: d.story, config: cfg, knowledgeText: d.knowledge ?? '', knowledgeVersion: d.knowledge_version ?? null, flow: d.flow, hint: d.hint, options: d.options, ownSettings: d.own_settings ?? {}};

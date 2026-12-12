@@ -405,7 +405,7 @@
 .pw-c-play { width: 24px; justify-content: center; }
 .pw-c-lines { width: 74px; justify-content: flex-end; }
 .pw-row > .pw-acts, .pw-scene-h > .pw-acts { min-width: 48px; justify-content: flex-end; flex: 0 0 auto; }
-.pw-scene-h { padding-right: 5px; } /* border + padding offset: keeps 场 columns under the 段 columns */
+.pw-scene-h { padding-right: 1px; } /* 1px border + 1px = the 段 row's 2px padding: keeps 场 columns under the 段 columns */
 
 .pw-todo { position: relative; display: inline-flex; }
 .pw-todo .stale-n { cursor: pointer; }
@@ -676,3 +676,11 @@
 .tl-sfx .tl-sfxi { top: 2px; height: 18px; line-height: 16px; padding: 0 3px; border-radius: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-sizing: border-box; font-size: 11px; }
 .tl-subhead .codicon { font-size: 11px; margin-right: 1px; }
 .tl-obj .tl-head.click, .tl-objsum .tl-head.click { cursor: pointer; }
+
+/* the 段 and 场 rows keep their right-hand columns (已审, 待更新, ▶, actions) the same width so they line up;
+   when the tree is narrow only the left part (scene number, role, title) gives way */
+.pw-c-pend, .pw-c-stale, .pw-c-play, .pw-row > .pw-acts, .pw-scene-h > .pw-acts { flex-shrink: 0; }
+.pw-scene-h > :not(.pw-c):not(.pw-acts):not(.spacer) { min-width: 0; flex-shrink: 1; overflow: hidden; }
+.pw-scene-h > .pw-point-t { min-width: 0; }
+/* the hover actions differ per row (the first 段 has no "split here"): a fixed slot keeps the columns in line */
+.pw-row.l2 > .pw-acts, .pw-scene-h > .pw-acts { width: 72px; min-width: 72px; }
