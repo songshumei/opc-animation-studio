@@ -684,3 +684,7 @@
 .pw-scene-h > .pw-point-t { min-width: 0; }
 /* the hover actions differ per row (the first 段 has no "split here"): a fixed slot keeps the columns in line */
 .pw-row.l2 > .pw-acts, .pw-scene-h > .pw-acts { width: 72px; min-width: 72px; }
+
+/* track toolbar: icon-only tools (the name is in the hint) */
+.tl-tool { padding: 2px 5px; } .tl-tool .codicon { font-size: 15px; } .tl-tool.on { background: var(--hover); color: var(--fg); }
+.tl-folded .tl-item { opacity: .85; }

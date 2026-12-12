@@ -408,13 +408,12 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
       if (!lane.size) return [];
       const fold = objFold.has(c);
       const flip = () => setObjFold((f) => { const g = new Set(f); g.has(c) ? g.delete(c) : g.add(c); return g; });
-      const head = (k: number) => <span className="tl-subhead">{k === 0 && <i className={`codicon codicon-chevron-${fold ? 'right' : 'down'}`} />}
-        {fold ? tx('{0}（{1} 条）', tx(name), n) : n > 1 ? `${tx(name)} ${k + 1}` : tx(name)}</span>;
+      const head = (k: number) => <span className="tl-subhead"><i className={`codicon codicon-chevron-${fold ? 'right' : 'down'}`} style={k ? {visibility: 'hidden'} : undefined} />
+        {fold ? (n > 1 ? tx('{0}（{1} 条）', tx(name), n) : tx(name)) : n > 1 ? `${tx(name)} ${k + 1}` : tx(name)}</span>;
+      // folded: one track of normal height with every item of this kind on it (overlapping ones on top of each other)
       if (fold) return [
-        <Row key={c} name={head(0)} h={12} cls={`tl-objsum c-${c}`} onHead={flip} title={tx('点击展开')}>
-          {[...lane.keys()].filter((o) => vis(o.from, o.to)).map((o) => (
-            <div key={o.key} className={`tl-mini c-${o.cat}`} style={{left: X(o.from), width: Math.max(3, (o.to - o.from) * z - 1), top: 3}} title={`${o.label} · ${o.shot.id}`} />
-          ))}
+        <Row key={c} name={head(0)} h={22} cls={`tl-obj tl-folded c-${c}`} onHead={flip} title={tx('点击展开：同时出现的分开成几条轨')}>
+          {[...lane.keys()].filter((o) => vis(o.from, o.to)).map((o) => objEl(o, 0))}
         </Row>];
       return Array.from({length: n}, (_, k) => (
         <Row key={`${c}${k}`} name={head(k)} h={22} cls={`tl-obj c-${c}`} onHead={k === 0 ? flip : undefined} title={k === 0 ? tx('点击收起这一类') : undefined}>
@@ -592,7 +591,7 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
           <input type="checkbox" checked={!!st.beat_sync} onChange={(e) => void saveProject(project, null, {'defaults.beat_sync': e.target.checked}, tx('对拍')).catch(() => {})} />{tx('对拍')}</label>
         <span className="spacer" />
         <span className="tl-pop">
-          <button className="btn secondary" onClick={() => setPop(pop === 'music' ? null : 'music')}><i className="codicon codicon-music" /> {tx('配乐')}</button>
+          <button className={`icon-btn tl-tool ${pop === 'music' ? 'on' : ''}`} title={tx('配乐：打开曲库，把曲子拖到配乐轨上')} onClick={() => setPop(pop === 'music' ? null : 'music')}><i className="codicon codicon-music" /></button>
           {pop === 'music' && <div className="tl-popm">
             <div className="dim">{tx('拖到配乐轨上，或点「＋」加到播放头')}</div>
             {(lib?.music ?? []).map((x) => (
@@ -607,7 +606,7 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
           </div>}
         </span>
         <span className="tl-pop">
-          <button className="btn secondary" onClick={() => setPop(pop === 'sfx' ? null : 'sfx')}><i className="codicon codicon-unmute" /> {tx('音效')}</button>
+          <button className={`icon-btn tl-tool ${pop === 'sfx' ? 'on' : ''}`} title={tx('音效：打开音效库，把音效拖到音效轨上')} onClick={() => setPop(pop === 'sfx' ? null : 'sfx')}><i className="codicon codicon-unmute" /></button>
           {pop === 'sfx' && <div className="tl-popm">
             <div className="dim">{tx('拖到音效轨上，或点「＋」加到播放头')}</div>
             {(lib?.sfx ?? []).map((n) => (
@@ -619,7 +618,7 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
             ))}
           </div>}
         </span>
-        <button className="btn secondary" onClick={addText} title={tx('在播放头所在的镜头加一行屏幕文字')}><i className="codicon codicon-symbol-text" /> {tx('文字')}</button>
+        <button className="icon-btn tl-tool" onClick={addText} title={tx('文字：在播放头所在的镜头加一行屏幕文字')}><i className="codicon codicon-symbol-text" /></button>
       </div>
       {inspectorHost === undefined ? (sel && <div className="tl-insp">{inspector()}</div>)
         : inspectorHost && sel && createPortal(<div className="tl-insp side">{inspector()}</div>, inspectorHost)}
