@@ -40,7 +40,7 @@ export function Workbench({project}: {project: string}) {
   const [ppW, setPpW] = useState(() => Number(localStorage.getItem('pw-pp-w')) || 440);
   // the preview's share of the preview + tracks column (the divider between them can be dragged)
   const [pvSplit, setPvSplit] = useState(() => Number(localStorage.getItem('pw-pv')) || 0.55);
-  const [pvH, setPvH] = useState(400);
+  const [stH, setStH] = useState(800);   // the preview + tracks column's height
   const pvBox = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [pvMode, setPvMode] = useState<'blocks' | 'full'>('blocks');
@@ -136,9 +136,9 @@ export function Workbench({project}: {project: string}) {
     return () => clearTimeout(t);
   }, [ppClosed, tlHas, sel?.shot]);
   useEffect(() => {
-    if (!pvBox.current) return;
-    const ro = new ResizeObserver(([e]) => setPvH((e.target as HTMLElement).clientHeight));
-    ro.observe(pvBox.current);
+    if (!stageRef.current) return;
+    const ro = new ResizeObserver(([e]) => setStH((e.target as HTMLElement).clientHeight));
+    ro.observe(stageRef.current);
     return () => ro.disconnect();
   }, [!!S]);
   useEffect(() => {
@@ -381,11 +381,14 @@ export function Workbench({project}: {project: string}) {
   const rightW = portrait ? size.w : (1 - sp) * size.w;
   // the preview fills its box: its width follows from the height left after its bars (no scrollbar)
   const stageW = portrait ? size.w : sp * size.w;
-  const pvW = Math.max(240, Math.min(stageW - 24, ((pvH - 86) * 16) / 9));
+  // the divider sets how high the preview may be; its width follows (16:9 under its 40 px bar), and when the width
+  // limits it the box shrinks to the picture: the tracks get the rest, no empty band under the preview
+  const pvMax = hasTl ? pvSplit * stH : stH;
+  const pvW = Math.max(240, Math.min(stageW - 24, ((pvMax - 44) * 16) / 9));
   const ppWide = Math.max(260, Math.min(ppW, rightW - TREE_MIN - 4));
   const stage = (
     <div className="pw-stage" ref={stageRef} style={portrait ? {flex: `0 0 ${split * 100}%`, minHeight: 0} : {flex: `0 0 ${sp * 100}%`, minWidth: 0}}>
-      <div className="pw-pvbox" ref={pvBox} style={hasTl ? {flex: `0 0 ${pvSplit * 100}%`} : {flex: 1}}>
+      <div className="pw-pvbox" ref={pvBox} style={hasTl ? {flex: '0 0 auto', maxHeight: pvMax} : {flex: 1}}>
         <div style={{width: '100%', maxWidth: pvW + 24, margin: '0 auto'}}>{preview}</div>
       </div>
       {hasTl && <div className="pw-sash h" onMouseDown={dragPv} title={tx('上下拖动，调整预览和轨道的高度')} />}
