@@ -545,6 +545,8 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
         ln = tm["line"]
         params = dict(s.get("params", {}))
         template = s["template"]
+        if template == "stick" and st.get("palette") and "palette" not in params:  # 火柴人背景配色, set once per episode
+            params["palette"] = st["palette"]                                        # in script.toml [style] palette
         img = resolve_image(s, style, allow_gen, notes, done_imgs, use_)
         if img:
             done_imgs[s["id"]] = img

@@ -755,74 +755,75 @@ const Wave: React.FC<{y: number; f: number; amp?: number; c?: string; sp?: numbe
 };
 
 /** New backgrounds (Q版 kit): paper field plain wall river mountain night temple palace. Ground line ≈ 860. */
-const BG2: React.FC<{kind: string; f: number}> = ({kind, f}) => {
+const BG2: React.FC<{kind: string; f: number; v?: boolean}> = ({kind, f, v}) => {
+  const pc = (a: string, b: string) => (v ? b : a);
   const d = (f * 0.4) % 2400;
   const clouds = <><Cloud x={160 + d * 0.3} y={130} s={1} /><Cloud x={1380 - d * 0.2} y={100} s={0.9} /></>;
   switch (kind) {
     case 'paper': return <>
-      <rect width={1920} height={1080} fill="#fbf8f1" />
-      {Array.from({length: 13}, (_, i) => <line key={i} x1={0} y1={80 + i * 80} x2={1920} y2={80 + i * 80} stroke="#e9e1cf" strokeWidth={2} />)}
-      <line x1={150} y1={0} x2={150} y2={1080} stroke="#f2c1b8" strokeWidth={3} />
-      <path d="M0,0 L1920,0 L1920,1080 L0,1080z" fill="none" stroke="#e3d8bf" strokeWidth={24} />
+      <rect width={1920} height={1080} fill={pc('#fbf8f1', '#f6e4bd')} />
+      {Array.from({length: 13}, (_, i) => <line key={i} x1={0} y1={80 + i * 80} x2={1920} y2={80 + i * 80} stroke={pc('#e9e1cf', '#e8cd98')} strokeWidth={2} />)}
+      <line x1={150} y1={0} x2={150} y2={1080} stroke={pc('#f2c1b8', '#e07a5f')} strokeWidth={3} />
+      <path d="M0,0 L1920,0 L1920,1080 L0,1080z" fill="none" stroke={pc('#e3d8bf', '#d9b779')} strokeWidth={24} />
     </>;
     case 'field': return <>
-      <rect width={1920} height={1080} fill={SKY} />{clouds}
-      <circle cx={1640} cy={170} r={70} fill="#ffd84a" stroke={INK} strokeWidth={4} />
-      <path d="M0,700 Q480,660 960,690 T1920,680 L1920,1080 L0,1080z" fill="#e8c860" stroke={INK} strokeWidth={4} />
+      <rect width={1920} height={1080} fill={v ? 'url(#skyV)' : SKY} />{clouds}
+      <circle cx={1640} cy={170} r={70} fill={pc('#ffd84a', '#ffc93a')} stroke={INK} strokeWidth={4} />
+      <path d="M0,700 Q480,660 960,690 T1920,680 L1920,1080 L0,1080z" fill={pc('#e8c860', '#f2b33a')} stroke={INK} strokeWidth={4} />
       {Array.from({length: 4}, (_, r) => <path key={r} d={Array.from({length: 26}, (_, i) => {
         const x = i * 80 - 20 + (r % 2) * 40, y = 730 + r * 40, sw = Math.sin(f / 12 + i * 0.6 + r) * 6;
         return `M${x},${y + 30} Q${x + sw / 2},${y + 10} ${x + sw},${y}`;
-      }).join(' ')} stroke="#b8902e" strokeWidth={4} fill="none" strokeLinecap="round" />)}
-      <path d="M0,860 Q600,840 1200,860 T1920,855 L1920,1080 L0,1080z" fill="#d8b24a" stroke={INK} strokeWidth={4} />
+      }).join(' ')} stroke={pc('#b8902e', '#b3741a')} strokeWidth={4} fill="none" strokeLinecap="round" />)}
+      <path d="M0,860 Q600,840 1200,860 T1920,855 L1920,1080 L0,1080z" fill={pc('#d8b24a', '#de9426')} stroke={INK} strokeWidth={4} />
     </>;
     case 'plain': return <>
-      <rect width={1920} height={1080} fill="#d6ecf5" />{clouds}
-      <path d="M0,700 Q200,640 420,690 Q700,620 980,690 Q1300,630 1600,680 Q1800,650 1920,670 L1920,760 L0,760z" fill="#b9c79a" stroke={INK} strokeWidth={4} />
-      <rect y={740} width={1920} height={340} fill="#e3cf9a" />
+      <rect width={1920} height={1080} fill={pc('#d6ecf5', '#8ccbeb')} />{clouds}
+      <path d="M0,700 Q200,640 420,690 Q700,620 980,690 Q1300,630 1600,680 Q1800,650 1920,670 L1920,760 L0,760z" fill={pc('#b9c79a', '#5fa868')} stroke={INK} strokeWidth={4} />
+      <rect y={740} width={1920} height={340} fill={pc('#e3cf9a', '#e7b36a')} />
       <line x1={0} y1={740} x2={1920} y2={740} stroke={INK} strokeWidth={4} />
-      {[[300, 900], [800, 1000], [1400, 930], [1750, 1030], [560, 800]].map(([x, y], i) => <path key={i} d={`M${x - 30},${y} q15,-14 30,0 q15,-14 30,0`} stroke="#b99c5e" strokeWidth={4} fill="none" strokeLinecap="round" />)}
+      {[[300, 900], [800, 1000], [1400, 930], [1750, 1030], [560, 800]].map(([x, y], i) => <path key={i} d={`M${x - 30},${y} q15,-14 30,0 q15,-14 30,0`} stroke={pc('#b99c5e', '#b07a3a')} strokeWidth={4} fill="none" strokeLinecap="round" />)}
       <g opacity={0.35}>{[0, 1].map((i) => <ellipse key={i} cx={((f * 3 + i * 900) % 2400) - 240} cy={800 + i * 60} rx={220} ry={30} fill="#fff" />)}</g>
     </>;
     case 'wall': return <>
-      <rect width={1920} height={1080} fill={SKY} />{clouds}
-      <rect x={0} y={420} width={1920} height={440} fill="#a9a59a" stroke={INK} strokeWidth={5} />
-      {Array.from({length: 7}, (_, r) => <line key={r} x1={0} y1={480 + r * 60} x2={1920} y2={480 + r * 60} stroke="#8f8b80" strokeWidth={3} />)}
-      {Array.from({length: 7}, (_, r) => Array.from({length: 17}, (_, i) => <line key={`${r}-${i}`} x1={i * 120 + (r % 2) * 60} y1={420 + r * 60} x2={i * 120 + (r % 2) * 60} y2={480 + r * 60} stroke="#8f8b80" strokeWidth={3} />))}
-      {Array.from({length: 24}, (_, i) => <rect key={i} x={i * 84} y={380} width={52} height={44} fill="#a9a59a" stroke={INK} strokeWidth={4} />)}
-      <rect x={780} y={560} width={360} height={300} fill="#5a3b24" stroke={INK} strokeWidth={5} />
-      <path d="M780,860 L780,640 Q960,520 1140,640 L1140,860z" fill="#3a2516" stroke={INK} strokeWidth={5} />
-      <rect x={700} y={250} width={520} height={130} fill="#c0453a" stroke={INK} strokeWidth={5} />
+      <rect width={1920} height={1080} fill={v ? 'url(#skyV)' : SKY} />{clouds}
+      <rect x={0} y={420} width={1920} height={440} fill={pc('#a9a59a', '#8b93a3')} stroke={INK} strokeWidth={5} />
+      {Array.from({length: 7}, (_, r) => <line key={r} x1={0} y1={480 + r * 60} x2={1920} y2={480 + r * 60} stroke={pc('#8f8b80', '#6c7486')} strokeWidth={3} />)}
+      {Array.from({length: 7}, (_, r) => Array.from({length: 17}, (_, i) => <line key={`${r}-${i}`} x1={i * 120 + (r % 2) * 60} y1={420 + r * 60} x2={i * 120 + (r % 2) * 60} y2={480 + r * 60} stroke={pc('#8f8b80', '#6c7486')} strokeWidth={3} />))}
+      {Array.from({length: 24}, (_, i) => <rect key={i} x={i * 84} y={380} width={52} height={44} fill={pc('#a9a59a', '#8b93a3')} stroke={INK} strokeWidth={4} />)}
+      <rect x={780} y={560} width={360} height={300} fill={pc('#5a3b24', '#5a3420')} stroke={INK} strokeWidth={5} />
+      <path d="M780,860 L780,640 Q960,520 1140,640 L1140,860z" fill={pc('#3a2516', '#33200f')} stroke={INK} strokeWidth={5} />
+      <rect x={700} y={250} width={520} height={130} fill={pc('#c0453a', '#d23a2a')} stroke={INK} strokeWidth={5} />
       {[760, 900, 1020, 1160].map((x) => <rect key={x} x={x - 12} y={250} width={24} height={130} fill="#8f2e25" stroke={INK} strokeWidth={3} />)}
       <Roof x={960} y={250} w={640} h={110} />
-      <rect y={860} width={1920} height={220} fill="#c9b48a" /><line x1={0} y1={860} x2={1920} y2={860} stroke={INK} strokeWidth={5} />
+      <rect y={860} width={1920} height={220} fill={pc('#c9b48a', '#c2904f')} /><line x1={0} y1={860} x2={1920} y2={860} stroke={INK} strokeWidth={5} />
     </>;
     case 'river': return <>
-      <rect width={1920} height={1080} fill={SKY} />{clouds}
-      <path d="M0,560 Q500,520 960,550 T1920,540 L1920,640 L0,640z" fill="#9ed98a" stroke={INK} strokeWidth={4} />
-      <rect y={630} width={1920} height={230} fill="#6ab8e8" />
+      <rect width={1920} height={1080} fill={v ? 'url(#skyV)' : SKY} />{clouds}
+      <path d="M0,560 Q500,520 960,550 T1920,540 L1920,640 L0,640z" fill={pc('#9ed98a', '#5cb86a')} stroke={INK} strokeWidth={4} />
+      <rect y={630} width={1920} height={230} fill={pc('#6ab8e8', '#2484c9')} />
       <Wave y={680} f={f} /><Wave y={740} f={f} sp={1.4} /><Wave y={800} f={f} sp={0.8} />
-      <path d="M0,850 Q480,830 960,850 T1920,845 L1920,1080 L0,1080z" fill="#8bcf77" stroke={INK} strokeWidth={4} />
-      {[120, 1780].map((x) => <g key={x} stroke="#4f8f3e" strokeWidth={4} strokeLinecap="round">{[-14, 0, 14].map((o) => <path key={o} d={`M${x + o},860 q${o / 2},-50 ${o},-80`} fill="none" />)}</g>)}
+      <path d="M0,850 Q480,830 960,850 T1920,845 L1920,1080 L0,1080z" fill={pc('#8bcf77', '#45a35c')} stroke={INK} strokeWidth={4} />
+      {[120, 1780].map((x) => <g key={x} stroke={pc('#4f8f3e', '#2f7a3e')} strokeWidth={4} strokeLinecap="round">{[-14, 0, 14].map((o) => <path key={o} d={`M${x + o},860 q${o / 2},-50 ${o},-80`} fill="none" />)}</g>)}
     </>;
     case 'mountain': return <>
-      <rect width={1920} height={1080} fill={SKY} />{clouds}
-      <Mountain x={420} y={760} w={900} h={520} c="#8fb0c9" snow />
-      <Mountain x={1460} y={760} w={1000} h={600} c="#8fb0c9" snow />
-      <Mountain x={940} y={800} w={900} h={400} c="#6fa26a" />
-      <Mountain x={120} y={830} w={700} h={300} c="#7fb877" />
-      <Mountain x={1800} y={830} w={700} h={320} c="#7fb877" />
-      <path d="M0,840 Q600,800 1200,840 T1920,830 L1920,1080 L0,1080z" fill="#8bcf77" stroke={INK} strokeWidth={4} />
+      <rect width={1920} height={1080} fill={v ? 'url(#skyV)' : SKY} />{clouds}
+      <Mountain x={420} y={760} w={900} h={520} c={pc('#8fb0c9', '#5b88bd')} snow />
+      <Mountain x={1460} y={760} w={1000} h={600} c={pc('#8fb0c9', '#5b88bd')} snow />
+      <Mountain x={940} y={800} w={900} h={400} c={pc('#6fa26a', '#3d9a5a')} />
+      <Mountain x={120} y={830} w={700} h={300} c={pc('#7fb877', '#4daf63')} />
+      <Mountain x={1800} y={830} w={700} h={320} c={pc('#7fb877', '#4daf63')} />
+      <path d="M0,840 Q600,800 1200,840 T1920,830 L1920,1080 L0,1080z" fill={pc('#8bcf77', '#45a35c')} stroke={INK} strokeWidth={4} />
     </>;
     case 'night': return <>
-      <rect width={1920} height={1080} fill="#1f2547" />
+      <rect width={1920} height={1080} fill={pc('#1f2547', '#17204f')} />
       {Array.from({length: 60}, (_, i) => {
         const x = (i * 337) % 1900 + 10, y = (i * 191) % 640 + 20, tw = 0.5 + 0.5 * Math.sin(f / 8 + i * 1.7);
         return <circle key={i} cx={x} cy={y} r={2 + (i % 3) + tw * 2} fill="#fff6c8" opacity={0.4 + tw * 0.6} />;
       })}
       <circle cx={1560} cy={200} r={80} fill="#fff3b0" stroke={INK} strokeWidth={4} />
-      <circle cx={1595} cy={180} r={72} fill="#1f2547" />
-      <path d="M0,760 Q300,700 640,750 Q1000,690 1320,750 Q1640,700 1920,740 L1920,880 L0,880z" fill="#2c3460" stroke={INK} strokeWidth={4} />
-      <rect y={860} width={1920} height={220} fill="#384070" /><line x1={0} y1={860} x2={1920} y2={860} stroke={INK} strokeWidth={5} />
+      <circle cx={1595} cy={180} r={72} fill={pc('#1f2547', '#17204f')} />
+      <path d="M0,760 Q300,700 640,750 Q1000,690 1320,750 Q1640,700 1920,740 L1920,880 L0,880z" fill={pc('#2c3460', '#273273')} stroke={INK} strokeWidth={4} />
+      <rect y={860} width={1920} height={220} fill={pc('#384070', '#323d86')} /><line x1={0} y1={860} x2={1920} y2={860} stroke={INK} strokeWidth={5} />
     </>;
     case 'temple': return <>
       <rect width={1920} height={1080} fill="#5a3a2a" />
@@ -846,48 +847,81 @@ const BG2: React.FC<{kind: string; f: number}> = ({kind, f}) => {
       <rect y={860} width={1920} height={220} fill="#7a5a3e" /><line x1={0} y1={860} x2={1920} y2={860} stroke={INK} strokeWidth={5} />
     </>;
     case 'palace': return <>
-      <rect width={1920} height={1080} fill={SKY} />{clouds}
-      <rect x={560} y={260} width={800} height={230} fill="#c0453a" stroke={INK} strokeWidth={5} />
+      <rect width={1920} height={1080} fill={v ? 'url(#skyV)' : SKY} />{clouds}
+      <rect x={560} y={260} width={800} height={230} fill={pc('#c0453a', '#d23a2a')} stroke={INK} strokeWidth={5} />
       {[620, 760, 900, 1020, 1160, 1300].map((x) => <rect key={x} x={x - 14} y={260} width={28} height={230} fill="#8f2e25" stroke={INK} strokeWidth={3} />)}
-      {[830, 960, 1090].map((x) => <rect key={x} x={x - 44} y={340} width={88} height={150} fill="#5a3b24" stroke={INK} strokeWidth={4} />)}
+      {[830, 960, 1090].map((x) => <rect key={x} x={x - 44} y={340} width={88} height={150} fill={pc('#5a3b24', '#5a3420')} stroke={INK} strokeWidth={4} />)}
       <Roof x={960} y={260} w={980} h={150} />
-      <rect x={480} y={490} width={960} height={40} fill="#e8e2d2" stroke={INK} strokeWidth={5} />
+      <rect x={480} y={490} width={960} height={40} fill={pc('#e8e2d2', '#f2e6c8')} stroke={INK} strokeWidth={5} />
       {Array.from({length: 8}, (_, i) => {
         const y = 530 + i * 41, w = 700 + i * 120;
         return <rect key={i} x={960 - w / 2} y={y} width={w} height={41} fill={i % 2 ? '#e0d8c4' : '#ece5d3'} stroke={INK} strokeWidth={4} />;
       })}
-      <rect x={0} y={530} width={300} height={330} fill="#9ed98a" stroke={INK} strokeWidth={4} />
-      <rect x={1620} y={530} width={300} height={330} fill="#9ed98a" stroke={INK} strokeWidth={4} />
-      <rect y={858} width={1920} height={222} fill="#d9cfb8" /><line x1={0} y1={858} x2={1920} y2={858} stroke={INK} strokeWidth={5} />
+      <rect x={0} y={530} width={300} height={330} fill={pc('#9ed98a', '#5cb86a')} stroke={INK} strokeWidth={4} />
+      <rect x={1620} y={530} width={300} height={330} fill={pc('#9ed98a', '#5cb86a')} stroke={INK} strokeWidth={4} />
+      <rect y={858} width={1920} height={222} fill={pc('#d9cfb8', '#d1a565')} /><line x1={0} y1={858} x2={1920} y2={858} stroke={INK} strokeWidth={5} />
     </>;
     default: return null;
   }
 };
 const BG2_KINDS = ['paper', 'field', 'plain', 'wall', 'river', 'mountain', 'night', 'temple', 'palace'];
 
-const BG: React.FC<{kind: string; f: number}> = ({kind, f}) => {
-  if (BG2_KINDS.includes(kind)) return <BG2 kind={kind} f={f} />;
+/** 鲜明配色 extras: a deeper sky gradient, a soft pool of light behind the middle and gently darker edges, all inside the
+ *  background so faces, props and text keep their own colours. */
+const VividDefs: React.FC = () => <defs>
+  <linearGradient id="skyV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2f7fc6" /><stop offset="0.45" stopColor="#5fa8de" /><stop offset="0.8" stopColor="#a6d8f2" /></linearGradient>
+  <radialGradient id="poolV" cx="0.5" cy="0.62" r="0.62"><stop offset="0" stopColor="#fff6dc" stopOpacity="0.28" /><stop offset="0.55" stopColor="#fff6dc" stopOpacity="0" />
+    <stop offset="0.85" stopColor="#1a1020" stopOpacity="0" /><stop offset="1" stopColor="#1a1020" stopOpacity="0.16" /></radialGradient>
+</defs>;
+const VividLight: React.FC = () => <rect width={1920} height={1080} fill="url(#poolV)" />;
+/** Where each background's ground starts (its horizon), and whether it is outdoors (gets sky glow at the horizon). */
+const HORIZON: Record<string, [number, boolean]> = {sky: [800, true], field: [690, true], plain: [700, true], wall: [860, true], river: [560, true],
+  mountain: [820, true], palace: [860, true], night: [750, false], room: [860, false], hall: [860, false], temple: [860, false], dark: [880, false]};
+/** 鲜明配色 depth: ground deepens toward the viewer, walls darken toward the ceiling, a faint band of sky light on the horizon. */
+const VividShade: React.FC<{kind: string}> = ({kind}) => {
+  const h = HORIZON[kind];
+  if (!h) return null;
+  const [y, out] = h;
+  return <>
+    <defs>
+      <linearGradient id="groundV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2a1408" stopOpacity="0" /><stop offset="1" stopColor="#2a1408" stopOpacity="0.26" /></linearGradient>
+      <linearGradient id="wallV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2a1408" stopOpacity="0.28" /><stop offset="0.6" stopColor="#2a1408" stopOpacity="0" /></linearGradient>
+      <linearGradient id="glowV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff8e0" stopOpacity="0" /><stop offset="0.7" stopColor="#fff8e0" stopOpacity="0.35" /><stop offset="1" stopColor="#fff8e0" stopOpacity="0" /></linearGradient>
+      <linearGradient id="nightV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#05081e" stopOpacity="0.45" /><stop offset="1" stopColor="#5a3f8a" stopOpacity="0.25" /></linearGradient>
+    </defs>
+    {!out && kind !== 'night' && <rect width={1920} height={y} fill="url(#wallV)" />}
+    {out && <rect y={y - 140} width={1920} height={150} fill="url(#glowV)" />}
+    <rect y={y} width={1920} height={1080 - y} fill="url(#groundV)" />
+  </>;
+};
+const BG: React.FC<{kind: string; f: number; v?: boolean}> = ({kind, f, v}) => {
+  if (v && kind !== 'white') return <><VividDefs /><BGBase kind={kind} f={f} v /><VividShade kind={kind} /><VividLight /></>;
+  return <BGBase kind={kind} f={f} v={v} />;
+};
+const BGBase: React.FC<{kind: string; f: number; v?: boolean}> = ({kind, f, v}) => {
+  const pc = (a: string, b: string) => (v ? b : a);
+  if (BG2_KINDS.includes(kind)) return <BG2 kind={kind} f={f} v={v} />;
   if (kind === 'white') return <rect width={1920} height={1080} fill="#fff" />;  // asset sheets (角色图)
   if (kind === 'dark') return <>
-    <rect width={1920} height={1080} fill="#4a4d5c" />
-    {Array.from({length: 9}, (_, i) => <g key={i}>{Array.from({length: 6}, (_, j) => <rect key={j} x={(i * 230 + (j % 2) * 115) - 60} y={j * 140} width={220} height={130} fill="#525667" stroke="#43465300" />)}</g>)}
-    <rect y={880} width={1920} height={200} fill="#3a3c47" />
+    <rect width={1920} height={1080} fill={pc('#4a4d5c', '#3d4466')} />
+    {Array.from({length: 9}, (_, i) => <g key={i}>{Array.from({length: 6}, (_, j) => <rect key={j} x={(i * 230 + (j % 2) * 115) - 60} y={j * 140} width={220} height={130} fill={pc('#525667', '#47507a')} stroke="#43465300" />)}</g>)}
+    <rect y={880} width={1920} height={200} fill={pc('#3a3c47', '#2f3552')} />
     <rect x={820} y={120} width={280} height={150} fill="#2f313b" stroke={INK} strokeWidth={6} />
     {[0, 1, 2, 3].map((i) => <line key={i} x1={860 + i * 66} y1={120} x2={860 + i * 66} y2={270} stroke={INK} strokeWidth={10} />)}
   </>;
   if (kind === 'room' || kind === 'hall') return <>
-    <rect width={1920} height={1080} fill={kind === 'hall' ? '#f3e3c4' : '#f6ecd9'} />
-    <rect y={860} width={1920} height={220} fill="#d6b88a" />
+    <rect width={1920} height={1080} fill={kind === 'hall' ? pc('#f3e3c4', '#f0c98a') : pc('#f6ecd9', '#f3d6a6')} />
+    <rect y={860} width={1920} height={220} fill={pc('#d6b88a', '#b9824a')} />
     <line x1={0} y1={860} x2={1920} y2={860} stroke={INK} strokeWidth={5} />
-    {kind === 'hall' && [260, 1660].map((x) => <rect key={x} x={x - 30} y={0} width={60} height={860} fill="#c0453a" stroke={INK} strokeWidth={5} />)}
+    {kind === 'hall' && [260, 1660].map((x) => <rect key={x} x={x - 30} y={0} width={60} height={860} fill={pc('#c0453a', '#d23a2a')} stroke={INK} strokeWidth={5} />)}
   </>;
   // sky: flat blue sky, clouds drifting, green ground
   const d = (f * 0.4) % 2400;
   return <>
     <rect width={1920} height={1080} fill="#bfe6fb" />
     <Cloud x={200 + d * 0.3} y={150} s={1.1} /><Cloud x={1300 - d * 0.2} y={110} /><Cloud x={900 + d * 0.15} y={230} s={0.7} />
-    <path d="M0,820 Q480,770 960,800 T1920,790 L1920,1080 L0,1080z" fill="#9ed98a" />
-    <path d="M0,880 Q600,850 1200,880 T1920,870 L1920,1080 L0,1080z" fill="#8bcf77" />
+    <path d="M0,820 Q480,770 960,800 T1920,790 L1920,1080 L0,1080z" fill={pc('#9ed98a', '#5cb86a')} />
+    <path d="M0,880 Q600,850 1200,880 T1920,870 L1920,1080 L0,1080z" fill={pc('#8bcf77', '#45a35c')} />
   </>;
 };
 
@@ -1309,7 +1343,7 @@ export const StickScene: React.FC<SceneProps> = ({f, dur, params}) => {
   return (
     <AbsoluteFill>
       <svg viewBox="0 0 1920 1080" width="100%" height="100%">
-        <BG kind={params.bg ?? 'sky'} f={g} />
+        <BG kind={params.bg ?? 'sky'} f={g} v={params.palette === 'vivid'} />
         {params.figure === 'cover' && <TrimDefs />}
         {back.map((p, i) => <PropView key={i} p={p} f={f} dur={dur} gf={g} />)}
         {order.map((a, i) => params.figure === 'cover' ? <CoverFigure key={i} a={a} f={tw(f)} g={tw(g)} dur={dur} showTag={params.tags !== false} bounce={params.bounce ?? 1} cont={!!params._cont} /> : <Figure key={i} a={a} f={tw(f)} g={tw(g)} dur={dur} showTag={params.tags !== false} q={params.q === true || params.style === 'q'} bounce={params.bounce ?? 1} cont={!!params._cont} />)}
