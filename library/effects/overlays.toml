@@ -362,6 +362,31 @@ from = {type = "number", required = true, zh = "从几开始倒数", en = "Start
 unit = {type = "text", zh = "单位", en = "Unit"}
 label = {type = "text", default = "胜利倒计时", zh = "说明", en = "Label"}
 
+[bigwords]
+zh = "大字飞入"
+en = "Big words fly in"
+what_zh = "一个个大字从镜头正前方（巨大、模糊、半透明）依次砸到屏幕上，落定时回弹一下；带逗号的长句分行；可以在下面淡出出处"
+what_en = "Big characters fly in one by one from right in front of the lens (huge, blurred, see-through) and slam into place with a small bounce; a phrase with commas breaks onto lines; a source can fade in below"
+use_zh = "成语、口号、金句、一个词的重锤（剧本里写 idiom 的句子自动用它，不用另加）"
+use_en = "Idioms, slogans, punchlines, one word that must hit hard (lines with idiom in the script get it automatically)"
+avoid_zh = "超过 12 个字；同一镜头里已经有成语（会叠在一起）；一集里滥用（每次都飞就不稀罕了）"
+avoid_en = "More than 12 characters; a shot that already shows an idiom (they stack); overuse (it stops being special)"
+example = '''
+[[overlays]]
+type = "bigwords"
+text = "小邦周"
+at = 0.2
+until = 0.7
+'''
+source = "参考视频里的大字逐个从近到远飞入；混知成语大字"
+[bigwords.params]
+text = {type = "text", required = true, zh = "要飞入的字（逗号处分行）", en = "The words (breaks at commas)"}
+src = {type = "text", default = "", zh = "下面的出处小字", en = "Small source line under it"}
+size = {type = "number", default = "auto", zh = "字号；默认按字数：4 字内 230，6 字内 200，8 字内 165，再长 130", en = "Type size; default by length: ≤4 230, ≤6 200, ≤8 165, else 130"}
+stagger = {type = "number", default = 4, zh = "字与字间隔几帧", en = "Frames between characters"}
+color = {type = "color", default = "gold", zh = "字的颜色", en = "Colour"}
+y = {type = "number", default = 430, zh = "中心高度", en = "Centre height"}
+
 # ---------------------------------------------------------------- 组合效果 · combo recipes (fx/maps.tsx)
 
 [route]

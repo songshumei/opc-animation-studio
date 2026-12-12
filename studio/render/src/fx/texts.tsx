@@ -208,4 +208,43 @@ const Title: React.FC<P> = ({o, f}) => {
   );
 };
 
-export const TEXTS: Record<string, React.FC<P>> = {quote: Quote, profile: Profile, tag: Tag, ties: Ties, write: Write, counter: Counter, title: Title};
+/** Lines of a phrase and the type size that keeps it big: split at commas, sized by the longest line. */
+export const bigLines = (text: string, size?: number) => {
+  const lines = text.split(/[，,；;。]/).map((x) => x.trim()).filter(Boolean);
+  const n = Math.max(...lines.map((l) => [...l].length), 1);
+  const auto = n <= 4 ? 230 : n <= 6 ? 200 : n <= 8 ? 165 : 130;
+  return {lines, px: size ?? auto};
+};
+
+/**
+ * 大字飞入: the characters fly in one by one from right in front of the camera (huge, blurred, see-through) and slam
+ * into place far away, overshooting a little; a long phrase breaks at its commas onto lines. Used for every 成语 line
+ * (IdiomCard) and as an overlay for any short phrase that should hit hard.
+ */
+export const BigWords: React.FC<{text: string; src?: string; f: number; size?: number; stagger?: number; color?: string; y?: number}> = ({text, src, f, size, stagger = 4, color, y = 430}) => {
+  const {lines, px} = bigLines(text, size);
+  let i = 0;
+  const total = lines.reduce((a, l) => a + [...l].length, 0);
+  return (
+    <div style={{position: 'absolute', left: 0, right: 0, top: y, transform: 'translateY(-50%)', textAlign: 'center', fontFamily: SERIF, fontWeight: 900, lineHeight: 1.12}}>
+      {lines.map((l, li) => (
+        <div key={li} style={{whiteSpace: 'nowrap'}}>
+          {[...l].map((ch, j) => {
+            const t = f - (i++) * stagger;
+            if (t < 0) return <span key={j} style={{display: 'inline-block', fontSize: px, margin: `0 ${px * 0.04}px`, opacity: 0}}>{ch}</span>;
+            const k = spring({frame: t, fps: FPS, config: {damping: 11, stiffness: 170, mass: 0.7}});
+            const sc = 3.4 - 2.4 * k;   // from in front of the lens (3.4×) to its place; the spring overshoots below 1 on impact
+            return <span key={j} style={{display: 'inline-block', fontSize: px, margin: `0 ${px * 0.04}px`, color: col(color, GOLD),
+              transform: `scale(${sc})`, opacity: cl(t / 4), filter: `blur(${Math.max(0, (1 - k) * 14).toFixed(1)}px)`,
+              WebkitTextStroke: `${Math.round(px * 0.045)}px ${INK}`, paintOrder: 'stroke fill', textShadow: `0 ${px * 0.05}px 0 rgba(43,43,51,.35)`} as any}>{ch}</span>;
+          })}
+        </div>
+      ))}
+      {src && <div style={{fontSize: 46, fontWeight: 800, color: INK, marginTop: 18, letterSpacing: 6, opacity: lin(f, total * stagger + 4, total * stagger + 14),
+        textShadow: '0 0 10px #fff, 0 0 10px #fff, 0 0 4px #fff'}}>{src}</div>}
+    </div>
+  );
+};
+const BigWordsOverlay: React.FC<P> = ({o, f}) => <BigWords text={o.text ?? ''} src={o.src} f={f} size={o.size} stagger={o.stagger} color={o.color} y={o.y} />;
+
+export const TEXTS: Record<string, React.FC<P>> = {quote: Quote, profile: Profile, tag: Tag, ties: Ties, write: Write, counter: Counter, title: Title, bigwords: BigWordsOverlay};

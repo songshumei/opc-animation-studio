@@ -21,7 +21,7 @@ at = 0.3
 - 画面文字不重复字幕 · On-screen text never repeats the subtitle.
 
 - 转场 · Transitions：21 个（`transitions.toml`）
-- 画面文字 · On-screen text：17 个（`overlays.toml`）
+- 画面文字 · On-screen text：18 个（`overlays.toml`）
 - 背景氛围 · Looks：6 个（`looks.toml`）
 
 # 转场 · Transitions
@@ -499,6 +499,7 @@ transition = {kind = "line", y = 540, color = "#c8332b"}
 | `card` | 信息卡 | Info card | 深色画面里的知识点说明 |
 | `freeze` | 定格吐槽 | Freeze caption | 配合 freeze（定格）做梗、吐槽 |
 | `countdown` | 倒计时 | Countdown | 紧迫感：「还剩 X 天」 |
+| `bigwords` | 大字飞入 | Big words fly in | 成语、口号、金句、一个词的重锤（剧本里写 idiom 的句子自动用它，不用另加） |
 | `route` | 行军路线 | March route | 行军、迁都、东征、出逃、使者出使：从哪到哪、经过哪里。配地图板（mapboard）、纸面背景或真实地图 |
 | `regions` | 逐块染色 | Regions fill in | 分封诸侯、征服、势力扩张、谁占了哪里；数量变化（从 1 块到 7 块） |
 | `timelapse` | 时间流逝 | Time passes | 「过了 X 年」「一晃到了」：跳过一大段时间、守孝三年、在位几十年、隐忍等待 |
@@ -922,6 +923,36 @@ label = "离决战还有"
 ```
 
 <sub>来源 source: built-in</sub>
+
+## `bigwords` — 大字飞入 · Big words fly in
+
+![bigwords](previews/overlays/bigwords.png)
+
+- **画面**：一个个大字从镜头正前方（巨大、模糊、半透明）依次砸到屏幕上，落定时回弹一下；带逗号的长句分行；可以在下面淡出出处
+- **What**: Big characters fly in one by one from right in front of the lens (huge, blurred, see-through) and slam into place with a small bounce; a phrase with commas breaks onto lines; a source can fade in below
+- **何时用**：成语、口号、金句、一个词的重锤（剧本里写 idiom 的句子自动用它，不用另加）
+- **Use**: Idioms, slogans, punchlines, one word that must hit hard (lines with idiom in the script get it automatically)
+- **别用于**：超过 12 个字；同一镜头里已经有成语（会叠在一起）；一集里滥用（每次都飞就不稀罕了）
+- **Avoid**: More than 12 characters; a shot that already shows an idiom (they stack); overuse (it stops being special)
+
+| 参数 param | 类型 type | 默认 default | 说明 | Meaning |
+|---|---|---|---|---|
+| `text` | text **必填 required** |  | 要飞入的字（逗号处分行） | The words (breaks at commas) |
+| `src` | text |  | 下面的出处小字 | Small source line under it |
+| `size` | number | auto | 字号；默认按字数：4 字内 230，6 字内 200，8 字内 165，再长 130 | Type size; default by length: ≤4 230, ≤6 200, ≤8 165, else 130 |
+| `stagger` | number | 4 | 字与字间隔几帧 | Frames between characters |
+| `color` | color | gold | 字的颜色 | Colour |
+| `y` | number | 430 | 中心高度 | Centre height |
+
+```toml
+[[overlays]]
+type = "bigwords"
+text = "小邦周"
+at = 0.2
+until = 0.7
+```
+
+<sub>来源 source: 参考视频里的大字逐个从近到远飞入；混知成语大字</sub>
 
 ## `route` — 行军路线 · March route
 

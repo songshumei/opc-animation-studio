@@ -2,7 +2,7 @@ import React from 'react';
 import {AbsoluteFill, Img, interpolate, spring, staticFile, useVideoConfig} from 'remotion';
 import {C, FONT, SERIF, prog, rnd, FPS} from './theme';
 import {splitSubtitle, pieceWeight, isLatin} from './subsplit';
-import {TEXTS} from './fx/texts';
+import {TEXTS, BigWords} from './fx/texts';
 import {MAPS} from './fx/maps';
 
 type O = any;
@@ -295,18 +295,13 @@ export const SayBubble: React.FC<{text: string; f: number; from: number; to: num
   );
 };
 
-/** A 成语 / classical phrase: big gold type mid-screen; the subtitle below says it in plain words. */
+/** A 成语 / classical phrase: its characters fly in one by one, big (BigWords), over a soft dark wash; the subtitle below
+ * says it in plain words. */
 export const IdiomCard: React.FC<{idiom: string; src?: string; f: number; from: number; to: number}> = ({idiom, src, f, from, to}) => {
-  const {fps} = useVideoConfig();
-  const k = fadeIO(f, from, to, 10);
-  const s = spring({frame: f - from, fps, config: {damping: 16}});
-  const big = idiom.length <= 6 ? 170 : idiom.length <= 10 ? 124 : 92;
+  const k = fadeIO(f, from, to, 8);
   return (
-    <AbsoluteFill style={{background: `radial-gradient(ellipse 60% 45% at 50% 46%, rgba(6,9,20,${0.72 * k}) 0%, rgba(6,9,20,${0.35 * k}) 100%)`,
-      display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', opacity: k, paddingBottom: 300}}>{/* 居中偏上 */}
-      <div style={{fontFamily: SERIF, fontSize: big, fontWeight: 900, color: C.gold, letterSpacing: big * 0.18, textShadow: '0 4px 40px rgba(0,0,0,.85)',
-        transform: `translateY(${(1 - s) * 30}px)`, whiteSpace: 'nowrap'}}>{idiom}</div>
-      {src && <div style={{fontFamily: SERIF, fontSize: 50, fontWeight: 700, color: '#f3e7c8', marginTop: 22, letterSpacing: 6, opacity: s, textShadow: '0 2px 12px rgba(0,0,0,.9)'}}>{src}</div>}
+    <AbsoluteFill style={{background: `radial-gradient(ellipse 62% 48% at 50% 42%, rgba(6,9,20,${0.5 * k}) 0%, rgba(6,9,20,${0.18 * k}) 100%)`, opacity: k}}>
+      <BigWords text={idiom} src={src} f={f - from} y={420} />
     </AbsoluteFill>
   );
 };
