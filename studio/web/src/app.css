@@ -497,3 +497,4 @@ a.btn { text-decoration: none; }
 .ai-save { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; }
 .ai-usage { width: 100%; border-collapse: collapse; font-size: 12px; }
 .ai-usage th, .ai-usage td { text-align: left; padding: 3px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.ai-think { display: inline-flex; align-items: center; gap: 6px; } .ai-think select { min-width: 0 !important; }

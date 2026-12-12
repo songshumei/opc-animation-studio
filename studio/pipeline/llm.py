@@ -124,8 +124,8 @@ class OpenAIBackend:
     wants one is told to answer from what the model knows and mark what it is unsure of."""
     name = "api"
 
-    def __init__(self, provider_id, model):
-        self.pid, self.model = provider_id, model
+    def __init__(self, provider_id, model, thinking="default"):
+        self.pid, self.model, self.thinking = provider_id, model, thinking
 
     def call(self, *, step, system, user, schema=None, web=False, effort="high", workdir: Path):
         import ai
@@ -136,7 +136,7 @@ class OpenAIBackend:
             user += "\n\n（注意：这一步本该联网查资料，但这个模型不能联网。只凭你已有的知识回答，不确定的地方明确标出来。）"
         try:
             r = ai.chat("script", system, user, json_out=bool(schema), max_tokens=8000, who="engine",
-                        provider_id=self.pid, model=self.model, timeout=600)
+                        provider_id=self.pid, model=self.model, timeout=600, thinking=self.thinking)
         except ai.AIError as e:
             raise SystemExit(f"{step}: {e}")
         with open(workdir / "_usage.jsonl", "a", encoding="utf-8") as f:
@@ -171,4 +171,4 @@ def make(name):
         if p["base_url"].rstrip("/") != "https://api.anthropic.com":
             os.environ["ANTHROPIC_BASE_URL"] = p["base_url"]
         return ApiBackend(model)
-    return OpenAIBackend(p["id"], model)
+    return OpenAIBackend(p["id"], model, r.get("thinking", "default"))

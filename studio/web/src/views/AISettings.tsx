@@ -6,8 +6,8 @@ import {ask, confirmBox, errToast, toast} from '../ui';
 import {tx} from '../i18n';
 
 type Provider = {id: string; name: string; type: 'openai' | 'anthropic'; base_url: string; models: string[];
-  prices?: Record<string, {in: number; out: number}>; unit?: string; key?: string | null; image_models?: string[]};
-type Route = {manual?: boolean; provider?: string; model?: string};
+  prices?: Record<string, {in: number; out: number}>; unit?: string; key?: string | null; image_models?: string[]; thinking?: boolean};
+type Route = {manual?: boolean; provider?: string; model?: string; thinking?: 'default' | 'on' | 'off'};
 type Use = {name: string; kind: 'chat' | 'image'; manual?: boolean};
 type Data = {providers: Provider[]; routes: Record<string, Route>; uses: Record<string, Use>};
 type Row = {t: number; use: string; provider: string; model: string; in: number; out: number; cost: number | null; unit: string; who: string};
@@ -84,6 +84,7 @@ export function AISettings() {
               <select className="text" value={p.type} onChange={(e) => setP(i, {type: e.target.value as any})}>
                 <option value="openai">{tx('OpenAI 兼容')}</option><option value="anthropic">Anthropic</option></select>
               <input className="text ai-url" value={p.base_url} onChange={(e) => setP(i, {base_url: e.target.value})} title={tx('接口地址')} />
+              <label className="check" title={tx('这个服务认 thinking 参数（DeepSeek 认）：下面每件事可以选开不开思考')}><input type="checkbox" checked={!!p.thinking} onChange={() => setP(i, {thinking: !p.thinking})} />{tx('思考开关')}</label>
               <button className="btn secondary" onClick={() => setKey(p)} title={tx('填写或更换 key')}>
                 <i className="codicon codicon-key" /> {p.key ?? tx('填 key')}</button>
               <button className="icon-btn" title={tx('删除这个服务')} onClick={() => delProvider(i)}><i className="codicon codicon-trash" /></button>
@@ -126,15 +127,21 @@ export function AISettings() {
         {Object.entries(d.uses).map(([u, info]) => {
           const r = d.routes[u] ?? {};
           const val = r.manual ? 'manual' : `${r.provider}|${r.model}`;
+          const rp = r.manual ? undefined : d.providers.find((p) => p.id === r.provider);
           return (
             <div key={u} className="ai-route">
               <span className="ai-use">{tx(info.name)}</span>
               <select className="text" value={val} onChange={(e) => setD({...d, routes: {...d.routes, [u]: e.target.value === 'manual' ? {manual: true}
-                : {provider: e.target.value.split('|')[0], model: e.target.value.split('|').slice(1).join('|')}}})}>
+                : {provider: e.target.value.split('|')[0], model: e.target.value.split('|').slice(1).join('|'), thinking: r.thinking}}})}>
                 {info.manual && <option value="manual">{tx('手动（不调 API：请求写成文件，由 AI 会话回答，不花钱）')}</option>}
                 {d.providers.map((p) => p.models.filter((m) => (p.image_models ?? []).includes(m) === (info.kind === 'image'))
                   .map((m) => <option key={`${p.id}|${m}`} value={`${p.id}|${m}`}>{p.name} · {m}{p.key ? '' : tx('（没有 key）')}</option>))}
               </select>
+              {rp?.thinking && info.kind === 'chat' && (
+                <label className="ai-think" title={tx('思考：先推理再回答，质量更好，但更慢，思考内容也按输出计费')}>{tx('思考')}
+                  <select className="text" value={r.thinking ?? 'default'} onChange={(e) => setD({...d, routes: {...d.routes, [u]: {...r, thinking: e.target.value as any}}})}>
+                    <option value="default">{tx('服务默认（DeepSeek 默认开）')}</option><option value="off">{tx('关（快、省钱）')}</option><option value="on">{tx('开（更仔细、更贵）')}</option>
+                  </select></label>)}
             </div>
           );
         })}

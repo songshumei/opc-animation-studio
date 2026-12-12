@@ -30,7 +30,8 @@ OLD_KEYS = {"deepseek": "DEEPSEEK_API_KEY", "siliconflow": "SILICONFLOW_API_KEY"
 
 DEFAULT = {
     "providers": [
-        {"id": "deepseek", "name": "DeepSeek", "type": "openai", "base_url": "https://api.deepseek.com",
+        # thinking: the service takes {"thinking": {"type": "enabled" | "disabled"}} (DeepSeek; on by default there)
+        {"id": "deepseek", "name": "DeepSeek", "type": "openai", "base_url": "https://api.deepseek.com", "thinking": True,
          # models and peak-hour USD prices per 1M tokens (cache miss) from api-docs.deepseek.com/quick_start/pricing, 2026-12;
          # off-peak is half, so the logged cost is an upper bound
          "models": ["deepseek-flash", "deepseek-v4-pro"],
@@ -43,7 +44,7 @@ DEFAULT = {
     ],
     "routes": {
         "script": {"manual": True},
-        "polish": {"provider": "deepseek", "model": "deepseek-flash"},
+        "polish": {"provider": "deepseek", "model": "deepseek-flash", "thinking": "off"},
         "image": {"provider": "siliconflow", "model": "Qwen/Qwen-Image"},
     },
 }
@@ -144,7 +145,7 @@ def route(use: str) -> dict:
     if r.get("manual"):
         return {"manual": True}
     p = provider(r.get("provider", ""))
-    return {"provider": p, "model": r.get("model") or (p.get("models") or [""])[0]}
+    return {"provider": p, "model": r.get("model") or (p.get("models") or [""])[0], "thinking": r.get("thinking") or "default"}
 
 
 def _post(url: str, headers: dict, body: dict, timeout: int):
@@ -182,15 +183,18 @@ def log(use: str, p: dict, model: str, tin: int, tout: int, who: str = "", secs:
 
 
 def chat(use: str, system: str, user: str, *, json_out=False, temperature=None, max_tokens=8000, who="", timeout=300,
-         provider_id: str | None = None, model: str | None = None) -> dict:
-    """One text call for `use` (or the given provider and model). Returns {text, in, out, cost, unit, model, provider}."""
+         provider_id: str | None = None, model: str | None = None, thinking: str | None = None) -> dict:
+    """One text call for `use` (or the given provider and model). Returns {text, in, out, cost, unit, model, provider}.
+    thinking: "off" | "on" | "default" (the use's setting when not given); sent only to services marked as taking it."""
     if provider_id:
         p, m = provider(provider_id), model or ""
+        thinking = thinking or "default"
     else:
         r = route(use)
         if r.get("manual"):
             raise AIError(f"{USES[use]['name']} 设成了「手动」，不调 API")
         p, m = r["provider"], model or r["model"]
+        thinking = thinking or r.get("thinking") or "default"
     k = key(p["id"])
     if not k:
         raise AIError(f"{p['name']} 还没有填 key（设置 › AI 接入）")
@@ -210,6 +214,10 @@ def chat(use: str, system: str, user: str, *, json_out=False, temperature=None, 
             body["temperature"] = temperature
         if json_out:
             body["response_format"] = {"type": "json_object"}
+        if p.get("thinking") and thinking in ("on", "off"):
+            body["thinking"] = {"type": "enabled" if thinking == "on" else "disabled"}
+        if p.get("thinking") and thinking != "off":   # the reasoning counts as output: leave room for the answer after it
+            body["max_tokens"] = max(max_tokens, 32000)
         d = _post(base + "/chat/completions", {"Authorization": f"Bearer {k}"}, body, timeout)
         try:
             text = d["choices"][0]["message"]["content"] or ""

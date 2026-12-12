@@ -68,7 +68,7 @@ def test(request: Request, body: dict = Body(...)):
             raise ai.AIError("先选一个模型")
         if model in (p.get("image_models") or []):
             raise ai.AIError("图片模型不在这里测（会生成一张图、花钱更多）；文字模型才能测")
-        r = ai.chat("test", "你是连接测试。只回答：好", "回答一个字：好", provider_id=pid, model=model, max_tokens=16, who=who, timeout=60)
+        r = ai.chat("test", "你是连接测试。只回答：好", "回答一个字：好", provider_id=pid, model=model, max_tokens=16, who=who, timeout=60, thinking="off")
     except ai.AIError as e:
         return {"ok": False, "error": str(e)}
     return {"ok": True, "text": r["text"].strip()[:40], "secs": r["secs"], "cost": r["cost"], "unit": r["unit"]}
