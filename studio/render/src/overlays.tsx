@@ -3,6 +3,7 @@ import {AbsoluteFill, Img, interpolate, spring, staticFile, useVideoConfig} from
 import {C, FONT, SERIF, prog, rnd, FPS} from './theme';
 import {splitSubtitle, pieceWeight, isLatin} from './subsplit';
 import {TEXTS} from './fx/texts';
+import {MAPS} from './fx/maps';
 
 type O = any;
 
@@ -163,7 +164,7 @@ const Source: React.FC<{o: O; f: number}> = ({o, f}) => {
 };
 
 // 画面文字库: the older types here + fx/texts.tsx. Catalog: library/effects/overlays.toml (pipeline/fxlib.py --check)
-export const OVERLAYS: Record<string, React.FC<{o: O; f: number; dur: number; start: number}>> = {name: Name, source: Source, card: Card, stamp: Stamp, freeze: Freeze, countdown: Countdown, seal: Seal, ...TEXTS};
+export const OVERLAYS: Record<string, React.FC<{o: O; f: number; dur: number; start: number}>> = {name: Name, source: Source, card: Card, stamp: Stamp, freeze: Freeze, countdown: Countdown, seal: Seal, ...TEXTS, ...MAPS};
 
 export const Overlay: React.FC<{o: O; f: number; dur: number}> = ({o, f, dur}) => {
   const start = Math.round((o.at ?? 0) * dur);

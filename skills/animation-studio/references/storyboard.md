@@ -27,7 +27,7 @@
 - 每 2–3 秒画面有可见变化；一个画面状态最多停 3 秒左右，除非是刻意的停顿。
 - 相邻镜头必须有交接；换地点/跳时间要明说「什么延续、什么变了」。
 - 接缝的转场从特效库选（`library/effects/README.md`）：同场景连续镜头用 `cut`；地图上的点进场景用 `iris`（x、y 对准那个点）；改朝换代用 `barn-door`；反转用 `slice` 或 `flash`（卡在重音上）；点题字用 `glyph`。别连续几镜用同一个花哨转场。
-- 画面文字从特效库选：引原文用 `quote`（key 标出关键句）、人物第一次出场用 `profile`、关键词用 `tag`（「不是 A」用 strike_at 划掉）、派系关系用 `ties`、年数距离用 `counter`、段落开头用 `title`。氛围用 `look`：国风段落 `paper`，聚焦一个人 `spotlight`，顿悟 `glow`，回忆 `tint` sepia。
+- 画面文字从特效库选：引原文用 `quote`（key 标出关键句）、人物第一次出场用 `profile`、关键词用 `tag`（「不是 A」用 strike_at 划掉）、派系关系用 `ties`、年数距离用 `counter`、段落开头用 `title`。组合效果：行军迁都画路线用 `route`（叠在 mapboard / paper 上），分封征服逐块染色用 `regions`，「过了几年」用 `timelapse`。氛围用 `look`：国风段落 `paper`，聚焦一个人 `spotlight`，顿悟 `glow`，回忆 `tint` sepia。
 - 不重复同一个场景布局；同一个地方也要换景别和机位。
 
 ## 确认节点

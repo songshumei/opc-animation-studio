@@ -39,6 +39,9 @@ def _strip(files, out):
     print(f"✓ {out}")
 
 
+MAP_OVERLAYS = {"route", "regions"}
+
+
 def others(kind, names):
     """Overlays: the catalog example on the sample shot at 3 moments. Looks: the sample shot without | with."""
     pair = json.loads((OUT / "_pair.json").read_text(encoding="utf-8"))
@@ -51,6 +54,8 @@ def others(kind, names):
         ex = fxlib.examples(k, fxlib.catalog(k)[n])
         if k == "overlays":
             spec = {**b, "id": f"fx-{n}", "overlays": [{**o, "at": 0, **({"strike_at": 0.55} if "strike_at" in o else {})} for o in ex]}
+            if n in MAP_OVERLAYS:  # maps read as maps on plain paper, without the sample's figure in the way
+                spec["params"] = {**b.get("params", {}), "bg": "paper", "actors": [], "props": [], "fx": []}
             frames = [10, 30, 75]
             specs = [spec] * 3
         else:

@@ -190,7 +190,7 @@ def renderer_names(k):
         body = src[src.index("export const TRANSITIONS"):]
         return {n: (int(ln), pr == "true") for n, ln, pr in re.findall(r"^  '?([a-z][a-z-]*)'?: \{len: (\d+), prev: (true|false)", body, re.M)}
     if k == "overlays":
-        return {n: None for n in _keys("overlays.tsx", "OVERLAYS") | _keys("fx/texts.tsx", "TEXTS")}
+        return {n: None for n in _keys("overlays.tsx", "OVERLAYS") | _keys("fx/texts.tsx", "TEXTS") | _keys("fx/maps.tsx", "MAPS")}
     return {n: None for n in _keys("fx/looks.tsx", "LOOKS")}
 
 
