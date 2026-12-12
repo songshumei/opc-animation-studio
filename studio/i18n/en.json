@@ -1771,5 +1771,21 @@
  "🎲 重掷未锁定的": "🎲 Re-roll unlocked",
  "🎲 随机": "🎲 Random",
  "📋 复制": "📋 Copy",
- "📋 复制三视图提示词": "📋 Copy turnaround prompt"
+ "📋 复制三视图提示词": "📋 Copy turnaround prompt",
+ "表情": "Face",
+ "小特效": "Little effects",
+ "人物": "Characters",
+ "镜头 {0} 火柴人": "Shot {0} stick figures",
+ "无名": "Unnamed",
+ "放下": "Put down",
+ "资产库角色": "library character",
+ "（默认）": "(default)",
+ "配饰": "Accessories",
+ "服饰": "Costume",
+ "（用资产库的）": "(from the asset library)",
+ "加一个动作": "Add an action",
+ "手里": "Holding",
+ "走到": "Walk to",
+ "火柴人": "Stick figures",
+ "x 或 x,y": "x or x,y"
 }

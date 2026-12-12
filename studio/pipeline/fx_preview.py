@@ -68,7 +68,7 @@ def others(kind, names):
 
 
 # 火柴人 vocabulary sheets: one cell per name, [crop w, h, x, y] at half scale, columns
-STICK_CELL = {"pose": (340, 270, 300, 185, 7), "face": (220, 200, 370, 120, 9), "look": (260, 270, 350, 185, 6),
+STICK_CELL = {"pose": (420, 300, 250, 185, 6), "face": (220, 200, 370, 120, 9), "look": (260, 270, 350, 185, 6),
               "acc": (260, 270, 350, 185, 7), "prop": (400, 330, 280, 130, 6), "fx": (300, 240, 330, 170, 8), "bg": (960, 540, 0, 0, 5)}
 
 

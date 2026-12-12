@@ -716,3 +716,11 @@
 .fx-x:hover { opacity: 1; color: var(--err, #e5534b); }
 .fx-param.wide { grid-column: 1 / -1; }
 .fx-param textarea { font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; }
+/* 火柴人 tab */
+.fx-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 10px; }
+.fx-acts-table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 12px; }
+.fx-acts-table th { text-align: left; font-weight: normal; color: var(--dim, #888); padding: 2px 3px; }
+.fx-acts-table td { padding: 2px 3px; }
+.fx-acts-table input, .fx-acts-table select { width: 100%; font-size: 12px; padding: 1px 3px; box-sizing: border-box; }
+.fx-acts-table td:first-child, .fx-acts-table td:nth-child(6) { width: 58px; }
+.fx-detail .fx-prev + .fx-prev { margin-top: 8px; }
