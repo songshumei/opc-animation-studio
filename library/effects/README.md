@@ -1073,3 +1073,198 @@ look = [{kind = "tint", color = "sepia", strength = 0.4}]
 ```
 
 <sub>来源 source: own</sub>
+
+# 火柴人词汇 · 火柴人 vocabulary
+
+`template = "stick"` 镜头的 `[params]` 里能用的名字（写错构建会停下）· Names a 火柴人 shot may use in `[params]` (a wrong one stops the build).
+
+```toml
+[params]
+q = true
+bg = "palace"
+props = [{kind = "throne", x = 960, y = 860}, {kind = "banner", text = "周", x = 1500, y = 860, at = 0.3}]
+actors = [{name = "姬发", look = "zhuhou", acc = ["cape"], x = 700, acts = [{at = 0, pose = "stand", face = "plain"}, {at = 0.4, pose = "cheer", face = "happy", to = 1100, move = 0.3}]}]
+fx = [{at = 0.4, kind = "bang", x = 1100, y = 600}]
+flyers = [{kind = "star", from = [300, 200], to = [1100, 500], at = 0.2, len = 0.3}]
+```
+
+- 时间（at until len move）是镜头的几分之几；地面线 y = 860 · Times are fractions of the shot; the ground is y = 860.
+- 镜头开关 · switches: `q = true` Q版大头 · `bounce` 0–1.5 动作弹性（默认 1）· `twos = true` 一拍二 · `tags = false` 不显示名牌 · `figure = "cover"` 封面风小人
+
+## 背景 · bg
+
+`bg = "…"`
+
+![bg](previews/stick/bg.png)
+
+| 名字 name | 中文 | English | 说明 note |
+|---|---|---|---|
+| `sky` | 蓝天草地 | Sky and grass | 默认；云慢慢飘 · Default; clouds drift |
+| `white` | 纯白 | Plain white | 角色图、素材表 · Character sheets |
+| `dark` | 石室 / 牢房 | Stone cell | 暗色石墙带小铁窗：囚禁（羑里）、密谋 · Dark stone wall with a barred window: prison, plotting |
+| `room` | 室内 | Room | 普通人家的屋里 · An ordinary room |
+| `hall` | 大殿 | Hall | 红柱子的殿堂，朝会、议事 · Hall with red pillars: court, councils |
+| `paper` | 横线纸 | Lined paper | 讲解、图示、列清单 · Explanations, diagrams, map boards |
+| `field` | 田野 | Fields | 农田、井田 · Farmland |
+| `plain` | 旷野 | Open plain | 行军、战场、赶路 · Marches, battlefields, journeys |
+| `wall` | 城墙 | City wall | 城门、守城、都城 · Gates, sieges, capitals |
+| `river` | 河边 | River | 渭水、钓鱼、渡河 · River banks, fishing, crossings |
+| `mountain` | 山 | Mountains | 岐山、雪山、远方 · Mountains, far away |
+| `night` | 夜空 | Night sky | 星星月亮、烽火、夜里赶路 · Stars and moon, beacons, night travel |
+| `temple` | 宗庙 | Temple | 祭祀、祖先牌位 · Ancestral temple, rituals |
+| `palace` | 宫殿外景 | Palace | 宫门、台阶、王城 · Palace front, steps, royal city |
+
+## 道具 · prop
+
+`props = [{kind, x, y, s?, at?, until?, dir?, …}]（hold ✓ = 能拿在手里、能当 flyers）`
+
+![prop](previews/stick/prop.png)
+
+| 名字 name | 中文 | English | 说明 note | 参数 params | hold |
+|---|---|---|---|---|---|
+| `tree` | 树 | Tree |  |  |  |
+| `house` | 房子 | House |  |  |  |
+| `hill` | 小山坡 | Hill |  |  |  |
+| `table` | 桌子 | Table |  | `w` 宽度 width |  |
+| `throne` | 王座 | Throne |  |  |  |
+| `chair` | 椅子 | Chair |  | `text` "big" = 大椅子 big chair |  |
+| `banner` | 竖幅旗 | Banner |  | `text` 旗上的字 text on it |  |
+| `plaque` | 牌匾 | Plaque |  | `text` 匾上的字 text on it |  |
+| `bars` | 栅栏 / 牢笼 | Bars / cage |  | `w` 宽度 width, `n` 根数 count |  |
+| `crowd` | 人群 | Crowd | 一排排小人，会轻轻晃 · Rows of little figures, swaying | `n` 人数 count, `w` 宽度 width, `color` 颜色 colour |  |
+| `mapboard` | 地图板 | Map board | 板上标地名，可以逐个出现 · A board with place marks that can appear one by one | `w` 宽度 width, `marks` [{x, y, text, at?, color?}]，x/y 是板内 0..1 · positions 0..1 inside the board |  |
+| `flag` | 军旗 | Flag |  | `text` 旗上的字 text, `color` 颜色 colour | ✓ |
+| `ding` | 鼎 | Ding cauldron | 九鼎、王权 · The Nine Cauldrons, royal power | `n` 几个 count | ✓ |
+| `boat` | 船 | Boat |  |  |  |
+| `horse` | 马 | Horse |  | `color` 颜色 colour |  |
+| `chariot` | 战车 | Chariot | 马拉的战车，轮子会转 · Horse-drawn, wheels turn | `color` 马的颜色 horse colour |  |
+| `slips` | 竹简 | Bamboo slips |  | `text` 简上的字 text | ✓ |
+| `box` | 箱子 | Box |  |  | ✓ |
+| `altar` | 祭坛 | Altar |  |  |  |
+| `beacon` | 烽火台 | Beacon tower |  | `lit` true = 点着 lit |  |
+| `bow` | 弓 | Bow |  |  | ✓ |
+| `axe` | 斧钺 | Axe |  |  | ✓ |
+| `cart` | 推车 | Cart |  |  |  |
+| `wheat` | 麦子 / 粮食 | Wheat / grain |  | `n` 几捆 bundles | ✓ |
+| `board` | 告示牌 | Sign board |  | `text` 牌上的字 text, `color` 颜色 colour | ✓ |
+| `fire` | 火 | Fire |  |  | ✓ |
+| `footprint` | 大脚印 | Giant footprint | 姜嫄踩巨人脚印 · The giant's footprint (Jiang Yuan legend) |  |  |
+| `sheep` | 羊 | Sheep |  |  | ✓ |
+| `bird` | 鸟 | Bird |  | `color` #f2c443 金色 = 凤凰 gold = phoenix | ✓ |
+| `ice` | 冰面 | Ice |  |  |  |
+| `baby` | 婴儿 | Baby |  |  | ✓ |
+| `ligui` | 利簋 | Li gui vessel | 记载武王伐纣日期的青铜器 · Bronze vessel dating the Zhou conquest |  | ✓ |
+| `hezun` | 何尊 | He zun vessel | 铭文里最早出现「中国」 · Earliest inscription of 中国 |  | ✓ |
+| `copper` | 铜块 | Copper ingot |  |  | ✓ |
+| `fish` | 鱼 | Fish |  |  | ✓ |
+| `hoe` | 锄头 | Hoe |  |  | ✓ |
+| `rod` | 鱼竿 | Fishing rod | 姜太公钓鱼 · Jiang Taigong fishing |  | ✓ |
+| `qin` | 琴 | Qin zither |  |  | ✓ |
+| `bowl` | 碗 | Bowl |  |  | ✓ |
+| `bed` | 床 | Bed |  |  |  |
+| `bomb` | 炸弹 | Bomb | 现代梗 · Modern joke |  |  |
+| `lutai` | 鹿台 | Lutai tower | 纣王的鹿台 · King Zhou's Deer Terrace |  |  |
+| `leaf` | 桐叶 | Leaf | 桐叶封弟 · The paulownia-leaf enfeoffment |  | ✓ |
+| `star` | 星星 | Star |  | `color` 颜色 colour | ✓ |
+
+## 姿势 · pose
+
+`acts = [{at, pose}]`
+
+![pose](previews/stick/pose.png)
+
+| 名字 name | 中文 | English | 说明 note |
+|---|---|---|---|
+| `stand` | 站 | Stand |  |
+| `point` | 指 | Point | 指向前方 · Points ahead |
+| `hold` | 举着 | Hold up | 举起手里的东西给人看 · Holds up what is in hand |
+| `throwback` | 扔（蓄力） | Throw (wind-up) | 接 throw · Before throw |
+| `throw` | 扔出去 | Throw |  |
+| `cheer` | 欢呼 | Cheer | 双手举高 · Both arms up |
+| `shrug` | 摊手 | Shrug |  |
+| `bow` | 鞠躬 | Bow |  |
+| `kneel` | 跪 | Kneel |  |
+| `sit` | 坐 | Sit |  |
+| `sad` | 垂头丧气 | Slump |  |
+| `angry` | 生气 | Angry | 叉腰发抖 · Hands on hips, shaking |
+| `fist` | 握拳 | Fist | 下决心、干劲 · Determination |
+| `dust` | 拍灰 | Dust off | 搞定了 · Job done |
+| `fall` | 摔倒 | Fall |  |
+| `headhold` | 抱头 | Hold head | 崩溃、头疼 · Despair, headache |
+| `gong` | 作揖 | Bow with hands | 拱手行礼 · Hands clasped salute |
+| `pray` | 跪拜 | Kowtow |  |
+| `run` | 跑 | Run | 原地跑或边移动边跑 · On the spot or while moving |
+| `think` | 托腮想 | Think | 手托下巴 · Hand on chin |
+| `facepalm` | 捂脸 | Facepalm |  |
+| `shoot` | 拉弓 | Draw a bow | 自动拿弓 · Holds a bow by itself |
+
+## 表情 · face
+
+`acts = [{at, face}]`
+
+![face](previews/stick/face.png)
+
+| 名字 name | 中文 | English | 说明 note |
+|---|---|---|---|
+| `plain` | 平常 | Plain |  |
+| `happy` | 开心 | Happy |  |
+| `smug` | 得意 | Smug |  |
+| `angry` | 生气 | Angry |  |
+| `sad` | 难过 | Sad |  |
+| `shock` | 震惊 | Shocked | 带挤压弹跳 · With a squash pop |
+| `talk` | 说话 | Talking | 嘴会动 · Mouth moves |
+| `dead` | 挂了 | Dead | 叉叉眼 · X eyes |
+| `cry` | 哭 | Crying |  |
+
+## 服饰 · look
+
+`actors = [{look}]`
+
+![look](previews/stick/look.png)
+
+| 名字 name | 中文 | English | 说明 note |
+|---|---|---|---|
+| `stick` | 普通小人 | Plain figure |  |
+| `bun` | 发髻 | Hair bun | 平民、年轻人 · Commoners, the young |
+| `boss` | 老大 | Boss | 社团老大（墨镜金链子另加 acc） · Gang boss (add shades / chain via acc) |
+| `king` | 王冠 | Crown |  |
+| `woman` | 女子 | Woman |  |
+| `suit` | 黑西装 | Black suit | 现代场景 · Modern scenes |
+| `tianzi` | 天子冕旒 | Son of Heaven crown | 周王 · The Zhou king |
+| `zhuhou` | 诸侯冠 | Lord's cap | 诸侯、大臣 · Lords, ministers |
+| `general` | 将军头盔 | General's helmet |  |
+| `farmer` | 斗笠农夫 | Farmer's hat |  |
+| `scholar` | 儒巾 | Scholar's cap |  |
+
+## 配饰 · acc
+
+`actors = [{acc = [...]}]`
+
+![acc](previews/stick/acc.png)
+
+| 名字 name | 中文 | English | 说明 note |
+|---|---|---|---|
+| `shades` | 墨镜 | Shades |  |
+| `chain` | 金链子 | Gold chain |  |
+| `beard` | 胡子 | Beard |  |
+| `old` | 白长须 | Long white beard | 老人 · Old age |
+| `headband` | 红头巾 | Red headband |  |
+| `cape` | 红披风 | Red cape | 会飘 · Flutters |
+| `jade` | 玉佩 | Jade pendant | 腰间一枚玉璧 · A jade disc at the waist |
+
+## 小特效 · fx
+
+`fx = [{at, kind, x, y, s?, len?}]`
+
+![fx](previews/stick/fx.png)
+
+| 名字 name | 中文 | English | 说明 note |
+|---|---|---|---|
+| `puff` | 一团烟 | Puff of smoke | 出现、消失、跑走 · Appear, vanish, dash off |
+| `bang` | 爆炸星 | Bang | 撞击、重音 · Impact, accent |
+| `lines` | 速度线 | Speed lines |  |
+| `cloud` | 思考云 | Thought cloud |  |
+| `!` | 感叹号 | Exclamation mark |  |
+| `?` | 问号 | Question mark |  |
+| `sweat` | 冒汗 | Sweat drop |  |
+| `whisper` | 悄悄话 | Whisper marks |  |

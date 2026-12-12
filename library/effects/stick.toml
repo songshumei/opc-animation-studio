@@ -1,0 +1,161 @@
+# 火柴人词汇目录 · 火柴人 (stick figure) vocabulary
+#
+# Everything a `template = "stick"` shot can draw, by name, in its [params]:
+#
+#   [params]
+#   q = true
+#   bg = "palace"
+#   props = [{kind = "throne", x = 960, y = 860}, {kind = "banner", text = "周", x = 1500, y = 860, at = 0.3}]
+#   actors = [{name = "姬发", look = "zhuhou", acc = ["cape"], x = 700,
+#              acts = [{at = 0, pose = "stand", face = "plain"}, {at = 0.4, pose = "cheer", face = "happy", to = 1100, move = 0.3}]}]
+#   fx = [{at = 0.4, kind = "bang", x = 1100, y = 600}]
+#   flyers = [{kind = "star", from = [300, 200], to = [1100, 500], at = 0.2, len = 0.3}]
+#
+# Times (at, until, len, move) are fractions of the shot (0..1). The ground line is y = 860.
+# Shot-level switches: q = true (Q版, big head), bounce = 0..1.5 (spring in poses and walks, default 1), twos = true
+# (12 poses a second), tags = false (no name tags), figure = "cover" (cover-style figures; usually set per project).
+# Engine: studio/render/src/stick.tsx (the STICK_* lists at the top); `python3 studio/pipeline/fxlib.py --check`.
+
+[meta]
+zh = "火柴人"
+en = "Stick figures"
+
+# ---------------------------------------------------------------- backgrounds: bg = "…"
+[bg]
+sky = {zh = "蓝天草地", en = "Sky and grass", note_zh = "默认；云慢慢飘", note_en = "Default; clouds drift"}
+white = {zh = "纯白", en = "Plain white", note_zh = "角色图、素材表", note_en = "Character sheets"}
+dark = {zh = "石室 / 牢房", en = "Stone cell", note_zh = "暗色石墙带小铁窗：囚禁（羑里）、密谋", note_en = "Dark stone wall with a barred window: prison, plotting"}
+room = {zh = "室内", en = "Room", note_zh = "普通人家的屋里", note_en = "An ordinary room"}
+hall = {zh = "大殿", en = "Hall", note_zh = "红柱子的殿堂，朝会、议事", note_en = "Hall with red pillars: court, councils"}
+paper = {zh = "横线纸", en = "Lined paper", note_zh = "讲解、图示、列清单", note_en = "Explanations, diagrams, map boards"}
+field = {zh = "田野", en = "Fields", note_zh = "农田、井田", note_en = "Farmland"}
+plain = {zh = "旷野", en = "Open plain", note_zh = "行军、战场、赶路", note_en = "Marches, battlefields, journeys"}
+wall = {zh = "城墙", en = "City wall", note_zh = "城门、守城、都城", note_en = "Gates, sieges, capitals"}
+river = {zh = "河边", en = "River", note_zh = "渭水、钓鱼、渡河", note_en = "River banks, fishing, crossings"}
+mountain = {zh = "山", en = "Mountains", note_zh = "岐山、雪山、远方", note_en = "Mountains, far away"}
+night = {zh = "夜空", en = "Night sky", note_zh = "星星月亮、烽火、夜里赶路", note_en = "Stars and moon, beacons, night travel"}
+temple = {zh = "宗庙", en = "Temple", note_zh = "祭祀、祖先牌位", note_en = "Ancestral temple, rituals"}
+palace = {zh = "宫殿外景", en = "Palace", note_zh = "宫门、台阶、王城", note_en = "Palace front, steps, royal city"}
+
+# ---------------------------------------------------------------- props: props = [{kind, x, y, s?, at?, until?, dir?, …}]
+# x = centre, y = base (usually the ground, 860); s = scale; at / until = appear / gone; dir = -1 flips (horse chariot
+# boat cart bow axe sheep bird). hold = true: an actor can carry it (acts = [{hold = "flag"}]) and it can fly (flyers).
+[prop]
+tree = {zh = "树", en = "Tree"}
+house = {zh = "房子", en = "House"}
+hill = {zh = "小山坡", en = "Hill"}
+table = {zh = "桌子", en = "Table", params = {w = "宽度 width"}}
+throne = {zh = "王座", en = "Throne"}
+chair = {zh = "椅子", en = "Chair", params = {text = "\"big\" = 大椅子 big chair"}}
+banner = {zh = "竖幅旗", en = "Banner", params = {text = "旗上的字 text on it"}}
+plaque = {zh = "牌匾", en = "Plaque", params = {text = "匾上的字 text on it"}}
+bars = {zh = "栅栏 / 牢笼", en = "Bars / cage", params = {w = "宽度 width", n = "根数 count"}}
+crowd = {zh = "人群", en = "Crowd", note_zh = "一排排小人，会轻轻晃", note_en = "Rows of little figures, swaying", params = {n = "人数 count", w = "宽度 width", color = "颜色 colour"}}
+mapboard = {zh = "地图板", en = "Map board", note_zh = "板上标地名，可以逐个出现", note_en = "A board with place marks that can appear one by one", params = {w = "宽度 width", marks = "[{x, y, text, at?, color?}]，x/y 是板内 0..1 · positions 0..1 inside the board"}}
+flag = {zh = "军旗", en = "Flag", hold = true, params = {text = "旗上的字 text", color = "颜色 colour"}}
+ding = {zh = "鼎", en = "Ding cauldron", hold = true, note_zh = "九鼎、王权", note_en = "The Nine Cauldrons, royal power", params = {n = "几个 count"}}
+boat = {zh = "船", en = "Boat"}
+horse = {zh = "马", en = "Horse", params = {color = "颜色 colour"}}
+chariot = {zh = "战车", en = "Chariot", note_zh = "马拉的战车，轮子会转", note_en = "Horse-drawn, wheels turn", params = {color = "马的颜色 horse colour"}}
+slips = {zh = "竹简", en = "Bamboo slips", hold = true, params = {text = "简上的字 text"}}
+box = {zh = "箱子", en = "Box", hold = true}
+altar = {zh = "祭坛", en = "Altar"}
+beacon = {zh = "烽火台", en = "Beacon tower", params = {lit = "true = 点着 lit"}}
+bow = {zh = "弓", en = "Bow", hold = true}
+axe = {zh = "斧钺", en = "Axe", hold = true}
+cart = {zh = "推车", en = "Cart"}
+wheat = {zh = "麦子 / 粮食", en = "Wheat / grain", hold = true, params = {n = "几捆 bundles"}}
+board = {zh = "告示牌", en = "Sign board", hold = true, params = {text = "牌上的字 text", color = "颜色 colour"}}
+fire = {zh = "火", en = "Fire", hold = true}
+footprint = {zh = "大脚印", en = "Giant footprint", note_zh = "姜嫄踩巨人脚印", note_en = "The giant's footprint (Jiang Yuan legend)"}
+sheep = {zh = "羊", en = "Sheep", hold = true}
+bird = {zh = "鸟", en = "Bird", hold = true, params = {color = "#f2c443 金色 = 凤凰 gold = phoenix"}}
+ice = {zh = "冰面", en = "Ice"}
+baby = {zh = "婴儿", en = "Baby", hold = true}
+ligui = {zh = "利簋", en = "Li gui vessel", hold = true, note_zh = "记载武王伐纣日期的青铜器", note_en = "Bronze vessel dating the Zhou conquest"}
+hezun = {zh = "何尊", en = "He zun vessel", hold = true, note_zh = "铭文里最早出现「中国」", note_en = "Earliest inscription of 中国"}
+copper = {zh = "铜块", en = "Copper ingot", hold = true}
+fish = {zh = "鱼", en = "Fish", hold = true}
+hoe = {zh = "锄头", en = "Hoe", hold = true}
+rod = {zh = "鱼竿", en = "Fishing rod", hold = true, note_zh = "姜太公钓鱼", note_en = "Jiang Taigong fishing"}
+qin = {zh = "琴", en = "Qin zither", hold = true}
+bowl = {zh = "碗", en = "Bowl", hold = true}
+bed = {zh = "床", en = "Bed"}
+bomb = {zh = "炸弹", en = "Bomb", note_zh = "现代梗", note_en = "Modern joke"}
+lutai = {zh = "鹿台", en = "Lutai tower", note_zh = "纣王的鹿台", note_en = "King Zhou's Deer Terrace"}
+leaf = {zh = "桐叶", en = "Leaf", hold = true, note_zh = "桐叶封弟", note_en = "The paulownia-leaf enfeoffment"}
+star = {zh = "星星", en = "Star", hold = true, params = {color = "颜色 colour"}}
+
+# ---------------------------------------------------------------- poses: acts = [{at, pose = "…"}]
+# Changes between poses spring (wind-up, overshoot, limbs follow, squash); see the shot's bounce.
+[pose]
+stand = {zh = "站", en = "Stand"}
+point = {zh = "指", en = "Point", note_zh = "指向前方", note_en = "Points ahead"}
+hold = {zh = "举着", en = "Hold up", note_zh = "举起手里的东西给人看", note_en = "Holds up what is in hand"}
+throwback = {zh = "扔（蓄力）", en = "Throw (wind-up)", note_zh = "接 throw", note_en = "Before throw"}
+throw = {zh = "扔出去", en = "Throw"}
+cheer = {zh = "欢呼", en = "Cheer", note_zh = "双手举高", note_en = "Both arms up"}
+shrug = {zh = "摊手", en = "Shrug"}
+bow = {zh = "鞠躬", en = "Bow"}
+kneel = {zh = "跪", en = "Kneel"}
+sit = {zh = "坐", en = "Sit"}
+sad = {zh = "垂头丧气", en = "Slump"}
+angry = {zh = "生气", en = "Angry", note_zh = "叉腰发抖", note_en = "Hands on hips, shaking"}
+fist = {zh = "握拳", en = "Fist", note_zh = "下决心、干劲", note_en = "Determination"}
+dust = {zh = "拍灰", en = "Dust off", note_zh = "搞定了", note_en = "Job done"}
+fall = {zh = "摔倒", en = "Fall"}
+headhold = {zh = "抱头", en = "Hold head", note_zh = "崩溃、头疼", note_en = "Despair, headache"}
+gong = {zh = "作揖", en = "Bow with hands", note_zh = "拱手行礼", note_en = "Hands clasped salute"}
+pray = {zh = "跪拜", en = "Kowtow"}
+run = {zh = "跑", en = "Run", note_zh = "原地跑或边移动边跑", note_en = "On the spot or while moving"}
+think = {zh = "托腮想", en = "Think", note_zh = "手托下巴", note_en = "Hand on chin"}
+facepalm = {zh = "捂脸", en = "Facepalm"}
+shoot = {zh = "拉弓", en = "Draw a bow", note_zh = "自动拿弓", note_en = "Holds a bow by itself"}
+
+# ---------------------------------------------------------------- faces: acts = [{at, face = "…"}]
+[face]
+plain = {zh = "平常", en = "Plain"}
+happy = {zh = "开心", en = "Happy"}
+smug = {zh = "得意", en = "Smug"}
+angry = {zh = "生气", en = "Angry"}
+sad = {zh = "难过", en = "Sad"}
+shock = {zh = "震惊", en = "Shocked", note_zh = "带挤压弹跳", note_en = "With a squash pop"}
+talk = {zh = "说话", en = "Talking", note_zh = "嘴会动", note_en = "Mouth moves"}
+dead = {zh = "挂了", en = "Dead", note_zh = "叉叉眼", note_en = "X eyes"}
+cry = {zh = "哭", en = "Crying"}
+
+# ---------------------------------------------------------------- costumes: actors = [{look = "…"}]
+# A library character (asset = "…") brings its own look; set look only for extras.
+[look]
+stick = {zh = "普通小人", en = "Plain figure"}
+bun = {zh = "发髻", en = "Hair bun", note_zh = "平民、年轻人", note_en = "Commoners, the young"}
+boss = {zh = "老大", en = "Boss", note_zh = "社团老大（墨镜金链子另加 acc）", note_en = "Gang boss (add shades / chain via acc)"}
+king = {zh = "王冠", en = "Crown"}
+woman = {zh = "女子", en = "Woman"}
+suit = {zh = "黑西装", en = "Black suit", note_zh = "现代场景", note_en = "Modern scenes"}
+tianzi = {zh = "天子冕旒", en = "Son of Heaven crown", note_zh = "周王", note_en = "The Zhou king"}
+zhuhou = {zh = "诸侯冠", en = "Lord's cap", note_zh = "诸侯、大臣", note_en = "Lords, ministers"}
+general = {zh = "将军头盔", en = "General's helmet"}
+farmer = {zh = "斗笠农夫", en = "Farmer's hat"}
+scholar = {zh = "儒巾", en = "Scholar's cap"}
+
+# ---------------------------------------------------------------- accessories: actors = [{acc = ["…", …]}]
+[acc]
+shades = {zh = "墨镜", en = "Shades"}
+chain = {zh = "金链子", en = "Gold chain"}
+beard = {zh = "胡子", en = "Beard"}
+old = {zh = "白长须", en = "Long white beard", note_zh = "老人", note_en = "Old age"}
+headband = {zh = "红头巾", en = "Red headband"}
+cape = {zh = "红披风", en = "Red cape", note_zh = "会飘", note_en = "Flutters"}
+jade = {zh = "玉佩", en = "Jade pendant", note_zh = "腰间一枚玉璧", note_en = "A jade disc at the waist"}
+
+# ---------------------------------------------------------------- little effects: fx = [{at, kind, x, y, s?, len?}]
+[fx]
+puff = {zh = "一团烟", en = "Puff of smoke", note_zh = "出现、消失、跑走", note_en = "Appear, vanish, dash off"}
+bang = {zh = "爆炸星", en = "Bang", note_zh = "撞击、重音", note_en = "Impact, accent"}
+lines = {zh = "速度线", en = "Speed lines"}
+cloud = {zh = "思考云", en = "Thought cloud"}
+"!" = {zh = "感叹号", en = "Exclamation mark"}
+"?" = {zh = "问号", en = "Question mark"}
+sweat = {zh = "冒汗", en = "Sweat drop"}
+whisper = {zh = "悄悄话", en = "Whisper marks"}

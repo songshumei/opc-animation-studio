@@ -18,7 +18,7 @@
 //                   gong (作揖) pray (跪拜) run (跑, cycles) think (托腮) facepalm shoot (拉弓, holds a bow)
 //             hold: "baby" or a prop kind (bow axe flag slips box board ding fire star wheat) carried in the front hand
 //             look: bun boss king woman stick suit | tianzi (冕旒) zhuhou (诸侯冠) general (头盔) farmer (斗笠) scholar (儒巾)
-//             acc:  ["shades" 墨镜, "chain" 金链子, "beard" 胡子, "old" 白长须（老人）, "headband" 红头巾, "cape" 红披风]     face: plain happy smug angry sad shock talk dead cry
+//             acc:  ["shades" 墨镜, "chain" 金链子, "beard" 胡子, "old" 白长须（老人）, "headband" 红头巾, "cape" 红披风, "jade" 玉佩]     face: plain happy smug angry sad shock talk dead cry
 //   fx      = [{at, kind: "puff" | "bang" | "lines" | "cloud" | "!" | "?" | "sweat" | "whisper", x, y, s?}]
 //   flyers  = [{kind: "baby" | any prop kind (star bird box …), from: [x,y], to: [x,y], at, len, arc?, s?, color?}]  gone after len unless stay = true; dir = -1 faces left
 // times (at, len, move) are fractions of the shot (0..1).
@@ -27,6 +27,17 @@ import React from 'react';
 import {AbsoluteFill, Easing, interpolate} from 'remotion';
 import {FONT, SceneProps} from './theme';
 import {isLatin} from './subsplit';
+
+// 火柴人词汇 (the names a shot may use), one line each: pipeline/fxlib.py --check compares them with the catalog
+// library/effects/stick.toml, and build.py refuses names that are not there. Add a name here AND in the catalog
+// when you draw something new below.
+export const STICK_BG = ['sky', 'white', 'dark', 'room', 'hall', 'paper', 'field', 'plain', 'wall', 'river', 'mountain', 'night', 'temple', 'palace'];
+export const STICK_PROPS = ['tree', 'house', 'hill', 'table', 'throne', 'chair', 'banner', 'plaque', 'bars', 'crowd', 'mapboard', 'flag', 'ding', 'boat', 'horse', 'chariot', 'slips', 'box', 'altar', 'beacon', 'bow', 'axe', 'cart', 'wheat', 'board', 'fire', 'footprint', 'sheep', 'bird', 'ice', 'baby', 'ligui', 'hezun', 'copper', 'fish', 'hoe', 'rod', 'qin', 'bowl', 'bed', 'bomb', 'lutai', 'leaf', 'star'];
+export const STICK_POSES = ['stand', 'point', 'hold', 'throwback', 'throw', 'cheer', 'shrug', 'bow', 'kneel', 'sit', 'sad', 'angry', 'fist', 'dust', 'fall', 'headhold', 'gong', 'pray', 'run', 'think', 'facepalm', 'shoot'];
+export const STICK_FACES = ['plain', 'happy', 'smug', 'angry', 'sad', 'shock', 'talk', 'dead', 'cry'];
+export const STICK_LOOKS = ['stick', 'bun', 'boss', 'king', 'woman', 'suit', 'tianzi', 'zhuhou', 'general', 'farmer', 'scholar'];
+export const STICK_ACC = ['shades', 'chain', 'beard', 'old', 'headband', 'cape', 'jade'];
+export const STICK_FX = ['puff', 'bang', 'lines', 'cloud', '!', '?', 'sweat', 'whisper'];
 
 const INK = '#2b2b33';
 const GROUND = 860; // 地面线（各背景的地平线都在这里）
@@ -344,6 +355,7 @@ const Figure: React.FC<{a: Actor; f: number; g: number; dur: number; showTag: bo
                 fill="#b0322a" stroke={INK} strokeWidth={5} strokeLinejoin="round" />}{/* 披风: behind the body, flowing to the back */}
               <Body look={look} color={a.color} />
               {acc.includes('chain') && <path d="M-22,-196 Q0,-130 22,-196" stroke="#f2c443" strokeWidth={7} fill="none" strokeDasharray="7 4" />}
+              {acc.includes('jade') && <g><path d="M12,-116 L12,-94" stroke="#c0453a" strokeWidth={3} /><circle cx={12} cy={-84} r={10} fill="#6fbf8f" stroke="#2b2b33" strokeWidth={3} /><circle cx={12} cy={-84} r={3} fill="#2b2b33" /></g>}
             </g>
             {armView(false)}
             {!up[1] && heldView}
@@ -667,6 +679,7 @@ const CoverFigure: React.FC<{a: Actor; f: number; g: number; dur: number; showTa
               <path d={`M-30,${shY + 25} L30,${shY + 25}`} stroke={INK} strokeWidth={2} />
             </g>}
             {acc.includes('chain') && <g transform={bodyT}><path d="M-22,-196 Q0,-130 22,-196" stroke="#f2c443" strokeWidth={7} fill="none" strokeDasharray="7 4" /></g>}
+            {acc.includes('jade') && <g transform={bodyT}><g><path d="M12,-116 L12,-94" stroke="#c0453a" strokeWidth={3} /><circle cx={12} cy={-84} r={10} fill="#6fbf8f" stroke="#2b2b33" strokeWidth={3} /><circle cx={12} cy={-84} r={3} fill="#2b2b33" /></g></g>}
             {!up[1] && armView(1)}
             {!up[1] && heldView}
             {handBaby && <g transform={`translate(${(arms[0].end[0] + arms[1].end[0]) / 2 + 6},${(arms[0].end[1] + arms[1].end[1]) / 2 - 8})`}><Baby s={0.8} /></g>}

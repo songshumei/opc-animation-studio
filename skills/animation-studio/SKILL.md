@@ -31,7 +31,7 @@ description: "动画系列的导演流程（剧情、科普、历史讲解等题
 | 写作指南：钩子、梗、结构模板、画面密度、画面提示词标准 | `workspace/library/writing/` |
 | 音效/音乐素材库 | `workspace/library/sound/`（全部 CC0，`catalog.json` 可搜） |
 | 字体 | `workspace/library/fonts/`（OFL 开源） |
-| **特效库** | `library/effects/README.md`（中英双语：转场、画面文字、背景氛围，每条有画面、何时用、别用于、参数、例子、预览图）；源文件 `library/effects/transitions.toml`、`overlays.toml`、`looks.toml` |
+| **特效库** | `library/effects/README.md`（中英双语：转场、画面文字、背景氛围、火柴人词汇（背景/道具/姿势/表情/服饰/配饰/小特效），每条有画面、何时用、别用于、参数、例子、预览图）；源文件 `library/effects/transitions.toml`、`overlays.toml`、`looks.toml`、`stick.toml` |
 | 用户的规矩、方案文档 | `workspace/docs/` |
 | 英文版：画面文字对照表、英文发音表 | `workspace/projects/<项目>/screen.en.toml`（镜头里的中文画面文字 → 英文，整句完全一样才替换）、`pronounce.en.toml`；旁白译文在每句的 `en`。还缺什么：`GET /api/episodes/<项目>/<集>/version/en` |
 | 项目的规矩（设定、时代包、禁用词） | `workspace/projects/<项目>/项目规矩.md` |
@@ -43,7 +43,7 @@ description: "动画系列的导演流程（剧情、科普、历史讲解等题
 - **留存率第一**：反差、人设、现代场景、三连反转、短台词。见 [留存结构](references/retention.md)。
 - 每个事实都要讲清「发生了什么 + 意味着什么 + 为什么」，前后有因果。
 - 画面文字卡不重复字幕；不要顶部 HUD；不重复同一个场景。
-- **转场、画面文字、背景氛围只用特效库里有的名字**：`transition = "iris"`、`[[overlays]] type = "quote"`、`look = ["paper"]`，参数照 `library/effects/README.md`。不要在镜头里临时写代码做效果；库里没有的，先加进库（引擎 `studio/render/src/fx/` + 目录 `library/effects/*.toml` + `python3 studio/pipeline/fxlib.py --check --doc` + `fx_preview.py`），再在镜头里用。
+- **转场、画面文字、背景氛围、火柴人的背景/道具/姿势/表情/服饰/配饰/小特效，都只用特效库里有的名字**（写错构建会停下并提示近似名）：`transition = "iris"`、`[[overlays]] type = "quote"`、`look = ["paper"]`，参数照 `library/effects/README.md`。不要在镜头里临时写代码做效果；库里没有的，先加进库（引擎 `studio/render/src/fx/` + 目录 `library/effects/*.toml` + `python3 studio/pipeline/fxlib.py --check --doc` + `fx_preview.py`），再在镜头里用。
 - **凡是花钱的生成（生图、AI 润色、TTS 付费、视频平台）都要先在页面弹窗确认**，服务器没有 `confirm_cost` 会拒绝。
 - 不删「AI 生成」标识。不绕过任何平台的反爬/风控。
 - 工作区文件由用户在网页上「提交」，不要替用户提交。

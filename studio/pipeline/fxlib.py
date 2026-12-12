@@ -8,6 +8,8 @@ Three kinds, each one catalog and one place in the renderer:
     transitions  transition = "iris"                       library/effects/transitions.toml  render/src/fx/transitions.tsx
     overlays     [[overlays]] type = "quote"               library/effects/overlays.toml     render/src/overlays.tsx + fx/texts.tsx
     looks        look = ["paper", {kind = "spotlight"}]    library/effects/looks.toml        render/src/fx/looks.tsx
+and the 火柴人 vocabulary (bg, props, poses, faces, costumes, accessories, little fx) of `template = "stick"` shots:
+                 [params] bg / props / actors / fx / flyers    library/effects/stick.toml        render/src/stick.tsx (STICK_*)
 
 build.py calls check_shot() for every shot file, so a misspelt name or a bad parameter stops the build with a hint
 instead of silently doing nothing.
@@ -46,6 +48,7 @@ def transitions():
 
 def clear():
     catalog.cache_clear()
+    stick.cache_clear()
 
 
 def kind(tr):
@@ -111,6 +114,50 @@ def check_item(k, value):
     return errs
 
 
+# ---- 火柴人 vocabulary ----
+STICK = {"bg": ("背景", "STICK_BG"), "prop": ("道具", "STICK_PROPS"), "pose": ("姿势", "STICK_POSES"), "face": ("表情", "STICK_FACES"),
+         "look": ("服饰", "STICK_LOOKS"), "acc": ("配饰", "STICK_ACC"), "fx": ("小特效", "STICK_FX")}
+
+
+@lru_cache(None)
+def stick():
+    return tomllib.loads((LIB / "stick.toml").read_text(encoding="utf-8"))
+
+
+def _stick_name(cat, v, where):
+    names = stick()[cat]
+    if v in names:
+        return []
+    return [f"火柴人{STICK[cat][0]}没有 {v!r}{_near(v, names)}（{where}）；全部见 library/effects/README.md"]
+
+
+def check_stick(p):
+    """Names in a 火柴人 shot's [params] that the engine does not draw (it would silently skip them)."""
+    errs = []
+    if "bg" in p:
+        errs += _stick_name("bg", p["bg"], "bg")
+    for x in p.get("props", []):
+        errs += _stick_name("prop", x.get("kind"), "props")
+    for x in p.get("fx", []):
+        errs += _stick_name("fx", x.get("kind"), "fx")
+    for x in p.get("flyers", []):
+        errs += _stick_name("prop", x.get("kind"), "flyers")
+    for a in p.get("actors", []):
+        who = a.get("name") or a.get("asset") or "actor"
+        if a.get("look"):
+            errs += _stick_name("look", a["look"], f"{who} 的 look")
+        for c in a.get("acc", []):
+            errs += _stick_name("acc", c, f"{who} 的 acc")
+        for ac in a.get("acts", []):
+            if "pose" in ac:
+                errs += _stick_name("pose", ac["pose"], f"{who} 的 pose")
+            if "face" in ac:
+                errs += _stick_name("face", ac["face"], f"{who} 的 face")
+            if ac.get("hold"):
+                errs += _stick_name("prop", ac["hold"], f"{who} 的 hold")
+    return errs
+
+
 def check_transition(tr):
     return [] if tr is None else check_item("transitions", tr)
 
@@ -123,6 +170,8 @@ def check_shot(s):
     look = s.get("look")
     for x in (look if isinstance(look, list) else [look] if look else []):
         errs += check_item("looks", x)
+    if s.get("template") == "stick":
+        errs += check_stick(s.get("params", {}))
     return errs
 
 
@@ -181,6 +230,19 @@ def check():
                 for msg in check_item(k, x):
                     bad(f"{cfg['zh']} {n} 的 example 不对：{msg}")
         print(f"{'✓' if ok else '·'} {cfg['zh']} {len(cat)} 个")
+    src = (SRC / "stick.tsx").read_text(encoding="utf-8")
+    for cat, (zh, const) in STICK.items():
+        m = re.search(rf"export const {const} = \[(.*)\];", src)
+        ts = set(re.findall(r"'([^']+)'", m.group(1))) if m else set()
+        cc = set(stick().get(cat, {}))
+        for n in sorted(ts - cc):
+            bad(f"火柴人{zh}：引擎有、目录里没有：{n}（在 library/effects/stick.toml [{cat}] 补一条）")
+        for n in sorted(cc - ts):
+            bad(f"火柴人{zh}：目录里有、引擎没有：{n}")
+        for n, e in stick().get(cat, {}).items():
+            if "zh" not in e or "en" not in e:
+                bad(f"火柴人{zh} {n} 缺 zh / en")
+    print(f"{'✓' if ok else '·'} 火柴人词汇 {sum(len(stick()[c]) for c in STICK)} 个")
     return ok
 
 
@@ -231,6 +293,28 @@ def doc():
                     t = d.get("type", "") + (f" ({' / '.join(d['values'])})" if "values" in d else "") + (f" {d['min']}–{d['max']}" if "min" in d else "") + (" **必填 required**" if d.get("required") else "")
                     out.append(f"| `{p}` | {t} | {d.get('default', '')} | {d['zh']} | {d['en']} |")
             out += ["", "```toml", e["example"].strip(), "```", "", f"<sub>来源 source: {e.get('source', '')}</sub>", ""]
+    out += ["# 火柴人词汇 · 火柴人 vocabulary", "",
+            "`template = \"stick\"` 镜头的 `[params]` 里能用的名字（写错构建会停下）· Names a 火柴人 shot may use in `[params]` (a wrong one stops the build).", "",
+            "```toml", "[params]", "q = true", 'bg = "palace"', 'props = [{kind = "throne", x = 960, y = 860}, {kind = "banner", text = "周", x = 1500, y = 860, at = 0.3}]',
+            'actors = [{name = "姬发", look = "zhuhou", acc = ["cape"], x = 700, acts = [{at = 0, pose = "stand", face = "plain"}, {at = 0.4, pose = "cheer", face = "happy", to = 1100, move = 0.3}]}]',
+            'fx = [{at = 0.4, kind = "bang", x = 1100, y = 600}]', 'flyers = [{kind = "star", from = [300, 200], to = [1100, 500], at = 0.2, len = 0.3}]', "```", "",
+            "- 时间（at until len move）是镜头的几分之几；地面线 y = 860 · Times are fractions of the shot; the ground is y = 860.",
+            "- 镜头开关 · switches: `q = true` Q版大头 · `bounce` 0–1.5 动作弹性（默认 1）· `twos = true` 一拍二 · `tags = false` 不显示名牌 · `figure = \"cover\"` 封面风小人", ""]
+    where = {"bg": "bg = \"…\"", "prop": "props = [{kind, x, y, s?, at?, until?, dir?, …}]（hold ✓ = 能拿在手里、能当 flyers）", "pose": "acts = [{at, pose}]",
+             "face": "acts = [{at, face}]", "look": "actors = [{look}]", "acc": "actors = [{acc = [...]}]", "fx": "fx = [{at, kind, x, y, s?, len?}]"}
+    for cat, (zh, _) in STICK.items():
+        items = stick()[cat]
+        img = LIB / "previews" / "stick" / f"{cat}.png"
+        out += [f"## {zh} · {cat}", "", f"`{where[cat]}`", ""] + ([f"![{cat}]({img.relative_to(LIB).as_posix()})", ""] if img.exists() else [])
+        cols = cat == "prop"
+        out += ["| 名字 name | 中文 | English | 说明 note |" + (" 参数 params | hold |" if cols else ""), "|---|---|---|---|" + ("---|---|" if cols else "")]
+        for n, e in items.items():
+            note = " · ".join(x for x in (e.get("note_zh"), e.get("note_en")) if x)
+            row = f"| `{n}` | {e['zh']} | {e['en']} | {note} |"
+            if cols:
+                row += " " + ", ".join(f"`{k}` {v}" for k, v in e.get("params", {}).items()) + f" | {'✓' if e.get('hold') else ''} |"
+            out.append(row)
+        out.append("")
     (LIB / "README.md").write_text("\n".join(out), encoding="utf-8")
     print(f"✓ 写好 {LIB / 'README.md'}")
 

@@ -67,7 +67,69 @@ def others(kind, names):
         _strip(files, fxlib.preview_path(k, n))
 
 
+# 火柴人 vocabulary sheets: one cell per name, [crop w, h, x, y] at half scale, columns
+STICK_CELL = {"pose": (340, 270, 300, 185, 7), "face": (220, 200, 370, 120, 9), "look": (260, 270, 350, 185, 6),
+              "acc": (260, 270, 350, 185, 7), "prop": (400, 330, 280, 130, 6), "fx": (300, 240, 330, 170, 8), "bg": (960, 540, 0, 0, 5)}
+
+
+def stick_sheets(cats):
+    """previews/stick/<cat>.png: every name of a 火柴人 category in a labelled grid."""
+    pair = json.loads((OUT / "_pair.json").read_text(encoding="utf-8"))
+    base = {k: v for k, v in pair["b"].items() if k not in ("camera", "look", "overlays", "transition", "prev", "grade")}
+    base.update(template="stick", subtitle=None, subtitles=[], dur=60, overlays=[])
+    tmp = Path(tempfile.mkdtemp(prefix="stickprev-"))
+    cats = cats or list(fxlib.STICK)
+    jobs, cells = [], {}
+    for cat in cats:
+        cells[cat] = []
+        for i, n in enumerate(fxlib.stick()[cat]):
+            actor = {"x": 960, "y": 860, "s": 1.4, "look": "bun", "acts": [{"at": 0, "pose": "stand", "face": "happy"}]}
+            p = {"q": True, "bg": "white", "tags": False, "bounce": 0, "actors": [actor]}
+            if cat == "pose": actor["acts"] = [{"at": 0, "pose": n, "face": "plain"}]
+            elif cat == "face": actor.update(s=2.0, acts=[{"at": 0, "face": n}])
+            elif cat == "look": actor["look"] = n
+            elif cat == "acc": actor.update(look="stick", acc=[n])
+            elif cat == "prop": p.update(actors=[], props=[{"kind": n, "x": 960, "y": 860, "s": 0.8, "text": "周", "lit": True, "w": 300, "n": 3,
+                                                       "marks": [{"x": 0.3, "y": 0.4, "text": "岐"}, {"x": 0.7, "y": 0.6, "text": "镐"}]}])
+            elif cat == "fx": p.update(actors=[], fx=[{"at": 0, "kind": n, "x": 960, "y": 600, "s": 1.5, "len": 1}])
+            elif cat == "bg": p.update(actors=[], bg=n)
+            out = tmp / f"{cat}-{i}.png"
+            jobs.append({"id": f"{cat}-{i}", "out": str(out), "spec": {**base, "id": f"st-{cat}-{i}", "params": p}, "at": 20.01 / 60, "scale": 0.5})
+            cells[cat].append((n, out))
+    _render(jobs, tmp)
+    for cat in cats:
+        w, h, x, y, cols = STICK_CELL[cat]
+        sc = "scale=480:270," if cat == "bg" else ""
+        lab = []
+        for i, (n, f) in enumerate(cells[cat]):
+            o = tmp / f"{cat}-{i}-c.png"
+            txt = n.replace("!", "\\!").replace("?", "\\?") if False else n
+            subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", str(f), "-vf",
+                            f"crop={w}:{h}:{x}:{y},{sc}pad=iw+6:ih+34:3:0:white,drawtext=text='{txt}':x=(w-tw)/2:y=h-28:fontsize=22:fontcolor=0x2b2b33",
+                            str(o)], check=True)
+            lab.append(o)
+        rows = [lab[i:i + cols] for i in range(0, len(lab), cols)]
+        rowfiles = []
+        for r, row in enumerate(rows):
+            rf = tmp / f"{cat}-row{r}.png"
+            ins = sum((["-i", str(f)] for f in row), [])
+            pad = len(rows) > 1 and len(row) < cols
+            fc = ("".join(f"[{i}:v]" for i in range(len(row))) + f"hstack=inputs={len(row)}" if len(row) > 1 else "[0:v]null")
+            cw = (480 if cat == "bg" else w) + 6
+            fc += f",pad={cw * cols}:ih:0:0:white" if pad else ""
+            subprocess.run([FFMPEG, "-y", "-loglevel", "error", *ins, "-filter_complex", fc, str(rf)], check=True)
+            rowfiles.append(rf)
+        dst = OUT / "stick" / f"{cat}.png"
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        ins = sum((["-i", str(f)] for f in rowfiles), [])
+        fc = "".join(f"[{i}:v]" for i in range(len(rowfiles))) + f"vstack=inputs={len(rowfiles)}" if len(rowfiles) > 1 else "[0:v]null"
+        subprocess.run([FFMPEG, "-y", "-loglevel", "error", *ins, "-filter_complex", fc, str(dst)], check=True)
+        print(f"✓ {dst}")
+
+
 def main(args):
+    if "--stick" in args:
+        return stick_sheets([a for a in args if not a.startswith("--")])
     if "--overlays" in args or "--looks" in args:
         kind = "--overlays" if "--overlays" in args else "--looks"
         return others(kind, [a for a in args if not a.startswith("--")])
