@@ -143,9 +143,10 @@ const PLAN_FIELDS: [string, string, boolean][] = [
   ['question', tx('这段的问题'), false], ['content', tx('内容'), true], ['notes', tx('补充'), true], ['memes', tx('梗与画面'), true], ['cliffhanger', tx('段尾悬念'), false], ['ids', tx('编号'), false],
 ];
 
-export function StoryTree({S, kmap, isOpen, toggle, sel, pickScene, pickLine, pickShot, goTo, playSeg, playScene}: {
+export function StoryTree({S, kmap, isOpen, toggle, sel, pickScene, pickLine, pickShot, goTo, playSeg, playScene, playEp}: {
   S: Series; kmap: Record<string, KItem>; isOpen: (k: string) => boolean; toggle: (k: string) => void; sel: Sel; goTo: (key: string, ep?: string) => void;
   playSeg?: (e: Episode, seg: string) => void;
+  playEp?: (e: Episode) => void;
   playScene?: (e: Episode, sc: Scene) => void;
   pickScene: (e: Episode, s: Scene) => void; pickLine: (e: Episode, s: Scene, l: string) => void; pickShot: (e: Episode, s: Scene, id: string) => void;
 }) {
@@ -202,6 +203,7 @@ export function StoryTree({S, kmap, isOpen, toggle, sel, pickScene, pickLine, pi
               <span className="spacer" />
               <span className="pw-st">{shots.length ? tx('{0} 镜 · {1} 镜已确认', shots.length, shots.filter((s) => s.approved).length) : tx('还没有镜头')}</span>
               <ReviewPill where={tx('这一集')} list={[{e}]} big />
+              {playEp && e.st && e.st.lines.length > 0 && <button className="icon-btn pw-segplay" title={tx('从头播放整集（也取消只播某一段、某一场）')} onClick={(ev) => (ev.stopPropagation(), playEp(e))}><i className="codicon codicon-play-circle" /></button>}
               {e.st?.ep_full_url && <span className="pw-st ok" title={tx('已经导出过正式版（在 exports 文件夹）')}><i className="codicon codicon-device-camera-video" /> {tx('已导出')}</span>}
               <button className={`pw-gear ${isOpen(`dl:${e.id}`) ? 'on' : ''}`} title={tx('已导出的视频：整集、各段、YouTube 无字幕版和字幕文件，点了下载或在线看')}
                 onClick={(ev) => (ev.stopPropagation(), toggle(`dl:${e.id}`))}><i className="codicon codicon-cloud-download" /></button>

@@ -43,7 +43,6 @@ export function Workbench({project}: {project: string}) {
   const [stH, setStH] = useState(800);   // the preview + tracks column's height
   const pvBox = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const [pvMode, setPvMode] = useState<'blocks' | 'full'>('blocks');
   // the preview + timeline column's share of the window (its height when portrait, its width when landscape)
   const [split, setSplit] = useState(() => Number(localStorage.getItem('pw-split2')) || 0.6);
   const [size, setSize] = useState({w: 1200, h: 800});
@@ -276,6 +275,13 @@ export function Workbench({project}: {project: string}) {
     setSel({ep: e.id, scene: sc.id});
     play(e, sc.from, sc.to, tx('第 {0} 场', sc.no));
   };
+  /** Play the whole episode from the start (and stop limiting the preview to a scene or segment). */
+  const playEp = (e: Episode) => {
+    setSel({ep: e.id});
+    loop.current = null;
+    setRange(null);
+    setTimeout(() => (playerRef.current?.seekTo(0), playerRef.current?.play()), 300);
+  };
   /** Play a whole segment (all its scenes back to back), looping over the segment. */
   const playSeg = (e: Episode, segId: string) => {
     const g = e.segments.find((x) => x.id === segId);
@@ -318,31 +324,7 @@ export function Workbench({project}: {project: string}) {
     <div className="pw-preview">
       {(
         <>
-          <div className="pw-pv-bar">
-            <span className="pw-crumb">
-              {ep.title}{scene && <> · {ep.segments.find((g) => g.id === scene.seg)?.title} {tx('· 第 {0} 场', scene.no)}</>}
-              {sel?.line && <> · {sel.line}</>}
-            </span>
-            <span className="spacer" />
-            {scene && <>
-              <button className="icon-btn" title={tx('上一场')} onClick={() => { const i = ep.scenes.indexOf(scene); i > 0 && pickScene(ep, ep.scenes[i - 1]); }}><i className="codicon codicon-chevron-left" /></button>
-              <button className="icon-btn" title={tx('从头播放这一场（循环）')} onClick={() => play(ep, scene.from, scene.to, tx('第 {0} 场', scene.no))}><i className="codicon codicon-debug-restart" /></button>
-              <button className="icon-btn" title={tx('连播这一段（这一段所有场接起来，循环）')} onClick={() => playSeg(ep, scene.seg)}><i className="codicon codicon-play-circle" /></button>
-              <button className="icon-btn" title={tx('下一场')} onClick={() => { const i = ep.scenes.indexOf(scene); i < ep.scenes.length - 1 && pickScene(ep, ep.scenes[i + 1]); }}><i className="codicon codicon-chevron-right" /></button>
-            </>}
-            {range && <span className="pw-range" title={tx('预览现在只播这一部分，进度条也只显示这一部分')}>{tx('只播')}{range.label} · {fmt(range.to - range.from)}
-              <button className="icon-btn" title={tx('看全集（取消只播这一部分）')} onClick={() => (loop.current = null, setRange(null))}><i className="codicon codicon-close" /></button></span>}
-            {st?.ep_full_url && (
-              <span className="seg-btns">
-                <button className={pvMode === 'blocks' ? 'on' : ''} onClick={() => setPvMode('blocks')} title={tx('预览：随改随看（草稿、方块画面）')}><i className="codicon codicon-eye" /></button>
-                <button className={pvMode === 'full' ? 'on' : ''} onClick={() => setPvMode('full')} title={tx('成片：上次导出的正式版')}><i className="codicon codicon-device-camera-video" /></button>
-              </span>
-            )}
-            <button className={`pw-tog ${silent ? 'on' : ''}`} onClick={() => setSilent(!silent)} title={tx('静音预览{0}：去掉配音和字幕，只看画面，检验“不看字幕也懂”', silent ? '（开着）' : '')}>
-              <i className={`codicon ${silent ? 'codicon-mute' : 'codicon-unmute'}`} /></button>
-          </div>
-          {pvMode === 'full' && st?.ep_full_url ? <video key={st.ep_full_url} className="pw-fullvid" src={st.ep_full_url} controls /> :
-           quiet && quiet.lines.length ? <div className="pv-wrap"><EpisodePlayer st={quiet} blocks playerRef={playerRef} range={range} />
+          {quiet && quiet.lines.length ? <div className="pv-wrap"><EpisodePlayer st={quiet} blocks playerRef={playerRef} range={range} />
              <PreviewEdit project={project} episode={ep.id} obj={selObj} getFrame={getFrame} /></div> :
            !st && ep.doc?.status_error ? <div className="card pw-novid pw-sterr"><b><i className="codicon codicon-error" /> {tx('这一集的状态算不出来，所以分镜、时间和预览都是空的')}</b>
              <div className="dim">{tx('原因：')}{ep.doc.status_error}</div>
@@ -372,7 +354,7 @@ export function Workbench({project}: {project: string}) {
       setPpW(v); localStorage.setItem('pw-pp-w', String(v));
     });
   };
-  const hasTl = !!(st && st.lines.length > 0 && pvMode !== 'full');
+  const hasTl = !!(st && st.lines.length > 0);
   const ppOpen = !ppClosed && (tlHas || !!sel?.shot);
   // landscape with the properties column open: the preview column gives way so the tree (TREE_MIN) and the properties
   // (PP_MIN) both fit; closing the properties brings the dragged split back
@@ -393,7 +375,7 @@ export function Workbench({project}: {project: string}) {
       </div>
       {hasTl && <div className="pw-sash h" onMouseDown={dragPv} title={tx('上下拖动，调整预览和轨道的高度')} />}
       {hasTl && st &&
-        <Timeline project={project} ep={ep} st={st} getFrame={getFrame} isPlaying={isPlaying} seek={seek} selShot={sel?.shot} onSelect={setSelObj}
+        <Timeline silent={silent} onSilent={setSilent} project={project} ep={ep} st={st} getFrame={getFrame} isPlaying={isPlaying} seek={seek} selShot={sel?.shot} onSelect={setSelObj}
           onPickShot={(id, f) => { focusRef.current({ep: ep.id, shot: id}); setPpClosed(false); const s = st.shots.find((x) => x.id === id); if (s) seek(f ?? s.from); }}
           onPickLine={(id) => focusRef.current({ep: ep.id, line: id})}
           inspectorHost={ppOpen ? host : null} onTouch={() => setPpClosed(false)} onHasSel={setTlHas} />}
@@ -401,7 +383,7 @@ export function Workbench({project}: {project: string}) {
   );
   const tree = (
     <div className={`pw-content ${ppOpen ? 'pw-narrow' : ''}`}>
-      {view === 'story' && <StoryTree S={S} kmap={kmap} isOpen={isOpen} toggle={toggle} sel={sel} pickScene={pickScene} pickLine={pickLine} pickShot={pickShot} goTo={goTo} playSeg={playSeg} playScene={playScene} />}
+      {view === 'story' && <StoryTree S={S} kmap={kmap} isOpen={isOpen} toggle={toggle} sel={sel} pickScene={pickScene} pickLine={pickLine} pickShot={pickShot} goTo={goTo} playSeg={playSeg} playEp={playEp} playScene={playScene} />}
       {view === 'chain' && <ChainView S={S} pickScene={pickScene} sel={sel} kmap={kmap} />}
       {view === 'history' && <HistoryView S={S} ep={histEp} setEp={setHistEp} pickScene={pickScene} sel={sel} />}
     </div>

@@ -688,3 +688,5 @@
 /* track toolbar: icon-only tools (the name is in the hint) */
 .tl-tool { padding: 2px 5px; } .tl-tool .codicon { font-size: 15px; } .tl-tool.on { background: var(--hover); color: var(--fg); }
 .tl-folded .tl-item { opacity: .85; }
+.tl-voice.muted .tl-line { opacity: .35; }
+.tl-tools { display: inline-flex; align-items: center; gap: 2px; flex-wrap: nowrap; margin-left: auto; }

@@ -57,7 +57,8 @@ function nearest(sorted: number[], v: number, d: number): number | null {
 
 /** inspectorHost: where the selected item's settings go (the side panel's properties); undefined = a strip above the tracks,
  *  null = nowhere (the panel shows something else). onTouch: something on the tracks was selected. */
-export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot, onPickLine, selShot, onSelect, inspectorHost, onTouch, onHasSel}: {
+export function Timeline({silent, onSilent, project, ep, st, getFrame, isPlaying, seek, onPickShot, onPickLine, selShot, onSelect, inspectorHost, onTouch, onHasSel}: {
+  silent?: boolean; onSilent?: (v: boolean) => void;
   project: string; ep: Episode; st: EpStatus; getFrame: () => number; isPlaying: () => boolean; seek: (f: number) => void;
   onPickShot: (id: string, f?: number) => void; onPickLine?: (id: string) => void; selShot?: string; onSelect?: (o: TlObj | null) => void;
   inspectorHost?: HTMLElement | null; onTouch?: () => void; onHasSel?: (has: boolean) => void;
@@ -448,7 +449,11 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
     </Row>
   );
   const voiceRow = (
-    <Row name={tx('旁白')} h={26} cls="tl-voice">
+    <Row h={26} cls={`tl-voice ${silent ? 'muted' : ''}`}
+      name={<span className="tl-mhead">{tx('旁白')}{onSilent && <button className={`icon-btn tl-mute ${silent ? 'on' : ''}`}
+        title={silent ? tx('预览已去掉配音和字幕；点击恢复') : tx('静音预览：去掉配音和字幕，只看画面，检验「不看字幕也懂」（只影响预览，不保存，不影响导出）')}
+        onMouseDown={(e) => e.stopPropagation()} onClick={(e) => (e.stopPropagation(), onSilent(!silent))}>
+        <i className={`codicon codicon-${silent ? 'mute' : 'unmute'}`} /></button>}</span>}>
       {st.lines.filter((l) => l.speech && vis(l.from, l.from + l.speech)).map((l) => (
         <div key={l.id} className="tl-line" style={{left: X(l.from), width: Math.max(2, l.speech * z)}} title={`${l.id}：${l.text}`} onMouseDown={(e) => (e.stopPropagation(), seekDrag(e), onPickLine?.(l.id))}>
           <span className="tl-lbl">{l.text.replace(/[【】]/g, '')}</span>
@@ -590,6 +595,7 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
         <label className="check" title={tx('主拍换镜、起音动局部：换镜落在配乐的拍上，关键词和叠加层跟着起音，关键词跳时画面轻推一下。镜头时间会变，要重新渲染')}>
           <input type="checkbox" checked={!!st.beat_sync} onChange={(e) => void saveProject(project, null, {'defaults.beat_sync': e.target.checked}, tx('对拍')).catch(() => {})} />{tx('对拍')}</label>
         <span className="spacer" />
+        <span className="tl-tools">
         <span className="tl-pop">
           <button className={`icon-btn tl-tool ${pop === 'music' ? 'on' : ''}`} title={tx('配乐：打开曲库，把曲子拖到配乐轨上')} onClick={() => setPop(pop === 'music' ? null : 'music')}><i className="codicon codicon-music" /></button>
           {pop === 'music' && <div className="tl-popm">
@@ -619,6 +625,7 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
           </div>}
         </span>
         <button className="icon-btn tl-tool" onClick={addText} title={tx('文字：在播放头所在的镜头加一行屏幕文字')}><i className="codicon codicon-symbol-text" /></button>
+        </span>
       </div>
       {inspectorHost === undefined ? (sel && <div className="tl-insp">{inspector()}</div>)
         : inspectorHost && sel && createPortal(<div className="tl-insp side">{inspector()}</div>, inspectorHost)}
