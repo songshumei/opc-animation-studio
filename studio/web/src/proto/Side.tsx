@@ -6,6 +6,7 @@ import {ShotEditor} from '../editors/ShotEditor';
 import {Episode, Series} from './model';
 import {BoardBox} from './Tree';
 import {tx} from '../i18n';
+import {shotNo} from './shotno';
 
 type Sel = {ep: string; scene?: string; line?: string; shot?: string} | null;
 
@@ -22,7 +23,7 @@ export function Props({S, ep, sel, setHost, onClose}: {
       {shot && sc && (
         <div className="pp-shot">
           <BoardBox e={ep} sc={sc} id={shot} pickShot={() => {}} lines={sc.lines.filter((l) => l.shots.includes(shot))} />
-          <div className="pp-editor"><ShotEditor key={shot} project={S.id} episode={ep.id} shot={shot} tabKey={`wb-shot:${S.id}/${ep.id}/${shot}`} compact /></div>
+          <div className="pp-editor"><ShotEditor key={shot} project={S.id} episode={ep.id} shot={shot} no={shotNo(ep, shot)} tabKey={`wb-shot:${S.id}/${ep.id}/${shot}`} compact /></div>
         </div>
       )}
     </div>

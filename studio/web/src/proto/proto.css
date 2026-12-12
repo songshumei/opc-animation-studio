@@ -724,3 +724,6 @@
 .fx-acts-table input, .fx-acts-table select { width: 100%; font-size: 12px; padding: 1px 3px; box-sizing: border-box; }
 .fx-acts-table td:first-child, .fx-acts-table td:nth-child(6) { width: 58px; }
 .fx-detail .fx-prev + .fx-prev { margin-top: 8px; }
+/* 镜头编号: the number is what people read; the internal id is small print */
+.pw-sid { font-size: 10px; opacity: .55; margin: 0 4px; font-family: var(--mono, monospace); }
+.pw-jump { width: 118px; font-size: 12px; padding: 2px 6px; margin: 0 6px; }

@@ -9,6 +9,7 @@ import {errToast} from '../ui';
 import {saveOps, saveProject, saveShots} from './edit';
 import {Episode} from './model';
 import {tx} from '../i18n';
+import {shotNo} from './shotno';
 
 const FPS = 30;
 const HEAD = 76;          // track name column (px)
@@ -385,7 +386,7 @@ export function Timeline({silent, onSilent, project, ep, st, getFrame, isPlaying
       const on = sel?.kind === 'obj' && sel.o.key === o.key;
       return (
         <div key={o.key} className={`tl-item ${on ? 'sel' : ''}`} style={{left: X(p.from), width: Math.max(4, (p.to - p.from) * z), top: 2 + k * 20, height: 18}}
-          title={`${o.label} · ${s.id}`}
+          title={`${o.label} · ${shotNo(ep, s.id)}`}
           onMouseDown={(e) => { setSel({kind: 'obj', o}); if (o.cat !== 'actor') startDrag(e, o.key, o.from, o.to, 'move', {...lim, done}); else e.stopPropagation(); }}>
           {o.cat !== 'actor' && o.cat !== 'text' && <span className="tl-edge l" onMouseDown={(e) => (setSel({kind: 'obj', o}), startDrag(e, o.key, o.from, o.to, 'l', {...lim, done}))} />}
           <span className="tl-lbl">{o.label}</span>
@@ -441,8 +442,8 @@ export function Timeline({silent, onSilent, project, ep, st, getFrame, isPlaying
         const a = prevKey && (drag?.key === prevKey || over[prevKey]) ? pos(prevKey, s.from, s.from).from : s.from;
         return (
           <div key={s.id} className={`tl-shot ${selShot === s.id ? 'sel' : ''} ${s.approved ? 'ok' : ''}`} style={{left: X(a), width: Math.max(2, (c - a) * z)}}
-            title={`${s.id} · ${s.template} · ${(s.dur / FPS).toFixed(1)} ${tx('秒')}`} onMouseDown={(e) => e.stopPropagation()} onClick={(e) => onPickShot(s.id, Math.round(F(e.clientX)))}>
-            <span className="tl-lbl">{s.id}</span>
+            title={`${shotNo(ep, s.id)} (${s.id}) · ${s.template} · ${(s.dur / FPS).toFixed(1)} ${tx('秒')}`} onMouseDown={(e) => e.stopPropagation()} onClick={(e) => onPickShot(s.id, Math.round(F(e.clientX)))}>
+            <span className="tl-lbl">{shotNo(ep, s.id)}</span>
             {cut && <span className="tl-cut" title={tx('拖动：改这两个镜头怎么分这句话的时间')} onMouseDown={(e) => startDrag(e, kk, s.from + s.dur, s.from + s.dur, 'move', {
               min: s.from + 15, max: next.from + next.dur - 15, done: (f) => {
                 const group = st.shots.filter((x) => x.line === s.line);

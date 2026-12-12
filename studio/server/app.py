@@ -516,6 +516,7 @@ def api_script_csv(p: str, e: str):
     st = jobs.status(p, e) or {}
     tm = {l["id"]: l for l in st.get("lines", [])}
     shots = {}
+    nos = shot_numbers(st, {l["id"]: l for l in d.get("line", [])})
     for sh in st.get("shots", []):
         shots.setdefault(sh.get("line"), []).append(sh["id"])
     hms = lambda f: f"{int(f // 1800):02d}:{int(f / 30 % 60):02d}"
@@ -529,7 +530,7 @@ def api_script_csv(p: str, e: str):
         w.writerow([i, l["id"], f'{l.get("seg", "")} {segs.get(l.get("seg", ""), "")}'.strip(), l.get("scene", ""), sc.get("point", ""), kind,
                     l.get("who", "") if kind == "角色台词" else "", l.get("text", ""), l.get("idiom", ""), l.get("idiom_src", ""),
                     l.get("quote", ""), l.get("quote_src", ""), hms(t["from"]) if t else "", round(t["speech"] / 30, 1) if t else "",
-                    " ".join(shots.get(l["id"], []))])
+                    " ".join(nos.get(x, x) for x in shots.get(l["id"], []))])
     title = d.get("episode", {}).get("title") or e
     return Response("\ufeff" + buf.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(f'{title}-脚本.csv')}"})
@@ -539,6 +540,20 @@ TEMPLATE_CN = {"geo": "地图", "chat": "群聊", "timeline": "时间轴", "zong
                "slips": "竹简", "box": "铜匣", "hall3d": "3D·宗庙", "weishui3d": "3D·渭水", "mengjin3d": "3D·孟津", "ligui3d": "3D·利簋",
                "shapan3d": "3D·沙盘", "lutai3d": "3D·鹿台", "shouyang3d": "3D·首阳山", "battle3d": "3D·两军对阵", "jinteng3d": "3D·金縢",
                "luoyi3d": "3D·洛邑", "palace3d": "3D·王都夜", "well3d": "3D·竹简之井", "liyue3d": "3D·礼乐", "fenghuo3d": "3D·烽火台"}
+
+
+def shot_numbers(st, lines) -> dict:
+    """镜头编号 as people see them: {shot id: "2-05"} = segment 2, its 5th shot in story order (the web's shotno.ts does
+    the same). Worked out from the order every time, never stored."""
+    out, n = {}, {}
+    for sh in sorted(st.get("shots", []), key=lambda s: s["from"]):
+        seg = str(lines.get(sh.get("line"), {}).get("seg", ""))
+        if not seg:
+            continue
+        k = str(int(seg)) if seg.isdigit() else seg
+        n[k] = n.get(k, 0) + 1
+        out[sh["id"]] = f"{k}-{n[k]:02d}"
+    return out
 
 
 def _shot_note(sid_path):
@@ -574,9 +589,10 @@ def api_storyboard_csv(p: str, e: str):
     st = jobs.status(p, e) or {}
     hms = lambda f: f"{int(f // 1800):02d}:{int(f / 30 % 60):02d}"
     tm = sorted(st.get("lines", []), key=lambda l: l["from"])
+    nos = shot_numbers(st, lines)
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["序号", "镜头", "段", "开始", "时长(秒)", "覆盖的句子", "旁白", "画面类型", "画面内容", "素材（场景/人物）", "屏幕文字", "已确认", "你的意见"])
+    w.writerow(["序号", "镜头编号", "段", "开始", "时长(秒)", "覆盖的句子", "旁白", "画面类型", "画面内容", "素材（场景/人物）", "屏幕文字", "已确认", "你的意见", "内部 ID"])
     for i, sh in enumerate(sorted(st.get("shots", []), key=lambda s: s["from"]), 1):
         f0, f1 = sh["from"], sh["from"] + sh["dur"]
         cov = [l["id"] for l in tm if f0 <= l["from"] < f1 - 1] or [sh["line"]]
@@ -605,9 +621,9 @@ def api_storyboard_csv(p: str, e: str):
         src = tomllib.loads(sf.read_text(encoding="utf-8")) if sf.exists() else {}
         assets = ([src["image"]["scene"]] if src.get("image", {}).get("scene") else []) + [c["id"] for c in src.get("characters", []) if c.get("id")]
         seg = lines.get(sh["line"], {}).get("seg", "")
-        w.writerow([i, sh["id"], f"{seg} {segs.get(seg, '')}".strip(), hms(f0), round(sh["dur"] / 30, 1), " ".join(cov),
+        w.writerow([i, nos.get(sh["id"], sh["id"]), f"{seg} {segs.get(seg, '')}".strip(), hms(f0), round(sh["dur"] / 30, 1), " ".join(cov),
                     "\n".join(lines[x].get("text", "") for x in cov if x in lines), TEMPLATE_CN.get(sh["template"], sh["template"]),
-                    _shot_note(sf) if sf.exists() else "", " ".join(assets), "\n".join(txt), "是" if sh.get("approved") else "", ""])
+                    _shot_note(sf) if sf.exists() else "", " ".join(assets), "\n".join(txt), "是" if sh.get("approved") else "", "", sh["id"]])
     title = d.get("episode", {}).get("title") or e
     return Response("\ufeff" + buf.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(f'{title}-分镜表.csv')}"})

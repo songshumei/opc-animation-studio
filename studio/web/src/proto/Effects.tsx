@@ -48,7 +48,8 @@ function Field({k, d, v, set}: {k: string; d: Param; v: any; set: (x: any) => vo
   );
 }
 
-export function EffectsPicker({p, e, sid, tab0, onClose}: {p: string; e: string; sid: string; tab0?: Tab; onClose: () => void}) {
+export function EffectsPicker({p, e, sid, no, tab0, onClose}: {p: string; e: string; sid: string; no?: string; tab0?: Tab; onClose: () => void}) {
+  const label = no ?? sid;
   const [cat, setCat] = useState<Cat | null>(null);
   const [fx, setFx] = useState<Fx | null>(null);
   const [tab, setTab] = useState<Tab>(tab0 ?? 'transitions');
@@ -68,7 +69,7 @@ export function EffectsPicker({p, e, sid, tab0, onClose}: {p: string; e: string;
   if (!cat || !fx) return null;
   const saveStick = (patch: Partial<StickParams>) =>
     api.post(`/api/episodes/${p}/${e}/shots/${sid}/effects`, {stick: patch})
-      .then((r: any) => { pushUndo(r.undo, r.label ?? tx('镜头 {0} 火柴人', sid)); setFx({...fx, stick: {...fx.stick!, ...patch}}); setTimeout(reload, 500); })
+      .then((r: any) => { pushUndo(r.undo, r.label ?? tx('镜头 {0} 火柴人', label)); setFx({...fx, stick: {...fx.stick!, ...patch}}); setTimeout(reload, 500); })
       .catch((err) => { errToast(err); throw err; });
   const list = tab === 'stick' ? [] : cat[tab];
   const sel = list.find((x) => x.name === pick);
@@ -87,15 +88,15 @@ export function EffectsPicker({p, e, sid, tab0, onClose}: {p: string; e: string;
   const value = () => { const c = clean(); return tab === 'overlays' ? {type: pick, ...c} : Object.keys(c).length ? {kind: pick, ...c} : pick; };
   const apply = () => {
     if (!sel) return;
-    if (tab === 'transitions') return save({transition: pick === 'cut' ? null : value()}, tx('镜头 {0} 转场', sid)).then(onClose);
+    if (tab === 'transitions') return save({transition: pick === 'cut' ? null : value()}, tx('镜头 {0} 转场', label)).then(onClose);
     const field = tab === 'overlays' ? 'overlays' : 'look';
     const cur = [...(fx as any)[field]];
     if (editing !== null) cur[editing] = value(); else cur.push(value());
-    save({[field]: cur}, tx('镜头 {0} 画面效果', sid)).then(() => { setEditing(null); setPick(''); setVals({}); });
+    save({[field]: cur}, tx('镜头 {0} 画面效果', label)).then(() => { setEditing(null); setPick(''); setVals({}); });
   };
   const remove = (i: number) => {
     const field = tab === 'overlays' ? 'overlays' : 'look';
-    save({[field]: (fx as any)[field].filter((_: any, j: number) => j !== i)}, tx('镜头 {0} 画面效果', sid));
+    save({[field]: (fx as any)[field].filter((_: any, j: number) => j !== i)}, tx('镜头 {0} 画面效果', label));
   };
   const edit = (i: number) => {
     const v = (tab === 'overlays' ? fx.overlays : fx.look)[i];
@@ -110,7 +111,7 @@ export function EffectsPicker({p, e, sid, tab0, onClose}: {p: string; e: string;
     <div className="fx-back" onClick={onClose}>
       <div className="fx-box" onClick={(ev) => ev.stopPropagation()}>
         <div className="fx-head">
-          <b>{tx('镜头 {0} · 特效库', sid)}</b>
+          <b>{tx('镜头 {0} · 特效库', label)}</b>{no && <span className="dim pw-sid">{sid}</span>}
           {[...TABS, ...(fx.stick ? [['stick', '火柴人'] as [Tab, string]] : [])].map(([k, z]) => <button key={k} className={`pw-shot-ok ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{tx(z)}{k === 'overlays' && fx.overlays.length ? ` ${fx.overlays.length}` : ''}{k === 'looks' && fx.look.length ? ` ${fx.look.length}` : ''}{k === 'transitions' && trKind(fx.transition) !== 'cut' ? ` · ${trKind(fx.transition)}` : ''}</button>)}
           <span className="spacer" /><span className="dim">library/effects/README.md</span>
           <button className="pw-shot-ok" onClick={onClose}>✕</button>

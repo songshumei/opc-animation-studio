@@ -1787,5 +1787,10 @@
  "手里": "Holding",
  "走到": "Walk to",
  "火柴人": "Stick figures",
- "x 或 x,y": "x or x,y"
+ "x 或 x,y": "x or x,y",
+ "跳到镜头 2-05": "Go to shot 2-05",
+ "输入镜头编号（2-05、2-5）、内部 ID，或旁白里的几个字，回车跳过去": "Type a shot number (2-05, 2-5), an internal id, or a few words of the narration, then Enter",
+ "没找到镜头：{0}": "No shot found: {0}",
+ "镜头编号：段号-段内第几个（插入镜头后会变）": "Shot number: segment - position in it (changes when shots are inserted)",
+ "内部 ID（文件名，不变）": "Internal id (file name, never changes)"
 }

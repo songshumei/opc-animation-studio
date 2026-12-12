@@ -8,7 +8,7 @@ import {choose, closeTab, confirmBox, errToast, setDirty, toast, useStore} from 
 import {tx} from '../i18n';
 
 /** compact: in the workbench's properties panel (its big preview shows the shot): no preview here, code over status */
-export function ShotEditor({project, episode, shot, tabKey, onDeleted, compact}: {project: string; episode: string; shot: string; tabKey: string; onDeleted?: () => void; compact?: boolean}) {
+export function ShotEditor({project, episode, shot, no, tabKey, onDeleted, compact}: {project: string; episode: string; shot: string; no?: string; tabKey: string; onDeleted?: () => void; compact?: boolean}) {
   const s = useStore();
   const key = `${project}/${episode}`;
   const doc = s.episodes[key];
@@ -65,7 +65,7 @@ export function ShotEditor({project, episode, shot, tabKey, onDeleted, compact}:
     }
   };
   const del = async () => {
-    if (!(await confirmBox(tx('删除镜头'), tx('删除镜头 {0}？（没提交前可以在「版本」里放弃这次删除）', shot), tx('删除'), true))) return;
+    if (!(await confirmBox(tx('删除镜头'), tx('删除镜头 {0}？（没提交前可以在「版本」里放弃这次删除）', no ?? shot), tx('删除'), true))) return;
     try {
       await api.del(`/api/episodes/${project}/${episode}/shots/${shot}?base=${file?.version ?? ''}`);
       closeTab(tabKey);
@@ -82,7 +82,7 @@ export function ShotEditor({project, episode, shot, tabKey, onDeleted, compact}:
   return (
     <>
       <div className="toolbar">
-        <span className="title">{tx('镜头')} {shot}</span>
+        <span className="title">{tx('镜头')} {no ?? shot}</span>{no && <span className="muted pw-sid" title={tx('内部 ID（文件名，不变）')}>{shot}</span>}
         {ss && <span className="muted">{ss.template}{ss.render_template !== ss.template ? tx('（实际 {0}）', ss.render_template) : ''} · {fmtSec(ss.dur)} {tx('· 第')} {fmtSec(ss.from)} {tx('起')}</span>}
         {dirty && <span className="badge warn">{tx('未保存')}</span>}
         <span className="spacer" />

@@ -14,6 +14,7 @@ import {Episode, fmt, KItem, Scene, Segment, Series, yearLabel} from './model';
 import {px} from '../scale';
 import {tx} from '../i18n';
 import {EffectsPicker, trKind} from './Effects';
+import {shotNo} from './shotno';
 
 type Sel = {ep: string; scene?: string; line?: string; shot?: string} | null;
 export const KIND_CLS = {event: 'k-ev', myth: 'k-my', chain: 'k-ch'};
@@ -616,7 +617,7 @@ function TodoChip({e, scenes, pickShot}: {e: any; scenes: Scene[]; pickShot?: an
             const a = assetOf(x.note);
             return (
               <div key={k} className="pw-todo-row">
-                <a onClick={() => (pickShot?.(e, x.sc, x.id), setOpen(false))} title={tx('打开这个镜头')}>{x.id}</a>
+                <a onClick={() => (pickShot?.(e, x.sc, x.id), setOpen(false))} title={tx('打开这个镜头') + ` · ${x.id}`}>{shotNo(e, x.id)}</a>
                 <span>{tx(x.note)}</span>
                 {a && fix(x.note) && <button className="btn secondary pw-todo-btn" onClick={() => (openAsset(a.id, a.name), setOpen(false))}>{fix(x.note)}</button>}
                 {x.note.startsWith('背景是单独生成的') && <span className="dim">{tx('把背景换成资产库里的场景（镜头里写 scene），可以让 AI 来改')}</span>}
@@ -762,14 +763,14 @@ function LineRow({e, sc, l, i, kmap, isOpen, sel, pickLine, pickShot, ops, act, 
           {l.shots.map((id: string) => {
             const ss = e.st?.shots.find((x: any) => x.id === id);
             return isOpen(`shots:${sc.id}`) ? (
-              <div key={id} className={`pw-thumb ${ss && unagreed(ss) ? 'pend' : ''}`} onClick={(ev) => (ev.stopPropagation(), pickShot(e, sc, id))} title={tx('点击：打开这个镜头的设置，预览跳到这里')}>
-                <span><i className={`dot ${ss && !ss.notes?.length ? 'ok' : 'stale'}`} title={ss?.notes?.join(tx('；')) || tx('没有要处理的问题')} />{id} · {ss ? fmt(ss.dur) : ''}
+              <div key={id} className={`pw-thumb ${ss && unagreed(ss) ? 'pend' : ''}`} onClick={(ev) => (ev.stopPropagation(), pickShot(e, sc, id))} title={tx('点击：打开这个镜头的设置，预览跳到这里') + ` · ${id}`}>
+                <span><i className={`dot ${ss && !ss.notes?.length ? 'ok' : 'stale'}`} title={ss?.notes?.join(tx('；')) || tx('没有要处理的问题')} />{shotNo(e, id)} · {ss ? fmt(ss.dur) : ''}
                   {ss && unagreed(ss) && <span className="pw-pend-tag">{tx('待审')}</span>}</span>
                 {ss?.approved && <span className="pw-ok-tag" title={tx('{0} 已确认', ss.approved_by ?? '')}><i className="codicon codicon-pass" /></span>}
               </div>
             ) : (
               <span key={id} className={`pw-shotchip ${ss && unagreed(ss) ? 'pend' : ''}`} onClick={(ev) => (ev.stopPropagation(), pickShot(e, sc, id))}
-                title={ss && unagreed(ss) ? tx('待审：分镜还没同意') : undefined}><i className="codicon codicon-device-camera" /> {id}{ss && unagreed(ss) && <span className="pw-pend-tag">{tx('待审')}</span>}</span>
+                title={(ss && unagreed(ss) ? tx('待审：分镜还没同意') + ' · ' : '') + id}><i className="codicon codicon-device-camera" /> {shotNo(e, id)}{ss && unagreed(ss) && <span className="pw-pend-tag">{tx('待审')}</span>}</span>
             );
           })}
           {!l.shots.length && !board?.carried && <span className="pw-noshot">{tx('缺镜头')}</span>}
@@ -1037,14 +1038,14 @@ export function BoardBox({e, sc, id, pickShot, lines}: any) {
   };
   const [trOpen, setTrOpen] = useState(false);
   const comment = async () => {
-    const v = await ask(tx('对镜头 {0} 的意见', id), [{name: 'c', label: tx('准备怎么改？（会发到 AI 对话里，改完标成已处理）'), value: b.comment ?? '', multiline: true}], tx('发送'));
+    const v = await ask(tx('对镜头 {0} 的意见', shotNo(e, id)), [{name: 'c', label: tx('准备怎么改？（会发到 AI 对话里，改完标成已处理）'), value: b.comment ?? '', multiline: true}], tx('发送'));
     if (v) post({comment: v.c});
   };
   const row = (k: string, v?: string) => (v ? <div className="pw-brow"><span className="pw-bk">{k}</span><span>{v}</span></div> : null);
   return (
     <div className={`pw-bbox ${b.agreed ? 'agreed' : ''}`} onClick={() => pickShot(e, sc, id)} title={tx('点击：预览跳到这个镜头')}>
       <div className="pw-bhead">
-        <b>{id}</b><span className="dim">{tpl}</span>
+        <b title={tx('镜头编号：段号-段内第几个（插入镜头后会变）')}>{shotNo(e, id)}</b><span className="dim pw-sid" title={tx('内部 ID（文件名，不变）')}>{id}</span><span className="dim">{tpl}</span>
         {(b.size || b.move) && <span className="dim">· {[b.size, b.move].filter(Boolean).join(' · ')}</span>}
         <span className="spacer" />
         {!b.agreed && <span className="pw-pend-tag" title={tx('分镜还没「同意」')}>{tx('待审')}</span>}
@@ -1064,7 +1065,7 @@ export function BoardBox({e, sc, id, pickShot, lines}: any) {
         <button className="pw-shot-ok" onClick={comment}><i className="codicon codicon-edit" /> {b.comment ? tx('改意见') : tx('写意见')}</button>
         {ss && <button className="pw-shot-ok" onClick={() => setTrOpen(true)} title={tx('从特效库选：转场、画面文字、背景氛围')}>
           <i className="codicon codicon-sparkle" /> {tx('特效')}{trKind(ss.spec?.transition) !== 'cut' ? ` · ${trKind(ss.spec?.transition)}` : ''}</button>}
-        {trOpen && <EffectsPicker p={e.doc.project} e={e.id} sid={id} onClose={() => setTrOpen(false)} />}
+        {trOpen && <EffectsPicker p={e.doc.project} e={e.id} sid={id} no={shotNo(e, id)} onClose={() => setTrOpen(false)} />}
         {ss && <button className={`pw-shot-ok ${ss.approved ? 'on' : ss.approved_stale ? 'stale' : ''}`}
           title={ss.approved ? tx('{0} 已确认画面；点击取消', ss.approved_by ?? '') : ss.approved_stale ? tx('确认之后镜头又改过，看过后再确认一次') : tx('做出来的画面在预览里看过，没问题')}
           onClick={() => approveShot(e, id, ss.approved ? null : ss.fp)}>

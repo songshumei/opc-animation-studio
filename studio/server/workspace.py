@@ -6,6 +6,7 @@ if the file changed in between (someone else, an AI, or a hand edit), the write 
 import hashlib
 import json
 import re
+import secrets
 import subprocess
 import threading
 try:
@@ -247,7 +248,7 @@ SHOT_TEMPLATE = '''# 镜头 {sid} ｜ 旁白 {line}
 # 在网页上保存后，会自动重新出这一镜的草稿。
 
 line = "{line}"
-transition = "cut"    # 入场：cut / whip / flash / fade / zoom
+transition = "cut"    # 入场转场：特效库里的名字（library/effects/README.md），如 cut / fade / iris / ink
 template = "{template}"   # 2D：stage / eyes / counter / box / slips / dig / gui / geo / set / timeline / chat / zongfa；3D：well3d / battle3d / palace3d / weishui3d / hall3d / mengjin3d / ligui3d / shapan3d / lutai3d / shouyang3d / jinteng3d / luoyi3d / liyue3d / fenghuo3d
 
 [image]
@@ -275,16 +276,46 @@ prompt = """
 '''
 
 
+SHOT_ID_CHARS = "abcdefghjkmnpqrstuvwxyz23456789"   # no 0/o, 1/l/i
+
+
+def new_shot_id(d) -> str:
+    """A shot's internal id (its file name): short, random, unique. It says nothing about order on purpose: people
+    see the shot's number (段号-段内序号, worked out from the order; app.shot_numbers / web shotno.ts)."""
+    existing = {f.stem for f in Path(d).glob("*.toml")}
+    while True:
+        sid = "s" + "".join(secrets.choice(SHOT_ID_CHARS) for _ in range(4))
+        if sid not in existing:
+            return sid
+
+
+def _line_shots(d, line_id):
+    """The order values of the shots already on a line (0 when a shot does not set one)."""
+    out = []
+    for f in Path(d).glob("*.toml"):
+        try:
+            s = tomllib.loads(f.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            continue
+        if s.get("line") == line_id:
+            out.append(int(s.get("order", 0)))
+    return out
+
+
 def add_shot(proj, ep, line_id, template, actor, sid=None):
     d = episode_dir(proj, ep) / "shots"
     if not sid:
-        existing = {f.stem for f in d.glob("*.toml")}
-        sid = next(f"{line_id}{c}" for c in "abcdefghijklmnopqrstuvwxyz" if f"{line_id}{c}" not in existing)
-    check_id(sid, "镜头编号")
+        sid = new_shot_id(d)
+    check_id(sid, "镜头 ID")
     p = d / f"{sid}.toml"
     if p.exists():
         raise Invalid(f"镜头 {sid} 已存在")
-    p.write_text(SHOT_TEMPLATE.format(sid=sid, line=line_id, template=template or "stage"), encoding="utf-8")
+    text = SHOT_TEMPLATE.format(sid=sid, line=line_id, template=template or "stage")
+    # after the line's other shots (they sort by order, then file name)
+    mine = [s for s in _line_shots(d, line_id)]
+    if mine:
+        text = text.replace(f'line = "{line_id}"\n', f'line = "{line_id}"\norder = {max(mine) + 1}   # 同一句里的先后\n', 1)
+    p.write_text(text, encoding="utf-8")
     return {"id": sid, "path": rel(p), "version": version_of(p), "commit": commit([p], f"{ep} 新增镜头 {sid}", actor)}
 
 

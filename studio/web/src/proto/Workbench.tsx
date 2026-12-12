@@ -13,6 +13,7 @@ import {Props} from './Side';
 import {PreviewEdit} from './PreviewEdit';
 import './proto.css';
 import {tx} from '../i18n';
+import {shotNo, findShot} from './shotno';
 
 type View = 'story' | 'chain' | 'history';
 type Layout = 'auto' | 'portrait' | 'landscape';
@@ -108,7 +109,7 @@ export function Workbench({project}: {project: string}) {
     if (!S) return;
     const e = sel ? S.episodes.find((x) => x.id === sel.ep) : null;
     const sc = e && sel?.scene ? e.scenes.find((x) => x.id === sel.scene) : null;
-    const parts = [S.title, e && (e.title || e.id), sc && (sc.no ? tx('第 {0} 场', sc.no) : tx('未分场')), sel?.line && tx('句 {0}', sel.line), sel?.shot && tx('镜头 {0}', sel.shot)];
+    const parts = [S.title, e && (e.title || e.id), sc && (sc.no ? tx('第 {0} 场', sc.no) : tx('未分场')), sel?.line && tx('句 {0}', sel.line), sel?.shot && tx('镜头 {0}', shotNo(e, sel.shot))];
     setWbWhere(project, {episode: e?.id, scene: sc?.sid ?? undefined, line: sel?.line, shot: sel?.shot, label: parts.filter(Boolean).join(' / ')});
   }, [S, sel]);
   // Ctrl+Z / Ctrl+Shift+Z (Ctrl+Y): inside a text box the browser's own undo applies
@@ -410,6 +411,20 @@ export function Workbench({project}: {project: string}) {
           <button disabled={!U.redo.length || U.busy} onClick={() => doUndo(true, () => reload.current())}
             title={U.redo.length ? tx('重做：{0}（Ctrl+Shift+Z）', U.redo[U.redo.length - 1].label) : tx('重做（没有可以重做的修改）')}><i className="codicon codicon-redo" /></button>
         </span>
+        <input className="pw-jump" placeholder={tx('跳到镜头 2-05')} title={tx('输入镜头编号（2-05、2-5）、内部 ID，或旁白里的几个字，回车跳过去')}
+          onKeyDown={(ev) => {
+            if (ev.key !== 'Enter') return;
+            const q = (ev.target as HTMLInputElement).value.trim();
+            if (!q) return;
+            // a number or an id first; otherwise the first line whose narration contains the words
+            let id = findShot(ep, q);
+            if (!id) id = ep.scenes.flatMap((sc) => sc.lines).find((l) => l.shots?.length && l.text.includes(q))?.shots[0] ?? null;
+            if (!id) return void toast(tx('没找到镜头：{0}', q));
+            focusRef.current({ep: ep.id, shot: id});
+            setPpClosed(false);
+            const s = ep.st?.shots.find((x) => x.id === id);
+            if (s) seek(s.from);
+          }} />
         <span className="dim pw-last" title={tx('最近一次修改（已保存）')}>{U.undo.length > 0 ? tx('已保存：{0}', U.undo[U.undo.length - 1].label) : ''}</span>
         <span className="seg-btns">
           {([['story', tx('讲述顺序：系列 → 集 → 段 → 场 → 句，按观众听到的顺序'), 'list-tree'], ['chain', tx('因果链：知识地图里的每条链，在旁白里讲到了哪'), 'type-hierarchy'],
