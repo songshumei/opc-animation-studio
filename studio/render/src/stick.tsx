@@ -23,7 +23,9 @@
 //   flyers  = [{kind: "baby" | any prop kind (star bird box …), from: [x,y], to: [x,y], at, len, arc?, s?, color?}]  gone after len unless stay = true; dir = -1 faces left
 // times (at, len, move) are fractions of the shot (0..1).
 // y below the ground line (860) is squeezed by half when drawn (StickScene), so feet stay above the subtitles.
-import React from 'react';
+import React, {createContext, useContext} from 'react';
+/** true when the 鲜明配色 (palette = "vivid") is on: figures then cast a fuller, softer shadow */
+const VividCtx = createContext(false);
 import {AbsoluteFill, Easing, interpolate} from 'remotion';
 import {FONT, SceneProps} from './theme';
 import {isLatin} from './subsplit';
@@ -313,6 +315,7 @@ const Baby: React.FC<{s?: number}> = ({s = 1}) => (
 );
 
 const Figure: React.FC<{a: Actor; f: number; g: number; dur: number; showTag: boolean; q?: boolean; bounce: number; cont?: boolean}> = ({a, f, g, dur, showTag, q, bounce, cont}) => {
+  const vivid = useContext(VividCtx);
   const st = actorAt(a, f, dur, !!(a.q ?? q), bounce, g);
   const p = st.pose;
   const look = a.look ?? 'bun';
@@ -345,7 +348,7 @@ const Figure: React.FC<{a: Actor; f: number; g: number; dur: number; showTag: bo
   return (
     <g transform={`translate(${st.x},${st.y + p.dy * s * (B.leg[0] + B.leg[1]) / 108}) scale(${s})`}>
       {/* the shadow stays on the ground when the body drops (sit, kneel, pray) */}
-      <ellipse cx={0} cy={4 - p.dy * (B.leg[0] + B.leg[1]) / 108} rx={56} ry={10} fill="rgba(0,0,0,.12)" />
+      <ellipse cx={0} cy={4 - p.dy * (B.leg[0] + B.leg[1]) / 108} rx={vivid ? 75 : 56} ry={vivid ? 16 : 10} fill={vivid ? 'url(#shadowV)' : 'rgba(0,0,0,0.12)'} />
       <g transform={`rotate(${p.rot * st.dir}) scale(${st.dir * (1 - st.sq * 0.6)},${1 + st.sq})`}>
         <g transform={`rotate(${p.lean} 0 ${hipY})`}>
           {legs.map((l, i) => <path key={i} d={l.d} stroke={INK} strokeWidth={LW} fill="none" strokeLinecap="round" strokeLinejoin="round" />)}
@@ -588,6 +591,7 @@ const Tube: React.FC<{d: string; w: number; c: string}> = ({d, w, c}) => <g fill
 </g>;
 
 const CoverFigure: React.FC<{a: Actor; f: number; g: number; dur: number; showTag: boolean; bounce: number; cont?: boolean}> = ({a, f, g, dur, showTag, bounce, cont}) => {
+  const vivid = useContext(VividCtx);
   const st = actorAt(a, f, dur, true, bounce, g);
   const p = st.pose;
   const look = a.look ?? 'bun';
@@ -638,7 +642,7 @@ const CoverFigure: React.FC<{a: Actor; f: number; g: number; dur: number; showTa
   const noHat = ['bun', 'boss', 'woman', 'stick', 'suit'].includes(look);
   return (
     <g transform={`translate(${st.x},${st.y + p.dy * s * (B.leg[0] + B.leg[1]) / 108}) scale(${s})`}>
-      <ellipse cx={0} cy={4 - p.dy * (B.leg[0] + B.leg[1]) / 108} rx={62} ry={11} fill="rgba(0,0,0,.13)" />
+      <ellipse cx={0} cy={4 - p.dy * (B.leg[0] + B.leg[1]) / 108} rx={vivid ? 83 : 62} ry={vivid ? 17 : 11} fill={vivid ? 'url(#shadowV)' : 'rgba(0,0,0,0.13)'} />
       <g transform={`rotate(${p.rot * st.dir}) scale(${st.dir * (1 - st.sq * 0.6)},${1 + st.sq})`}>
         <g transform={`rotate(${p.lean} 0 ${hipY})`}>
           {legs.map((l, i) => <g key={i}>
@@ -779,6 +783,7 @@ const BG2: React.FC<{kind: string; f: number; v?: boolean}> = ({kind, f, v}) => 
     case 'plain': return <>
       <rect width={1920} height={1080} fill={pc('#d6ecf5', '#8ccbeb')} />{clouds}
       <path d="M0,700 Q200,640 420,690 Q700,620 980,690 Q1300,630 1600,680 Q1800,650 1920,670 L1920,760 L0,760z" fill={pc('#b9c79a', '#5fa868')} stroke={INK} strokeWidth={4} />
+      {v && <rect y={600} width={1920} height={140} fill="url(#hazeV)" opacity={0.7} />}
       <rect y={740} width={1920} height={340} fill={pc('#e3cf9a', '#e7b36a')} />
       <line x1={0} y1={740} x2={1920} y2={740} stroke={INK} strokeWidth={4} />
       {[[300, 900], [800, 1000], [1400, 930], [1750, 1030], [560, 800]].map(([x, y], i) => <path key={i} d={`M${x - 30},${y} q15,-14 30,0 q15,-14 30,0`} stroke={pc('#b99c5e', '#b07a3a')} strokeWidth={4} fill="none" strokeLinecap="round" />)}
@@ -800,6 +805,7 @@ const BG2: React.FC<{kind: string; f: number; v?: boolean}> = ({kind, f, v}) => 
     case 'river': return <>
       <rect width={1920} height={1080} fill={v ? 'url(#skyV)' : SKY} />{clouds}
       <path d="M0,560 Q500,520 960,550 T1920,540 L1920,640 L0,640z" fill={pc('#9ed98a', '#5cb86a')} stroke={INK} strokeWidth={4} />
+      {v && <rect y={480} width={1920} height={160} fill="url(#hazeV)" opacity={0.6} />}
       <rect y={630} width={1920} height={230} fill={pc('#6ab8e8', '#2484c9')} />
       <Wave y={680} f={f} /><Wave y={740} f={f} sp={1.4} /><Wave y={800} f={f} sp={0.8} />
       <path d="M0,850 Q480,830 960,850 T1920,845 L1920,1080 L0,1080z" fill={pc('#8bcf77', '#45a35c')} stroke={INK} strokeWidth={4} />
@@ -809,6 +815,7 @@ const BG2: React.FC<{kind: string; f: number; v?: boolean}> = ({kind, f, v}) => 
       <rect width={1920} height={1080} fill={v ? 'url(#skyV)' : SKY} />{clouds}
       <Mountain x={420} y={760} w={900} h={520} c={pc('#8fb0c9', '#5b88bd')} snow />
       <Mountain x={1460} y={760} w={1000} h={600} c={pc('#8fb0c9', '#5b88bd')} snow />
+      {v && <rect y={260} width={1920} height={520} fill="url(#hazeV)" />}{/* 空气感: far peaks fade into the sky */}
       <Mountain x={940} y={800} w={900} h={400} c={pc('#6fa26a', '#3d9a5a')} />
       <Mountain x={120} y={830} w={700} h={300} c={pc('#7fb877', '#4daf63')} />
       <Mountain x={1800} y={830} w={700} h={320} c={pc('#7fb877', '#4daf63')} />
@@ -870,6 +877,10 @@ const BG2_KINDS = ['paper', 'field', 'plain', 'wall', 'river', 'mountain', 'nigh
  *  background so faces, props and text keep their own colours. */
 const VividDefs: React.FC = () => <defs>
   <linearGradient id="skyV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2f7fc6" /><stop offset="0.45" stopColor="#5fa8de" /><stop offset="0.8" stopColor="#a6d8f2" /></linearGradient>
+  <radialGradient id="shadowV"><stop offset="0" stopColor="#2a1408" stopOpacity="0.34" /><stop offset="0.6" stopColor="#2a1408" stopOpacity="0.18" /><stop offset="1" stopColor="#2a1408" stopOpacity="0" /></radialGradient>
+  <linearGradient id="hazeV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#dcefff" stopOpacity="0" /><stop offset="1" stopColor="#dcefff" stopOpacity="0.5" /></linearGradient>
+  <filter id="grainV" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.42" numOctaves="2" seed="7" stitchTiles="stitch" />
+    <feColorMatrix values="0 0 0 0 0.16  0 0 0 0 0.09  0 0 0 0 0.03  0 0 0 -1.1 0.62" /></filter>
   <radialGradient id="poolV" cx="0.5" cy="0.62" r="0.62"><stop offset="0" stopColor="#fff6dc" stopOpacity="0.28" /><stop offset="0.55" stopColor="#fff6dc" stopOpacity="0" />
     <stop offset="0.85" stopColor="#1a1020" stopOpacity="0" /><stop offset="1" stopColor="#1a1020" stopOpacity="0.16" /></radialGradient>
 </defs>;
@@ -894,8 +905,11 @@ const VividShade: React.FC<{kind: string}> = ({kind}) => {
     <rect y={y} width={1920} height={1080 - y} fill="url(#groundV)" />
   </>;
 };
-const BG: React.FC<{kind: string; f: number; v?: boolean}> = ({kind, f, v}) => {
-  if (v && kind !== 'white') return <><VividDefs /><BGBase kind={kind} f={f} v /><VividShade kind={kind} /><VividLight /></>;
+const BG: React.FC<{kind: string; f: number; v?: boolean; tone?: string}> = ({kind, f, v, tone}) => {
+  if (v && kind !== 'white') return <><VividDefs /><BGBase kind={kind} f={f} v /><VividShade kind={kind} />
+    {tone && <rect width={1920} height={1080} fill={tone} opacity={0.3} style={{mixBlendMode: 'soft-light'}} />}{/* 段落主色调 */}
+    <rect width={1920} height={1080} filter="url(#grainV)" opacity={0.3} />{/* 纸纹颗粒: flat colour reads as print */}
+    <VividLight /></>;
   return <BGBase kind={kind} f={f} v={v} />;
 };
 const BGBase: React.FC<{kind: string; f: number; v?: boolean}> = ({kind, f, v}) => {
@@ -1341,9 +1355,9 @@ export const StickScene: React.FC<SceneProps> = ({f, dur, params}) => {
   const back = props.filter((p) => !front.includes(p));
   const order = [...actors].sort((a, b) => (a.z ?? a.y ?? 900) - (b.z ?? b.y ?? 900));
   return (
-    <AbsoluteFill>
+    <VividCtx.Provider value={params.palette === 'vivid'}><AbsoluteFill>
       <svg viewBox="0 0 1920 1080" width="100%" height="100%">
-        <BG kind={params.bg ?? 'sky'} f={g} v={params.palette === 'vivid'} />
+        <BG kind={params.bg ?? 'sky'} f={g} v={params.palette === 'vivid'} tone={params.palette === 'vivid' ? params.tone : undefined} />
         {params.figure === 'cover' && <TrimDefs />}
         {back.map((p, i) => <PropView key={i} p={p} f={f} dur={dur} gf={g} />)}
         {order.map((a, i) => params.figure === 'cover' ? <CoverFigure key={i} a={a} f={tw(f)} g={tw(g)} dur={dur} showTag={params.tags !== false} bounce={params.bounce ?? 1} cont={!!params._cont} /> : <Figure key={i} a={a} f={tw(f)} g={tw(g)} dur={dur} showTag={params.tags !== false} q={params.q === true || params.style === 'q'} bounce={params.bounce ?? 1} cont={!!params._cont} />)}
@@ -1351,6 +1365,6 @@ export const StickScene: React.FC<SceneProps> = ({f, dur, params}) => {
         {flyers.map((fl, i) => <FlyerView key={i} fl={fl} f={f} dur={dur} />)}
         {fxs.map((x, i) => <FxView key={i} fx={x} f={f} dur={dur} />)}
       </svg>
-    </AbsoluteFill>
+    </AbsoluteFill></VividCtx.Provider>
   );
 };
