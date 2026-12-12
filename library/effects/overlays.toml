@@ -71,6 +71,7 @@ color = {type = "color", default = "red", zh = "主色（red green gold blue ink
 side = {type = "enum", values = ["left", "right"], default = "left", zh = "从哪边滑入", en = "Side it slides in from"}
 y = {type = "number", default = 120, zh = "顶边高度", en = "Top edge"}
 
+speed = {type = "number", default = 7, min = 2, max = 20, zh = "每秒打出几个字（卡片先用约 0.7 秒滑入，再一行一行打字）", en = "Characters typed per second (the card slides in over ~0.7 s, then rows type out one by one)"}
 [tag]
 zh = "关键词标签"
 en = "Keyword tag"
@@ -203,7 +204,7 @@ source = "史阁「门阀三国」 reference (episode plaque with gloss sweep an
 [title.params]
 text = {type = "text", required = true, zh = "标题", en = "Title"}
 sub = {type = "text", zh = "副标题", en = "Subtitle"}
-seal = {type = "text", zh = "旁边印章的字（不写就没有）", en = "Seal beside it (none if left out)"}
+seal = {type = "text", zh = "右下角印章的字（不写就没有）", en = "Seal on the bottom-right corner (none if left out)"}
 size = {type = "number", default = "auto", zh = "字号；默认按字数：3 字内 180，5 字内 150，再长 120（副标题、边框、印章跟着放大）", en = "Size; default by length: ≤3 180, ≤5 150, else 120 (subtitle, frame and seal scale with it)"}
 y = {type = "number", default = 170, zh = "顶边高度", en = "Top edge"}
 

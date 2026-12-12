@@ -558,6 +558,7 @@ at = 0.2
 | `color` | color | red | 主色（red green gold blue ink purple 或 #色值） | Main colour (named or #hex) |
 | `side` | enum (left / right) | left | 从哪边滑入 | Side it slides in from |
 | `y` | number | 120 | 顶边高度 | Top edge |
+| `speed` | number 2–20 | 7 | 每秒打出几个字（卡片先用约 0.7 秒滑入，再一行一行打字） | Characters typed per second (the card slides in over ~0.7 s, then rows type out one by one) |
 
 ```toml
 [[overlays]]
@@ -720,7 +721,7 @@ at = 0.2
 |---|---|---|---|---|
 | `text` | text **必填 required** |  | 标题 | Title |
 | `sub` | text |  | 副标题 | Subtitle |
-| `seal` | text |  | 旁边印章的字（不写就没有） | Seal beside it (none if left out) |
+| `seal` | text |  | 右下角印章的字（不写就没有） | Seal on the bottom-right corner (none if left out) |
 | `size` | number | auto | 字号；默认按字数：3 字内 180，5 字内 150，再长 120（副标题、边框、印章跟着放大） | Size; default by length: ≤3 180, ≤5 150, else 120 (subtitle, frame and seal scale with it) |
 | `y` | number | 170 | 顶边高度 | Top edge |
 

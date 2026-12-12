@@ -75,22 +75,27 @@ const Quote: React.FC<P> = ({o, f}) => {
 /** 人物名片: slides in from the side: round badge, name, courtesy name, title, home, source. */
 const Profile: React.FC<P> = ({o, f}) => {
   const right = o.side === 'right';
-  const k = Easing.out(Easing.back(1.4))(lin(f, 0, 14));
+  // unhurried: the card slides in over ~0.7 s, the name settles, then each row types out in turn (~7 characters a second)
+  const k = Easing.out(Easing.back(1.2))(lin(f, 0, 22));
   const c = col(o.color, RED);
   const rows: [string, string | undefined][] = [['字', o.alt], ['身份', o.title], ['籍贯', o.origin]];
+  const per = FPS / (o.speed ?? 7);
+  let t0 = 30;
+  const starts = rows.filter(([, v]) => v).map(([, v]) => { const a = t0; t0 += [...(v as string)].length * per + 8; return a; });
+  const typed = (v: string, a: number) => { const n = Math.max(0, Math.floor((f - a) / per) + 1); return [...v].map((ch, j) => <span key={j} style={{opacity: j < n ? 1 : 0}}>{ch}</span>); };
   return (
     <div style={{position: 'absolute', top: o.y ?? 120, [right ? 'right' : 'left']: 60, transform: `translateX(${(1 - k) * (right ? 700 : -700)}px)`,
       ...card, display: 'flex', gap: 22, alignItems: 'center', padding: '18px 30px 18px 20px', fontFamily: SERIF, maxWidth: 760} as any}>
       <div style={{width: 120, height: 120, borderRadius: '50%', background: c, border: `4px solid ${INK}`, color: '#fff', fontSize: 64, fontWeight: 900,
         display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none'}}>{o.badge ?? [...(o.name ?? '?')][0]}</div>
       <div>
-        <div style={{fontSize: 54, fontWeight: 900, letterSpacing: 4, lineHeight: 1.1}}>{o.name}</div>
+        <div style={{fontSize: 54, fontWeight: 900, letterSpacing: 4, lineHeight: 1.1, opacity: lin(f, 12, 24)}}>{o.name}</div>
         {rows.filter(([, v]) => v).map(([lab, v], i) => (
-          <div key={lab} style={{fontSize: 28, marginTop: 4, opacity: lin(f, 10 + i * 4, 18 + i * 4), fontFamily: FONT}}>
-            <span style={{color: c, fontWeight: 700, marginRight: 10}}>{lab}</span>{v}
+          <div key={lab} style={{fontSize: 28, marginTop: 4, fontFamily: FONT}}>
+            <span style={{color: c, fontWeight: 700, marginRight: 10, opacity: lin(f, starts[i] - 6, starts[i])}}>{lab}</span>{typed(v as string, starts[i])}
           </div>
         ))}
-        {o.from && <div style={{fontSize: 22, marginTop: 8, color: '#8a8478', borderTop: `2px dashed ${INK}33`, paddingTop: 6, opacity: lin(f, 22, 30), fontFamily: FONT}}>出自 {o.from}</div>}
+        {o.from && <div style={{fontSize: 22, marginTop: 8, color: '#8a8478', borderTop: `2px dashed ${INK}33`, paddingTop: 6, opacity: lin(f, t0, t0 + 10), fontFamily: FONT}}>出自 {o.from}</div>}
       </div>
     </div>
   );
@@ -206,7 +211,7 @@ const Title: React.FC<P> = ({o, f}) => {
         </div>
         {chars.join('')}
         {o.sub && <div style={{fontSize: Math.max(30, px * 0.3), letterSpacing: px * 0.06, color: '#f6e7c1', textAlign: 'center', marginTop: 6 * u, fontWeight: 700}}>{o.sub}</div>}
-        {o.seal && <MiniSeal text={o.seal} f={f - 20} size={Math.round(86 * Math.min(u, 1.5))} style={{right: -64 * u, top: -34 * u}} />}
+        {o.seal && <MiniSeal text={o.seal} f={f - 20} size={Math.round(86 * Math.min(u, 1.5))} style={{right: -46 * u, bottom: -40 * u}} />}  {/* seal pressed on the bottom-right corner */}
       </div>
     </div>
   );
