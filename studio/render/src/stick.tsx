@@ -9,7 +9,7 @@
 //             board(text,color) mapboard(w, marks=[{x,y,text,at?,color?}], x/y 0..1 inside the board) crowd(n,w,color?) fire star(color?)
 //             footprint sheep bird(color: gold = 凤凰) ice baby
 //             dir = -1 flips horse chariot boat cart bow axe sheep bird
-//   bounce  = 1                                      动作弹性: 0 plain ease, 1 default (overshoot, wind-up, squash), up to 1.5
+//   bounce  = 1                                      动作弹性: 0 plain ease, 1 default (overshoot, wind-up, squash; walks lean back before and carry on after), up to 1.5
 //   twos    = true                                   animate figures "on twos" (12 poses a second, hand-drawn rhythm)
 //   q       = true                                   Q版 (chibi) for every actor: big head, short body (~2.2 heads tall)
 //   figure  = "cover"（项目 project.toml [defaults] figure 统一设）   封面风格小人：大白圆头粗描边、发髻或官帽、汉服袍子、白色圆手、短粗腿和靴子
@@ -108,8 +108,16 @@ function actorAt(a: Actor, f: number, dur: number, q: boolean, b: number, g = f)
   const keys: Key[] = [{t: -1e9, p: POSES.stand}];
   const pops: [number, number][] = [];  // [frame, strength] of squash/stretch kicks
   let lastPose = 'stand', lastFace = 'plain', poseNow = 'stand';
+  const moves: {t: number; len: number; d: number}[] = [];  // walks (to): for the lean-back before and the inertia after
+  let px = a.x;
   for (const ac of acts) {
     const t = ac.at * dur;
+    if (ac.to !== undefined) {
+      const tx = typeof ac.to === 'number' ? ac.to : ac.to[0];
+      const len = (ac.move ?? 0.2) * dur;
+      if (Math.abs(tx - px) > 40) { moves.push({t, len, d: Math.sign(tx - px)}); pops.push([t + len, 0.1]); }
+      px = tx;
+    }
     // pose keys are collected for the whole shot: a change can wind up before its time
     if (ac.pose && ac.pose !== lastPose) {
       if (t <= 0) keys[0] = {t: -1e9, p: POSES[ac.pose] ?? POSES.stand};  // the opening pose is already in place
@@ -129,7 +137,10 @@ function actorAt(a: Actor, f: number, dur: number, q: boolean, b: number, g = f)
       const len = (ac.move ?? 0.2) * dur;
       const k = interpolate(f, [t, t + len], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.inOut(Easing.quad)});
       if (k < 1 && tx !== x) { dir = tx > x ? 1 : -1; walkK = Math.min(1, (f - t) / 4, (t + len - f) / 4); }
-      x = x + (tx - x) * k; y = y + (ty - y) * k;
+      // 惯性: on arrival the figure carries on a little past the mark and comes back (bounce scales it; 0 = dead stop)
+      const xa = f - t - len;
+      const over = xa >= 0 && xa < 40 && b > 0 ? Math.min(0.05 * b, 22 / Math.max(1, Math.abs(tx - x))) * Math.exp(-xa / 5) * Math.sin(xa * 0.5) : 0;
+      x = x + (tx - x) * (k + over); y = y + (ty - y) * k;
     }
   }
   let cur = poseAt(keys, f, b);
@@ -142,6 +153,13 @@ function actorAt(a: Actor, f: number, dur: number, q: boolean, b: number, g = f)
     const ph = g * 0.75, w = Math.sin(ph);
     cur = {...cur, ll: 10 + w * 50, rl: 10 - w * 50, ls: 30 + Math.max(0, -w) * 60, rs: 30 + Math.max(0, w) * 60,
       la: -w * 60, ra: w * 60, lf: 80, rf: 80, dy: -Math.abs(Math.cos(ph)) * 14, lean: 18};
+  }
+  // walks: lean back a moment before setting off (anticipation); on arrival the body pitches forward, then rocks back
+  for (const m of moves) {
+    const x0 = f - m.t, xa = f - m.t - m.len;
+    const s = m.d * dir;  // lean is toward the way the figure faces: flip it when facing away from the walk
+    if (x0 > -6 && x0 < 0) cur = {...cur, lean: cur.lean - 9 * b * s * Math.sin((Math.PI * (x0 + 6)) / 6)};
+    if (xa >= 0 && xa < 40) cur = {...cur, lean: cur.lean + 16 * b * s * wobble(xa)};
   }
   if (poseNow === 'angry' || face === 'angry') cur = {...cur, lean: cur.lean + Math.sin(g * 1.7) * 1.5};
   const sq = Math.max(-0.3, Math.min(0.3, pops.reduce((v, [t, k]) => v + k * wobble(f - t), 0) * (q ? 1.4 : 1) * b));
