@@ -20,6 +20,11 @@ Animation Studio is MIT-licensed (see `LICENSE`). It builds on, adapts or bundle
 - The B-mode styles (`studio/render/src/motion/`, `styles/b1-*` … `styles/b9-*`, `styles/_common/`, `studio/pipeline/qc.py`) are our own rewrite of ideas from **stickman-video-director** by kaomei (https://github.com/kaomei/stickman-video-director, MIT). No code or assets are copied from it.
   B 类画风的引擎、规范和质检参考了 stickman-video-director（MIT）的 B 模式，代码和文字都是我们重写的，没有复制其代码或素材。
 
+## Transition library / 转场库
+
+- Several transitions in `studio/render/src/fx/transitions.tsx` (catalog `library/effects/transitions.toml`: push, whip-pan, iris, ink, barn-door, blinds, slice, leak, sweep, glyph, burst, flip, line) follow techniques described in **video-shotcraft** by Vincentwei1021 (https://github.com/Vincentwei1021/video-shotcraft, Apache License 2.0, `references/shots/transition/`). They are re-implemented for whole shots; no code or assets are copied. Each catalog entry names its source.
+  转场库里的多个转场参考了 video-shotcraft（Apache 2.0）的转场卡，按整镜重新实现，没有复制其代码或素材；目录里每条都写了来源。
+
 ## Rendering / 渲染
 
 - **Remotion** (https://remotion.dev) is used to render previews and videos. Remotion has its own license: free for individuals and companies of up to 3 people; larger companies need a company license — https://remotion.dev/license . Animation Studio's MIT license does not change that.

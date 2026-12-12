@@ -15,6 +15,7 @@ from . import auth, chat, db, hub, jobs, vc, watcher, wb, workflow, workspace
 from .config import CACHE, EXPORTS, MEDIA, PROJECTS, PUBLIC, ROOT, WEB_DIST, episode_dir
 
 import project  # noqa: E402  (studio/pipeline, on sys.path via config)
+import fxlib  # noqa: E402
 
 app = FastAPI(title="Studio", docs_url=None, redoc_url=None, openapi_url=None)
 COOKIE = "studio_session"
@@ -834,7 +835,9 @@ app.include_router(cover_api.router)
 from . import subs_api  # noqa: E402
 app.include_router(subs_api.router)
 from . import qc_api  # noqa: E402
+from . import effects_api  # noqa: E402
 app.include_router(qc_api.router)
+app.include_router(effects_api.router)
 from . import transfer_api  # noqa: E402
 app.include_router(transfer_api.router)
 
@@ -844,6 +847,7 @@ app.mount("/files/cache", StaticFiles(directory=CACHE, check_dir=False), name="c
 app.mount("/files/exports", StaticFiles(directory=EXPORTS, check_dir=False), name="exports")
 app.mount("/files/media", StaticFiles(directory=MEDIA, check_dir=False), name="media")
 app.mount("/rp", StaticFiles(directory=PUBLIC), name="render-public")   # Remotion staticFile() base (window.remotion_staticBase)
+app.mount("/files/effects", StaticFiles(directory=fxlib.LIB, check_dir=False), name="effects")   # 特效库 previews (repo library/effects: tied to the renderer code)
 app.mount("/files/docs", StaticFiles(directory=ROOT / "docs", check_dir=False), name="docs")   # 使用手册 (the 帮助 tab) and its pictures
 @app.get("/assets/{name:path}")
 def web_asset(name: str, request: Request):

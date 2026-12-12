@@ -31,6 +31,7 @@ description: "动画系列的导演流程（剧情、科普、历史讲解等题
 | 写作指南：钩子、梗、结构模板、画面密度、画面提示词标准 | `workspace/library/writing/` |
 | 音效/音乐素材库 | `workspace/library/sound/`（全部 CC0，`catalog.json` 可搜） |
 | 字体 | `workspace/library/fonts/`（OFL 开源） |
+| **特效库（转场）** | `library/effects/README.md`（中英双语，每个转场：画面、何时用、别用于、参数、例子、预览图 `previews/<名字>.png`）；源文件 `library/effects/transitions.toml` |
 | 用户的规矩、方案文档 | `workspace/docs/` |
 | 英文版：画面文字对照表、英文发音表 | `workspace/projects/<项目>/screen.en.toml`（镜头里的中文画面文字 → 英文，整句完全一样才替换）、`pronounce.en.toml`；旁白译文在每句的 `en`。还缺什么：`GET /api/episodes/<项目>/<集>/version/en` |
 | 项目的规矩（设定、时代包、禁用词） | `workspace/projects/<项目>/项目规矩.md` |
@@ -42,6 +43,7 @@ description: "动画系列的导演流程（剧情、科普、历史讲解等题
 - **留存率第一**：反差、人设、现代场景、三连反转、短台词。见 [留存结构](references/retention.md)。
 - 每个事实都要讲清「发生了什么 + 意味着什么 + 为什么」，前后有因果。
 - 画面文字卡不重复字幕；不要顶部 HUD；不重复同一个场景。
+- **转场只用特效库里有的名字**（`transition = "iris"` 或 `transition = {kind = "iris", x = 1180, y = 420}`），不要在镜头里临时写代码做效果；库里没有的，先加进库（引擎 `studio/render/src/fx/transitions.tsx` + 目录 `library/effects/transitions.toml` + `python3 studio/pipeline/fxlib.py --check --doc` + `fx_preview.py <名字>`），再在镜头里用。
 - **凡是花钱的生成（生图、AI 润色、TTS 付费、视频平台）都要先在页面弹窗确认**，服务器没有 `confirm_cost` 会拒绝。
 - 不删「AI 生成」标识。不绕过任何平台的反爬/风控。
 - 工作区文件由用户在网页上「提交」，不要替用户提交。
@@ -50,7 +52,7 @@ description: "动画系列的导演流程（剧情、科普、历史讲解等题
 
 1. **剧本**：用户给段落或想法 → 按 [留存结构](references/retention.md) 改写；先拿一段做样板，用户点头再铺开。写进 `drafts/` 草稿，用户确认后再进 `script.toml`。
 2. **卡片**：每个反复出现的角色、场景、关键道具，在资产库里有一张卡。外观锚点用角色工坊点选生成，定稿后**冻结**。见 [镜头提示词](references/shot-prompts.md#角色卡)。
-3. **分镜**：按 [分镜](references/storyboard.md) 拆镜头：每镜一个叙事任务、一个看得懂的动作、一个交接点。
+3. **分镜**：按 [分镜](references/storyboard.md) 拆镜头：每镜一个叙事任务、一个看得懂的动作、一个交接点。换地点、换时间、换段落的接缝，从特效库选一个转场（看 `library/effects/README.md` 的「何时用」），写进镜头的 `transition`。
 4. **镜头提示词**：按 [镜头提示词](references/shot-prompts.md) 的固定顺序写 Seedance/LibTV 提示词，角色和画风段**原样复制**卡片内容，末尾加负面词。
 5. **火柴人示意**：用 `stick` 模板（`studio/render/src/stick.tsx`）出示意，先出静帧给用户看，再出动画。
    **本地代码引擎画风（B1–B9）**：项目 `[defaults]` 写了 `style_pack`（或用户说「这个项目用 B9 白板」，就替他写上），分镜改用 `layers` / `whiteboard` / `pixel` 模板，先读 [本地画风怎么写镜头](references/code-styles.md) 和 `styles/<style_pack>/zh-CN/` 的制作规范（production-spec.md）、验收标准（acceptance.md）。

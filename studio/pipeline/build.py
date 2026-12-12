@@ -41,6 +41,7 @@ from voice import FPS, LINE_GAP, SEG_GAP, TAIL, make_sfx, tts  # noqa: E402
 import voice  # noqa: E402
 import beats  # noqa: E402
 import project  # noqa: E402
+import fxlib  # noqa: E402
 DRAFT_W = 1280  # --draft renders at this width (720p), at 15 fps
 BG_TEMPLATES = {"set", "stage", "dig", "battle"}  # templates that accept params.bg
 
@@ -113,6 +114,9 @@ def load(ep):
         s["id"] = f.stem
         if s["line"] not in order:
             sys.exit(f"✘ {f.name}: line = \"{s['line']}\" 不在 script.toml 里")
+        bad = fxlib.check_transition(s.get("transition"))
+        if bad:
+            sys.exit(f"✘ {f.name}: " + "；".join(bad))
         shots.append(s)
     shots.sort(key=lambda s: (order[s["line"]], s.get("order", 0), s["id"]))  # order = place among one line's shots (default: by file name)
     return script, shots
@@ -534,6 +538,7 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
     sfx_events = []
     prev_stick = None  # (background, camera) of the shot before, when it was a 火柴人 shot
     run_from = 0       # episode frame where the current run of same-place straight-cut 火柴人 shots starts
+    prev_pic = None    # the shot before as a picture (template, params, camera…), for two-sided transitions (fx/transitions.tsx)
     for s in shots:
         notes = []
         tm = timing[s["line"]]
@@ -624,7 +629,7 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
             if FIG and "figure" not in params:
                 params["figure"] = FIG
             bg = params.get("bg", "sky")
-            cont = bool(prev_stick and prev_stick[0] == bg and s.get("transition", "cut") == "cut" and not cam.get("cut"))
+            cont = bool(prev_stick and prev_stick[0] == bg and fxlib.kind(s.get("transition")) == "cut" and not cam.get("cut"))
             if cont:
                 cam = _continue_camera(prev_stick[1], cam)
                 params["_cont"] = True  # same place, straight cut: name tags stay up (stick.tsx)
@@ -658,6 +663,8 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
                 "subtitle": sub, "subtitles": subs, "hud": hud}
         if bm:
             spec["beats"] = sync
+        if prev_pic and fxlib.needs_prev(s.get("transition")):
+            spec["prev"] = prev_pic   # drawn frozen on its last frame under the transition; part of the fingerprint
         if size != ASPECTS["16:9"]:
             spec["size"] = list(size)
         if art:
@@ -666,6 +673,7 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
             spec["freeze"] = s["freeze"]
         if s.get("grade", pack_grade) is False:   # no film grade (vignette, light leak, grain): paper and flat styles
             spec["grade"] = False
+        prev_pic = {k: spec[k] for k in ("template", "dur", "camera", "params", "freeze", "grade") if k in spec}
         for e in s.get("sfx", []):
             sfx_events.append((e["name"], s["_from"] + round(s["_dur"] * e.get("at", 0)), e.get("volume", 0.55)))
         fp_full = sha([spec, ch(template)])

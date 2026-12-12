@@ -1,0 +1,140 @@
+{
+ "a": {
+  "id": "02-61r",
+  "template": "stick",
+  "dur": 77,
+  "transition": "cut",
+  "camera": {
+   "zoom": [
+    1.15,
+    1.0
+   ]
+  },
+  "params": {
+   "q": true,
+   "bg": "palace",
+   "props": [
+    {
+     "kind": "throne",
+     "x": 960,
+     "y": 880,
+     "s": 1.0
+    }
+   ],
+   "actors": [
+    {
+     "name": "纣王",
+     "asset": "shang-zhouwang",
+     "x": 960,
+     "y": 930,
+     "s": 1.2,
+     "acts": [
+      {
+       "at": 0.0,
+       "pose": "sit",
+       "face": "sad"
+      },
+      {
+       "at": 0.35,
+       "pose": "stand",
+       "face": "angry"
+      },
+      {
+       "at": 0.55,
+       "pose": "fist",
+       "face": "smug"
+      }
+     ],
+     "look": "king"
+    }
+   ],
+   "fx": [
+    {
+     "at": 0.55,
+     "kind": "bang",
+     "x": 1180,
+     "y": 420,
+     "s": 0.8,
+     "len": 0.15
+    }
+   ],
+   "figure": "cover",
+   "_t0": 9879
+  },
+  "overlays": [],
+  "subtitle": null,
+  "subtitles": []
+ },
+ "b": {
+  "id": "02-9a",
+  "template": "stick",
+  "dur": 92,
+  "transition": "cut",
+  "camera": {
+   "zoom": [
+    1.0,
+    1.12
+   ]
+  },
+  "params": {
+   "q": true,
+   "bg": "river",
+   "props": [
+    {
+     "kind": "tree",
+     "x": 1500,
+     "y": 880,
+     "s": 1.0
+    }
+   ],
+   "actors": [
+    {
+     "name": "姜太公",
+     "asset": "jiang-taigong",
+     "x": 900,
+     "y": 920,
+     "s": 1.1,
+     "acts": [
+      {
+       "at": 0.0,
+       "pose": "sit",
+       "hold": "rod",
+       "face": "plain"
+      },
+      {
+       "at": 0.5,
+       "face": "smug"
+      }
+     ],
+     "look": "scholar",
+     "acc": [
+      "old"
+     ]
+    }
+   ],
+   "fx": [
+    {
+     "at": 0.15,
+     "kind": "?",
+     "x": 560,
+     "y": 330,
+     "s": 1.1,
+     "len": 0.5
+    },
+    {
+     "at": 0.35,
+     "kind": "?",
+     "x": 1340,
+     "y": 300,
+     "s": 0.9,
+     "len": 0.4
+    }
+   ],
+   "figure": "cover",
+   "_t0": 9312
+  },
+  "overlays": [],
+  "subtitle": null,
+  "subtitles": []
+ }
+}

@@ -1,0 +1,372 @@
+# 转场库目录 · Transition catalog
+#
+# The one list of transitions a shot may use. Any writer — a person, Claude, DeepSeek or another model — picks a
+# name from here and writes it in the shot file:
+#
+#   transition = "iris"                                    # defaults
+#   transition = {kind = "iris", x = 640, y = 420}         # with parameters
+#
+# A transition plays over the first frames of the shot it is written in (the incoming shot). "prev = true" means it
+# also shows the shot before (frozen on its last frame); the build supplies that picture by itself.
+# Coordinates are frame pixels: 1920×1080 (16:9) or 1080×1920 (9:16). Lengths are frames at 30 fps.
+#
+# Fields: zh / en = name · what = what the viewer sees · use = when to pick it · avoid = when not to ·
+#         len = default length · prev = shows the previous shot · params = optional parameters · example · source.
+# The engine is studio/render/src/fx/transitions.tsx; `python3 studio/pipeline/fxlib.py --check` keeps the two in step,
+# `--doc` rewrites library/effects/README.md from this file.
+
+[cut]
+zh = "硬切"
+en = "Cut"
+what_zh = "直接换到下一镜，没有过渡"
+what_en = "Straight cut to the next shot, no transition"
+use_zh = "默认。同一场景内的连续镜头、快节奏对话"
+use_en = "The default. Shots within the same place, quick dialogue"
+avoid_zh = "换场景、换时间、换段落时连续硬切会显得跳"
+avoid_en = "Several cuts in a row across a change of place, time or section feel jumpy"
+len = 0
+prev = false
+energy = "low"
+example = 'transition = "cut"'
+source = "built-in"
+
+[fade]
+zh = "黑场淡入"
+en = "Fade from black"
+what_zh = "从黑场渐亮进入新镜头"
+what_en = "The new shot fades up from black"
+use_zh = "段落开头、时间大跳跃（几百年后）、沉重的情绪之后"
+use_en = "Start of a section, a big time jump, after a heavy moment"
+avoid_zh = "连续使用会拖慢节奏"
+avoid_en = "Slows the pace when used often"
+len = 14
+prev = false
+energy = "low"
+example = 'transition = "fade"'
+source = "built-in"
+
+[flash]
+zh = "白闪"
+en = "White flash"
+what_zh = "画面先全白，迅速退去露出新镜头"
+what_en = "The frame starts white and quickly clears to the new shot"
+use_zh = "卡在重音/节拍上：反转、真相揭晓、打击动作"
+use_en = "On a beat or accent: a twist, a reveal, an impact"
+avoid_zh = "不在节拍上的白闪显得像故障（QC 会报白闪）"
+avoid_en = "Off-beat flashes read as glitches (QC flags them)"
+len = 9
+prev = false
+energy = "high"
+example = 'transition = "flash"'
+source = "built-in; 剑修 reference (beat flashes)"
+
+[zoom]
+zh = "冲入"
+en = "Zoom in"
+what_zh = "新镜头从放大模糊、带黑冲进来定住"
+what_en = "The new shot rushes in from a blurred close scale and settles"
+use_zh = "强调、惊讶、拉近到某个细节"
+use_en = "Emphasis, surprise, pushing in on a detail"
+avoid_zh = "平静叙述"
+avoid_en = "Calm narration"
+len = 9
+prev = false
+energy = "mid"
+example = 'transition = "zoom"'
+source = "built-in"
+
+[whip]
+zh = "甩入（单边）"
+en = "Whip in (one-sided)"
+what_zh = "新镜头带横向模糊从右侧甩入，前一镜不动"
+what_en = "The new shot whips in from the right with motion blur; the previous shot does not move"
+use_zh = "轻快的话题切换"
+use_en = "Quick, light change of topic"
+avoid_zh = "想要两镜都动的真甩镜，用 whip-pan"
+avoid_en = "For a real pan where both shots move, use whip-pan"
+len = 9
+prev = false
+energy = "mid"
+example = 'transition = "whip"'
+source = "built-in"
+
+[dissolve]
+zh = "叠化"
+en = "Dissolve"
+what_zh = "前一镜和新镜头交叠渐变，新镜头带一点推近"
+what_en = "The previous shot cross-fades into the new one, which pushes in slightly"
+use_zh = "同一话题内换景、回忆、时间流逝、柔和过渡"
+use_en = "Change of scene within a topic, memory, passing time, any soft change"
+avoid_zh = "打击、反转（太软）"
+avoid_en = "Impacts and twists (too soft)"
+len = 14
+prev = true
+energy = "low"
+example = 'transition = {kind = "dissolve", push = 0.04}'
+source = "史阁「门阀三国」 reference"
+[dissolve.params]
+push = {type = "number", default = 0.04, min = 0, max = 0.3, zh = "新镜头推近幅度（0 = 不推）", en = "How much the new shot pushes in (0 = none)"}
+
+[push]
+zh = "推屏"
+en = "Push"
+what_zh = "新镜头整屏推入，把前一镜顶出画面，像翻到下一页"
+what_en = "The new shot slides in as a whole and pushes the previous one off screen, like turning to the next page"
+use_zh = "并列的几点（第一、第二、第三）、换章节、地图到场景的横移"
+use_en = "Parallel points (first, second, third), a new chapter, a sideways move from map to scene"
+avoid_zh = "情绪强烈的时刻"
+avoid_en = "Highly emotional moments"
+len = 16
+prev = true
+energy = "mid"
+example = 'transition = {kind = "push", dir = "up"}'
+source = "video-shotcraft bottom-push-stack-wipe; 史阁 reference (horizontal push)"
+[push.params]
+dir = {type = "enum", values = ["left", "right", "up", "down"], default = "left", zh = "新镜头运动方向（left = 从右往左推）", en = "Direction the new shot moves (left = enters from the right)"}
+
+[whip-pan]
+zh = "甩镜（急刹）"
+en = "Whip pan (brake)"
+what_zh = "镜头猛甩，两镜一起横移、中段糊成一片，落点急刹"
+what_en = "The camera whips: both shots move sideways, a blur in the middle, then a hard brake"
+use_zh = "快节奏连打、\"与此同时，另一边……\""
+use_en = "Fast run of shots, \"meanwhile, elsewhere…\""
+avoid_zh = "需要观众看清前一镜结尾的时候"
+avoid_en = "When the end of the previous shot must be read"
+len = 14
+prev = true
+energy = "high"
+example = 'transition = {kind = "whip-pan", dir = "left"}'
+source = "video-shotcraft shot-transitions (B whip-pan)"
+[whip-pan.params]
+dir = {type = "enum", values = ["left", "right"], default = "left", zh = "甩动方向", en = "Direction of the pan"}
+
+[iris]
+zh = "圆形扩开"
+en = "Iris"
+what_zh = "新镜头从画面某一点以圆形扩开，圆边带一道金线"
+what_en = "The new shot opens as a circle from one point, with a thin gold ring on its edge"
+use_zh = "从地图上一个点进入那里的场景；从一个圆形物（太阳、鼎口、玉璧、印章）接到下一镜"
+use_en = "From a point on a map into the scene there; from a round object (sun, bronze vessel, jade disc, seal) to the next shot"
+avoid_zh = "x、y 不对准画面里真实的点会显得随意"
+avoid_en = "Looks arbitrary if x, y are not on something real in the frame"
+len = 20
+prev = true
+energy = "mid"
+example = 'transition = {kind = "iris", x = 1180, y = 420}'
+source = "video-shotcraft circle-match-iris; 史阁 reference (map point → scene, used repeatedly)"
+[iris.params]
+x = {type = "number", default = "frame centre", zh = "圆心 x（像素）", en = "Centre x (px)"}
+y = {type = "number", default = "frame centre", zh = "圆心 y（像素）", en = "Centre y (px)"}
+ring = {type = "color|false", default = "#f2c443", zh = "圆边线颜色，false = 不要", en = "Ring colour, false = none"}
+
+[ink]
+zh = "墨渗"
+en = "Ink bleed"
+what_zh = "像一滴墨落在宣纸上洇开，墨边吃掉旧画面，露出新镜头"
+what_en = "Like a drop of ink spreading on rice paper: an inky edge eats the old picture and reveals the new one"
+use_zh = "国风、纸墨调性的换景；讲史料、文献、书写相关的段落"
+use_en = "Scene changes with a paper-and-ink feel; passages about sources, documents, writing"
+avoid_zh = "快节奏（它是慢慢显形）"
+avoid_en = "Fast passages (it reveals slowly)"
+len = 30
+prev = true
+energy = "mid"
+example = 'transition = {kind = "ink", x = 960, y = 500}'
+source = "video-shotcraft print-texture-transitions (ink-bleed-reveal)"
+[ink.params]
+x = {type = "number", default = "frame centre", zh = "落墨点 x", en = "Where the ink drops, x"}
+y = {type = "number", default = "frame centre", zh = "落墨点 y", en = "Where the ink drops, y"}
+color = {type = "color", default = "#2b2b33", zh = "墨边颜色", en = "Colour of the ink rim"}
+seed = {type = "number", default = 3, zh = "墨迹形状（换个数换个形状）", en = "Blot shape (another number, another shape)"}
+
+[barn-door]
+zh = "对开门"
+en = "Barn door"
+what_zh = "中线先亮起一道光缝，旧画面从中间裂成两半向两边滑开，新镜头迎上来"
+what_en = "A line of light appears down the middle, the old picture splits in two and slides apart, the new shot comes forward"
+use_zh = "旧的让位给新的：改朝换代、新时代开启、大段落翻篇"
+use_en = "The old gives way to the new: a change of dynasty, a new era, turning a big page"
+avoid_zh = "小的镜头衔接（仪式感太重）"
+avoid_en = "Small shot-to-shot changes (too ceremonial)"
+len = 24
+prev = true
+energy = "high"
+example = 'transition = "barn-door"'
+source = "video-shotcraft page-turn-transitions (barn-door-split)"
+
+[blinds]
+zh = "百叶窗"
+en = "Blinds"
+what_zh = "画面切成竖条，一条接一条翻面成新镜头，像一道波扫过"
+what_en = "The frame is cut into vertical strips that flip one after another to the new shot, like a wave"
+use_zh = "列举、对比、\"另一种说法\"；任何构图都能用的通用换页"
+use_en = "Lists, comparisons, \"another way to see it\"; a general page change that fits any picture"
+avoid_zh = "沉重、悲伤的时刻"
+avoid_en = "Heavy or sad moments"
+len = 22
+prev = true
+energy = "mid"
+example = 'transition = {kind = "blinds", n = 8}'
+source = "video-shotcraft wipe-transitions (blinds-slice)"
+[blinds.params]
+n = {type = "number", default = 8, min = 3, max = 16, zh = "条数", en = "Number of strips"}
+
+[slice]
+zh = "切片故障"
+en = "Glitch slice"
+what_zh = "画面切成横条左右乱抖，抖到一半换成新镜头"
+what_en = "The frame breaks into horizontal strips that jitter sideways; mid-jitter it becomes the new shot"
+use_zh = "反转、\"然而\"、局势突变、现代梗"
+use_en = "A twist, \"however\", a sudden change of situation, modern jokes"
+avoid_zh = "古朴庄重的段落"
+avoid_en = "Solemn, old-world passages"
+len = 14
+prev = true
+energy = "high"
+example = 'transition = {kind = "slice", amp = 70}'
+source = "video-shotcraft tear-streak-transitions (glitch-displace); 史阁 reference"
+[slice.params]
+n = {type = "number", default = 14, min = 6, max = 24, zh = "条数", en = "Number of strips"}
+amp = {type = "number", default = 70, zh = "抖动幅度（像素）", en = "Jitter amount (px)"}
+
+[hex]
+zh = "六边形拼合"
+en = "Hex tiles"
+what_zh = "新镜头以六边形小格从一点向外逐格长出来"
+what_en = "The new shot grows in hexagon tiles, spreading outward from one point"
+use_zh = "进入地图、沙盘、版图；势力扩张、\"一块一块拿下\""
+use_en = "Into a map, a sand table, territory; expansion, \"taking it piece by piece\""
+avoid_zh = "人物情绪镜头"
+avoid_en = "Character emotion shots"
+len = 22
+prev = true
+energy = "mid"
+example = 'transition = {kind = "hex", x = 960, y = 540, size = 90}'
+source = "史阁「门阀三国」 reference (scene breaks into hex map)"
+[hex.params]
+x = {type = "number", default = "frame centre", zh = "起点 x", en = "Start point x"}
+y = {type = "number", default = "frame centre", zh = "起点 y", en = "Start point y"}
+size = {type = "number", default = 90, zh = "格子大小（像素）", en = "Tile size (px)"}
+
+[leak]
+zh = "暖光漏光"
+en = "Light leak"
+what_zh = "一道橙金色暖光斜扫过画面，光最亮时换成新镜头"
+what_en = "A warm orange-gold light sweeps across diagonally; at its brightest the shot changes"
+use_zh = "温暖、怀旧、希望；比白闪柔和、有方向"
+use_en = "Warmth, nostalgia, hope; softer than a white flash and with a direction"
+avoid_zh = "冷峻、紧张的段落"
+avoid_en = "Cold or tense passages"
+len = 16
+prev = true
+energy = "mid"
+example = 'transition = "leak"'
+source = "video-shotcraft transition-hidden-cut (C light-leak-burn)"
+
+[sweep]
+zh = "前景扫过"
+en = "Foreground sweep"
+what_zh = "一大片深色墨影贴着镜头扫过，遮满时偷偷换镜，观众看不出剪刀"
+what_en = "A large dark shape sweeps past the lens; while it covers the frame the shot changes unseen"
+use_zh = "想让换景无痕：同一人物从一个地方到另一个地方、伪一镜到底"
+use_en = "An invisible change: the same character moving from one place to another, a fake single take"
+avoid_zh = "需要强调\"换了\"的时候"
+avoid_en = "When the change itself should be noticed"
+len = 12
+prev = true
+energy = "mid"
+example = 'transition = {kind = "sweep", dir = "left"}'
+source = "video-shotcraft transition-hidden-cut (A invisible-cut)"
+[sweep.params]
+dir = {type = "enum", values = ["left", "right"], default = "left", zh = "扫过方向", en = "Sweep direction"}
+color = {type = "color", default = "#2b2b33", zh = "遮挡物颜色", en = "Colour of the shape"}
+
+[blade]
+zh = "刀光"
+en = "Blade slash"
+what_zh = "一道刀光斜劈过画面，劈到底一闪，换成新镜头"
+what_en = "A streak of light slashes across the frame; a flash as it lands and the shot changes"
+use_zh = "打仗、斩断、决裂、\"一刀两断\"；配刀剑音效"
+use_en = "Battle, cutting off, a break-up, \"cut ties\"; pair with a sword sound"
+avoid_zh = "和平叙述"
+avoid_en = "Peaceful narration"
+len = 14
+prev = true
+energy = "high"
+example = 'transition = {kind = "blade", angle = -24}'
+source = "「剑修」 reference (sword-light slashes)"
+[blade.params]
+angle = {type = "number", default = -24, zh = "刀光角度（度，负数 = 左下到右上）", en = "Angle in degrees (negative = rising left to right)"}
+color = {type = "color", default = "#ffffff", zh = "刀光颜色", en = "Colour of the streak"}
+
+[glyph]
+zh = "字中穿越"
+en = "Through the glyph"
+what_zh = "画面中央出现一个大字，新镜头透过字的笔画显出来，镜头冲进字里"
+what_en = "A huge character appears; the new shot shows through its strokes and the camera flies into it"
+use_zh = "章节标题、点题字（周、礼、德、封）；字本身就是这一段的主题"
+use_en = "A chapter title or theme character (周, 礼, 德, 封): the character is what the section is about"
+avoid_zh = "每段都用（会腻）"
+avoid_en = "Every section (wears thin)"
+len = 22
+prev = true
+energy = "high"
+example = 'transition = {kind = "glyph", char = "礼"}'
+source = "video-shotcraft transition-travel (letterform-zoom)"
+[glyph.params]
+char = {type = "text", default = "周", zh = "用哪个字（1–2 个）", en = "Which character (1–2)"}
+color = {type = "color", default = "#f2c443", zh = "字的描边颜色", en = "Outline colour of the character"}
+
+[burst]
+zh = "光爆"
+en = "Light burst"
+what_zh = "从一点炸出强光吞满画面，白光退去时已是新镜头"
+what_en = "Light bursts from one point and fills the frame; as it fades the new shot is there"
+use_zh = "顿悟、天命降临、神迹、爆点"
+use_en = "A revelation, the Mandate of Heaven arriving, a miracle, a climax"
+avoid_zh = "普通衔接"
+avoid_en = "Ordinary changes"
+len = 14
+prev = true
+energy = "high"
+example = 'transition = {kind = "burst", x = 1300, y = 300}'
+source = "video-shotcraft white-flash-logo-simplify-cut"
+[burst.params]
+x = {type = "number", default = "frame centre", zh = "光源 x", en = "Light source x"}
+y = {type = "number", default = "frame centre", zh = "光源 y", en = "Light source y"}
+
+[flip]
+zh = "翻牌"
+en = "Card flip"
+what_zh = "整个画面像卡片一样翻过去，背面就是新镜头"
+what_en = "The whole picture flips over like a card; its back is the new shot"
+use_zh = "正反、因果、\"表面上……实际上……\"、揭底"
+use_en = "Two sides, cause and effect, \"on the surface… in fact…\", exposing the truth"
+avoid_zh = "无对比关系的衔接"
+avoid_en = "Changes with no contrast between the shots"
+len = 18
+prev = true
+energy = "mid"
+example = 'transition = {kind = "flip", axis = "y"}'
+source = "video-shotcraft card-flip-reveal (adapted to the whole frame)"
+[flip.params]
+axis = {type = "enum", values = ["y", "x"], default = "y", zh = "翻转轴（y = 左右翻，x = 上下翻）", en = "Axis (y = sideways, x = top over bottom)"}
+
+[line]
+zh = "画线开幕"
+en = "Line opens"
+what_zh = "一条红线从左画到右，然后从线的位置上下拉开，露出新镜头"
+what_en = "A red line draws across the frame, then opens up and down from it to reveal the new shot"
+use_zh = "时间线、路线、\"从这里开始\"；接在讲进度、年代的镜头后"
+use_en = "Timelines, routes, \"it starts here\"; after a shot about progress or dates"
+avoid_zh = "画面里已经有很多线条时"
+avoid_en = "When the picture is already full of lines"
+len = 22
+prev = true
+energy = "mid"
+example = 'transition = {kind = "line", y = 540, color = "#c8332b"}'
+source = "video-shotcraft line-carry-transition (adapted)"
+[line.params]
+y = {type = "number", default = "frame middle", zh = "线的高度", en = "Height of the line"}
+color = {type = "color", default = "#c8332b", zh = "线的颜色", en = "Line colour"}

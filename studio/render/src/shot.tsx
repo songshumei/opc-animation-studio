@@ -3,13 +3,15 @@ import {AbsoluteFill, Freeze, useCurrentFrame, useVideoConfig} from 'remotion';
 import {AskCard, bump, Grade, HudState, IdiomCard, keywordHits, Overlay, SayBubble, Subtitle} from './overlays';
 import {SCENES} from './scenes';
 import {C, DraftCtx, prog, rnd} from './theme';
+import {normTransition, TRANSITIONS} from './fx/transitions';
 
 /** Everything needed to render one shot on its own (written by pipeline/build.py). */
 export type ShotSpec = {
   id: string;
   template: string;
   dur: number;
-  transition?: string;
+  transition?: string | {kind: string; [k: string]: any}; // a name from fx/transitions.tsx (catalog: library/effects/transitions.toml)
+  prev?: {template: string; dur: number; camera: any; params: any; freeze?: number; grade?: false | {leak?: number}}; // the shot before, for two-sided transitions (build.py)
   camera: any;
   params: any;
   overlays: any[];
@@ -49,21 +51,24 @@ const Camera: React.FC<{cam: any; f: number; dur: number; children: React.ReactN
   );
 };
 
-/** Entry transition over the first frames of a shot. */
-const enter = (kind: string | undefined, f: number): {style: React.CSSProperties; flash: number; black: number} => {
-  const k = prog(f, 0, kind === 'fade' ? 14 : 9);
-  switch (kind) {
-    case 'whip': return {style: {transform: `translateX(${(1 - k) * 1920}px)`, filter: k < 1 ? `blur(${(1 - k) * 18}px)` : undefined}, flash: 0, black: 0};
-    case 'zoom': return {style: {transform: `scale(${1 + (1 - k) * 0.5})`, filter: k < 1 ? `blur(${(1 - k) * 10}px)` : undefined}, flash: 0, black: 1 - k};
-    case 'fade': return {style: {}, flash: 0, black: 1 - k};
-    case 'flash': return {style: {}, flash: 1 - k, black: 0};
-    default: return {style: {}, flash: 0, black: 0};
-  }
+const flat = (template: string) => template.startsWith('stick') || template === 'whiteboard' || template === 'pixel';
+
+/** The shot before, frozen on its last frame: the "A" side of a two-sided transition. */
+const PrevPicture: React.FC<{p: NonNullable<ShotSpec['prev']>}> = ({p}) => {
+  const Scene = SCENES[p.template];
+  const fr = p.freeze ?? Math.max(0, p.dur - 1);
+  return (
+    <AbsoluteFill style={{overflow: 'hidden', background: C.ink}}>
+      {Scene && <Camera cam={p.camera ?? {}} f={fr} dur={p.dur} cover={p.template === 'stick'}><Scene f={fr} dur={p.dur} params={p.params} /></Camera>}
+      {!flat(p.template) && p.grade !== false && <Grade f={fr} leak={p.grade?.leak ?? 1} />}
+    </AbsoluteFill>
+  );
 };
 
 export const ShotView: React.FC<{spec: ShotSpec}> = ({spec}) => {
   const f = useCurrentFrame() * (spec.draft ? 2 : 1); // frames stay in 30-fps units
-  const tr = enter(spec.transition, f);
+  const tr = normTransition(spec.transition);
+  const trLen = Math.min(tr.p.len ?? TRANSITIONS[tr.kind].len, Math.max(1, spec.dur - 1));
   const Scene = SCENES[spec.template];
   const frozen = spec.freeze !== undefined && spec.freeze !== null;
   const scene = Scene ? <Scene f={frozen ? spec.freeze! : f} dur={spec.dur} params={spec.params} /> : null;
@@ -78,7 +83,9 @@ export const ShotView: React.FC<{spec: ShotSpec}> = ({spec}) => {
   return (
     <DraftCtx.Provider value={!!spec.draft}>
     <AbsoluteFill style={{overflow: 'hidden', background: C.ink}}>
-      <AbsoluteFill style={tr.style}>
+      {(() => {
+        const B = (
+          <AbsoluteFill style={{overflow: 'hidden', background: C.ink}}>
         <AbsoluteFill style={{filter: frozen ? 'saturate(.2) sepia(.3) contrast(1.1)' : undefined}}>
           <AbsoluteFill style={push !== 1 ? {transform: `scale(${push})`} : undefined}>
           <Camera cam={spec.camera ?? {}} f={frozen ? 0 : f} dur={spec.dur} cover={spec.template === 'stick'}>
@@ -86,7 +93,7 @@ export const ShotView: React.FC<{spec: ShotSpec}> = ({spec}) => {
           </Camera>
           </AbsoluteFill>
         </AbsoluteFill>
-        {!spec.template.startsWith('stick') && spec.template !== 'whiteboard' && spec.template !== 'pixel' && spec.grade !== false && <Grade f={f} leak={spec.grade?.leak ?? 1} />}{/* 火柴人、白板 are flat: no film grade */}
+        {!flat(spec.template) && spec.grade !== false && <Grade f={f} leak={spec.grade?.leak ?? 1} />}{/* 火柴人、白板 are flat: no film grade */}
         {(spec.overlays ?? []).map((o: any, i: number) => {
           // 出处 (source) sits centred up top: under a speech bubble when one is showing, and not at all while an idiom card
           // (which names its own book) is up
@@ -95,7 +102,13 @@ export const ShotView: React.FC<{spec: ShotSpec}> = ({spec}) => {
           const o2 = o.type === 'source' && now?.who && o.top === undefined ? {...o, top: 335, small: true} : o;
           return <Overlay key={i} o={spec.template.startsWith('stick') ? {...o2, paper: true} : o2} f={f} dur={spec.dur} />;
         })}
-      </AbsoluteFill>
+          </AbsoluteFill>
+        );
+        if (tr.kind === 'cut' || f >= trLen) return B;
+        const T = TRANSITIONS[tr.kind];
+        const A = T.prev && spec.prev ? <PrevPicture p={spec.prev} /> : <AbsoluteFill style={{background: '#000'}} />;
+        return <AbsoluteFill style={{overflow: 'hidden'}}>{T.draw({t: f, len: trLen, k: Math.min(1, f / trLen), A, B, p: tr.p, W: width, H: height, uid: spec.id})}</AbsoluteFill>;
+      })()}
       {/* top HUD (episode / segment / year / open questions) hidden 2026-12-07: user found it repeated what the picture and narration say */}
       {(spec.subtitles ?? (sub ? [sub] : [])).filter((x) => f >= x.from && f < x.to).slice(-1).map((x) => (
         x.ask ? <AskCard key={x.from} text={x.text} f={f} from={x.from} to={x.to} />
@@ -105,8 +118,6 @@ export const ShotView: React.FC<{spec: ShotSpec}> = ({spec}) => {
             <Subtitle text={x.text} f={f} from={x.from} to={x.to} accents={spec.beats?.accents} />
           </React.Fragment>
       ))}
-      {tr.black > 0 && <AbsoluteFill style={{background: '#000', opacity: tr.black}} />}
-      {tr.flash > 0 && <AbsoluteFill style={{background: '#fff', opacity: tr.flash}} />}
     </AbsoluteFill>
     </DraftCtx.Provider>
   );

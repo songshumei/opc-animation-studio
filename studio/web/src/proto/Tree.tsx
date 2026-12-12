@@ -13,6 +13,7 @@ import {FlowChart} from '../views/Flow';
 import {Episode, fmt, KItem, Scene, Segment, Series, yearLabel} from './model';
 import {px} from '../scale';
 import {tx} from '../i18n';
+import {TransitionPicker, trKind} from './Effects';
 
 type Sel = {ep: string; scene?: string; line?: string; shot?: string} | null;
 export const KIND_CLS = {event: 'k-ev', myth: 'k-my', chain: 'k-ch'};
@@ -1034,6 +1035,7 @@ export function BoardBox({e, sc, id, pickShot, lines}: any) {
       .then((r: any) => { if (r?.board) setOpt(r.board); setTimeout(reload, 800); })
       .catch((err: any) => { setOpt(null); errToast(err); });
   };
+  const [trOpen, setTrOpen] = useState(false);
   const comment = async () => {
     const v = await ask(tx('对镜头 {0} 的意见', id), [{name: 'c', label: tx('准备怎么改？（会发到 AI 对话里，改完标成已处理）'), value: b.comment ?? '', multiline: true}], tx('发送'));
     if (v) post({comment: v.c});
@@ -1052,7 +1054,7 @@ export function BoardBox({e, sc, id, pickShot, lines}: any) {
       {row(tx('画面'), picture)}
       {row(tx('动作'), b.action)}
       {row(tx('屏幕'), b.screen)}
-      {row(tx('声音'), [b.sound, ss?.spec?.transition && ss.spec.transition !== 'cut' ? tx('转场 {0}', ss.spec.transition) : ''].filter(Boolean).join(' · '))}
+      {row(tx('声音'), [b.sound, (() => { const t = ss?.spec?.transition; const k = typeof t === 'string' ? t : t?.kind; return k && k !== 'cut' ? tx('转场 {0}', k) : ''; })()].filter(Boolean).join(' · '))}
       {row(tx('素材'), b.asset)}
       {!picture && <div className="dim">{tx('（还没写分镜）')}</div>}
       {b.comment && <div className={`pw-bcomment ${b.comment_state === '已处理' ? 'done' : ''}`}><i className="codicon codicon-comment" /> {b.comment}<span className="dim"> · {b.comment_state || tx('待处理')}</span></div>}
@@ -1060,6 +1062,9 @@ export function BoardBox({e, sc, id, pickShot, lines}: any) {
         <button className={`pw-shot-ok ${b.agreed ? 'on' : ''}`} onClick={() => post({agreed: !b.agreed})} title={b.agreed ? tx('{0} 已同意；点击取消', b.agreed_by ?? '') : tx('这个分镜可以，照此做')}>
           <i className="codicon codicon-check" /> {b.agreed ? tx('已同意') : tx('同意')}</button>
         <button className="pw-shot-ok" onClick={comment}><i className="codicon codicon-edit" /> {b.comment ? tx('改意见') : tx('写意见')}</button>
+        {ss && <button className="pw-shot-ok" onClick={() => setTrOpen(true)} title={tx('从特效库选这一镜开头的转场')}>
+          <i className="codicon codicon-arrow-swap" /> {tx('转场')}{trKind(ss.spec?.transition) !== 'cut' ? ` · ${trKind(ss.spec?.transition)}` : ''}</button>}
+        {trOpen && <TransitionPicker p={e.doc.project} e={e.id} sid={id} cur={ss?.spec?.transition} onClose={() => setTrOpen(false)} />}
         {ss && <button className={`pw-shot-ok ${ss.approved ? 'on' : ss.approved_stale ? 'stale' : ''}`}
           title={ss.approved ? tx('{0} 已确认画面；点击取消', ss.approved_by ?? '') : ss.approved_stale ? tx('确认之后镜头又改过，看过后再确认一次') : tx('做出来的画面在预览里看过，没问题')}
           onClick={() => approveShot(e, id, ss.approved ? null : ss.fp)}>
