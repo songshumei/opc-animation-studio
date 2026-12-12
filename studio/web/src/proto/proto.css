@@ -709,3 +709,10 @@
 .fx-param { display: flex; flex-direction: column; gap: 2px; }
 .fx-param input, .fx-param select { font-size: 12px; padding: 2px 4px; }
 .fx-acts { margin-top: 10px; }
+.fx-head .pw-shot-ok { margin-top: 0; }
+.fx-have { border-bottom: 1px solid var(--border); padding: 6px 0; margin-bottom: 4px; }
+.fx-have > .dim { padding: 0 10px; font-size: 11px; }
+.fx-x { float: right; opacity: .6; padding: 0 4px; }
+.fx-x:hover { opacity: 1; color: var(--err, #e5534b); }
+.fx-param.wide { grid-column: 1 / -1; }
+.fx-param textarea { font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; }

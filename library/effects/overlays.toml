@@ -1,0 +1,363 @@
+# 画面文字库目录 · On-screen text catalog
+#
+# Text and graphics laid over a shot's picture. Pick a type from here and add it to the shot file:
+#
+#   [[overlays]]
+#   type = "tag"
+#   text = "垄断"
+#   x = 1300
+#   y = 260
+#   at = 0.3
+#
+# Every overlay also takes at (when it appears, fraction of the shot 0..1, default 0) and until (when it goes; default:
+# the end of the shot). Coordinates are frame pixels (1920×1080).
+# Rule of the house: on-screen text never repeats the subtitle — use 2–4 key words, names, numbers, quotes.
+# Engine: studio/render/src/overlays.tsx + studio/render/src/fx/texts.tsx; `python3 studio/pipeline/fxlib.py --check`.
+
+[quote]
+zh = "史料卡"
+en = "Source card"
+what_zh = "白底卡片在画面上方出现，原文逐字打出，关键句画上红线，出处跟着出来，最后盖一个「证」字印章"
+what_en = "A white card at the top: the quote types itself out, the key phrase gets a red underline, the source follows and a red 证 (proof) seal lands"
+use_zh = "引用《史记》、金文、铭文等原文作证据；比 source 更有分量"
+use_en = "Quoting a primary source as evidence; weightier than source"
+avoid_zh = "原文太长（超过 26 字拆开或换 source）"
+avoid_en = "Long quotes (over 26 characters: split, or use source)"
+example = '''
+[[overlays]]
+type = "quote"
+text = "周之兴也，鸑鷟鸣于岐山 ——《国语·周语》"
+key = "鸑鷟鸣于岐山"
+at = 0.2
+'''
+source = "史阁「门阀三国」 reference (citation card)"
+[quote.params]
+text = {type = "text", required = true, zh = "原文；「——」后面是出处", en = "The quote; the source after ——"}
+key = {type = "text", zh = "要画红线的关键句（原文里的一段）", en = "Key phrase to underline (part of the quote)"}
+seal = {type = "text|false", default = "证", zh = "印章上的字，false = 不盖", en = "Seal text, false = no seal"}
+speed = {type = "number", default = 12, min = 3, max = 40, zh = "打字速度（字/秒）", en = "Typing speed (characters per second)"}
+y = {type = "number", default = 60, zh = "卡片顶边高度", en = "Top of the card"}
+book = {type = "text", zh = "出处（不写在 text 里时用）", en = "Source, when not given after —— in text"}
+
+[profile]
+zh = "人物名片"
+en = "Character card"
+what_zh = "一张名片从左边滑入：圆形头像字、姓名、字、身份、籍贯、出处，逐行出现"
+what_en = "A name card slides in from the left: round badge, name, courtesy name, title, home town, source, line by line"
+use_zh = "重要人物第一次出场"
+use_en = "An important character's first appearance"
+avoid_zh = "同一人物重复出现；龙套"
+avoid_en = "The same character again; minor characters"
+example = '''
+[[overlays]]
+type = "profile"
+name = "姬昌"
+alt = "西伯"
+title = "周文王 · 西部堂口老大"
+origin = "岐山周原"
+from = "《史记·周本纪》"
+at = 0.15
+until = 0.85
+'''
+source = "史阁「门阀三国」 reference (name card)"
+[profile.params]
+name = {type = "text", required = true, zh = "姓名", en = "Name"}
+alt = {type = "text", zh = "字 / 别名", en = "Courtesy name / alias"}
+title = {type = "text", zh = "身份", en = "Title / role"}
+origin = {type = "text", zh = "籍贯", en = "Home town"}
+from = {type = "text", zh = "出处", en = "Source"}
+badge = {type = "text", default = "姓名第一个字", zh = "头像圈里的字", en = "Character in the round badge"}
+color = {type = "color", default = "red", zh = "主色（red green gold blue ink purple 或 #色值）", en = "Main colour (named or #hex)"}
+side = {type = "enum", values = ["left", "right"], default = "left", zh = "从哪边滑入", en = "Side it slides in from"}
+y = {type = "number", default = 120, zh = "顶边高度", en = "Top edge"}
+
+[tag]
+zh = "关键词标签"
+en = "Keyword tag"
+what_zh = "一个彩色圆角标签弹出来；可以在之后某个时刻被红叉划掉（否定）"
+what_en = "A coloured pill label pops in; it can later be crossed out with a red X (negation)"
+use_zh = "点出 2–4 字的关键词、标签、身份；「不是 A，而是 B」用 strike_at 划掉 A"
+use_en = "Point out a 2–4 character keyword, label or identity; \"not A but B\": cross A out with strike_at"
+avoid_zh = "整句话（会重复字幕）；一镜超过 3 个"
+avoid_en = "Whole sentences (repeats the subtitle); more than 3 in one shot"
+example = '''
+[[overlays]]
+type = "tag"
+text = "天命"
+color = "gold"
+x = 1300
+y = 260
+at = 0.2
+strike_at = 0.7
+'''
+source = "史阁「门阀三国」 reference (pop-in pills, red X)"
+[tag.params]
+text = {type = "text", required = true, zh = "标签文字", en = "Label text"}
+x = {type = "number", default = 960, zh = "中心 x", en = "Centre x"}
+y = {type = "number", default = 300, zh = "中心 y", en = "Centre y"}
+color = {type = "color", default = "gold", zh = "颜色（green red gold blue ink purple 或 #色值）", en = "Colour (named or #hex)"}
+size = {type = "number", default = 46, min = 20, max = 120, zh = "字号", en = "Font size"}
+rotate = {type = "number", default = 0, zh = "旋转角度", en = "Rotation (degrees)"}
+strike_at = {type = "number", min = 0, max = 1, zh = "什么时候被红叉划掉（镜头的几分之几）", en = "When the red X crosses it out (fraction of the shot)"}
+
+[ties]
+zh = "关系网"
+en = "Relationship web"
+what_zh = "几个圆形姓氏印逐个弹出，再用红色虚线连起来，线上可以写关系"
+what_en = "Round name seals pop in one by one, then dashed red lines join them, with optional labels on the lines"
+use_zh = "分封、联姻、同姓诸侯、派系；谁和谁是一伙的"
+use_en = "Fiefs, marriages, clans, factions: who is with whom"
+avoid_zh = "超过 7 个节点（看不清）"
+avoid_en = "More than 7 nodes (unreadable)"
+example = '''
+[[overlays]]
+type = "ties"
+at = 0.1
+nodes = [
+  {id = "zhou", text = "姬", label = "周王室", x = 960, y = 300},
+  {id = "lu", text = "鲁", label = "周公之后", x = 600, y = 560},
+  {id = "qi", text = "姜", label = "齐 · 姜太公", x = 1320, y = 560, color = "blue"},
+]
+links = ["zhou-lu", {a = "zhou", b = "qi", text = "联姻"}]
+'''
+source = "史阁「门阀三国」 reference (surname seals, dashed red lines)"
+[ties.params]
+nodes = {type = "list", required = true, zh = "节点：{id, text（印上的字）, label（下方说明）, x, y, color}", en = "Nodes: {id, text (on the seal), label (under it), x, y, color}"}
+links = {type = "list", default = "[]", zh = "连线：\"a-b\" 或 {a, b, text}", en = "Links: \"a-b\" or {a, b, text}"}
+size = {type = "number", default = 54, zh = "印的半径", en = "Seal radius"}
+stagger = {type = "number", default = 6, zh = "节点间隔（帧）", en = "Frames between nodes"}
+
+[write]
+zh = "逐笔书写"
+en = "Brush writing"
+what_zh = "一个大字沿笔画轮廓被描出来，然后填满金色并发光"
+what_en = "A huge character is traced along its outline, then fills with glowing gold"
+use_zh = "点题字：周、礼、德、天命；一段的核心概念"
+use_en = "A theme character (周, 礼, 德, 天命): the core idea of a section"
+avoid_zh = "每镜都用"
+avoid_en = "Every shot"
+example = '''
+[[overlays]]
+type = "write"
+text = "礼"
+at = 0.1
+'''
+source = "「剑修」 reference (stroke-by-stroke glowing 剑)"
+[write.params]
+text = {type = "text", required = true, zh = "要写的字（1–2 个）", en = "Character(s) to write (1–2)"}
+x = {type = "number", default = 960, zh = "中心 x", en = "Centre x"}
+y = {type = "number", default = 470, zh = "中心 y", en = "Centre y"}
+size = {type = "number", default = 420, zh = "字号", en = "Size"}
+color = {type = "color", default = "#f2c443", zh = "填充颜色", en = "Fill colour"}
+len = {type = "number", default = 36, min = 6, max = 120, zh = "描完要几帧", en = "Frames to trace it"}
+
+[counter]
+zh = "数字滚动"
+en = "Rolling number"
+what_zh = "一个大数字从起始值滚到目标值（先慢、再快、再慢），到了弹一下"
+what_en = "A big number runs from a start to a target (slow, fast, settle) and bumps when it lands"
+use_zh = "年数、人数、距离、次数：「整整八百年」「三千里」"
+use_en = "Years, headcounts, distances, counts: \"a full 800 years\", \"3,000 li\""
+avoid_zh = "数字不重要的时候"
+avoid_en = "When the number does not matter"
+example = '''
+[[overlays]]
+type = "counter"
+from = 0
+to = 790
+unit = "年"
+label = "周朝存续"
+at = 0.2
+'''
+source = "「剑修」 reference (accelerating counter)"
+[counter.params]
+from = {type = "number", default = 0, zh = "起始值", en = "Start value"}
+to = {type = "number", required = true, zh = "目标值", en = "Target value"}
+unit = {type = "text", zh = "单位", en = "Unit"}
+label = {type = "text", zh = "上方说明", en = "Label above"}
+prefix = {type = "text", zh = "前缀（如「约」）", en = "Prefix"}
+sep = {type = "text", default = "", zh = "千位分隔符（默认不加）", en = "Thousands separator (default none)"}
+x = {type = "number", default = 960, zh = "中心 x", en = "Centre x"}
+y = {type = "number", default = 330, zh = "中心 y", en = "Centre y"}
+size = {type = "number", default = 150, zh = "字号", en = "Size"}
+color = {type = "color", default = "#f2c443", zh = "颜色", en = "Colour"}
+len = {type = "number", default = 45, min = 6, max = 240, zh = "滚动几帧", en = "Frames to roll"}
+
+[title]
+zh = "章节牌匾"
+en = "Chapter plaque"
+what_zh = "一块深色金边牌匾落下来，一道高光扫过，旁边盖一个印章"
+what_en = "A dark plaque with a gold rim drops in, a gloss sweeps across, a seal lands beside it"
+use_zh = "段落开头的标题（第几段 / 第几章）、片头"
+use_en = "A section or chapter heading, the opening title"
+avoid_zh = "段落中间"
+avoid_en = "The middle of a section"
+example = '''
+[[overlays]]
+type = "title"
+text = "武王伐纣"
+sub = "公元前 1046 年"
+seal = "第二段"
+'''
+source = "史阁「门阀三国」 reference (episode plaque with gloss sweep and seal)"
+[title.params]
+text = {type = "text", required = true, zh = "标题", en = "Title"}
+sub = {type = "text", zh = "副标题", en = "Subtitle"}
+seal = {type = "text", zh = "旁边印章的字（不写就没有）", en = "Seal beside it (none if left out)"}
+size = {type = "number", default = 96, zh = "字号", en = "Size"}
+y = {type = "number", default = 200, zh = "顶边高度", en = "Top edge"}
+
+[seal]
+zh = "印章砸下"
+en = "Seal slam"
+what_zh = "一个红色印章从放大状态砸到画面上；方章或圆形虚线章"
+what_en = "A red seal slams onto the picture from large; square, or a round dashed stamp"
+use_zh = "定性、认证、判决：「处死」「垄断」「总部批准」「门阀背书」"
+use_en = "A verdict or endorsement: \"executed\", \"monopoly\", \"HQ approved\""
+avoid_zh = "一镜多个"
+avoid_en = "Several in one shot"
+example = '''
+[[overlays]]
+type = "seal"
+text = "总部批准"
+shape = "round"
+x = 1400
+y = 380
+at = 0.5
+'''
+source = "built-in; round variant from 史阁 reference"
+[seal.params]
+text = {type = "text", required = true, zh = "印章文字", en = "Seal text"}
+x = {type = "number", default = 960, zh = "中心 x", en = "Centre x"}
+y = {type = "number", default = 540, zh = "中心 y", en = "Centre y"}
+size = {type = "number", default = 200, zh = "大小", en = "Size"}
+rotate = {type = "number", default = -10, zh = "旋转角度", en = "Rotation"}
+shape = {type = "enum", values = ["square", "round"], default = "square", zh = "方章 / 圆形虚线章", en = "Square / round dashed"}
+
+[source]
+zh = "出处"
+en = "Source line"
+what_zh = "画面上方居中一张卡：大字原文，下面一行出处"
+what_en = "A card centred at the top: the quote in large type, the source under it"
+use_zh = "简单引用原文；要打字和红线效果用 quote"
+use_en = "A plain quote; for typing and underline use quote"
+avoid_zh = "和成语卡同时出现（会自动让开）"
+avoid_en = "With an idiom card (it steps aside automatically)"
+example = '''
+[[overlays]]
+type = "source"
+text = "周之兴也，鸑鷟鸣于岐山 ——《国语·周语》"
+at = 0.25
+'''
+source = "built-in"
+[source.params]
+text = {type = "text", required = true, zh = "原文；「——」后面是出处", en = "The quote; the source after ——"}
+top = {type = "number", default = 70, zh = "顶边高度", en = "Top edge"}
+small = {type = "bool", default = false, zh = "小号", en = "Small"}
+
+[stamp]
+zh = "地点时间戳"
+en = "Place / time stamp"
+what_zh = "左上角一个标签，地点或时间逐字打出"
+what_en = "A tag at the top left: a place or time types itself out"
+use_zh = "换地点、换年代时交代「这是哪儿、哪年」"
+use_en = "Saying where and when after a change of place or time"
+avoid_zh = "和字幕说的一样"
+avoid_en = "When the subtitle already says it"
+example = '''
+[[overlays]]
+type = "stamp"
+text = "公元前 1046 年 · 牧野"
+'''
+source = "built-in"
+[stamp.params]
+text = {type = "text", required = true, zh = "地点或时间", en = "Place or time"}
+en = {type = "text", zh = "英文小字（深色画面）", en = "Small English line (dark pictures)"}
+
+[name]
+zh = "人名条"
+en = "Name lower third"
+what_zh = "纪录片式人名条：大字姓名、红线、身份说明"
+what_en = "Documentary lower third: name, a red rule, role"
+use_zh = "深色写实画面里的人物介绍；火柴人画面用 profile"
+use_en = "Introducing someone on dark, realistic pictures; on 火柴人 use profile"
+avoid_zh = "浅色火柴人画面（白字看不清）"
+avoid_en = "Light 火柴人 pictures (white text is hard to read)"
+example = '''
+[[overlays]]
+type = "name"
+name = "姬发"
+role = "周武王"
+x = 110
+y = 700
+'''
+source = "built-in"
+[name.params]
+name = {type = "text", required = true, zh = "姓名", en = "Name"}
+role = {type = "text", zh = "身份（可换行）", en = "Role (may wrap)"}
+en = {type = "text", zh = "英文名", en = "English name"}
+x = {type = "number", default = 110, zh = "左边", en = "Left edge"}
+y = {type = "number", default = 700, zh = "顶边", en = "Top edge"}
+
+[card]
+zh = "信息卡"
+en = "Info card"
+what_zh = "带金色角标的半透明卡片：标题、金线、说明文字"
+what_en = "A translucent card with gold corner marks: title, gold rule, body text"
+use_zh = "深色画面里的知识点说明"
+use_en = "A fact box on dark pictures"
+avoid_zh = "浅色火柴人画面；说明文字重复字幕"
+avoid_en = "Light 火柴人 pictures; body text that repeats the subtitle"
+example = '''
+[[overlays]]
+type = "card"
+title = "井田制"
+body = "九块田，中间一块是公田"
+pos = "right"
+'''
+source = "built-in"
+[card.params]
+title = {type = "text", required = true, zh = "标题", en = "Title"}
+body = {type = "text", zh = "说明", en = "Body"}
+en = {type = "text", zh = "英文小标题", en = "Small English heading"}
+pos = {type = "enum", values = ["left", "right", "center"], default = "left", zh = "位置", en = "Position"}
+
+[freeze]
+zh = "定格吐槽"
+en = "Freeze caption"
+what_zh = "画面四周压暗，底部弹出一句黄色大字吐槽"
+what_en = "Edges darken and a big yellow caption pops up at the bottom"
+use_zh = "配合 freeze（定格）做梗、吐槽"
+use_en = "With a freeze frame, for a joke or aside"
+avoid_zh = "常规叙述"
+avoid_en = "Ordinary narration"
+example = '''
+[[overlays]]
+type = "freeze"
+text = "这就是传说中的\n躺赢"
+'''
+source = "built-in"
+[freeze.params]
+text = {type = "text", required = true, zh = "吐槽文字（\\n 换行）", en = "Caption (\\n for a new line)"}
+
+[countdown]
+zh = "倒计时"
+en = "Countdown"
+what_zh = "右上角一个倒数的数字框"
+what_en = "A counting-down number box at the top right"
+use_zh = "紧迫感：「还剩 X 天」"
+use_en = "Urgency: \"X days left\""
+avoid_zh = "数字往上涨（用 counter）"
+avoid_en = "Numbers going up (use counter)"
+example = '''
+[[overlays]]
+type = "countdown"
+from = 7
+unit = "天"
+label = "离决战还有"
+'''
+source = "built-in"
+[countdown.params]
+from = {type = "number", required = true, zh = "从几开始倒数", en = "Start value"}
+unit = {type = "text", zh = "单位", en = "Unit"}
+label = {type = "text", default = "胜利倒计时", zh = "说明", en = "Label"}

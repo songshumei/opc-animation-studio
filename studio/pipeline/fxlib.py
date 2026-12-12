@@ -1,11 +1,16 @@
-"""特效库 (effects library): the catalog in library/effects/*.toml, checked against the renderer.
+"""特效库 (effects library): the catalogs in library/effects/*.toml, checked against the renderer.
 
-    python3 studio/pipeline/fxlib.py --check   # catalog and renderer (render/src/fx/transitions.tsx) list the same names
-    python3 studio/pipeline/fxlib.py --doc     # rewrite library/effects/README.md (中文 + English) from the catalog
-    python3 studio/pipeline/fxlib.py --list    # one line per transition
+    python3 studio/pipeline/fxlib.py --check   # catalogs and renderer list the same names; every example is valid
+    python3 studio/pipeline/fxlib.py --doc     # rewrite library/effects/README.md (中文 + English) from the catalogs
+    python3 studio/pipeline/fxlib.py --list    # one line per entry
 
-build.py calls check_transition() for every shot, so a misspelt name or a bad parameter stops the build with a hint
-instead of silently becoming a straight cut.
+Three kinds, each one catalog and one place in the renderer:
+    transitions  transition = "iris"                       library/effects/transitions.toml  render/src/fx/transitions.tsx
+    overlays     [[overlays]] type = "quote"               library/effects/overlays.toml     render/src/overlays.tsx + fx/texts.tsx
+    looks        look = ["paper", {kind = "spotlight"}]    library/effects/looks.toml        render/src/fx/looks.tsx
+
+build.py calls check_shot() for every shot file, so a misspelt name or a bad parameter stops the build with a hint
+instead of silently doing nothing.
 """
 import difflib
 import re
@@ -16,13 +21,31 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 LIB = ROOT / "library" / "effects"
-TS = ROOT / "studio" / "render" / "src" / "fx" / "transitions.tsx"
-COMMON = {"len": {"type": "number", "min": 1, "max": 90, "zh": "时长（帧，30 帧 = 1 秒），不写用默认", "en": "Length in frames (30 = 1 s); default when left out"}}
+SRC = ROOT / "studio" / "render" / "src"
+NAMED_COLORS = {"green", "red", "gold", "blue", "ink", "purple"}
+
+KINDS = {
+    "transitions": {"file": "transitions.toml", "zh": "转场", "en": "Transitions", "key": "kind",
+                    "common": {"len": {"type": "number", "min": 1, "max": 90, "zh": "时长（帧，30 帧 = 1 秒），不写用默认", "en": "Length in frames (30 = 1 s)"}}},
+    "overlays": {"file": "overlays.toml", "zh": "画面文字", "en": "On-screen text", "key": "type",
+                 "common": {"at": {"type": "number", "min": 0, "max": 1, "zh": "什么时候出现（镜头的几分之几）", "en": "When it appears (fraction of the shot)"},
+                            "until": {"type": "number", "min": 0, "max": 1, "zh": "什么时候消失（不写 = 到镜头结束）", "en": "When it goes (default: end of shot)"}}},
+    "looks": {"file": "looks.toml", "zh": "背景氛围", "en": "Looks", "key": "kind",
+              "common": {"at": {"type": "number", "min": 0, "max": 1, "zh": "什么时候淡入（镜头的几分之几）", "en": "When it fades in (fraction of the shot)"}}},
+}
 
 
 @lru_cache(None)
+def catalog(kind):
+    return tomllib.loads((LIB / KINDS[kind]["file"]).read_text(encoding="utf-8"))
+
+
 def transitions():
-    return tomllib.loads((LIB / "transitions.toml").read_text(encoding="utf-8"))
+    return catalog("transitions")
+
+
+def clear():
+    catalog.cache_clear()
 
 
 def kind(tr):
@@ -37,114 +60,177 @@ def needs_prev(tr):
 
 
 def _near(name, pool):
-    m = difflib.get_close_matches(name, list(pool), n=3, cutoff=0.4)
+    m = difflib.get_close_matches(str(name), list(pool), n=3, cutoff=0.4)
     return f"（是不是 {' / '.join(m)}？）" if m else ""
 
 
-def check_transition(tr):
-    """Problems with one shot's transition value, in Chinese (empty = fine)."""
-    if tr is None:
+def _check_value(label, p, v, d):
+    alts = d.get("type", "").split("|")
+    if v is False and "false" in alts:
         return []
-    cat = transitions()
-    if not isinstance(tr, (str, dict)):
-        return [f"transition 要写成名字或 {{kind = ...}}，不是 {tr!r}"]
-    k = kind(tr)
-    if k not in cat:
-        return [f"没有这个转场：{k}{_near(k, cat)}；全部见 library/effects/README.md"]
-    if isinstance(tr, str):
-        return []
-    errs = []
-    spec = {**COMMON, **cat[k].get("params", {})}
-    for p, v in tr.items():
-        if p == "kind":
+    if "number" in alts:
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            return [f"{label} 的 {p} 要是数字"]
+        if "min" in d and v < d["min"] or "max" in d and v > d["max"]:
+            return [f"{label} 的 {p} = {v} 超出范围 {d.get('min', '')}–{d.get('max', '')}"]
+    elif "enum" in alts and v not in d["values"]:
+        return [f"{label} 的 {p} 只能是 {' / '.join(d['values'])}"]
+    elif "text" in alts and not isinstance(v, str):
+        return [f"{label} 的 {p} 要是文字"]
+    elif "bool" in alts and not isinstance(v, bool):
+        return [f"{label} 的 {p} 要是 true 或 false"]
+    elif "list" in alts and not isinstance(v, list):
+        return [f"{label} 的 {p} 要是列表 [...]"]
+    elif "color" in alts and not (isinstance(v, str) and (re.fullmatch(r"#[0-9a-fA-F]{3,8}", v) or v in NAMED_COLORS)):
+        return [f"{label} 的 {p} 要是颜色，例如 \"#c8332b\"" + (" 或 false" if "false" in alts else "")]
+    return []
+
+
+def check_item(k, value):
+    """Problems with one transition / overlay / look value, in Chinese (empty = fine)."""
+    cfg = KINDS[k]
+    cat = catalog(k)
+    key = cfg["key"]
+    if isinstance(value, str) and k != "overlays":
+        value = {key: value}
+    if not isinstance(value, dict):
+        return [f"{cfg['zh']}要写成名字或 {{{key} = ...}}，不是 {value!r}"]
+    n = value.get(key)
+    if n not in cat:
+        return [f"没有这个{cfg['zh']}：{n}{_near(n, cat)}；全部见 library/effects/README.md"]
+    label = f"{cfg['zh']} {n}"
+    spec = {**cfg["common"], **cat[n].get("params", {})}
+    errs = [f"{label} 缺参数 {p}（{d['zh']}）" for p, d in spec.items() if d.get("required") and p not in value]
+    for p, v in value.items():
+        if p == key:
             continue
         if p not in spec:
-            errs.append(f"转场 {k} 没有参数 {p}{_near(p, spec)}")
+            errs.append(f"{label} 没有参数 {p}{_near(p, spec)}")
             continue
-        d = spec[p]
-        t = d.get("type", "")
-        if t == "number" and not isinstance(v, (int, float)):
-            errs.append(f"转场 {k} 的 {p} 要是数字")
-        elif t == "number":
-            if "min" in d and v < d["min"] or "max" in d and v > d["max"]:
-                errs.append(f"转场 {k} 的 {p} = {v} 超出范围 {d.get('min', '')}–{d.get('max', '')}")
-        elif t == "enum" and v not in d["values"]:
-            errs.append(f"转场 {k} 的 {p} 只能是 {' / '.join(d['values'])}")
-        elif t == "text" and not isinstance(v, str):
-            errs.append(f"转场 {k} 的 {p} 要是文字")
-        elif t.startswith("color") and not (isinstance(v, str) and re.fullmatch(r"#[0-9a-fA-F]{3,8}", v) or (v is False and "false" in t)):
-            errs.append(f"转场 {k} 的 {p} 要是颜色，例如 \"#c8332b\"")
+        errs += _check_value(label, p, v, spec[p])
     return errs
 
 
-def renderer_names():
-    src = TS.read_text(encoding="utf-8")
-    body = src[src.index("export const TRANSITIONS"):]
-    return {n: (int(l), pr == "true") for n, l, pr in re.findall(r"^  '?([a-z][a-z-]*)'?: \{len: (\d+), prev: (true|false)", body, re.M)}
+def check_transition(tr):
+    return [] if tr is None else check_item("transitions", tr)
+
+
+def check_shot(s):
+    """Every problem in one shot file's transition, [[overlays]] and look."""
+    errs = check_transition(s.get("transition"))
+    for o in s.get("overlays", []):
+        errs += check_item("overlays", o)
+    look = s.get("look")
+    for x in (look if isinstance(look, list) else [look] if look else []):
+        errs += check_item("looks", x)
+    return errs
+
+
+# ---- the renderer's registries ----
+
+def _keys(path, name):
+    """Keys of `export const NAME ... = {a: A, b: B, ...X};` written on one line."""
+    src = (SRC / path).read_text(encoding="utf-8")
+    m = re.search(rf"export const {name}\b[^\n]*?= \{{(.*)\}};", src)
+    return {re.sub(r"['\"]", "", x.split(":")[0].strip()) for x in m.group(1).split(",") if ":" in x} if m else set()
+
+
+def renderer_names(k):
+    if k == "transitions":
+        src = (SRC / "fx" / "transitions.tsx").read_text(encoding="utf-8")
+        body = src[src.index("export const TRANSITIONS"):]
+        return {n: (int(ln), pr == "true") for n, ln, pr in re.findall(r"^  '?([a-z][a-z-]*)'?: \{len: (\d+), prev: (true|false)", body, re.M)}
+    if k == "overlays":
+        return {n: None for n in _keys("overlays.tsx", "OVERLAYS") | _keys("fx/texts.tsx", "TEXTS")}
+    return {n: None for n in _keys("fx/looks.tsx", "LOOKS")}
+
+
+def examples(k, e):
+    d = tomllib.loads(e.get("example", ""))
+    if k == "transitions":
+        return [d["transition"]] if "transition" in d else []
+    if k == "overlays":
+        return d.get("overlays", [])
+    return d.get("look", [])
 
 
 def check():
-    cat, ts = set(transitions()), renderer_names()
-    ts_names = set(ts)
     ok = True
-    for n in sorted(ts_names - cat):
-        print(f"✘ 渲染器有、目录里没有：{n}（在 library/effects/transitions.toml 补一条）")
+
+    def bad(msg):
+        nonlocal ok
+        print("✘ " + msg)
         ok = False
-    for n in sorted(cat - ts_names):
-        print(f"✘ 目录里有、渲染器没有：{n}（在 fx/transitions.tsx 实现）")
-        ok = False
-    for n in sorted(cat & set(ts)):
-        e = transitions()[n]
-        if ts[n] != (e.get("len"), e.get("prev")):
-            print(f"✘ {n}：渲染器 len/prev = {ts[n]}，目录写的是 {(e.get('len'), e.get('prev'))}")
-            ok = False
-    for n, e in transitions().items():
-        for f in ("zh", "en", "what_zh", "what_en", "use_zh", "use_en", "len", "prev", "example"):
-            if f not in e:
-                print(f"✘ {n} 缺字段 {f}")
-                ok = False
-        ex = tomllib.loads(e.get("example", ""))
-        for msg in check_transition(ex.get("transition")):
-            print(f"✘ {n} 的 example 不对：{msg}")
-            ok = False
-    if ok:
-        print(f"✓ 转场 {len(cat)} 个，目录和渲染器一致")
+    for k, cfg in KINDS.items():
+        cat, ts = catalog(k), renderer_names(k)
+        for n in sorted(set(ts) - set(cat)):
+            bad(f"{cfg['zh']}：渲染器有、目录里没有：{n}（在 library/effects/{cfg['file']} 补一条）")
+        for n in sorted(set(cat) - set(ts)):
+            bad(f"{cfg['zh']}：目录里有、渲染器没有：{n}")
+        for n, e in cat.items():
+            need = ("zh", "en", "what_zh", "what_en", "use_zh", "use_en", "example") + (("len", "prev") if k == "transitions" else ())
+            for f in need:
+                if f not in e:
+                    bad(f"{cfg['zh']} {n} 缺字段 {f}")
+            if k == "transitions" and n in ts and ts[n] != (e.get("len"), e.get("prev")):
+                bad(f"转场 {n}：渲染器 len/prev = {ts[n]}，目录写的是 {(e.get('len'), e.get('prev'))}")
+            exs = examples(k, e)
+            if not exs:
+                bad(f"{cfg['zh']} {n} 的 example 里没有用法")
+            for x in exs:
+                for msg in check_item(k, x):
+                    bad(f"{cfg['zh']} {n} 的 example 不对：{msg}")
+        print(f"{'✓' if ok else '·'} {cfg['zh']} {len(cat)} 个")
     return ok
 
 
+def preview_path(k, n):
+    return LIB / "previews" / (f"{n}.png" if k == "transitions" else f"{k}/{n}.png")
+
+
 def doc():
-    cat = transitions()
-    E = {"low": ("低", "low"), "mid": ("中", "mid"), "high": ("高", "high")}
+    E = {"low": "低 low", "mid": "中 mid", "high": "高 high"}
     out = ["# 特效库 · Effects library", "",
-           "> 由 `studio/pipeline/fxlib.py --doc` 从 `transitions.toml` 生成，不要手改。",
-           "> Generated from `transitions.toml` by `studio/pipeline/fxlib.py --doc`; do not edit by hand.", "",
-           "## 怎么用 · How to use", "",
-           "在镜头文件（`shots/*.toml`）里写一行 · Write one line in the shot file:", "",
-           "```toml", 'transition = "iris"                              # 用默认参数 · defaults',
-           'transition = {kind = "iris", x = 1180, y = 420}  # 带参数 · with parameters', "```", "",
-           "- 转场在**写它的那个镜头的开头**播放 · A transition plays at the **start of the shot it is written in**.",
-           "- 「带前镜」= 过渡中能看到上一个镜头（定格在最后一帧），构建时自动接上 · \"Shows previous\" = the previous shot is visible (frozen on its last frame); the build wires it up.",
-           "- 坐标是画面像素：横屏 1920×1080，竖屏 1080×1920 · Coordinates are frame pixels.",
-           "- 每个转场都可以加 `len`（帧数，30 帧 = 1 秒）· Every transition also takes `len` (frames, 30 = 1 s).",
-           "- 名字或参数写错，构建会停下并提示 · A wrong name or parameter stops the build with a hint.", "",
-           "## 一览 · Overview", "",
-           "| 名字 name | 中文 | English | 能量 energy | 带前镜 prev | 默认帧 len |", "|---|---|---|---|---|---|"]
-    for n, e in cat.items():
-        out.append(f"| `{n}` | {e['zh']} | {e['en']} | {E.get(e.get('energy'), ('', ''))[0]} {e.get('energy', '')} | {'✓' if e['prev'] else ''} | {e['len']} |")
+           "> 由 `studio/pipeline/fxlib.py --doc` 从 `transitions.toml`、`overlays.toml`、`looks.toml` 生成，不要手改。",
+           "> Generated by `studio/pipeline/fxlib.py --doc` from the three catalogs; do not edit by hand.", "",
+           "镜头文件（`shots/*.toml`）里用名字加参数调用，不用写代码 · Shots use these by name and parameters, no code:", "",
+           "```toml",
+           'transition = {kind = "iris", x = 1180, y = 420}         # 转场（这一镜开头）· transition (start of this shot)',
+           'look = ["paper", {kind = "spotlight", x = 560, y = 700}]  # 背景氛围 · looks', "",
+           "[[overlays]]                                              # 画面文字 · on-screen text", 'type = "tag"', 'text = "天命"', "at = 0.3", "```", "",
+           "- 坐标是画面像素：横屏 1920×1080 · Coordinates are frame pixels (1920×1080).",
+           "- `at` / `until` 是镜头的几分之几（0–1）· `at` / `until` are fractions of the shot (0–1).",
+           "- 名字或参数写错，构建会停下并提示 · A wrong name or parameter stops the build with a hint.",
+           "- 画面文字不重复字幕 · On-screen text never repeats the subtitle.", ""]
+    for k, cfg in KINDS.items():
+        out.append(f"- {cfg['zh']} · {cfg['en']}：{len(catalog(k))} 个（`{cfg['file']}`）")
     out.append("")
-    for n, e in cat.items():
-        out += [f"## `{n}` — {e['zh']} · {e['en']}", ""] + ([f"![{n}](previews/{n}.png)", ""] if (LIB / "previews" / f"{n}.png").exists() else []) + [
+    for k, cfg in KINDS.items():
+        cat = catalog(k)
+        out += [f"# {cfg['zh']} · {cfg['en']}", ""]
+        if k == "transitions":
+            out += ["转场在**写它的那个镜头的开头**播放；「带前镜」= 过渡中能看到上一镜（定格在最后一帧），构建时自动接上。",
+                    "A transition plays at the **start of the shot it is written in**; \"prev\" = the previous shot shows during it (frozen on its last frame).", "",
+                    "| 名字 name | 中文 | English | 能量 energy | 带前镜 prev | 默认帧 len |", "|---|---|---|---|---|---|"]
+            out += [f"| `{n}` | {e['zh']} | {e['en']} | {E.get(e.get('energy'), '')} | {'✓' if e['prev'] else ''} | {e['len']} |" for n, e in cat.items()]
+        else:
+            out += ["| 名字 name | 中文 | English | 何时用 |", "|---|---|---|---|"]
+            out += [f"| `{n}` | {e['zh']} | {e['en']} | {e['use_zh']} |" for n, e in cat.items()]
+        out += ["", "每个都还可以加 · Every one also takes: " + ", ".join(f"`{p}` ({d['zh']})" for p, d in cfg["common"].items()), ""]
+        for n, e in cat.items():
+            img = preview_path(k, n)
+            out += [f"## `{n}` — {e['zh']} · {e['en']}", ""] + ([f"![{n}]({img.relative_to(LIB).as_posix()})", ""] if img.exists() else []) + [
                 f"- **画面**：{e['what_zh']}", f"- **What**: {e['what_en']}",
                 f"- **何时用**：{e['use_zh']}", f"- **Use**: {e['use_en']}"]
-        if e.get("avoid_zh"):
-            out += [f"- **别用于**：{e['avoid_zh']}", f"- **Avoid**: {e['avoid_en']}"]
-        ps = e.get("params", {})
-        if ps:
-            out += ["", "| 参数 param | 类型 type | 默认 default | 说明 | Meaning |", "|---|---|---|---|---|"]
-            for p, d in ps.items():
-                t = d.get("type", "") + (f" ({' / '.join(d['values'])})" if "values" in d else "") + (f" {d['min']}–{d['max']}" if "min" in d else "")
-                out.append(f"| `{p}` | {t} | {d.get('default', '')} | {d['zh']} | {d['en']} |")
-        out += ["", "```toml", e["example"], "```", "", f"<sub>来源 source: {e.get('source', '')}</sub>", ""]
+            if e.get("avoid_zh"):
+                out += [f"- **别用于**：{e['avoid_zh']}", f"- **Avoid**: {e['avoid_en']}"]
+            ps = e.get("params", {})
+            if ps:
+                out += ["", "| 参数 param | 类型 type | 默认 default | 说明 | Meaning |", "|---|---|---|---|---|"]
+                for p, d in ps.items():
+                    t = d.get("type", "") + (f" ({' / '.join(d['values'])})" if "values" in d else "") + (f" {d['min']}–{d['max']}" if "min" in d else "") + (" **必填 required**" if d.get("required") else "")
+                    out.append(f"| `{p}` | {t} | {d.get('default', '')} | {d['zh']} | {d['en']} |")
+            out += ["", "```toml", e["example"].strip(), "```", "", f"<sub>来源 source: {e.get('source', '')}</sub>", ""]
     (LIB / "README.md").write_text("\n".join(out), encoding="utf-8")
     print(f"✓ 写好 {LIB / 'README.md'}")
 
@@ -152,11 +238,16 @@ def doc():
 if __name__ == "__main__":
     a = sys.argv[1:]
     if "--check" in a:
-        sys.exit(0 if check() else 1)
+        ok = check()
+        if "--doc" in a:
+            doc()
+        sys.exit(0 if ok else 1)
     elif "--doc" in a:
         doc()
     elif "--list" in a:
-        for n, e in transitions().items():
-            print(f"{n:10} {e['zh']:6} {e['en']:22} len={e['len']:<3} {'prev' if e['prev'] else ''}")
+        for k, cfg in KINDS.items():
+            print(f"── {cfg['zh']} {cfg['en']}")
+            for n, e in catalog(k).items():
+                print(f"  {n:10} {e['zh']:8} {e['en']}")
     else:
         print(__doc__)

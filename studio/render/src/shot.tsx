@@ -4,6 +4,7 @@ import {AskCard, bump, Grade, HudState, IdiomCard, keywordHits, Overlay, SayBubb
 import {SCENES} from './scenes';
 import {C, DraftCtx, prog, rnd} from './theme';
 import {normTransition, TRANSITIONS} from './fx/transitions';
+import {LOOKS, normLooks} from './fx/looks';
 
 /** Everything needed to render one shot on its own (written by pipeline/build.py). */
 export type ShotSpec = {
@@ -11,6 +12,7 @@ export type ShotSpec = {
   template: string;
   dur: number;
   transition?: string | {kind: string; [k: string]: any}; // a name from fx/transitions.tsx (catalog: library/effects/transitions.toml)
+  look?: any; // 背景氛围: names from fx/looks.tsx (catalog: library/effects/looks.toml)
   prev?: {template: string; dur: number; camera: any; params: any; freeze?: number; grade?: false | {leak?: number}}; // the shot before, for two-sided transitions (build.py)
   camera: any;
   params: any;
@@ -94,6 +96,7 @@ export const ShotView: React.FC<{spec: ShotSpec}> = ({spec}) => {
           </AbsoluteFill>
         </AbsoluteFill>
         {!flat(spec.template) && spec.grade !== false && <Grade f={f} leak={spec.grade?.leak ?? 1} />}{/* 火柴人、白板 are flat: no film grade */}
+        {normLooks(spec.look).map((l, i) => { const L = LOOKS[l.kind]; return <L key={i} p={l.p} f={f} dur={spec.dur} W={width} H={height} uid={`${spec.id.replace(/[^A-Za-z0-9_-]/g, '_')}-look${i}`} />; })}
         {(spec.overlays ?? []).map((o: any, i: number) => {
           // 出处 (source) sits centred up top: under a speech bubble when one is showing, and not at all while an idiom card
           // (which names its own book) is up

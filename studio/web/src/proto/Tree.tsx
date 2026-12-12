@@ -13,7 +13,7 @@ import {FlowChart} from '../views/Flow';
 import {Episode, fmt, KItem, Scene, Segment, Series, yearLabel} from './model';
 import {px} from '../scale';
 import {tx} from '../i18n';
-import {TransitionPicker, trKind} from './Effects';
+import {EffectsPicker, trKind} from './Effects';
 
 type Sel = {ep: string; scene?: string; line?: string; shot?: string} | null;
 export const KIND_CLS = {event: 'k-ev', myth: 'k-my', chain: 'k-ch'};
@@ -1062,9 +1062,9 @@ export function BoardBox({e, sc, id, pickShot, lines}: any) {
         <button className={`pw-shot-ok ${b.agreed ? 'on' : ''}`} onClick={() => post({agreed: !b.agreed})} title={b.agreed ? tx('{0} 已同意；点击取消', b.agreed_by ?? '') : tx('这个分镜可以，照此做')}>
           <i className="codicon codicon-check" /> {b.agreed ? tx('已同意') : tx('同意')}</button>
         <button className="pw-shot-ok" onClick={comment}><i className="codicon codicon-edit" /> {b.comment ? tx('改意见') : tx('写意见')}</button>
-        {ss && <button className="pw-shot-ok" onClick={() => setTrOpen(true)} title={tx('从特效库选这一镜开头的转场')}>
-          <i className="codicon codicon-arrow-swap" /> {tx('转场')}{trKind(ss.spec?.transition) !== 'cut' ? ` · ${trKind(ss.spec?.transition)}` : ''}</button>}
-        {trOpen && <TransitionPicker p={e.doc.project} e={e.id} sid={id} cur={ss?.spec?.transition} onClose={() => setTrOpen(false)} />}
+        {ss && <button className="pw-shot-ok" onClick={() => setTrOpen(true)} title={tx('从特效库选：转场、画面文字、背景氛围')}>
+          <i className="codicon codicon-sparkle" /> {tx('特效')}{trKind(ss.spec?.transition) !== 'cut' ? ` · ${trKind(ss.spec?.transition)}` : ''}</button>}
+        {trOpen && <EffectsPicker p={e.doc.project} e={e.id} sid={id} onClose={() => setTrOpen(false)} />}
         {ss && <button className={`pw-shot-ok ${ss.approved ? 'on' : ss.approved_stale ? 'stale' : ''}`}
           title={ss.approved ? tx('{0} 已确认画面；点击取消', ss.approved_by ?? '') : ss.approved_stale ? tx('确认之后镜头又改过，看过后再确认一次') : tx('做出来的画面在预览里看过，没问题')}
           onClick={() => approveShot(e, id, ss.approved ? null : ss.fp)}>

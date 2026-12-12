@@ -2,6 +2,7 @@ import React from 'react';
 import {AbsoluteFill, Img, interpolate, spring, staticFile, useVideoConfig} from 'remotion';
 import {C, FONT, SERIF, prog, rnd, FPS} from './theme';
 import {splitSubtitle, pieceWeight, isLatin} from './subsplit';
+import {TEXTS} from './fx/texts';
 
 type O = any;
 
@@ -120,6 +121,14 @@ const Seal: React.FC<{o: O; f: number}> = ({o, f}) => {
   const k = interpolate(f, [0, 5], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
   const size = o.size ?? 200;
   const chars: string[] = [...(o.text ?? '')];
+  if (o.shape === 'round') return (  // 圆形虚线章 (e.g. 门阀背书)
+    <div style={{position: 'absolute', left: o.x ?? 960, top: o.y ?? 540, width: size, height: size, borderRadius: '50%',
+      transform: `translate(-50%, -50%) rotate(${o.rotate ?? -10}deg) scale(${2.4 - 1.4 * k})`, opacity: k, border: `${size * 0.045}px dashed ${C.vermilion}`,
+      outline: `${size * 0.02}px solid ${C.vermilion}`, outlineOffset: -size * 0.12, background: 'rgba(207,61,46,.10)', display: 'flex', alignItems: 'center',
+      justifyContent: 'center', fontFamily: SERIF, fontWeight: 900, color: C.vermilion, fontSize: size * (chars.length > 3 ? 0.2 : 0.28), textAlign: 'center', lineHeight: 1.1, padding: size * 0.16}}>
+      {o.text}
+    </div>
+  );
   return (
     <div style={{position: 'absolute', left: o.x ?? 960, top: o.y ?? 540, width: size, height: size,
       transform: `translate(-50%, -50%) rotate(${o.rotate ?? -10}deg) scale(${2.4 - 1.4 * k})`, opacity: k,
@@ -153,17 +162,22 @@ const Source: React.FC<{o: O; f: number}> = ({o, f}) => {
   );
 };
 
+// 画面文字库: the older types here + fx/texts.tsx. Catalog: library/effects/overlays.toml (pipeline/fxlib.py --check)
+export const OVERLAYS: Record<string, React.FC<{o: O; f: number; dur: number; start: number}>> = {name: Name, source: Source, card: Card, stamp: Stamp, freeze: Freeze, countdown: Countdown, seal: Seal, ...TEXTS};
+
 export const Overlay: React.FC<{o: O; f: number; dur: number}> = ({o, f, dur}) => {
   const start = Math.round((o.at ?? 0) * dur);
   const lf = f - start;
   if (lf < 0) return null;
-  const fadeOut = interpolate(f, [dur - 6, dur], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
-  const map: Record<string, React.FC<{o: O; f: number}>> = {name: Name, source: Source, card: Card, stamp: Stamp, freeze: Freeze, countdown: Countdown, seal: Seal};
-  const Comp = map[o.type];
+  // until = when it goes (fraction of the shot); otherwise it stays to the end of the shot
+  const end = o.until !== undefined ? Math.round(o.until * dur) : dur;
+  if (f >= end) return null;
+  const fadeOut = interpolate(f, [end - 6, end], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  const Comp = OVERLAYS[o.type];
   if (!Comp) return null;
   return (
     <AbsoluteFill style={{opacity: fadeOut}}>
-      <Comp o={o} f={lf} />
+      <Comp o={o} f={lf} dur={dur} start={start} />
     </AbsoluteFill>
   );
 };

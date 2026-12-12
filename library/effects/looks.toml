@@ -1,0 +1,109 @@
+# 背景氛围库目录 · Look catalog
+#
+# Layers over a shot's picture (under its on-screen text): paper grain, vignette, a spotlight, light rays, a colour wash.
+# Write them in the shot file, several at once if wanted:
+#
+#   look = ["paper", "vignette"]
+#   look = ["paper", {kind = "spotlight", x = 700, y = 600, at = 0.4}]
+#
+# Each look also takes at (when it fades in, fraction of the shot; default 0). Coordinates are frame pixels.
+# Engine: studio/render/src/fx/looks.tsx; `python3 studio/pipeline/fxlib.py --check`.
+
+[paper]
+zh = "纸纹"
+en = "Paper grain"
+what_zh = "整个画面压上一层细细的纸张纹理，平涂画面变得有质感"
+what_en = "A fine paper texture over the whole picture: flat colours get some tooth"
+use_zh = "国风、史书、讲文献的段落；可以整集统一用"
+use_en = "Old-book, documentary passages; fine for a whole episode"
+avoid_zh = "现代场景、手机聊天画面"
+avoid_en = "Modern scenes, phone-chat pictures"
+example = 'look = ["paper"]'
+source = "史阁「门阀三国」 reference (paper-texture backgrounds)"
+[paper.params]
+strength = {type = "number", default = 0.5, min = 0, max = 1, zh = "浓淡", en = "Strength"}
+
+[vignette]
+zh = "暗角"
+en = "Vignette"
+what_zh = "四角压暗，视线集中到画面中间"
+what_en = "Darker corners pull the eye to the middle"
+use_zh = "几乎都可以；严肃、回忆、夜里的段落更重一些"
+use_en = "Almost anywhere; stronger for serious, remembered or night passages"
+avoid_zh = "画面边上有重要信息（地图边缘的地名）"
+avoid_en = "Important things near the edges (place names on a map)"
+example = 'look = [{kind = "vignette", strength = 0.5}]'
+source = "史阁「门阀三国」 reference"
+[vignette.params]
+strength = {type = "number", default = 0.45, min = 0, max = 1, zh = "四角暗的程度", en = "How dark the corners get"}
+inner = {type = "number", default = 55, min = 0, max = 95, zh = "中间不暗的范围（%）", en = "Clear middle area (%)"}
+
+[spotlight]
+zh = "聚光"
+en = "Spotlight"
+what_zh = "除了一圈柔光，其他地方都暗下来"
+what_en = "Everything darkens except a soft circle of light"
+use_zh = "把注意力钉在一个人或一个东西上：「注意这个人」"
+use_en = "Pin attention on one person or object: \"watch this one\""
+avoid_zh = "多人对话"
+avoid_en = "Conversations between several people"
+example = 'look = [{kind = "spotlight", x = 560, y = 700, r = 280, at = 0.3}]'
+source = "史阁「门阀三国」 reference (spotlight glow)"
+[spotlight.params]
+x = {type = "number", default = "frame centre", zh = "光圈中心 x", en = "Centre x"}
+y = {type = "number", default = "frame centre", zh = "光圈中心 y", en = "Centre y"}
+r = {type = "number", default = 300, zh = "光圈半径", en = "Radius"}
+dark = {type = "number", default = 0.6, min = 0, max = 1, zh = "外面暗的程度", en = "Darkness outside"}
+
+[glow]
+zh = "光芒"
+en = "Light burst"
+what_zh = "以某一点为中心亮起一团光，带缓缓转动的光芒（叠在画面上，人物也会被照亮）"
+what_en = "A burst of light with slowly turning rays around one point (laid over the picture, so the character is lit too)"
+use_zh = "顿悟、被选中、高光时刻：「原来如此！」「天命在我」"
+use_en = "A realisation, being chosen, a moment of glory"
+avoid_zh = "普通镜头（用多了就不稀罕）"
+avoid_en = "Ordinary shots (it loses its punch)"
+example = 'look = [{kind = "glow", x = 560, y = 640, at = 0.5}]'
+source = "史阁「门阀三国」 reference (glow behind the character on the realisation beat)"
+[glow.params]
+x = {type = "number", default = "frame centre", zh = "光心 x（通常放在人物身上）", en = "Centre x (usually on the character)"}
+y = {type = "number", default = "frame centre", zh = "光心 y", en = "Centre y"}
+r = {type = "number", default = 380, zh = "光团半径", en = "Radius"}
+color = {type = "color", default = "#ffd65a", zh = "光的颜色", en = "Light colour"}
+rays = {type = "number", default = 14, min = 0, max = 40, zh = "光芒条数", en = "Number of rays"}
+strength = {type = "number", default = 0.8, min = 0, max = 1, zh = "亮度", en = "Strength"}
+
+[rays]
+zh = "光束"
+en = "Light shafts"
+what_zh = "几道柔和的光束从上方斜照下来，轻轻晃动"
+what_en = "Soft shafts of light slant down from above, gently shifting"
+use_zh = "宫殿、宗庙、祭祀、神圣的时刻"
+use_en = "Palaces, temples, rituals, sacred moments"
+avoid_zh = "夜景、户外大太阳"
+avoid_en = "Night, outdoors in full sun"
+example = 'look = [{kind = "rays", x = 600}]'
+source = "史阁「门阀三国」 reference (palace hall light shafts)"
+[rays.params]
+x = {type = "number", default = "frame width × 0.3", zh = "光束起点 x", en = "Where the shafts start, x"}
+n = {type = "number", default = 5, min = 1, max = 12, zh = "几道", en = "How many"}
+angle = {type = "number", default = 18, zh = "倾斜角度", en = "Slant (degrees)"}
+color = {type = "color", default = "#fff3c8", zh = "颜色", en = "Colour"}
+strength = {type = "number", default = 0.6, min = 0, max = 1, zh = "亮度", en = "Strength"}
+
+[tint]
+zh = "色调"
+en = "Colour wash"
+what_zh = "给整个画面罩一层颜色：夜蓝、旧照片黄、黄昏暖、危险红、冷蓝"
+what_en = "A colour wash over the picture: night blue, sepia, warm dusk, danger red, cold blue"
+use_zh = "回忆（sepia）、夜里（night）、危机（danger）；不用重画背景就换了气氛"
+use_en = "Memories (sepia), night, danger: a change of mood without redrawing"
+avoid_zh = "连续很多镜都罩色（观众会累）"
+avoid_en = "Many shots in a row (tiring)"
+example = 'look = [{kind = "tint", color = "sepia", strength = 0.4}]'
+source = "own"
+[tint.params]
+color = {type = "text", default = "warm", zh = "night / sepia / warm / danger / cold，或 #色值", en = "night / sepia / warm / danger / cold, or #hex"}
+strength = {type = "number", default = 0.35, min = 0, max = 1, zh = "浓淡", en = "Strength"}
+blend = {type = "enum", values = ["multiply", "overlay", "screen", "color", "soft-light"], default = "multiply", zh = "混合方式", en = "Blend mode"}

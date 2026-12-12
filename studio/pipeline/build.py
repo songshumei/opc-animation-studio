@@ -114,7 +114,7 @@ def load(ep):
         s["id"] = f.stem
         if s["line"] not in order:
             sys.exit(f"✘ {f.name}: line = \"{s['line']}\" 不在 script.toml 里")
-        bad = fxlib.check_transition(s.get("transition"))
+        bad = fxlib.check_shot(s)
         if bad:
             sys.exit(f"✘ {f.name}: " + "；".join(bad))
         shots.append(s)
@@ -663,6 +663,8 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
                 "subtitle": sub, "subtitles": subs, "hud": hud}
         if bm:
             spec["beats"] = sync
+        if s.get("look"):
+            spec["look"] = s["look"]  # 背景氛围 (fx/looks.tsx)
         if prev_pic and fxlib.needs_prev(s.get("transition")):
             spec["prev"] = prev_pic   # drawn frozen on its last frame under the transition; part of the fingerprint
         if size != ASPECTS["16:9"]:
