@@ -21,7 +21,7 @@ at = 0.3
 - 画面文字不重复字幕 · On-screen text never repeats the subtitle.
 
 - 转场 · Transitions：21 个（`transitions.toml`）
-- 画面文字 · On-screen text：14 个（`overlays.toml`）
+- 画面文字 · On-screen text：17 个（`overlays.toml`）
 - 背景氛围 · Looks：6 个（`looks.toml`）
 
 # 转场 · Transitions
@@ -499,6 +499,9 @@ transition = {kind = "line", y = 540, color = "#c8332b"}
 | `card` | 信息卡 | Info card | 深色画面里的知识点说明 |
 | `freeze` | 定格吐槽 | Freeze caption | 配合 freeze（定格）做梗、吐槽 |
 | `countdown` | 倒计时 | Countdown | 紧迫感：「还剩 X 天」 |
+| `route` | 行军路线 | March route | 行军、迁都、东征、出逃、使者出使：从哪到哪、经过哪里。配地图板（mapboard）、纸面背景或真实地图 |
+| `regions` | 逐块染色 | Regions fill in | 分封诸侯、征服、势力扩张、谁占了哪里；数量变化（从 1 块到 7 块） |
+| `timelapse` | 时间流逝 | Time passes | 「过了 X 年」「一晃到了」：跳过一大段时间、守孝三年、在位几十年、隐忍等待 |
 
 每个都还可以加 · Every one also takes: `at` (什么时候出现（镜头的几分之几）), `until` (什么时候消失（不写 = 到镜头结束）)
 
@@ -919,6 +922,118 @@ label = "离决战还有"
 ```
 
 <sub>来源 source: built-in</sub>
+
+## `route` — 行军路线 · March route
+
+![route](previews/overlays/route.png)
+
+- **画面**：一条红色虚线沿途经点自己画出来，线头带着旗子（或圆点、箭头）往前走，每到一站弹出地名，终点最大并带箭头
+- **What**: A dashed red line draws itself through the stops with a flag (or dot, arrow) riding its tip; each stop pops its name as the tip arrives; the last one is biggest and gets an arrowhead
+- **何时用**：行军、迁都、东征、出逃、使者出使：从哪到哪、经过哪里。配地图板（mapboard）、纸面背景或真实地图
+- **Use**: Marches, moving the capital, campaigns, flights, envoys: from where to where, by which way. Over a map board, paper, or the real map
+- **别用于**：超过 6 站（地名挤在一起）；没有地图底的画面（路线没有参照）
+- **Avoid**: More than 6 stops (names crowd); a picture with no map under it (the line means nothing)
+
+| 参数 param | 类型 type | 默认 default | 说明 | Meaning |
+|---|---|---|---|---|
+| `points` | list **必填 required** |  | 途经点：{x, y, label?, dy?（地名上下偏移，默认在点下方 48；旗子在点上方）} 或 [x, y, "名字"]，按顺序 | Stops in order: {x, y, label?, dy? (label offset, default 48 below the dot; the flag is above)} or [x, y, "name"] |
+| `len` | number 10– | 60 | 画完整条线用的帧数 | Frames to draw the whole route |
+| `marker` | enum (flag / dot / arrow) | flag | 线头的标记 | Marker riding the tip |
+| `flag` | text |  | 旗上的字（marker = flag 时） | Text on the flag (marker = flag) |
+| `color` | color | red | 线的颜色 | Line colour |
+| `width` | number | 9 | 线宽 | Line width |
+| `curve` | bool | True | 平滑曲线（false = 折线） | Smooth curve (false = straight segments) |
+| `dash` | bool | True | 虚线 | Dashed |
+| `arrow` | bool | True | 画完后终点加箭头 | Arrowhead at the end once drawn |
+| `keep` | bool | True | 画完后标记留在终点 | Marker stays at the end |
+
+```toml
+[[overlays]]
+type = "route"
+at = 0.1
+len = 70
+flag = "周"
+points = [
+  {x = 320, y = 420, label = "镐京"},
+  {x = 980, y = 520, label = "孟津"},
+  {x = 1560, y = 700, label = "牧野"},
+]
+```
+
+<sub>来源 source: 混知 / 历史科普常见的行军线；Q 版旗子标记</sub>
+
+## `regions` — 逐块染色 · Regions fill in
+
+![regions](previews/overlays/regions.png)
+
+- **画面**：几块卡通领地（不规则色块 / 六边形 / 方块）先以淡色虚线轮廓出现，然后一块接一块被颜色像墨水一样浸满，弹一下，显示国名
+- **What**: Cartoon territories (blobs / hexes / squares) appear as pale dashed outlines, then one after another flood with colour like soaking ink, bump, and show their names
+- **何时用**：分封诸侯、征服、势力扩张、谁占了哪里；数量变化（从 1 块到 7 块）
+- **Use**: Handing out fiefs, conquests, spreading influence, who holds what; growth (from 1 region to 7)
+- **别用于**：需要真实疆域形状时（用 geo 地图模板）；超过 9 块
+- **Avoid**: When the real borders matter (use the geo map template); more than 9 regions
+
+| 参数 param | 类型 type | 默认 default | 说明 | Meaning |
+|---|---|---|---|---|
+| `cells` | list **必填 required** |  | 领地：{x, y, text（块上的字）, label?（下方小字）, color?, r?（大小）, at?（第几帧开始染，默认按顺序）} | Regions: {x, y, text (on it), label? (small, under), color?, r? (size), at? (frame it fills; default in order)} |
+| `shape` | enum (blob / hex / square) | blob | 形状：不规则色块 / 六边形 / 方块 | Shape: blob / hex / square |
+| `size` | number | 120 | 默认大小（半径） | Default size (radius) |
+| `stagger` | number | 8 | 两块之间隔几帧 | Frames between regions |
+| `base` | color | #efe6d2 | 未染色时的底色 | Colour before filling |
+| `outline` | bool | True | 先显示淡色虚线轮廓（false = 染色时才出现） | Show the pale outlines first (false = appear only when filled) |
+
+```toml
+[[overlays]]
+type = "regions"
+at = 0.05
+cells = [
+  {x = 960, y = 420, text = "周", label = "王畿", color = "red", r = 150},
+  {x = 600, y = 330, text = "晋", color = "blue"},
+  {x = 1330, y = 330, text = "鲁", color = "green"},
+  {x = 640, y = 690, text = "卫", color = "purple"},
+  {x = 1290, y = 700, text = "齐", color = "gold"},
+]
+```
+
+<sub>来源 source: 史阁 / 混知 势力图；墨水浸染式填色</sub>
+
+## `timelapse` — 时间流逝 · Time passes
+
+![timelapse](previews/overlays/timelapse.png)
+
+- **画面**：一本撕页日历一页页翻过年份（越翻越快），同时太阳月亮轮流划过天空，画面一明一暗；数完后夜色退去
+- **What**: A tear-off calendar flips through the years (faster and faster) while the sun and moon take turns crossing the sky and the frame goes dark and light; when the count ends the night lifts
+- **何时用**：「过了 X 年」「一晃到了」：跳过一大段时间、守孝三年、在位几十年、隐忍等待
+- **Use**: "X years later", "before long": skipping a long stretch, three years of mourning, a long reign, waiting it out
+- **别用于**：只差几天几个月（用 counter 或直接说）；同一集用两次以上
+- **Avoid**: Only days or months (use counter, or just say it); more than twice an episode
+
+| 参数 param | 类型 type | 默认 default | 说明 | Meaning |
+|---|---|---|---|---|
+| `from` | number **必填 required** |  | 起始年（负数 = 公元前，显示为「前1046」） | First year (negative = BC, shown as 前1046) |
+| `to` | number **必填 required** |  | 结束年 | Last year |
+| `len` | number 15– | 75 | 翻完用的帧数 | Frames to flip through |
+| `label` | text |  | 日历头上的字 | Text on the calendar's header |
+| `unit` | text | 年 | 数字下面的单位 | Unit under the number |
+| `bc` | bool | True | 负数写成「前N」 | Show negative years as 前N |
+| `cycles` | number | 3 | 日夜轮转几次 | Day-night cycles |
+| `night` | bool | True | 夜里画面变暗 | Darken the frame at night |
+| `sky` | bool | True | 显示划过天空的太阳和月亮 | Sun and moon crossing the sky |
+| `color` | color | red | 日历头的颜色 | Calendar header colour |
+| `x` | number | 960 | 日历中心 x | Calendar centre x |
+| `y` | number | 360 | 日历中心 y | Calendar centre y |
+
+```toml
+[[overlays]]
+type = "timelapse"
+at = 0.1
+from = -1046
+to = -1043
+label = "武王克商后"
+len = 70
+```
+
+<sub>来源 source: 动画常见的翻日历 + 日月轮转</sub>
 
 # 背景氛围 · Looks
 

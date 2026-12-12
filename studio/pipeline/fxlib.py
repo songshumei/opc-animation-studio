@@ -290,7 +290,7 @@ def doc():
             if ps:
                 out += ["", "| 参数 param | 类型 type | 默认 default | 说明 | Meaning |", "|---|---|---|---|---|"]
                 for p, d in ps.items():
-                    t = d.get("type", "") + (f" ({' / '.join(d['values'])})" if "values" in d else "") + (f" {d['min']}–{d['max']}" if "min" in d else "") + (" **必填 required**" if d.get("required") else "")
+                    t = d.get("type", "") + (f" ({' / '.join(d['values'])})" if "values" in d else "") + (f" {d.get('min', '')}–{d.get('max', '')}" if "min" in d or "max" in d else "") + (" **必填 required**" if d.get("required") else "")
                     out.append(f"| `{p}` | {t} | {d.get('default', '')} | {d['zh']} | {d['en']} |")
             out += ["", "```toml", e["example"].strip(), "```", "", f"<sub>来源 source: {e.get('source', '')}</sub>", ""]
     out += ["# 火柴人词汇 · 火柴人 vocabulary", "",
