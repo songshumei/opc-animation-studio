@@ -118,5 +118,57 @@ class ApiBackend:
             f.write(json.dumps(row) + "\n")
 
 
+class OpenAIBackend:
+    """Any OpenAI-compatible service (DeepSeek, Qwen, Kimi, ...), chosen in 设置 › AI 接入 for the 剧本引擎 use.
+    JSON steps ask for a JSON object (the schema goes in the system prompt); there is no web search, so a step that
+    wants one is told to answer from what the model knows and mark what it is unsure of."""
+    name = "api"
+
+    def __init__(self, provider_id, model):
+        self.pid, self.model = provider_id, model
+
+    def call(self, *, step, system, user, schema=None, web=False, effort="high", workdir: Path):
+        import ai
+        if schema:
+            system += ("\n\n## 输出格式\n只输出一个 JSON 对象（不要 Markdown 代码块、不要解释），必须符合这个 JSON Schema：\n"
+                       + json.dumps(schema, ensure_ascii=False))
+        if web:
+            user += "\n\n（注意：这一步本该联网查资料，但这个模型不能联网。只凭你已有的知识回答，不确定的地方明确标出来。）"
+        try:
+            r = ai.chat("script", system, user, json_out=bool(schema), max_tokens=8000, who="engine",
+                        provider_id=self.pid, model=self.model, timeout=600)
+        except ai.AIError as e:
+            raise SystemExit(f"{step}: {e}")
+        with open(workdir / "_usage.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps({"step": step, "model": r["model"], "secs": r["secs"], "input": r["in"], "output": r["out"],
+                                "cost": r["cost"], "unit": r["unit"]}) + "\n")
+        text = r["text"].strip()
+        if schema and text.startswith("```"):   # some models wrap JSON in a code block anyway
+            text = text.strip("`").removeprefix("json").strip()
+        return text
+
+
 def make(name):
-    return ApiBackend() if name == "api" else ManualBackend()
+    """manual: requests as files, answered by a person or an AI session. api: the service chosen for 剧本引擎 in
+    设置 › AI 接入 (an Anthropic one goes through the SDK as before; any other through the OpenAI-compatible API)."""
+    if name != "api":
+        return ManualBackend()
+    import os
+    import ai
+    try:
+        r = ai.route("script")
+    except ai.AIError as e:
+        raise SystemExit(f"剧本引擎：{e}")
+    if r.get("manual"):
+        if MODEL:   # the older setup: LLM_MODEL in .env + Anthropic credentials
+            return ApiBackend()
+        raise SystemExit("剧本引擎在 设置 › AI 接入 里设成了「手动」：选一个服务和模型，或者不加 --backend api")
+    p, model = r["provider"], r["model"]
+    if p["type"] == "anthropic":
+        k = ai.key(p["id"])
+        if k:
+            os.environ["ANTHROPIC_API_KEY"] = k
+        if p["base_url"].rstrip("/") != "https://api.anthropic.com":
+            os.environ["ANTHROPIC_BASE_URL"] = p["base_url"]
+        return ApiBackend(model)
+    return OpenAIBackend(p["id"], model)

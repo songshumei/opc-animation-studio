@@ -88,22 +88,11 @@ def ai(request: Request, body: dict = Body(...)):
     op, text = body.get("op"), (body.get("text") or "").strip()
     if op not in SYSTEM or not text:
         raise HTTPException(400, "op 只能是 polish / translate，text 不能空")
-    key = env("DEEPSEEK_API_KEY")
-    if not key:
-        raise HTTPException(400, "没有配置 DEEPSEEK_API_KEY")
-    req = urllib.request.Request(URL, method="POST", headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-                                 data=json.dumps({"model": "deepseek-chat", "temperature": 0.6 if op == "polish" else 0.2, "messages": [
-                                     {"role": "system", "content": SYSTEM[op].format(kind=body.get("kind") or "人物")},
-                                     {"role": "user", "content": text}]}).encode())
+    import ai   # which service and model: 设置 › AI 接入 (route "polish"); logged to var/ai_usage.jsonl
     try:
-        with urllib.request.urlopen(req, timeout=60) as r:
-            d = json.load(r)
-    except Exception as e:  # the key is never part of the message
-        raise HTTPException(502, f"DeepSeek 调用失败：{type(e).__name__} {getattr(e, 'code', '')}".strip())
-    out = d["choices"][0]["message"]["content"].strip().strip('"“”')
-    u = d.get("usage", {})
-    cny = (u.get("prompt_tokens", 0) * PRICE_IN + u.get("completion_tokens", 0) * PRICE_OUT) / 1e6
-    LOG.parent.mkdir(parents=True, exist_ok=True)
-    with LOG.open("a", encoding="utf-8") as f:
-        f.write(json.dumps({"t": time.time(), "who": who, "op": op, "in": u.get("prompt_tokens"), "out": u.get("completion_tokens"), "cny": round(cny, 5)}) + "\n")
-    return {"text": out, "cny": round(cny, 4)}
+        r = ai.chat("polish", SYSTEM[op].format(kind=body.get("kind") or "人物"), text, temperature=0.6 if op == "polish" else 0.2,
+                    max_tokens=2000, who=who, timeout=90)
+    except ai.AIError as e:   # the key is never part of the message
+        raise HTTPException(502, f"AI 调用失败：{e}")
+    out = r["text"].strip().strip('"“”')
+    return {"text": out, "cny": round(r["cost"] or 0, 4), "unit": r["unit"]}

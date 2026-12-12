@@ -25,8 +25,27 @@ BUDGET_USD = float(os.environ.get("IMAGEGEN_BUDGET_USD", "2.0"))
 
 
 def _key():
+    """The image service's key (设置 › AI 接入, route "image"); SILICONFLOW_API_KEY still works."""
+    import ai
+    try:
+        r = ai.route("image")
+        if not r.get("manual"):
+            return ai.key(r["provider"]["id"])
+    except ai.AIError:
+        pass
     from paths import env
     return env("SILICONFLOW_API_KEY")
+
+
+def _url():
+    import ai
+    try:
+        r = ai.route("image")
+        if not r.get("manual"):
+            return r["provider"]["base_url"].rstrip("/") + "/images/generations"
+    except ai.AIError:
+        pass
+    return URL
 
 
 def spent():
@@ -65,7 +84,7 @@ def generate(prompt, out, model="Qwen/Qwen-Image", size="1664x928", seed=None, n
     usd = PRICE.get(model, 0.05)
     if spent() + usd > BUDGET_USD:
         raise RuntimeError(f"生图预算用完：已花 {spent():.3f} 美元，上限 {BUDGET_USD} 美元（IMAGEGEN_BUDGET_USD）")
-    req = urllib.request.Request(URL, data=json.dumps(body).encode(), method="POST",
+    req = urllib.request.Request(_url(), data=json.dumps(body).encode(), method="POST",
                                  headers={"Authorization": f"Bearer {_key()}", "Content-Type": "application/json"})
     t0 = time.time()
     with urllib.request.urlopen(req, timeout=300) as r:

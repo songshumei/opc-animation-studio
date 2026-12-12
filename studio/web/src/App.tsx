@@ -1,7 +1,8 @@
 import React, {useEffect, useState} from 'react';
 import {api, connect, loadProjects, progText, store, jobProg} from './api';
 import {FileEditor} from './editors/ShotEditor';
-import {activate, ask, closeTab, closeTabs, Dialog, errToast, openHelp, restoreTabs, toast, Toasts, useStore, useTabs} from './ui';
+import {activate, ask, closeTab, closeTabs, Dialog, errToast, openAI, openHelp, restoreTabs, toast, Toasts, useStore, useTabs} from './ui';
+import {AISettings} from './views/AISettings';
 import {MarkdownView} from './markdown';
 import {AssetsPanel, AssetTab, Workbench, Workshop} from './lazy';
 import {Files, Jobs, jobLabel, Projects} from './views/Sidebar';
@@ -182,6 +183,7 @@ export function App() {
           </button>
           <button className={`ab-btn ${view === 'files' && !hidden ? 'active' : ''}`} title={tx('文件：直接改原文件（管理员用）')} onClick={() => pick('files')}><i className="codicon codicon-files" /></button>
           <button className={`ab-btn ${t.active === 'help' ? 'active' : ''}`} title={tx('帮助：使用手册（从新建项目到导出一集，每一步在哪点、谁来做）')} onClick={openHelp}><i className="codicon codicon-question" /></button>
+          {s.me?.role === 'admin' && <button className={`ab-btn ${t.active === 'ai' ? 'active' : ''}`} title={tx('AI 接入：服务、key、每件事用哪个模型、花费（管理员）')} onClick={openAI}><i className="codicon codicon-hubot" /></button>}
         </div>
         <div>
           <button className="ab-btn" title={tx('{0}：修改密码 / 退出登录', s.me?.display ?? '')} onClick={account}>
@@ -242,6 +244,7 @@ export function App() {
                 {tab.kind === 'asset' && <AssetTab id={tab.id} />}
                 {tab.kind === 'workshop' && <Workshop key={tab.key} id={tab.id} />}
                 {tab.kind === 'help' && <HelpTab />}
+                {tab.kind === 'ai' && <AISettings />}
               </div>
             ))}
           </div>

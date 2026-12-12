@@ -826,8 +826,9 @@ async def ws_events(ws: WebSocket):
 
 from . import assets_api  # noqa: E402
 app.include_router(assets_api.router)
-from . import prompts_api  # noqa: E402
+from . import prompts_api, ai_api  # noqa: E402
 app.include_router(prompts_api.router)
+app.include_router(ai_api.router)
 from . import cover_api  # noqa: E402
 app.include_router(cover_api.router)
 from . import subs_api  # noqa: E402

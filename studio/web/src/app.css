@@ -477,3 +477,23 @@ a.btn { text-decoration: none; }
 .job-shot { margin-top: 3px; }
 .progress.thin { height: 3px; }
 .progress.thin i { background: var(--link); }
+
+/* ---------- AI 接入 ---------- */
+.ai-page { overflow: auto; height: 100%; box-sizing: border-box; }
+.ai-h { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.ai-prov { border-top: 1px solid var(--border); padding: 10px 0; }
+.ai-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ai-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--fg-muted); opacity: .5; flex: none; }
+.ai-dot.ok { background: var(--ok, #3fb950); opacity: 1; }
+.ai-name { width: 120px; font-weight: 600; } .ai-id { min-width: 70px; } .ai-url { flex: 1; min-width: 220px; }
+.ai-models { display: flex; flex-direction: column; gap: 4px; margin: 8px 0 0 16px; align-items: flex-start; }
+.ai-model { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.ai-model code { min-width: 200px; }
+.ai-num { width: 56px; }
+.ai-addm, .ai-unit { margin-top: 4px; }
+.ai-route { display: flex; align-items: center; gap: 12px; margin: 6px 0; }
+.ai-use { width: 200px; } .ai-route select { min-width: 320px; }
+.ai-note { margin-top: 8px; font-size: 12px; }
+.ai-save { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; }
+.ai-usage { width: 100%; border-collapse: collapse; font-size: 12px; }
+.ai-usage th, .ai-usage td { text-align: left; padding: 3px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }

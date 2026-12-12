@@ -129,7 +129,7 @@ export type Tab =
   | {key: string; kind: 'diff'; title: string; path: string; left: string; right: string; leftLabel: string; rightLabel: string; restore?: string}
   | {key: string; kind: 'asset'; title: string; id: string}
   | {key: string; kind: 'workshop'; title: string; id?: string}
-  | {key: string; kind: 'jobs' | 'welcome' | 'help'; title: string};
+  | {key: string; kind: 'jobs' | 'welcome' | 'help' | 'ai'; title: string};
 
 type TabsState = {tabs: Tab[]; active: string | null; dirty: Record<string, boolean>};
 export const tabs: TabsState = {tabs: [], active: null, dirty: {}};
@@ -210,6 +210,7 @@ export const openAsset = (id: string, title: string) => openTab({key: `asset:${i
 /** 角色工坊; with an asset id it starts from that card and can save back to it. */
 export const openWorkshop = (id?: string, name?: string) => openTab({key: `workshop:${id ?? ''}`, kind: 'workshop', title: name ? tx('角色工坊 · {0}', name) : tx('角色工坊'), id});
 export const openHelp = () => openTab({key: 'help', kind: 'help', title: tx('使用手册')});
+export const openAI = () => openTab({key: 'ai', kind: 'ai', title: tx('AI 接入')});
 export const openFile = (path: string) => openTab({key: `file:${path}`, kind: 'file', title: path.split('/').pop()!, path});
 
 /** What is selected in each project's workbench (the AI chat sends it as context). */
