@@ -101,8 +101,10 @@ export const ShotView: React.FC<{spec: ShotSpec}> = ({spec}) => {
           // 出处 (source) sits centred up top: under a speech bubble when one is showing, and not at all while an idiom card
           // (which names its own book) is up
           const now = (spec.subtitles ?? (sub ? [sub] : [])).filter((x) => f >= x.from && f < x.to).slice(-1)[0];
-          if (o.type === 'source' && now?.idiom) return null;
-          const o2 = o.type === 'source' && now?.who && o.top === undefined ? {...o, top: 335, small: true} : o;
+          // 史料卡 (quote) likewise: it moves down under a speech bubble and steps aside for an idiom card
+          if ((o.type === 'source' || o.type === 'quote') && now?.idiom) return null;
+          const o2 = o.type === 'source' && now?.who && o.top === undefined ? {...o, top: 335, small: true}
+            : o.type === 'quote' && now?.who && o.y === undefined ? {...o, y: 345} : o;
           return <Overlay key={i} o={spec.template.startsWith('stick') ? {...o2, paper: true} : o2} f={f} dur={spec.dur} />;
         })}
           </AbsoluteFill>
