@@ -1,8 +1,8 @@
 """提示词 API: the dimension vocabulary for the prompt generators, and the paid AI helpers (polish / translate).
 
 The vocabulary is workspace/library/prompts/vocab.toml (shared by every story, editable).
-AI helpers call DeepSeek and cost money: the page must confirm first (confirm_cost); every call is logged
-to cache/llm/deepseek.jsonl with its token counts and an estimated cost.
+AI helpers cost money: the page must confirm first (confirm_cost). The service and model are chosen in 设置 › AI 接入
+(route "polish"); every call is logged to var/ai_usage.jsonl with its token counts and an estimated cost.
 """
 import json
 import time
@@ -10,20 +10,15 @@ try:
     import tomllib
 except ModuleNotFoundError:   # Python 3.10
     import tomli as tomllib
-import urllib.request
 
 from fastapi import APIRouter, Body, HTTPException, Request
 
 from .config import CACHE
 
-from paths import LIBRARY, env  # noqa: E402  (studio/pipeline, on sys.path via config)
+from paths import LIBRARY  # noqa: E402  (studio/pipeline, on sys.path via config)
 
 router = APIRouter()
 VOCAB = LIBRARY / "prompts" / "vocab.toml"
-LOG = CACHE / "llm" / "deepseek.jsonl"
-URL = "https://api.deepseek.com/chat/completions"
-# CNY per million tokens (deepseek-chat list price, estimate): input 2, output 8
-PRICE_IN, PRICE_OUT = 2.0, 8.0
 
 
 def _actor(request: Request) -> str:

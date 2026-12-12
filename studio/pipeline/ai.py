@@ -31,8 +31,10 @@ OLD_KEYS = {"deepseek": "DEEPSEEK_API_KEY", "siliconflow": "SILICONFLOW_API_KEY"
 DEFAULT = {
     "providers": [
         {"id": "deepseek", "name": "DeepSeek", "type": "openai", "base_url": "https://api.deepseek.com",
-         "models": ["deepseek-chat", "deepseek-reasoner"],
-         "prices": {"deepseek-chat": {"in": 2.0, "out": 8.0}, "deepseek-reasoner": {"in": 4.0, "out": 16.0}}, "unit": "CNY"},
+         # models and peak-hour USD prices per 1M tokens (cache miss) from api-docs.deepseek.com/quick_start/pricing, 2026-12;
+         # off-peak is half, so the logged cost is an upper bound
+         "models": ["deepseek-flash", "deepseek-v4-pro"],
+         "prices": {"deepseek-flash": {"in": 0.3, "out": 1.2}, "deepseek-v4-pro": {"in": 1.32, "out": 3.96}}, "unit": "USD"},
         {"id": "siliconflow", "name": "硅基流动", "type": "openai", "base_url": "https://api.siliconflow.cn/v1",
          "models": ["Qwen/Qwen-Image", "Tongyi-MAI/Z-Image-Turbo", "Qwen/Qwen-Image-Edit-2509"],
          "image_models": ["Qwen/Qwen-Image", "Tongyi-MAI/Z-Image-Turbo", "Qwen/Qwen-Image-Edit-2509"], "prices": {}, "unit": "CNY"},
@@ -41,7 +43,7 @@ DEFAULT = {
     ],
     "routes": {
         "script": {"manual": True},
-        "polish": {"provider": "deepseek", "model": "deepseek-chat"},
+        "polish": {"provider": "deepseek", "model": "deepseek-flash"},
         "image": {"provider": "siliconflow", "model": "Qwen/Qwen-Image"},
     },
 }
