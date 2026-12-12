@@ -204,8 +204,8 @@ source = "史阁「门阀三国」 reference (episode plaque with gloss sweep an
 text = {type = "text", required = true, zh = "标题", en = "Title"}
 sub = {type = "text", zh = "副标题", en = "Subtitle"}
 seal = {type = "text", zh = "旁边印章的字（不写就没有）", en = "Seal beside it (none if left out)"}
-size = {type = "number", default = 96, zh = "字号", en = "Size"}
-y = {type = "number", default = 200, zh = "顶边高度", en = "Top edge"}
+size = {type = "number", default = "auto", zh = "字号；默认按字数：3 字内 180，5 字内 150，再长 120（副标题、边框、印章跟着放大）", en = "Size; default by length: ≤3 180, ≤5 150, else 120 (subtitle, frame and seal scale with it)"}
+y = {type = "number", default = 170, zh = "顶边高度", en = "Top edge"}
 
 [seal]
 zh = "印章砸下"

@@ -193,17 +193,20 @@ const Title: React.FC<P> = ({o, f}) => {
   const k = Easing.out(Easing.back(1.6))(lin(f, 0, 12));
   const sweep = lin(f, 12, 30);
   const chars = [...(o.text ?? '')];
+  // big enough to read as a chapter break: by length, 180 / 150 / 120; everything else scales with it
+  const px = o.size ?? (chars.length <= 3 ? 180 : chars.length <= 5 ? 150 : 120);
+  const u = px / 96;
   return (
-    <div style={{position: 'absolute', left: 0, right: 0, top: o.y ?? 200, display: 'flex', justifyContent: 'center', transform: `translateY(${(1 - k) * -120}px)`, opacity: lin(f, 0, 5)}}>
-      <div style={{position: 'relative', background: 'linear-gradient(#3a2a22, #22180f)', border: `6px solid ${GOLD}`, outline: `3px solid ${INK}`, borderRadius: 10,
-        padding: '22px 70px', fontFamily: SERIF, fontWeight: 900, fontSize: o.size ?? 96, color: GOLD, letterSpacing: 18, overflow: 'visible', boxShadow: '0 12px 0 rgba(0,0,0,.25)'}}>
+    <div style={{position: 'absolute', left: 0, right: 0, top: o.y ?? 170, display: 'flex', justifyContent: 'center', transform: `translateY(${(1 - k) * -160}px)`, opacity: lin(f, 0, 5)}}>
+      <div style={{position: 'relative', background: 'linear-gradient(#3a2a22, #22180f)', border: `${Math.round(6 * u)}px solid ${GOLD}`, outline: `${Math.round(3 * u)}px solid ${INK}`, borderRadius: 10 * u,
+        padding: `${22 * u}px ${70 * u}px ${18 * u}px`, fontFamily: SERIF, fontWeight: 900, fontSize: px, lineHeight: 1.15, color: GOLD, letterSpacing: px * 0.19, overflow: 'visible', boxShadow: `0 ${12 * u}px 0 rgba(0,0,0,.25)`, textAlign: 'center'}}>
         <div style={{position: 'absolute', inset: 0, overflow: 'hidden', borderRadius: 4}}>
           <div style={{position: 'absolute', top: -40, bottom: -40, width: 120, left: `${-20 + sweep * 130}%`, transform: 'skewX(-20deg)',
             background: 'linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent)', opacity: sweep > 0 && sweep < 1 ? 1 : 0}} />
         </div>
         {chars.join('')}
-        {o.sub && <div style={{fontSize: 30, letterSpacing: 8, color: '#f6e7c1', textAlign: 'center', marginTop: 4, fontWeight: 600}}>{o.sub}</div>}
-        {o.seal && <MiniSeal text={o.seal} f={f - 20} size={86} style={{right: -64, top: -34}} />}
+        {o.sub && <div style={{fontSize: Math.max(30, px * 0.3), letterSpacing: px * 0.06, color: '#f6e7c1', textAlign: 'center', marginTop: 6 * u, fontWeight: 700}}>{o.sub}</div>}
+        {o.seal && <MiniSeal text={o.seal} f={f - 20} size={Math.round(86 * Math.min(u, 1.5))} style={{right: -64 * u, top: -34 * u}} />}
       </div>
     </div>
   );

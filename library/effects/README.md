@@ -721,8 +721,8 @@ at = 0.2
 | `text` | text **必填 required** |  | 标题 | Title |
 | `sub` | text |  | 副标题 | Subtitle |
 | `seal` | text |  | 旁边印章的字（不写就没有） | Seal beside it (none if left out) |
-| `size` | number | 96 | 字号 | Size |
-| `y` | number | 200 | 顶边高度 | Top edge |
+| `size` | number | auto | 字号；默认按字数：3 字内 180，5 字内 150，再长 120（副标题、边框、印章跟着放大） | Size; default by length: ≤3 180, ≤5 150, else 120 (subtitle, frame and seal scale with it) |
+| `y` | number | 170 | 顶边高度 | Top edge |
 
 ```toml
 [[overlays]]
