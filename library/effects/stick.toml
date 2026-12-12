@@ -14,6 +14,13 @@
 # Times (at, until, len, move) are fractions of the shot (0..1). The ground line is y = 860.
 # Shot-level switches: q = true (Q版, big head), bounce = 0..1.5 (spring in poses and walks, default 1), twos = true
 # (12 poses a second), tags = false (no name tags), figure = "cover" (cover-style figures; usually set per project).
+# Colour (set once per episode in script.toml, not per shot):
+#   [style]
+#   palette = "vivid"        鲜明配色：饱和的渐变天空/地面、远山雾气、细纸纹、柔和的人物影子（不写 = 原来的平涂配色）
+#   [style.tones]            段落主色调：按段号给背景罩一层很淡的颜色，让每段一看就分得开
+#   "01" = "#ffb347"         暖橙=开场  红=冲突  青=转折  金=鼎盛  紫=衰落 …… 相邻段不要用同一色系
+# A shot can still override: [params] palette = "vivid" / tone = "#2aa7a3". Only backgrounds change; faces and costumes keep
+# their colours. New backgrounds must handle palette = "vivid" too (pc() colour swaps + the HORIZON table in stick.tsx).
 # Engine: studio/render/src/stick.tsx (the STICK_* lists at the top); `python3 studio/pipeline/fxlib.py --check`.
 
 [meta]

@@ -46,7 +46,7 @@ description: "动画系列的导演流程（剧情、科普、历史讲解等题
 - **转场、画面文字、背景氛围、火柴人的背景/道具/姿势/表情/服饰/配饰/小特效，都只用特效库里有的名字**（写错构建会停下并提示近似名）：`transition = "iris"`、`[[overlays]] type = "quote"`、`look = ["paper"]`，参数照 `library/effects/README.md`。不要在镜头里临时写代码做效果；库里没有的，先加进库（引擎 `studio/render/src/fx/` + 目录 `library/effects/*.toml` + `python3 studio/pipeline/fxlib.py --check --doc` + `fx_preview.py`），再在镜头里用。
 - **凡是花钱的生成（生图、AI 润色、TTS 付费、视频平台）都要先在页面弹窗确认**，服务器没有 `confirm_cost` 会拒绝。
 - 不删「AI 生成」标识。不绕过任何平台的反爬/风控。
-- 工作区文件由用户在网页上「提交」，不要替用户提交。
+- 工作区文件默认由用户在网页上「提交」，不要替用户提交。用户让你提交时，**只 `git add` 你自己改的路径**（如 `projects/zhou/episodes/ep01/`），绝不 `git add -A` / `git commit -a`：工作区里可能有别人（别的会话）没提交的改动。
 
 ## 流程
 
@@ -55,6 +55,7 @@ description: "动画系列的导演流程（剧情、科普、历史讲解等题
 3. **分镜**：按 [分镜](references/storyboard.md) 拆镜头：每镜一个叙事任务、一个看得懂的动作、一个交接点。换地点、换时间、换段落的接缝，从特效库选一个转场（看 `library/effects/README.md` 的「何时用」），写进镜头的 `transition`。
 4. **镜头提示词**：按 [镜头提示词](references/shot-prompts.md) 的固定顺序写 Seedance/LibTV 提示词，角色和画风段**原样复制**卡片内容，末尾加负面词。
 5. **火柴人示意**：用 `stick` 模板（`studio/render/src/stick.tsx`）出示意，先出静帧给用户看，再出动画。
+   配色按集设：`script.toml` 的 `[style] palette = "vivid"`（鲜明配色）和 `[style.tones]`（每段一个主色调），见 `library/effects/stick.toml` 开头；镜头里不用写。
    **本地代码引擎画风（B1–B9）**：项目 `[defaults]` 写了 `style_pack`（或用户说「这个项目用 B9 白板」，就替他写上），分镜改用 `layers` / `whiteboard` / `pixel` 模板，先读 [本地画风怎么写镜头](references/code-styles.md) 和 `styles/<style_pack>/zh-CN/` 的制作规范（production-spec.md）、验收标准（acceptance.md）。
 6. **声音**：按 [声音设计](references/sound.md) 给每场定环境底、动作音效、情绪点，从素材库挑，记下署名。
 7. **检查**：交付前过一遍 [检查清单](references/review.md)。整集导出后会自动跑「成片质检」（`studio/pipeline/qc.py`，结果在 `cache/projects/<项目>/<集>/qc.md`），⚠️ 的项逐个看过再交付。
@@ -76,3 +77,11 @@ description: "动画系列的导演流程（剧情、科普、历史讲解等题
 3. 「@位置」就是用户正在看的项目 / 集 / 场 / 句 / 镜头，「这句」「这一镜」指的就是它。
 4. 按上面的流程和硬规矩做；花钱的事、大改动先在对话里问，用户回复确认再动手。
 5. 用户说「下线」就停掉 chat-watch。
+
+## 并行开发（多个 agent 同时改代码）
+
+- **每个 agent 一个代码工作区**，不要几个 agent 在同一个代码目录里改：`studio/tools/worktree.sh new <名字>` 建 git worktree（分支 `wt/<名字>`，在代码目录旁边的 `wt/<名字>/`），自带测试端口；`worktree.sh list` 看全部；`worktree.sh rm <名字>` 删。
+- 在工作区里照常 `build-web.sh` / `start.sh` / `stop.sh`，只动它自己的测试服务器（端口和 pid 文件分开），**不要重启正式服务器**。
+- 工作区和主目录共用内容 `workspace/` 和本机数据（缓存、数据库）：内容改动照样即时生效，所以两个 agent 不要同时改同一集。
+- 做完在分支上提交，由负责合并的人在主目录 `git merge wt/<名字>`，跑 `fxlib.py --check` 和静帧检查，再 `build-web.sh` + `start.sh` 重启正式服务器。热点文件（`stick.tsx`、`shot.tsx`、`build.py`、`library/effects/*.toml`）冲突最多，开工前说好谁改哪块。
+
