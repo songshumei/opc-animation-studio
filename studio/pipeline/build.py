@@ -346,6 +346,7 @@ def music_clips(script, meta):
     if not raw and meta.get("bgm") and lines:
         raw = [{"i": None, "track": 1, "file": meta["bgm"], "start": {"line": lines[0]["id"], "off": 0}, "in": 0, "volume": 1.0, "legacy": True}]
     base = float(meta.get("bgm_volume", 0.08))
+    muted = {int(x) for x in script.get("music_muted", [])}   # tracks switched off on the timeline: silent, no beats
     out = []
     for m in raw:
         f = MEDIA / str(m.get("file", ""))
@@ -361,8 +362,8 @@ def music_clips(script, meta):
         start = dict(m.get("start") or {"line": lines[0]["id"] if lines else "", "off": 0})
         out.append({"i": m["i"], "track": int(m.get("track", 1)), "file": str(m["file"]), "path": f, "start": start,
                     "end": dict(m["end"]) if m.get("end") else None, "in": float(m.get("in", 0)), "volume": float(m.get("volume", 1.0)),
-                    "legacy": bool(m.get("legacy")), "map": bm, "len": n,
-                    "gain": base * float(m.get("volume", 1.0)) * (MUSIC_LEVEL / rms if rms > 1e-4 else 1.0)})
+                    "legacy": bool(m.get("legacy")), "map": bm, "len": n, "muted": int(m.get("track", 1)) in muted,
+                    "gain": 0.0 if int(m.get("track", 1)) in muted else base * float(m.get("volume", 1.0)) * (MUSIC_LEVEL / rms if rms > 1e-4 else 1.0)})
     return out
 
 
@@ -409,7 +410,7 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
     # music: the clips on the music tracks (see music_clips). 主拍换镜、起音动局部 (beat_sync on): cuts land on the beats of
     # whatever clip is playing there, and each shot gets the heavy hits and accents inside it. Off, cuts are not moved.
     clips = music_clips(script, meta)
-    sync = bool(meta.get("beat_sync")) and any(c["map"] for c in clips)
+    sync = bool(meta.get("beat_sync")) and any(c["map"] and not c["muted"] for c in clips)
     by_start = {}
     for c in clips:
         by_start.setdefault(c["start"]["line"], []).append(c)
@@ -468,7 +469,7 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
             for c in by_start[ln["id"]]:
                 c["_from"] = max(0, f0 + round(c["start"].get("off", 0) * FPS))
                 started.append(c)
-            bm = beats.Line([(c["_from"] / FPS, float("inf"), c["in"], c["map"]) for c in started])
+            bm = beats.Line([(c["_from"] / FPS, float("inf"), c["in"], c["map"]) for c in started if not c["muted"]])
     total = t + round(TAIL * FPS)
     # where each clip plays (frames); a clip whose line is gone starts at the top / runs to the end, and is flagged
     for c in clips:
@@ -483,7 +484,7 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
                 c["broken"] = True
         c["_to"] = max(c["_from"] + 1, min(total, c["_to"]))
     clips.sort(key=lambda c: (c["_from"], c["track"]))
-    line_all = beats.Line([(c["_from"] / FPS, c["_to"] / FPS, c["in"], c["map"]) for c in clips])
+    line_all = beats.Line([(c["_from"] / FPS, c["_to"] / FPS, c["in"], c["map"]) for c in clips if not c["muted"]])
     bm = line_all if sync and line_all else None
     P.music, P.beatline, P.beatmap = clips, line_all, bm
     # 2. shots -> frames (a line's time is split among its shots by weight)
@@ -875,7 +876,7 @@ def music_inputs(P, t0, t1, pre, inputs, filters, labels):
     music is already there when the picture starts."""
     for c, (fi, fo) in zip(P.music, music_fades(P.music, P.total)):
         a, b = max(c["_from"], t0), min(c["_to"], t1)
-        if a >= b:
+        if a >= b or c["muted"]:
             continue
         ss = c["in"] + (a - c["_from"]) / FPS
         delay = (a - t0 + pre) / FPS

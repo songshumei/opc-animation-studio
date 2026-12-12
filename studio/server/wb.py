@@ -376,6 +376,17 @@ def _anchor(v, line_ids, what):
 def _music_op(doc, kind, op) -> str:
     """[[music]]: the episode's music clips (see build.music_clips)."""
     from paths import MEDIA
+    if kind == "music_mute":   # {track, on}: the track's clips stay, silent (and out of the beat sync)
+        t, on = int(op["track"]), bool(op.get("on"))
+        cur = {int(x) for x in doc.get("music_muted", [])}
+        cur = cur | {t} if on else cur - {t}
+        if cur:
+            arr = tomlkit.array()
+            arr.extend(sorted(cur))
+            doc["music_muted"] = arr
+        else:
+            doc.pop("music_muted", None)
+        return f"配乐 {t} {'静音' if on else '取消静音'}"
     clips = _aot(doc, "music")
     ids = {str(x["id"]) for x in _aot(doc, "line")}
     if kind == "music_del":
@@ -588,7 +599,7 @@ def apply_ops(p, e, ops: list, base, actor):
                     del scenes[k]
             labels.append(f"删除段 {i}")
             story_dirty = True
-        elif kind in ("music_add", "music_set", "music_del"):
+        elif kind in ("music_add", "music_set", "music_del", "music_mute"):
             labels.append(_music_op(doc, kind, op))
         else:
             raise workspace.Invalid(f"不认识的操作：{kind}")

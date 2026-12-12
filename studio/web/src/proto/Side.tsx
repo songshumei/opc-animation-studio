@@ -16,7 +16,7 @@ export function Props({S, ep, sel, setHost, onClose}: {
   const shot = sel?.shot && ep.st?.shots.some((s) => s.id === sel.shot) ? sel.shot : null;
   return (
     <div className="pp">
-      <div className="pp-top"><b>{tx('属性')}</b><span className="spacer" />
+      <div className="pp-top"><b>{shot ? tx('镜头属性') : tx('属性')}</b><span className="spacer" />
         <button className="icon-btn" title={tx('收起属性栏')} onClick={onClose}><i className="codicon codicon-close" /></button></div>
       <div ref={setHost} className="pp-host" />
       {shot && sc && (

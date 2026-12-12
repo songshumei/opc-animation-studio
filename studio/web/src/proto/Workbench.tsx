@@ -23,7 +23,12 @@ export function Workbench({project}: {project: string}) {
   const [S, setS] = useState<Series | null>(null);
   const [view, setView] = useState<View>('story');
   const [layout, setLayout] = useState<Layout>(() => (localStorage.getItem('pw-layout') as Layout) || 'auto');
-  const [open, setOpen] = useState<Set<string>>(() => new Set(['series', 'ep:ep01', 'seg:ep01:02']));
+  // what is open in the tree is remembered per project (a reload comes back the same)
+  const [open, setOpen] = useState<Set<string>>(() => {
+    try { const v = JSON.parse(localStorage.getItem(`pw-open:${project}`) || 'null'); if (Array.isArray(v)) return new Set(v); } catch { /* default */ }
+    return new Set(['series', 'ep:ep01']);
+  });
+  useEffect(() => localStorage.setItem(`pw-open:${project}`, JSON.stringify([...open])), [open]);
   const [sel, setSel] = useState<Sel>(null);
   const [silent, setSilent] = useState(false);
   const [selObj, setSelObj] = useState<TlObj | null>(null);   // the timeline's selected object (dragged on the preview)
@@ -124,6 +129,12 @@ export function Workbench({project}: {project: string}) {
     return () => window.removeEventListener('keydown', k);
   }, []);
   useEffect(() => localStorage.setItem('pw-layout', layout), [layout]);
+  // the properties column opening narrows the tree and its rows grow taller: bring the selected line back into view
+  useEffect(() => {
+    if (!sel?.line) return;
+    const t = setTimeout(() => box.current?.querySelector(`.pw-content [data-k="line:${sel.ep}:${sel.line}"]`)?.scrollIntoView({block: 'center'}), 120);
+    return () => clearTimeout(t);
+  }, [ppClosed, tlHas, sel?.shot]);
   useEffect(() => {
     if (!pvBox.current) return;
     const ro = new ResizeObserver(([e]) => setPvH((e.target as HTMLElement).clientHeight));
@@ -338,7 +349,6 @@ export function Workbench({project}: {project: string}) {
              <div className="dim">{tx('打开左边的「任务队列」能看到完整的出错信息；把它发到 AI 对话里，或者截图给维护的人。')}</div></div> :
            !st ? <div className="card dim pw-novid"><i className="codicon codicon-loading codicon-modifier-spin" /> {tx('正在计算这一集的状态（配音、时间轴）。第一次打开、刚导入的项目要等一会儿，算完分镜和预览就出来了')}</div> :
            <div className="card dim pw-novid">{ep.id ? tx('这一集还没有旁白，写了旁白就能在这里预览') : tx('还没有剧集')}</div>}
-          <SegBar ep={ep} cur={scene} onPick={(sc) => pickScene(ep, sc)} />
         </>
       )}
     </div>

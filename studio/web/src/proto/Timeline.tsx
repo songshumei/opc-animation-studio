@@ -84,8 +84,23 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
   const L = Math.min(left, maxLeft);
   // opens fitted to the width (the whole episode in view); the ⤢ button fits again
   const fit = () => (setZ(laneW / Math.max(1, total)), setLeft(0));
+  // zoom and scroll are remembered per episode; the first time an episode opens it is fitted to the width
+  const viewKey = `tl-view:${project}/${ep.id}`;
   const fitted = useRef(false);
-  useEffect(() => { if (!fitted.current && W > 0 && total > 0) (fitted.current = true, fit()); }, [W, total]);
+  useEffect(() => {
+    if (fitted.current || W <= 0 || total <= 0) return;
+    fitted.current = true;
+    try {
+      const v = JSON.parse(localStorage.getItem(viewKey) || 'null');
+      if (v && v.z > 0) return void (setZ(v.z), setLeft(v.left || 0));
+    } catch { /* fit below */ }
+    fit();
+  }, [W, total]);
+  useEffect(() => {
+    if (!fitted.current) return;
+    const t = setTimeout(() => localStorage.setItem(viewKey, JSON.stringify({z, left: Math.round(left)})), 300);
+    return () => clearTimeout(t);
+  }, [z, left]);
   const X = (f: number) => f * z - L;
   // mouse coordinates are screen pixels; with the interface size (body zoom) not at 100% they differ from the CSS pixels
   // the tracks are laid out in: divide by this
@@ -157,7 +172,9 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
   const sfxLanes = useMemo(() => sfxNames ? pack(sfx.map((x) => ({from: x.at, to: x.at + Math.ceil((14 + 7 * x.name.length) / z), x})))
     : [new Map(sfx.map((x) => [{from: x.at, to: x.at, x}, 0])), 1] as const, [sfx, z, sfxNames]);
   const music = st.music ?? [];
-  const tracks = Math.max(1, ...music.map((m) => m.track)) + 1;   // one empty track to drop a new clip on
+  const [libDrag, setLibDrag] = useState(false);
+  const musicDrag = libDrag || !!drag?.key.startsWith('m/');
+  const tracks = Math.max(1, ...music.map((m) => m.track)) + (musicDrag ? 1 : 0);   // an empty track to drop on, only while dragging music
   const beats = st.beats?.beats ?? [], bars = st.beats?.bars ?? [];
   const lineStarts = useMemo(() => [...new Set([...st.lines.map((l) => l.from), ...st.shots.map((s) => s.from)])].sort((a, b) => a - b), [st]);
 
@@ -438,9 +455,14 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
     }
     return undefined;
   };
+  const mutedTrack = (t: number) => music.some((m) => m.track === t && m.muted);
   const musicRows = Array.from({length: tracks}, (_, k) => k + 1).map((t) => (
-    <Row key={t} name={tx('配乐 {0}', t)} h={38} cls="tl-music"
-      onDrop={(e) => { const f = e.dataTransfer.getData('text/x-music'); if (f) addMusic(f, F(e.clientX), t); }}>
+    <Row key={t} h={38} cls={`tl-music ${mutedTrack(t) ? 'muted' : ''}`}
+      name={<span className="tl-mhead">{tx('配乐 {0}', t)}
+        {music.some((m) => m.track === t) && <button className={`icon-btn tl-mute ${mutedTrack(t) ? 'on' : ''}`} title={mutedTrack(t) ? tx('取消静音') : tx('静音这条配乐轨（预览和导出都不放，也不参与对拍）')}
+          onMouseDown={(e) => e.stopPropagation()} onClick={(e) => (e.stopPropagation(), void musicSave([{op: 'music_mute', track: t, on: !mutedTrack(t)}], mutedTrack(t) ? tx('配乐 {0} 取消静音', t) : tx('配乐 {0} 静音', t)))}>
+          <i className={`codicon codicon-${mutedTrack(t) ? 'mute' : 'unmute'}`} /></button>}</span>}
+      onDrop={(e) => { setLibDrag(false); const f = e.dataTransfer.getData('text/x-music'); if (f) addMusic(f, F(e.clientX), t); }}>
       {music.map((m) => {
         const key = `m/${m.i ?? 'legacy'}/${m.file}/${m.from}`;
         const p = pos(key, m.from, m.to, m.track);
@@ -561,7 +583,7 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
           {pop === 'music' && <div className="tl-popm">
             <div className="dim">{tx('拖到配乐轨上，或点「＋」加到播放头')}</div>
             {(lib?.music ?? []).map((x) => (
-              <div key={x.file} className="tl-libi" draggable onDragStart={(e) => e.dataTransfer.setData('text/x-music', x.file)}>
+              <div key={x.file} className="tl-libi" draggable onDragStart={(e) => (e.dataTransfer.setData('text/x-music', x.file), setLibDrag(true))} onDragEnd={() => setLibDrag(false)}>
                 <Listen url={x.url} />
                 <span className="tl-libn">{x.name}</span>
                 <span className="dim">{x.bpm ? `${x.bpm} BPM` : ''}{x.secs ? ` · ${fmtT(x.secs * FPS)}` : ''}</span>

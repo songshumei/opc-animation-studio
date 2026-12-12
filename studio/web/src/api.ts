@@ -59,7 +59,7 @@ export type EpStatus = {
 export type MusicClip = {
   i: number | null; track: number; file: string; url: string; from: number; to: number; in: number; volume: number; gain: number;
   len: number; fade_in: number; fade_out: number; start: {line: string; off: number}; end: {line: string; off: number} | null;
-  legacy: boolean; broken: boolean; bpm?: number | null;
+  legacy: boolean; broken: boolean; bpm?: number | null; muted?: boolean;
 };
 export type EpDoc = {
   project: string; episode: string; meta: any; segments: Record<string, string>; questions: Record<string, string>;

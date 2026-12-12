@@ -154,7 +154,7 @@ def _music(P):
         out.append({"i": c["i"], "track": c["track"], "file": c["file"], "url": f"/files/media/{c['file']}",
                     "from": c["_from"], "to": c["_to"], "in": c["in"], "volume": c["volume"], "gain": round(c["gain"], 5),
                     "len": round(c["len"] * 30), "fade_in": round(fi * 30), "fade_out": round(fo * 30),
-                    "start": c["start"], "end": c["end"], "legacy": c["legacy"], "broken": bool(c.get("broken")),
+                    "start": c["start"], "end": c["end"], "legacy": c["legacy"], "broken": bool(c.get("broken")), "muted": c["muted"],
                     "bpm": (c["map"] or {}).get("bpm")})
     return out
 
