@@ -24,4 +24,4 @@ export STUDIO_NODE_BIN="${STUDIO_NODE_BIN:-$(dirname "$(command -v node 2>/dev/n
 export PYTHONUTF8=1   # Python reads, writes and prints UTF-8 (Windows defaults to the local code page)
 export STUDIO_HOST="${STUDIO_HOST:-127.0.0.1}"
 export STUDIO_PORT="${STUDIO_PORT:-8686}"
-PIDFILE="$LOCAL/var/server.pid"
+_inst="${STUDIO_INSTANCE:-}"; _inst="${_inst//[^A-Za-z0-9_.-]/-}"; PIDFILE="$LOCAL/var/server${_inst:+-$_inst}.pid"

@@ -70,8 +70,11 @@ WS = place("STUDIO_WORKSPACE", ROOT / "workspace")
 LOCAL = place("STUDIO_LOCAL", ROOT)
 VENV = LOCAL / ".venv"
 VPY = VENV / ("Scripts/python.exe" if WINDOWS else "bin/python")
-PIDFILE = LOCAL / "var" / "server.pid"
-LOG = LOCAL / "var" / "logs" / "server.log"
+# STUDIO_INSTANCE: a second server on the same machine data (e.g. an agent's test server in a worktree, see
+# tools/worktree.sh) keeps its own pid file and log, so its stop never touches the main server
+_INST = re.sub(r"[^A-Za-z0-9_.-]", "-", setting("STUDIO_INSTANCE"))
+PIDFILE = LOCAL / "var" / (f"server-{_INST}.pid" if _INST else "server.pid")
+LOG = LOCAL / "var" / "logs" / (f"server-{_INST}.log" if _INST else "server.log")
 
 
 def tool_path() -> str:

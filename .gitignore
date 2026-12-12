@@ -18,6 +18,9 @@
 /.tools/
 node_modules/
 /studio/web/node_modules
+# 并行工作区（tools/worktree.sh）里这两个是指向主目录的链接
+/studio/render/node_modules
+/studio/render/public/chars
 __pycache__/
 *.pyc
 .DS_Store
