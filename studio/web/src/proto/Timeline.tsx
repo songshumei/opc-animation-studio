@@ -1,6 +1,6 @@
 // The timeline under the preview (剪映 style): a ruler with beats and bars, object tracks (text, characters, props,
 // effects: the items written in each shot file), the shot track, the narration, music tracks and sound-effect tracks.
-// Ctrl + wheel zooms, the wheel scrolls; items are dragged (body = move, edges = trim) and snap to beats, bars, line
+// Ctrl + wheel zooms, the wheel scrolls left / right (Shift + wheel: up / down); items are dragged (body = move, edges = trim) and snap to beats, bars, line
 // starts and the playhead. Every change is written straight into the script / shot files and can be undone.
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
@@ -312,7 +312,10 @@ export function Timeline({silent, onSilent, project, ep, st, getFrame, isPlaying
   };
 
   // ---------- view: zoom, scroll, seek ----------
+  // the wheel only scrolls left / right (Shift + wheel scrolls the tracks up / down); lists in pop-ups scroll as usual
+  const ownWheel = (t: EventTarget | null) => t instanceof Element && !!t.closest('.tl-popm, .tl-insp');
   const onWheel = (e: React.WheelEvent) => {
+    if (ownWheel(e.target) || e.shiftKey) return;
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault();
       const f = F(e.clientX);
@@ -323,10 +326,14 @@ export function Timeline({silent, onSilent, project, ep, st, getFrame, isPlaying
       setLeft((l) => Math.max(0, Math.min(maxLeft, Math.min(l, maxLeft) + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY))));
     }
   };
-  useEffect(() => {   // React's wheel handler is passive: Ctrl+wheel would also zoom the page
+  useEffect(() => {   // React's wheel handler is passive: Ctrl+wheel would also zoom the page, a plain wheel would also scroll the tracks
     const el = box.current;
     if (!el) return;
-    const f = (e: WheelEvent) => (e.ctrlKey || e.metaKey) && e.preventDefault();
+    const f = (e: WheelEvent) => {
+      if (ownWheel(e.target)) return;
+      e.preventDefault();
+      if (e.shiftKey && !e.ctrlKey && rowsRef.current) rowsRef.current.scrollTop += e.deltaY || e.deltaX;
+    };
     el.addEventListener('wheel', f, {passive: false});
     return () => el.removeEventListener('wheel', f);
   }, []);
