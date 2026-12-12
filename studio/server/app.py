@@ -517,20 +517,21 @@ def api_script_csv(p: str, e: str):
     tm = {l["id"]: l for l in st.get("lines", [])}
     shots = {}
     nos = shot_numbers(st, {l["id"]: l for l in d.get("line", [])})
+    lnos = line_numbers(d.get("line", []))
     for sh in st.get("shots", []):
         shots.setdefault(sh.get("line"), []).append(sh["id"])
     hms = lambda f: f"{int(f // 1800):02d}:{int(f / 30 % 60):02d}"
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["序号", "句子编号", "段", "场", "场的要点", "类型", "说话人", "台词", "成语", "成语出处", "原文", "原文出处", "开始", "时长(秒)", "镜头"])
+    w.writerow(["序号", "句号", "段", "场", "场的要点", "类型", "说话人", "台词", "成语", "成语出处", "原文", "原文出处", "开始", "时长(秒)", "镜头", "内部 ID"])
     for i, l in enumerate(d.get("line", []), 1):
         kind = "旁白自问" if l.get("ask") else ("角色台词" if l.get("who") and l["who"] != "旁白" else "旁白")
         sc = scenes.get(l.get("scene", ""), {})
         t = tm.get(l["id"])
-        w.writerow([i, l["id"], f'{l.get("seg", "")} {segs.get(l.get("seg", ""), "")}'.strip(), l.get("scene", ""), sc.get("point", ""), kind,
+        w.writerow([i, lnos.get(l["id"], l["id"]), f'{l.get("seg", "")} {segs.get(l.get("seg", ""), "")}'.strip(), l.get("scene", ""), sc.get("point", ""), kind,
                     l.get("who", "") if kind == "角色台词" else "", l.get("text", ""), l.get("idiom", ""), l.get("idiom_src", ""),
                     l.get("quote", ""), l.get("quote_src", ""), hms(t["from"]) if t else "", round(t["speech"] / 30, 1) if t else "",
-                    " ".join(nos.get(x, x) for x in shots.get(l["id"], []))])
+                    " ".join(nos.get(x, x) for x in shots.get(l["id"], [])), l["id"]])
     title = d.get("episode", {}).get("title") or e
     return Response("\ufeff" + buf.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(f'{title}-脚本.csv')}"})
@@ -553,6 +554,19 @@ def shot_numbers(st, lines) -> dict:
         k = str(int(seg)) if seg.isdigit() else seg
         n[k] = n.get(k, 0) + 1
         out[sh["id"]] = f"{k}-{n[k]:02d}"
+    return out
+
+
+def line_numbers(lines) -> dict:
+    """句号 as people see them: {line id: "2-05"} = segment 2, its 5th line in story (file) order (web shotno.ts)."""
+    out, n = {}, {}
+    for l in lines:
+        seg = str(l.get("seg", ""))
+        if not seg:
+            continue
+        k = str(int(seg)) if seg.isdigit() else seg
+        n[k] = n.get(k, 0) + 1
+        out[l["id"]] = f"{k}-{n[k]:02d}"
     return out
 
 
@@ -590,6 +604,7 @@ def api_storyboard_csv(p: str, e: str):
     hms = lambda f: f"{int(f // 1800):02d}:{int(f / 30 % 60):02d}"
     tm = sorted(st.get("lines", []), key=lambda l: l["from"])
     nos = shot_numbers(st, lines)
+    lnos = line_numbers(d.get("line", []))
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["序号", "镜头编号", "段", "开始", "时长(秒)", "覆盖的句子", "旁白", "画面类型", "画面内容", "素材（场景/人物）", "屏幕文字", "已确认", "你的意见", "内部 ID"])
@@ -621,7 +636,7 @@ def api_storyboard_csv(p: str, e: str):
         src = tomllib.loads(sf.read_text(encoding="utf-8")) if sf.exists() else {}
         assets = ([src["image"]["scene"]] if src.get("image", {}).get("scene") else []) + [c["id"] for c in src.get("characters", []) if c.get("id")]
         seg = lines.get(sh["line"], {}).get("seg", "")
-        w.writerow([i, nos.get(sh["id"], sh["id"]), f"{seg} {segs.get(seg, '')}".strip(), hms(f0), round(sh["dur"] / 30, 1), " ".join(cov),
+        w.writerow([i, nos.get(sh["id"], sh["id"]), f"{seg} {segs.get(seg, '')}".strip(), hms(f0), round(sh["dur"] / 30, 1), " ".join(lnos.get(x, x) for x in cov),
                     "\n".join(lines[x].get("text", "") for x in cov if x in lines), TEMPLATE_CN.get(sh["template"], sh["template"]),
                     _shot_note(sf) if sf.exists() else "", " ".join(assets), "\n".join(txt), "是" if sh.get("approved") else "", "", sh["id"]])
     title = d.get("episode", {}).get("title") or e

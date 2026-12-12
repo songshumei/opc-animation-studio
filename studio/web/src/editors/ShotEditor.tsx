@@ -8,7 +8,7 @@ import {choose, closeTab, confirmBox, errToast, setDirty, toast, useStore} from 
 import {tx} from '../i18n';
 
 /** compact: in the workbench's properties panel (its big preview shows the shot): no preview here, code over status */
-export function ShotEditor({project, episode, shot, no, tabKey, onDeleted, compact}: {project: string; episode: string; shot: string; no?: string; tabKey: string; onDeleted?: () => void; compact?: boolean}) {
+export function ShotEditor({project, episode, shot, no, lineNo, tabKey, onDeleted, compact}: {project: string; episode: string; shot: string; no?: string; lineNo?: string; tabKey: string; onDeleted?: () => void; compact?: boolean}) {
   const s = useStore();
   const key = `${project}/${episode}`;
   const doc = s.episodes[key];
@@ -126,7 +126,7 @@ export function ShotEditor({project, episode, shot, no, tabKey, onDeleted, compa
             <div className="card" style={{marginTop: 12}}>
               <h4>{tx('状态')}</h4>
               <div className="kv">
-                <span className="k">{tx('旁白')} {ss.line}</span><span>{line?.text ?? tx('（无旁白）')}</span>
+                <span className="k">{tx('旁白')} {lineNo ?? ss.line}</span><span>{line?.text ?? tx('（无旁白）')}</span>
                 <span className="k">{tx('草稿视频')}</span>
                 <span>{rendering ? <span className="badge">{tx('渲染中')} {prog.done}/{prog.total}</span> : queued ? <span className="badge">{tx('排队中')}</span> : ss.draft === 'fresh' ? <span className="badge ok">{tx('最新')}</span> : <span className="dim">{tx('没做或不是最新（预览总是最新的；要视频文件再点「出草稿」）')}</span>}</span>
                 <span className="k">{tx('正式版')}</span><span>{ss.full === 'fresh' ? <span className="badge ok">{tx('最新')}</span> : <span className="badge warn">{tx('需重渲')}</span>}</span>

@@ -14,7 +14,7 @@ import {Episode, fmt, KItem, Scene, Segment, Series, yearLabel} from './model';
 import {px} from '../scale';
 import {tx} from '../i18n';
 import {EffectsPicker, trKind} from './Effects';
-import {shotNo} from './shotno';
+import {shotNo, lineNo} from './shotno';
 
 type Sel = {ep: string; scene?: string; line?: string; shot?: string} | null;
 export const KIND_CLS = {event: 'k-ev', myth: 'k-my', chain: 'k-ch'};
@@ -722,11 +722,11 @@ function SceneNode({e, sc, first, kmap, isOpen, toggle, sel, pickScene, pickLine
 }
 
 function LineRow({e, sc, l, i, kmap, isOpen, sel, pickLine, pickShot, ops, act, board}: any) {
-  const set = (fields: any, what: string) => ops(e, [{op: 'set', kind: 'line', id: l.id, fields}], tx('句 {0} {1}', l.id, what));
+  const set = (fields: any, what: string) => ops(e, [{op: 'set', kind: 'line', id: l.id, fields}], tx('句 {0} {1}', lineNo(e, l.id), what));
   return (
     <>
     <tr className={sel?.line === l.id ? 'cur' : ''} data-k={`line:${e.id}:${l.id}`} onClick={() => pickLine(e, sc, l.id)}>
-      <td className="pw-t"><b className="pw-lv">{tx('句')}</b> {fmt(l.from)}<div className="dim">{l.id}</div></td>
+      <td className="pw-t"><b className="pw-lv">{tx('句')}</b> {fmt(l.from)}<div className="dim" title={tx('内部 ID（不变）') + ` ${l.id}`}>{lineNo(e, l.id)}</div></td>
       <td className="pw-say">
         {l.who && <span title={tx('这句不是旁白念的：用这个角色的音色')} style={{display: 'inline-block', fontSize: 12, fontWeight: 700, color: '#141820', background: l.who === '观众' ? '#8fd3ff' : '#ffd98a', borderRadius: 4, padding: '0 6px', marginRight: 6}}>{l.who}</span>}
         {l.speak ? <EText value={l.text} multiline render={hl} onSave={(v) => set({text: v}, '旁白')} title={tx('点击修改旁白（会重新配音）；【】括起来的词在字幕里高亮')} /> : <span className="dim">{tx('（无旁白，停顿）')}</span>}
@@ -744,11 +744,11 @@ function LineRow({e, sc, l, i, kmap, isOpen, sel, pickLine, pickShot, ops, act, 
           <EText value={l.year === undefined ? '' : String(l.year)} placeholder="—" onSave={(v) => set({year: v.trim()}, '年份')} render={(v) => yearLabel(+v)} />
         </div>
         <span className="pw-acts line">
-          {act(tx('上移'), 'arrow-up', () => ops(e, [{op: 'move_line', id: l.id, dir: -1}], tx('上移句 {0}', l.id)))}
-          {act(tx('下移'), 'arrow-down', () => ops(e, [{op: 'move_line', id: l.id, dir: 1}], tx('下移句 {0}', l.id)))}
+          {act(tx('上移'), 'arrow-up', () => ops(e, [{op: 'move_line', id: l.id, dir: -1}], tx('上移句 {0}', lineNo(e, l.id))))}
+          {act(tx('下移'), 'arrow-down', () => ops(e, [{op: 'move_line', id: l.id, dir: 1}], tx('下移句 {0}', lineNo(e, l.id))))}
           {act(tx('在下面加一句'), 'add', () => ops(e, [{op: 'add_line', after: l.id, text: tx('（新的一句）')}], tx('在 {0} 后加一句', l.id)))}
           {i > 0 && act(tx('从这一句开始分出新的一场'), 'split-vertical', () => ops(e, [{op: 'split_scene', at: l.id}], tx('从 {0} 分场', l.id)))}
-          {act(tx('删除这一句'), 'trash', () => confirmBox(tx('删除这一句'), tx('删除句 {0}？（Ctrl+Z 可撤销）', l.id), tx('删除'), true).then((ok) => ok && ops(e, [{op: 'del_line', id: l.id}], tx('删除句 {0}', l.id))))}
+          {act(tx('删除这一句'), 'trash', () => confirmBox(tx('删除这一句'), tx('删除句 {0}？（Ctrl+Z 可撤销）', lineNo(e, l.id)), tx('删除'), true).then((ok) => ok && ops(e, [{op: 'del_line', id: l.id}], tx('删除句 {0}', l.id))))}
         </span>
       </td>
       <td className="pw-see">

@@ -9,7 +9,7 @@ import {errToast} from '../ui';
 import {saveOps, saveProject, saveShots} from './edit';
 import {Episode} from './model';
 import {tx} from '../i18n';
-import {shotNo} from './shotno';
+import {shotNo, lineNo} from './shotno';
 
 const FPS = 30;
 const HEAD = 76;          // track name column (px)
@@ -463,7 +463,7 @@ export function Timeline({silent, onSilent, project, ep, st, getFrame, isPlaying
         onMouseDown={(e) => e.stopPropagation()} onClick={(e) => (e.stopPropagation(), onSilent(!silent))}>
         <i className={`codicon codicon-${silent ? 'mute' : 'unmute'}`} /></button>}</span>}>
       {st.lines.filter((l) => l.speech && vis(l.from, l.from + l.speech)).map((l) => (
-        <div key={l.id} className="tl-line" style={{left: X(l.from), width: Math.max(2, l.speech * z)}} title={`${l.id}：${l.text}`} onMouseDown={(e) => (e.stopPropagation(), seekDrag(e), onPickLine?.(l.id))}>
+        <div key={l.id} className="tl-line" style={{left: X(l.from), width: Math.max(2, l.speech * z)}} title={`${tx('句')} ${lineNo(ep, l.id)}：${l.text}`} onMouseDown={(e) => (e.stopPropagation(), seekDrag(e), onPickLine?.(l.id))}>
           <span className="tl-lbl">{l.text.replace(/[【】]/g, '')}</span>
         </div>
       ))}
