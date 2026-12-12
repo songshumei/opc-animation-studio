@@ -21,7 +21,7 @@ type Obj = {key: string; cat: Cat; shot: ShotStatus; i: number; from: number; to
 type Sfx = {key: string; shot: ShotStatus; i: number; at: number; name: string; volume?: number};
 type Sel = {kind: 'music'; m: MusicClip} | {kind: 'obj'; o: Obj} | {kind: 'sfx'; x: Sfx} | null;
 type Drag = {key: string; from: number; to: number; track?: number; act?: number; actAt?: number} | null;
-type Lib = {music: {file: string; name: string; url: string; bpm: number | null; secs: number | null}[]; sfx: string[]};
+type Lib = {music: {file: string; name: string; url: string; bpm: number | null; secs: number | null}[]; sfx: string[]; sfx_secs?: Record<string, number>};
 
 /** screen pixels per CSS pixel at el (the interface size setting zooms the page body) */
 export const uiScale = (el: HTMLElement | null) => (el && el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1) || 1;
@@ -168,9 +168,10 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
     for (const s of st.shots) (s.raw?.sfx ?? []).forEach((x, i) => out.push({key: `${s.id}/s${i}`, shot: s, i, at: s.from + Math.round(s.dur * (x.at ?? 0)), name: x.name, volume: x.volume}));
     return out.filter((x) => !gone.has(x.key));
   }, [st, gone]);
-  const sfxNames = z > 0.5;   // zoomed out, a sound is just a dot (its name in the tooltip), so the track stays a couple of rows high
-  const sfxLanes = useMemo(() => sfxNames ? pack(sfx.map((x) => ({from: x.at, to: x.at + Math.ceil((14 + 7 * x.name.length) / z), x})))
-    : [new Map(sfx.map((x) => [{from: x.at, to: x.at, x}, 0])), 1] as const, [sfx, z, sfxNames]);
+  // each sound is as long as it really plays; sounds that play at the same time go on separate tracks (音效 1, 2, …),
+  // so the number of tracks says how many sounds overlap at most
+  const sfxLen = (n: string) => Math.max(1, Math.round((lib?.sfx_secs?.[n] ?? 0.5) * FPS));
+  const sfxLanes = useMemo(() => pack(sfx.map((x) => ({from: x.at, to: x.at + sfxLen(x.name), x}))), [sfx, lib]);
   const music = st.music ?? [];
   const [libDrag, setLibDrag] = useState(false);
   const musicDrag = libDrag || !!drag?.key.startsWith('m/');
@@ -391,28 +392,39 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
       );
   };
   const CATI: Record<Cat, number> = {text: 0, actor: 1, prop: 2, fx: 3};
-  const cur = curShot ? st.shots.find((x) => x.id === curShot) : undefined;
+  const [objFold, setObjFold] = useState<Set<string>>(() => new Set(JSON.parse(localStorage.getItem('tl-objfold') || '[]')));
+  useEffect(() => localStorage.setItem('tl-objfold', JSON.stringify([...objFold])), [objFold]);
+  const objLanes = useMemo(() => Object.fromEntries(CATS.map(([c]) => [c, pack(objs.filter((o) => o.cat === c))])) as Record<Cat, [Map<Obj, number>, number]>, [objs]);
   const objRows = [
     <Row key="obj" name={<><i className={`codicon codicon-chevron-${objOpen ? 'down' : 'right'}`} />{tx('对象')}</>} h={18} cls="tl-objsum"
-      onHead={() => setObjOpen(!objOpen)} title={tx('文字、角色、道具、特效（每种一细条）。点名字展开：只列出播放头所在镜头的对象，可以拖')}>
+      onHead={() => setObjOpen(!objOpen)} title={tx('文字、角色、道具、特效（每种一细条）。点名字展开：整集所有镜头的对象，同一时刻有几个就分几条轨')}>
       {objs.filter((o) => vis(o.from, o.to)).map((o) => (
         <div key={o.key} className={`tl-mini c-${o.cat}`} style={{left: X(o.from), width: Math.max(3, (o.to - o.from) * z - 1), top: 1 + CATI[o.cat] * 4}} title={`${o.label} · ${o.shot.id}`}
           onMouseDown={(e) => (e.stopPropagation(), setObjOpen(true), seek(o.from))} />
       ))}
     </Row>,
-    ...(objOpen && cur ? CATS.map(([c, name]) => {
-      const mine = objs.filter((o) => o.cat === c && o.shot.id === cur.id);
-      if (!mine.length) return null;
-      const [lane, n] = pack(mine, 12);
-      return (
-        <Row key={c} name={<span className="tl-subhead">{tx(name)}</span>} h={n * 20 + 4} cls={`tl-obj c-${c}`}>
-          {mine.map((o) => objEl(o, lane.get(o) ?? 0))}
+    ...(objOpen ? CATS.flatMap(([c, name]) => {
+      const [lane, n] = objLanes[c];
+      if (!lane.size) return [];
+      const fold = objFold.has(c);
+      const flip = () => setObjFold((f) => { const g = new Set(f); g.has(c) ? g.delete(c) : g.add(c); return g; });
+      const head = (k: number) => <span className="tl-subhead">{k === 0 && <i className={`codicon codicon-chevron-${fold ? 'right' : 'down'}`} />}
+        {fold ? tx('{0}（{1} 条）', tx(name), n) : n > 1 ? `${tx(name)} ${k + 1}` : tx(name)}</span>;
+      if (fold) return [
+        <Row key={c} name={head(0)} h={12} cls={`tl-objsum c-${c}`} onHead={flip} title={tx('点击展开')}>
+          {[...lane.keys()].filter((o) => vis(o.from, o.to)).map((o) => (
+            <div key={o.key} className={`tl-mini c-${o.cat}`} style={{left: X(o.from), width: Math.max(3, (o.to - o.from) * z - 1), top: 3}} title={`${o.label} · ${o.shot.id}`} />
+          ))}
+        </Row>];
+      return Array.from({length: n}, (_, k) => (
+        <Row key={`${c}${k}`} name={head(k)} h={22} cls={`tl-obj c-${c}`} onHead={k === 0 ? flip : undefined} title={k === 0 ? tx('点击收起这一类') : undefined}>
+          {[...lane.entries()].filter(([o, l]) => l === k && vis(o.from, o.to)).map(([o]) => objEl(o, 0))}
         </Row>
-      );
+      ));
     }) : []),
   ];
   const shotRow = (
-    <Row name={tx('镜头')} h={40} cls="tl-shots">
+    <Row name={tx('镜头')} h={26} cls="tl-shots">
       {st.shots.filter((s) => vis(s.from, s.from + s.dur)).map((s, k, arr) => {
         const next = st.shots[st.shots.indexOf(s) + 1];
         const cut = next && next.line === s.line;   // a cut inside a line can move (it shares the line's time); between lines the narration decides
@@ -489,20 +501,21 @@ export function Timeline({project, ep, st, getFrame, isPlaying, seek, onPickShot
     </Row>
   ));
   const [sl, sn] = sfxLanes;
-  const sfxRow = (
-    <Row name={tx('音效')} h={sn * 20 + 24} cls="tl-sfx" onDrop={(e) => { const n = e.dataTransfer.getData('text/x-sfx'); if (n) addSfx(n, F(e.clientX)); }}>
-      {[...sl.entries()].filter(([x]) => vis(x.from, x.to)).map(([{x}, k]) => {
+  const sfxRow = Array.from({length: sn}, (_, k) => (
+    <Row key={`sfx${k}`} name={sn > 1 ? tx('音效 {0}', k + 1) : tx('音效')} h={22} cls="tl-sfx" onDrop={(e) => { const n = e.dataTransfer.getData('text/x-sfx'); if (n) addSfx(n, F(e.clientX)); }}>
+      {[...sl.entries()].filter(([x, l]) => l === k && vis(x.from, x.to)).map(([{x, from, to}]) => {
         const p = pos(x.key, x.at, x.at);
         const on = sel?.kind === 'sfx' && sel.x.key === x.key;
+        const w = Math.max(6, (to - from) * z);
         return (
-          <div key={x.key} className={`tl-sfxi ${on ? 'sel' : ''}`} style={{left: X(p.from) - 5, top: 2 + k * 20}} title={`${x.name} · ${x.shot.id}`}
+          <div key={x.key} className={`tl-sfxi ${on ? 'sel' : ''}`} style={{left: X(p.from), width: w}} title={tx('{0} · {1} · {2} 秒', x.name, x.shot.id, ((to - from) / FPS).toFixed(2))}
             onMouseDown={(e) => (setSel({kind: 'sfx', x}), startDrag(e, x.key, x.at, x.at, 'move', {done: (a) => moveSfx(x, a)}))}>
-            <i className="codicon codicon-circle-filled" />{sfxNames ? ` ${x.name}` : ''}
+            {w > 24 ? x.name : ''}
           </div>
         );
       })}
     </Row>
-  );
+  ));
 
   // ---------- the selected item's settings ----------
   const inspector = () => {

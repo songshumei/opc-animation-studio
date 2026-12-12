@@ -272,8 +272,16 @@ def api_sounds():
                 bm = {}
         music.append({"file": str(x.relative_to(MEDIA)), "name": x.stem, "url": f"/files/media/{x.relative_to(MEDIA)}",
                       "bpm": bm.get("bpm"), "secs": bm.get("duration")})
-    sfx = sorted(x.stem for x in (PUBLIC / "sfx").glob("*.wav"))
-    return {"music": music, "sfx": sfx}
+    sfx, secs = [], {}
+    import wave
+    for x in sorted((PUBLIC / "sfx").glob("*.wav")):
+        sfx.append(x.stem)
+        try:   # how long each sound plays: the timeline stacks sounds that overlap onto separate tracks
+            with wave.open(str(x)) as w:
+                secs[x.stem] = round(w.getnframes() / (w.getframerate() or 1), 3)
+        except (wave.Error, EOFError, OSError):
+            pass
+    return {"music": music, "sfx": sfx, "sfx_secs": secs}
 
 
 @app.post("/api/wb/{p}/project")

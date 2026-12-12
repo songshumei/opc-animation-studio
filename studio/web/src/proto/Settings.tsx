@@ -92,7 +92,7 @@ export function SeriesSettings({S}: {S: Series}) {
         <EText value={String(c.minutes ?? '')} onSave={(v) => save('minutes', v)} render={(v) => tx('{0} 分钟', v)} />
       </Row>
 
-      <div className="pw-set-sec">{tx('生成剧本时的全局要求')} <span className="dim">{tx('AI 写规划、旁白时都会带上')}</span></div>
+      <div className="pw-set-sec">{tx('给 AI 的写作要求')} <span className="dim">{tx('只给 AI 看：每次让 AI 写规划、旁白、分镜时都附在要求里。改了只影响以后生成的内容，不改已经写好的，也不影响渲染')}</span></div>
       <Row label={tx('口吻')}><EText value={g.tone ?? ''} onSave={(v) => save('generate.tone', v)} /></Row>
       <Row label={tx('幽默程度')}><Level k="generate.humor" v={g.humor} /><span className="pw-fk" style={{margin: '0 8px 0 16px'}}>{tx('网络梗密度')}</span><Level k="generate.memes" v={g.memes} /></Row>
       <Row label={tx('开头钩子')} hint={tx('工作台会检查每一集：第一场是不是「钩子」、时限内有没有抛出问题')}>
