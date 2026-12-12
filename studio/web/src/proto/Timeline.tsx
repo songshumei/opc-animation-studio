@@ -584,7 +584,6 @@ export function Timeline({silent, onSilent, project, ep, st, getFrame, isPlaying
         <input type="range" className="tl-zoom" min={Math.log(laneW / Math.max(1, total) * 0.9)} max={Math.log(12)} step={0.01} value={Math.log(z)}
           onChange={(e) => { const f = getFrame(), nz = Math.exp(Number(e.target.value)); setZ(nz); setLeft(Math.max(0, f * nz - laneW / 2)); }} title={tx('缩放（Ctrl+滚轮）')} />
         <button className="icon-btn" title={tx('放大')} onClick={() => setZ((v) => Math.min(12, v * 1.5))}><i className="codicon codicon-zoom-in" /></button>
-        <button className="icon-btn" title={tx('整集铺满宽度')} onClick={fit}><i className="codicon codicon-screen-normal" /></button>
         <i className="codicon codicon-question tl-help" title={tx('点轨道上的片段选中它：拖动移位置，拖两边改长短；Delete 删除。Ctrl+滚轮缩放，滚轮左右移动，点刻度跳到那里。')} />
         <span className="tl-sep" />
         <span className="pw-fk">{tx('吸附')}</span>
