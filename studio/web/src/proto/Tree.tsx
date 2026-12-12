@@ -60,6 +60,23 @@ async function reviewAll(list: RevList, on: boolean) {
   setTimeout(reload, 600);
 }
 
+/** 高层级的「全部审核 / 全部取消审核」：把下面所有镜头的「确认这一镜」一起改，每集一次提交。 */
+async function approveAll(list: RevList, on: boolean) {
+  const pick = scoped(list).map(({e, shots}) => ({e, shots: shots.filter((s) => (on ? !s.approved && s.fp : s.approved || s.approved_stale))})).filter((x) => x.shots.length);
+  const n = pick.reduce((a, x) => a + x.shots.length, 0);
+  if (!n) return;
+  try {
+    for (const {e, shots} of pick) {
+      const r = await api.post(`/api/episodes/${e.doc.project}/${e.id}/approve_many`, {shots: shots.map((s) => ({id: s.id, fp: s.fp})), on});
+      pushUndo(r.undo, r.label);
+    }
+    toast(on ? tx('已审核 {0} 个镜头（Ctrl+Z 撤销）', n) : tx('{0} 个镜头已取消审核（Ctrl+Z 撤销）', n));
+  } catch (err) {
+    errToast(err);
+  }
+  setTimeout(reload, 600);
+}
+
 /** 高层级的审核标记：橙色「待审 N」（big：「还有 N 镜待审」），全同意了是绿色「已审」。
  *  点它弹出小菜单：全部同意 / 全部不同意。下面没有镜头就不显示。 */
 function ReviewPill({where, list, big}: {where: string; list: RevList; big?: boolean}) {
@@ -94,6 +111,8 @@ function ReviewPill({where, list, big}: {where: string; list: RevList; big?: boo
   const done = all.length - pend;
   const label = pend ? (big ? tx('还有 {0} 镜待审', pend) : tx('待审 {0}', pend)) : big ? tx('全部已审') : tx('已审');
   const go = (on: boolean) => { setAt(null); reviewAll(list, on); };
+  const ok = all.filter((s) => s.approved).length, okable = all.filter((s) => !s.approved && s.fp).length;
+  const goOk = (on: boolean) => { setAt(null); approveAll(list, on); };
   const W = 248;
   return (
     <>
@@ -110,6 +129,11 @@ function ReviewPill({where, list, big}: {where: string; list: RevList; big?: boo
             <i className="codicon codicon-check-all" /><span>{tx('全部同意')}</span><span className="dim">{pend ? tx('{0} 个待审的分镜', pend) : tx('没有待审的')}</span></button>
           <button className="pw-revmenu-i no" disabled={!done} onClick={() => go(false)}>
             <i className="codicon codicon-close" /><span>{tx('全部不同意')}</span><span className="dim">{done ? tx('{0} 个改回待审，意见不动', done) : tx('没有已同意的')}</span></button>
+          <div className="pw-revmenu-h sep">{tx('画面（确认这一镜）')}<span className="dim">{tx('已审核 {0} / {1}', ok, all.length)}</span></div>
+          <button className="pw-revmenu-i yes" disabled={!okable} onClick={() => goOk(true)}>
+            <i className="codicon codicon-pass-filled" /><span>{tx('全部审核')}</span><span className="dim">{okable ? tx('{0} 个镜头标为已确认', okable) : tx('都已确认')}</span></button>
+          <button className="pw-revmenu-i no" disabled={!ok && !all.some((s) => s.approved_stale)} onClick={() => goOk(false)}>
+            <i className="codicon codicon-circle-slash" /><span>{tx('全部取消审核')}</span><span className="dim">{ok ? tx('{0} 个改回未确认', ok) : tx('没有已确认的')}</span></button>
         </div>, document.body)}
     </>
   );
@@ -738,9 +762,7 @@ function LineRow({e, sc, l, i, kmap, isOpen, sel, pickLine, pickShot, ops, act, 
               <div key={id} className={`pw-thumb ${ss && unagreed(ss) ? 'pend' : ''}`} onClick={(ev) => (ev.stopPropagation(), pickShot(e, sc, id))} title={tx('点击：打开这个镜头的设置，预览跳到这里')}>
                 <span><i className={`dot ${ss && !ss.notes?.length ? 'ok' : 'stale'}`} title={ss?.notes?.join(tx('；')) || tx('没有要处理的问题')} />{id} · {ss ? fmt(ss.dur) : ''}
                   {ss && unagreed(ss) && <span className="pw-pend-tag">{tx('待审')}</span>}</span>
-                {ss && (ss.approved
-                  ? <button className="pw-shot-ok on" title={tx('{0} 已确认；点击取消确认', ss.approved_by ?? '')} onClick={(ev) => (ev.stopPropagation(), approveShot(e, id, null))}><i className="codicon codicon-check" /> {tx('已确认')}</button>
-                  : <button className="pw-shot-ok" title={tx('在预览里看过，没问题')} onClick={(ev) => (ev.stopPropagation(), approveShot(e, id, ss.fp))}>{tx('确认这一镜')}</button>)}
+                {ss?.approved && <span className="pw-ok-tag" title={tx('{0} 已确认', ss.approved_by ?? '')}><i className="codicon codicon-pass" /></span>}
               </div>
             ) : (
               <span key={id} className={`pw-shotchip ${ss && unagreed(ss) ? 'pend' : ''}`} onClick={(ev) => (ev.stopPropagation(), pickShot(e, sc, id))}
@@ -1036,6 +1058,10 @@ export function BoardBox({e, sc, id, pickShot, lines}: any) {
         <button className={`pw-shot-ok ${b.agreed ? 'on' : ''}`} onClick={() => post({agreed: !b.agreed})} title={b.agreed ? tx('{0} 已同意；点击取消', b.agreed_by ?? '') : tx('这个分镜可以，照此做')}>
           <i className="codicon codicon-check" /> {b.agreed ? tx('已同意') : tx('同意')}</button>
         <button className="pw-shot-ok" onClick={comment}><i className="codicon codicon-edit" /> {b.comment ? tx('改意见') : tx('写意见')}</button>
+        {ss && <button className={`pw-shot-ok ${ss.approved ? 'on' : ss.approved_stale ? 'stale' : ''}`}
+          title={ss.approved ? tx('{0} 已确认画面；点击取消', ss.approved_by ?? '') : ss.approved_stale ? tx('确认之后镜头又改过，看过后再确认一次') : tx('做出来的画面在预览里看过，没问题')}
+          onClick={() => approveShot(e, id, ss.approved ? null : ss.fp)}>
+          <i className={`codicon codicon-${ss.approved ? 'pass-filled' : 'pass'}`} /> {ss.approved ? tx('已确认') : ss.approved_stale ? tx('重新确认') : tx('确认这一镜')}</button>}
         <span className="dim">{lines.length > 1 ? `${lines[0].id}–${lines[lines.length - 1].id}` : lines[0]?.id}</span>
       </div>
     </div>

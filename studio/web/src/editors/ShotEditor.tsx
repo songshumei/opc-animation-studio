@@ -136,7 +136,7 @@ export function ShotEditor({project, episode, shot, tabKey, onDeleted, compact}:
                 {ss.notes.length > 0 && (<><span className="k">{tx('备注')}</span><span className="dim">{ss.notes.join(tx('；'))}</span></>)}
               </div>
               <div style={{display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap'}}>
-                {ss.approved ? (
+                {compact ? null : ss.approved ? (   // (compact: the board card above has the confirm button)
                   <button className="btn secondary" onClick={() => approve(false)}><i className="codicon codicon-circle-slash" />{tx('取消确认')}</button>
                 ) : (
                   <button className="btn" onClick={() => approve(true)} disabled={dirty}><i className="codicon codicon-check" />{tx('确认这一镜')}</button>

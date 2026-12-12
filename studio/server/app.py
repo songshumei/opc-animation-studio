@@ -693,6 +693,31 @@ def api_approve(p: str, e: str, sid: str, request: Request, body: dict = Body(..
     return _op(request, "approve" if fp else "unapprove", f"{p}/{e}/{sid}", None, {"commit": c, "undo": token, "label": label})
 
 
+@app.post("/api/episodes/{p}/{e}/approve_many")
+def api_approve_many(p: str, e: str, request: Request, body: dict = Body(...)):
+    """高层级的「全部审核 / 全部取消审核」（确认这一镜）：body {shots: [{id, fp}…], on: bool}。一次写、一次提交，Ctrl+Z 一步撤销。"""
+    import json as _json
+    _ep(p, e)
+    items = body.get("shots") or []
+    if not isinstance(items, list) or not items:
+        raise workspace.Invalid("没有要改的镜头")
+    on = bool(body.get("on"))
+    f = episode_dir(p, e) / "approvals.json"
+    a = workspace.approvals(p, e)
+    who = actor(request)
+    for it in items:
+        sid = str(it.get("id", ""))
+        workspace.check_id(sid, "镜头编号")
+        if on and it.get("fp"):
+            a[sid] = {"fp": it["fp"], "by": who}
+        elif not on:
+            a.pop(sid, None)
+    label = f"{e} {'审核' if on else '取消审核'} {len(items)} 个镜头"
+    token, c = wb._write_all({f: _json.dumps(a, ensure_ascii=False, indent=1, sort_keys=True)}, label, who, p)
+    jobs.enqueue("refresh", p, e, {"auto_draft": False}, actor=who)
+    return _op(request, "approve_many", f"{p}/{e}", {"n": len(items), "on": on}, {"commit": c, "undo": token, "label": label})
+
+
 @app.post("/api/episodes/{p}/{e}/board_many")
 def api_board_many(p: str, e: str, request: Request, body: dict = Body(...)):
     """高层级（系列 / 集 / 段 / 场）的「同意 / 不同意」：一批镜头的分镜一起改。body {shots: [sid…], agreed: bool}。
