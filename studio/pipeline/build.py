@@ -266,7 +266,17 @@ def _asset_name(aid):
         _ASSET_NAMES = {k: a.get("name", "") for k, a in (A.items() if isinstance(A, dict) else ((a.get("id"), a) for a in A))}
     return _ASSET_NAMES.get(aid, "")
 
-def _sub_extra(ln):
+# 重击 (render/src/fx/hit.tsx): the sound under each hit, and how deep the music ducks in the beat before it
+HIT_SFX = {"hard": ("slam", 0.9), "soft": ("slam_soft", 0.6)}
+HIT_DUCK = {"hard": 0.75, "soft": 0.4}
+
+
+def hit_offset(o):
+    """Frames after an overlay appears at which it lands (fx/hit.tsx hitPoint): a counter lands when it stops counting."""
+    return o.get("len", 45) if o.get("type") == "counter" else 0
+
+
+def _sub_extra(ln, st=None):
     """How a line shows on screen besides plain narration subtitles:
     who  = a character speaks: a speech bubble in the picture (no subtitle, no name tag)
     ask  = the narrator asks: the question in big type mid-screen (no subtitle)
@@ -280,6 +290,9 @@ def _sub_extra(ln):
         x["idiom"] = ln["idiom"]
         if ln.get("idiom_src"):
             x["idiom_src"] = ln["idiom_src"]
+        hit = ln.get("hit") or (st or {}).get("idiom_hit")   # 重击: on the line, or [style] idiom_hit for every idiom line
+        if hit in ("soft", "hard"):
+            x["hit"] = hit
     return x
 
 def _continue_camera(prev, cam):
@@ -535,7 +548,7 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
     sdir = out / ("draft" if draft else ("shots-nosub" if nosub else "shots"))
     st = script.get("style", {})
     done_imgs = {}
-    sfx_events = []
+    sfx_events, ducks = [], []
     prev_stick = None  # (background, camera) of the shot before, when it was a 火柴人 shot
     run_from = 0       # episode frame where the current run of same-place straight-cut 火柴人 shots starts
     prev_pic = None    # the shot before as a picture (template, params, camera…), for two-sided transitions (fx/transitions.tsx)
@@ -589,7 +602,7 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
                 break
             if (l2["id"] == ln["id"] or (past_own and t2["from"] >= s["_from"])) and l2.get("speak", True):
                 lf = t2["from"] - s["_from"]
-                subs.append({"text": l2["text"], "from": lf, "to": lf + t2["speech"] + 6, **_sub_extra(l2)})
+                subs.append({"text": l2["text"], "from": lf, "to": lf + t2["speech"] + 6, **_sub_extra(l2, st)})
             if "year" in l2 and not past_own:  # the HUD year is the shot's own line's (lines it carries later don't move it)
                 year = l2["year"]
             # the HUD only animates the 90 frames after a question appears; older ones all look the same, so clamp:
@@ -608,7 +621,7 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
         if ln.get("speak", True):
             lf = tm["from"] - s["_from"]
             sub = {"text": ln["text"], "from": lf, "to": lf + tm["speech"] + 6}
-            sub.update(_sub_extra(ln))
+            sub.update(_sub_extra(ln, st))
         if template == "set":  # a character's speech bubble points at that character, when the shot shows them
             for x in subs + ([sub] if sub else []):
                 if x.get("who"):
@@ -682,6 +695,15 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
         prev_pic = {k: spec[k] for k in ("template", "dur", "camera", "params", "freeze", "grade") if k in spec}
         for e in s.get("sfx", []):
             sfx_events.append((e["name"], s["_from"] + round(s["_dur"] * e.get("at", 0)), e.get("volume", 0.55)))
+        # 重击: every hit gets its slam, and the music ducks for a beat before it (assemble / the preview)
+        # (a hit inside the transition waits for its end, as shot.tsx draws it)
+        tr_end = min(fxlib.tr_len(s.get("transition", "cut")), max(1, s["_dur"] - 1))
+        hit_at = {s["_from"] + max(round(s["_dur"] * o.get("at", 0)) + hit_offset(o), tr_end): o["hit"] for o in overlays if o.get("hit") in HIT_SFX}
+        hit_at.update({s["_from"] + max(x["from"], tr_end): x["hit"] for x in (subs or ([sub] if sub else [])) if x.get("idiom") and x.get("hit") in HIT_SFX})
+        for fr, lv in sorted(hit_at.items()):
+            if s["_from"] <= fr < s["_from"] + s["_dur"]:
+                sfx_events.append((*HIT_SFX[lv][:1], fr, HIT_SFX[lv][1]))
+                ducks.append((fr, HIT_DUCK[lv]))
         fp_full = sha([spec, ch(template)])
         big, bst = out / "shots" / f"{s['id']}.mp4", out / "shots" / f"{s['id']}.fp"
         old = (lambda sp: {**sp, "params": {**sp["params"], "_t0": legacy_t0}}) if legacy_t0 not in (None, params.get("_t0")) else None
@@ -714,6 +736,7 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
                   "_notes": notes, "_lint": pl, "_img": img, "_render_template": template,
                   "_todo": (not fresh) and (only is None or s["id"] in only) and not restamp})
     P.script, P.shots, P.timing, P.total, P.sfx_events, P.meta, P.draft = script, shots, timing, total, sfx_events, meta, draft
+    P.ducks = ducks   # [(frame, depth)]: the music dips in the beat before each hit
     P.nosub = nosub
     return P
 
@@ -904,8 +927,12 @@ def music_inputs(P, t0, t1, pre, inputs, filters, labels):
         inputs += ["-stream_loop", "-1", "-ss", f"{ss:.3f}", "-i", str(c["path"])]
         n = len([x for x in inputs if x == "-i"]) - 1
         ms = round(delay * 1000)
+        # 重击: a dip in the 0.2 s before each hit, back up over 0.15 s after it (times in this piece's own clock)
+        dips = "".join(f"*(1-{dep}*clip((t-{th - 0.2:.3f})/0.06,0,1)*clip(({th + 0.15:.3f}-t)/0.15,0,1))"
+                       for fr, dep in getattr(P, "ducks", []) if a <= fr < b for th in [(fr - a) / FPS + under])
+        vol = f"volume='{c['gain']:.5f}{dips}':eval=frame" if dips else f"volume={c['gain']:.5f}"
         filters.append(f"[{n}:a]atrim=0:{d:.3f},asetpts=PTS-STARTPTS,afade=t=in:d={fi_:.3f},afade=t=out:st={max(0, d - fo_):.3f}:d={fo_:.3f},"
-                       f"volume={c['gain']:.5f},adelay={ms}|{ms},aresample=48000[a{n}]")
+                       f"{vol},adelay={ms}|{ms},aresample=48000[a{n}]")
         labels.append(f"[a{n}]")
 
 

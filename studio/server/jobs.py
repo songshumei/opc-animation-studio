@@ -139,6 +139,7 @@ def _make_status(P, rendering=None):
         "missing_lines": P.missing_lines,
         "sfx": [{"name": n, "from": f, "volume": v, "url": f"/rp/sfx/{n}.wav"} for n, f, v in P.sfx_events],
         "music": _music(P),
+        "ducks": [list(d) for d in getattr(P, "ducks", [])],   # 重击: the music dips before each hit (player.tsx)
         "beats": _beats(P),
         "beat_sync": bool(P.meta.get("beat_sync")),
         "ep_draft_url": _url(ep_draft) if ep_draft.exists() else None,

@@ -504,7 +504,7 @@ transition = {kind = "line", y = 540, color = "#c8332b"}
 | `regions` | 逐块染色 | Regions fill in | 分封诸侯、征服、势力扩张、谁占了哪里；数量变化（从 1 块到 7 块） |
 | `timelapse` | 时间流逝 | Time passes | 「过了 X 年」「一晃到了」：跳过一大段时间、守孝三年、在位几十年、隐忍等待 |
 
-每个都还可以加 · Every one also takes: `at` (什么时候出现（镜头的几分之几）), `until` (什么时候消失（不写 = 到镜头结束）)
+每个都还可以加 · Every one also takes: `at` (什么时候出现（镜头的几分之几）), `until` (什么时候消失（不写 = 到镜头结束）), `hit` (重击（fx/hit.tsx）：hard = 白闪 + 震屏 + 冲击波光环 + 背景压暗 + 火星 + 重击声，一集只给最关键的 5–8 处；soft = 收敛版（压下来 + 小光环 + 轻压暗），牌匾、名片用)
 
 ## `quote` — 史料卡 · Source card
 
@@ -682,6 +682,7 @@ at = 0.1
 
 | 参数 param | 类型 type | 默认 default | 说明 | Meaning |
 |---|---|---|---|---|
+| `style` | enum (paper / gold) | paper | 样式：paper = 原来的纸卡/描边；gold = 金色渐变发光字、无底板（配 hit 用，直接压在画面上） | Look: paper = the card / outlined type; gold = glowing gold gradient type with no plate (goes with hit) |
 | `from` | number | 0 | 起始值 | Start value |
 | `to` | number **必填 required** |  | 目标值 | Target value |
 | `unit` | text |  | 单位 | Unit |
@@ -719,6 +720,7 @@ at = 0.2
 
 | 参数 param | 类型 type | 默认 default | 说明 | Meaning |
 |---|---|---|---|---|
+| `style` | enum (paper / gold) | paper | 样式：paper = 原来的纸卡/描边；gold = 金色渐变发光字、无底板（配 hit 用，直接压在画面上） | Look: paper = the card / outlined type; gold = glowing gold gradient type with no plate (goes with hit) |
 | `text` | text **必填 required** |  | 标题 | Title |
 | `sub` | text |  | 副标题 | Subtitle |
 | `seal` | text |  | 右下角印章的字（不写就没有） | Seal on the bottom-right corner (none if left out) |
@@ -938,6 +940,7 @@ label = "离决战还有"
 
 | 参数 param | 类型 type | 默认 default | 说明 | Meaning |
 |---|---|---|---|---|
+| `style` | enum (paper / gold) | paper | 样式：paper = 原来的纸卡/描边；gold = 金色渐变发光字、无底板（配 hit 用，直接压在画面上） | Look: paper = the card / outlined type; gold = glowing gold gradient type with no plate (goes with hit) |
 | `text` | text **必填 required** |  | 要飞入的字（逗号处分行） | The words (breaks at commas) |
 | `src` | text |  | 下面的出处小字 | Small source line under it |
 | `size` | number | auto | 字号；默认按字数：4 字内 230，6 字内 200，8 字内 165，再长 130 | Type size; default by length: ≤4 230, ≤6 200, ≤8 165, else 130 |

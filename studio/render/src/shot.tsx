@@ -5,6 +5,7 @@ import {SCENES} from './scenes';
 import {C, DraftCtx, prog, rnd} from './theme';
 import {normTransition, TRANSITIONS} from './fx/transitions';
 import {LOOKS, normLooks} from './fx/looks';
+import {Hit, HitDim, hitPoint, HitTop, shake} from './fx/hit';
 
 /** Everything needed to render one shot on its own (written by pipeline/build.py). */
 export type ShotSpec = {
@@ -20,8 +21,8 @@ export type ShotSpec = {
   freeze?: number;
   grade?: false | {leak?: number};
   size?: [number, number];           // frame size for a 9:16 episode ([1080, 1920]); default 1920x1080   // false: no film grade (paper / flat style packs)
-  subtitle?: {text: string; from: number; to: number; who?: string; ask?: boolean; idiom?: string; idiom_src?: string; say_x?: number}; // shot-local frames; who = speaker if not the narrator
-  subtitles?: {text: string; from: number; to: number; who?: string; ask?: boolean; idiom?: string; idiom_src?: string; say_x?: number}[]; // every line the shot carries (its own + lines without shots after it)
+  subtitle?: {text: string; from: number; to: number; who?: string; ask?: boolean; idiom?: string; idiom_src?: string; say_x?: number; hit?: string}; // shot-local frames; who = speaker if not the narrator
+  subtitles?: {text: string; from: number; to: number; who?: string; ask?: boolean; idiom?: string; idiom_src?: string; say_x?: number; hit?: string}[]; // every line the shot carries (its own + lines without shots after it)
   hud?: HudState;
   draft?: boolean; // 15 fps, 720p, block-out 3D (see build.py --draft)
   beats?: {heavy: number[]; accents: number[]}; // 对拍 (beat sync): shot-local frames of the music's heavy hits and accents (keywords pop on accents)
@@ -82,6 +83,24 @@ export const ShotView: React.FC<{spec: ShotSpec}> = ({spec}) => {
     .flatMap((x) => keywordHits(x.text, x.from, x.to, height > width, spec.beats!.accents));
   const lastPush = pushes.filter((h) => h <= f).sort((a, b) => a - b).slice(-1)[0];
   const push = lastPush === undefined ? 1 : 1 + 0.018 * bump(f, lastPush, 5);
+  // 重击 (fx/hit.tsx): overlays with hit = soft / hard, and idiom lines with hit. A hit never lands under the
+  // transition (it would be hidden): it waits for the transition to finish (same rule in build.py for its sound).
+  const isHit = (h: any) => h === 'soft' || h === 'hard';
+  const trEnd = tr.kind === 'cut' ? 0 : trLen;
+  const overlays = (spec.overlays ?? []).map((o: any) => {
+    if (!isHit(o.hit)) return o;
+    const off = hitPoint(o).off, start = Math.round((o.at ?? 0) * spec.dur);
+    return start + off < trEnd ? {...o, at: (trEnd - off) / spec.dur} : o;
+  });
+  const lines = (spec.subtitles ?? (sub ? [sub] : [])).map((x) => (x.idiom && isHit(x.hit) && x.from < trEnd ? {...x, from: trEnd} : x));
+  const hits: Hit[] = [
+    ...overlays.filter((o: any) => isHit(o.hit)).map((o: any) => {
+      const p = hitPoint(o), start = Math.round((o.at ?? 0) * spec.dur);
+      return {at: start + p.off, end: o.until !== undefined ? Math.round(o.until * spec.dur) : spec.dur, level: o.hit, x: p.x, y: p.y};
+    }),
+    ...lines.filter((x) => x.idiom && isHit(x.hit)).map((x) => ({at: x.from, end: x.to, level: x.hit as Hit['level'], x: 960, y: 420, dim: false})),
+  ];
+  const sh = frozen ? {x: 0, y: 0} : shake(f, hits);
   return (
     <DraftCtx.Provider value={!!spec.draft}>
     <AbsoluteFill style={{overflow: 'hidden', background: C.ink}}>
@@ -89,7 +108,7 @@ export const ShotView: React.FC<{spec: ShotSpec}> = ({spec}) => {
         const B = (
           <AbsoluteFill style={{overflow: 'hidden', background: C.ink}}>
         <AbsoluteFill style={{filter: frozen ? 'saturate(.2) sepia(.3) contrast(1.1)' : undefined}}>
-          <AbsoluteFill style={push !== 1 ? {transform: `scale(${push})`} : undefined}>
+          <AbsoluteFill style={push !== 1 || sh.x || sh.y ? {transform: `translate(${sh.x.toFixed(1)}px, ${sh.y.toFixed(1)}px) scale(${push})`} : undefined}>
           <Camera cam={spec.camera ?? {}} f={frozen ? 0 : f} dur={spec.dur} cover={spec.template === 'stick'}>
             {frozen ? <Freeze frame={spec.draft ? Math.floor(spec.freeze! / 2) : spec.freeze!}>{scene}</Freeze> : scene}
           </Camera>
@@ -97,7 +116,8 @@ export const ShotView: React.FC<{spec: ShotSpec}> = ({spec}) => {
         </AbsoluteFill>
         {!flat(spec.template) && spec.grade !== false && <Grade f={f} leak={spec.grade?.leak ?? 1} />}{/* 火柴人、白板 are flat: no film grade */}
         {normLooks(spec.look).map((l, i) => { const L = LOOKS[l.kind]; return <L key={i} p={l.p} f={f} dur={spec.dur} W={width} H={height} uid={`${spec.id.replace(/[^A-Za-z0-9_-]/g, '_')}-look${i}`} />; })}
-        {(spec.overlays ?? []).map((o: any, i: number) => {
+        {hits.length > 0 && <HitDim f={f} hits={hits} />}
+        {overlays.map((o: any, i: number) => {
           // 出处 (source) sits centred up top: under a speech bubble when one is showing, and not at all while an idiom card
           // (which names its own book) is up
           const now = (spec.subtitles ?? (sub ? [sub] : [])).filter((x) => f >= x.from && f < x.to).slice(-1)[0];
@@ -119,10 +139,11 @@ export const ShotView: React.FC<{spec: ShotSpec}> = ({spec}) => {
         x.ask ? <AskCard key={x.from} text={x.text} f={f} from={x.from} to={x.to} />
         : x.who ? <SayBubble key={x.from} text={x.text} f={f} from={x.from} to={x.to} x={x.say_x} />
         : <React.Fragment key={x.from}>
-            {x.idiom && <IdiomCard idiom={x.idiom} src={x.idiom_src} f={f} from={x.from} to={x.to} />}
+            {x.idiom && <IdiomCard idiom={x.idiom} src={x.idiom_src} f={f} from={lines.find((y) => y.to === x.to && y.text === x.text)?.from ?? x.from} to={x.to} hit={x.hit} />}
             <Subtitle text={x.text} f={f} from={x.from} to={x.to} accents={spec.beats?.accents} />
           </React.Fragment>
       ))}
+      {hits.length > 0 && <HitTop f={f} hits={hits} W={width} H={height} />}
     </AbsoluteFill>
     </DraftCtx.Provider>
   );

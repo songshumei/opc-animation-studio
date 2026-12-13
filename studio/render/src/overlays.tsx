@@ -297,11 +297,14 @@ export const SayBubble: React.FC<{text: string; f: number; from: number; to: num
 
 /** A 成语 / classical phrase: its characters fly in one by one, big (BigWords), over a soft dark wash; the subtitle below
  * says it in plain words. */
-export const IdiomCard: React.FC<{idiom: string; src?: string; f: number; from: number; to: number}> = ({idiom, src, f, from, to}) => {
-  const k = fadeIO(f, from, to, 8);
+export const IdiomCard: React.FC<{idiom: string; src?: string; f: number; from: number; to: number; hit?: string}> = ({idiom, src, f, from, to, hit}) => {
+  const h = hit === 'soft' || hit === 'hard';
+  // hit (fx/hit.tsx): it lands at once in gold over a darker wash; the flash and rings are drawn by the shot
+  const k = h ? Math.min(1, Math.max(0, (f - from) / 2), Math.max(0, (to - f) / 6)) : fadeIO(f, from, to, 8);
+  const a = h ? (hit === 'hard' ? [0.62, 0.5] : [0.55, 0.3]) : [0.5, 0.18];
   return (
-    <AbsoluteFill style={{background: `radial-gradient(ellipse 62% 48% at 50% 42%, rgba(6,9,20,${0.5 * k}) 0%, rgba(6,9,20,${0.18 * k}) 100%)`, opacity: k}}>
-      <BigWords text={idiom} src={src} f={f - from} y={420} />
+    <AbsoluteFill style={{background: `radial-gradient(ellipse 62% 48% at 50% 42%, rgba(6,9,20,${a[0] * k}) 0%, rgba(6,9,20,${a[1] * k}) 100%)`, opacity: h ? 1 : k}}>
+      <BigWords text={idiom} src={src} f={f - from} y={420} hit={hit} gold={h} />
     </AbsoluteFill>
   );
 };

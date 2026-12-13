@@ -91,19 +91,23 @@ export function clipsFor(st: EpStatus, from: number, dur: number, music: boolean
   const out: Clip[] = [];
   for (const l of st.lines) if (l.audio && l.from < from + dur && l.from + l.speech > from) out.push({url: l.audio, from: l.from - from, len: l.speech + 15});
   for (const s of st.sfx) if (s.from >= from && s.from < from + dur) out.push({url: s.url, from: s.from - from, volume: s.volume, len: SFX_LEN});
-  if (music) for (const m of st.music ?? []) out.push(...musicPieces(m, from, dur));
+  if (music) for (const m of st.music ?? []) out.push(...musicPieces(m, from, dur, st.ducks));
   return out;
 }
 
 /** One music clip inside [from, from+dur), as audio pieces: the track loops when the clip is longer than it, and the
  *  volume follows the clip's fades (frames relative to `from`). */
-export function musicPieces(m: MusicClip, from: number, dur: number): Clip[] {
+export function musicPieces(m: MusicClip, from: number, dur: number, ducks?: [number, number][]): Clip[] {
   const a = Math.max(m.from, from), b = Math.min(m.to, from + dur);
   if (a >= b) return [];
+  const cl = (v: number) => Math.max(0, Math.min(1, v));
+  const near = (ducks ?? []).filter(([h]) => h >= a - 10 && h < b + 10);
   const gainAt = (f: number) => {
     const t = f + from;   // episode frame
     const k = Math.min(1, m.fade_in ? (t - m.from) / m.fade_in : 1, m.fade_out ? (m.to - t) / m.fade_out : 1);
-    return m.gain * Math.max(0, k);
+    // 重击: the music dips in the 0.2 s before a hit and comes back over 0.15 s (same as build.py music_inputs)
+    const dip = near.reduce((g, [h, d]) => g * (1 - d * cl((t - (h - 6)) / 1.8) * cl((h + 4.5 - t) / 4.5)), 1);
+    return m.gain * Math.max(0, k) * dip;
   };
   const out: Clip[] = [];
   const L = m.len > 0 ? m.len : Infinity;

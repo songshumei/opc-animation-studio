@@ -19,6 +19,9 @@ SFX = {
     "clang": "aevalsrc='0.35*sin(2*PI*523*t)*exp(-3*t)+0.25*sin(2*PI*1287*t)*exp(-4*t)+0.2*sin(2*PI*2143*t)*exp(-6*t)':d=1.6",
     "ding": "aevalsrc='0.4*sin(2*PI*1320*t)*exp(-5*t)+0.15*sin(2*PI*2640*t)*exp(-8*t)':d=1.0",
     "tick": "aevalsrc='0.5*sin(2*PI*2200*t)*exp(-90*t)':d=0.08",
+    # 重击 (fx/hit.tsx): a falling low thump with a short crack on top; build.py adds them to every hit by itself
+    "slam": "aevalsrc='0.75*sin(2*PI*(32+70*exp(-16*t))*t)*exp(-3.2*t)+0.35*sin(2*PI*58*t)*exp(-8*t)+0.3*(2*random(0)-1)*exp(-35*t)':d=1.8,lowpass=f=4000,volume=0.7",
+    "slam_soft": "aevalsrc='0.6*sin(2*PI*(48+55*exp(-20*t))*t)*exp(-6*t)+0.18*(2*random(0)-1)*exp(-45*t)':d=0.9,lowpass=f=3000",
 }
 
 

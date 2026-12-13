@@ -12,6 +12,8 @@
 # Every overlay also takes at (when it appears, fraction of the shot 0..1, default 0) and until (when it goes; default:
 # the end of the shot). Coordinates are frame pixels (1920×1080).
 # Rule of the house: on-screen text never repeats the subtitle — use 2–4 key words, names, numbers, quotes.
+# hit = "soft" | "hard" (any overlay): lands like a blow — see fx/hit.tsx. A script line with an idiom takes hit too
+# (hit = "hard" on the line in script.toml, or [style] idiom_hit = "soft" for all of them). Keep hard rare: 5–8 an episode.
 # Engine: studio/render/src/overlays.tsx + studio/render/src/fx/texts.tsx; `python3 studio/pipeline/fxlib.py --check`.
 
 [quote]
@@ -172,6 +174,7 @@ at = 0.2
 '''
 source = "「剑修」 reference (accelerating counter)"
 [counter.params]
+style = {type = "enum", values = ["paper", "gold"], default = "paper", zh = "样式：paper = 原来的纸卡/描边；gold = 金色渐变发光字、无底板（配 hit 用，直接压在画面上）", en = "Look: paper = the card / outlined type; gold = glowing gold gradient type with no plate (goes with hit)"}
 from = {type = "number", default = 0, zh = "起始值", en = "Start value"}
 to = {type = "number", required = true, zh = "目标值", en = "Target value"}
 unit = {type = "text", zh = "单位", en = "Unit"}
@@ -202,6 +205,7 @@ seal = "第二段"
 '''
 source = "史阁「门阀三国」 reference (episode plaque with gloss sweep and seal)"
 [title.params]
+style = {type = "enum", values = ["paper", "gold"], default = "paper", zh = "样式：paper = 原来的纸卡/描边；gold = 金色渐变发光字、无底板（配 hit 用，直接压在画面上）", en = "Look: paper = the card / outlined type; gold = glowing gold gradient type with no plate (goes with hit)"}
 text = {type = "text", required = true, zh = "标题", en = "Title"}
 sub = {type = "text", zh = "副标题", en = "Subtitle"}
 seal = {type = "text", zh = "右下角印章的字（不写就没有）", en = "Seal on the bottom-right corner (none if left out)"}
@@ -381,6 +385,7 @@ until = 0.7
 '''
 source = "参考视频里的大字逐个从近到远飞入；混知成语大字"
 [bigwords.params]
+style = {type = "enum", values = ["paper", "gold"], default = "paper", zh = "样式：paper = 原来的纸卡/描边；gold = 金色渐变发光字、无底板（配 hit 用，直接压在画面上）", en = "Look: paper = the card / outlined type; gold = glowing gold gradient type with no plate (goes with hit)"}
 text = {type = "text", required = true, zh = "要飞入的字（逗号处分行）", en = "The words (breaks at commas)"}
 src = {type = "text", default = "", zh = "下面的出处小字", en = "Small source line under it"}
 size = {type = "number", default = "auto", zh = "字号；默认按字数：4 字内 230，6 字内 200，8 字内 165，再长 130", en = "Type size; default by length: ≤4 230, ≤6 200, ≤8 165, else 130"}

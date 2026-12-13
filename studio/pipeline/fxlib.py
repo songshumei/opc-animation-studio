@@ -31,7 +31,10 @@ KINDS = {
                     "common": {"len": {"type": "number", "min": 1, "max": 90, "zh": "时长（帧，30 帧 = 1 秒），不写用默认", "en": "Length in frames (30 = 1 s)"}}},
     "overlays": {"file": "overlays.toml", "zh": "画面文字", "en": "On-screen text", "key": "type",
                  "common": {"at": {"type": "number", "min": 0, "max": 1, "zh": "什么时候出现（镜头的几分之几）", "en": "When it appears (fraction of the shot)"},
-                            "until": {"type": "number", "min": 0, "max": 1, "zh": "什么时候消失（不写 = 到镜头结束）", "en": "When it goes (default: end of shot)"}}},
+                            "until": {"type": "number", "min": 0, "max": 1, "zh": "什么时候消失（不写 = 到镜头结束）", "en": "When it goes (default: end of shot)"},
+                            "hit": {"type": "enum", "values": ["none", "soft", "hard"], "default": "none",
+                                    "zh": "重击（fx/hit.tsx）：hard = 白闪 + 震屏 + 冲击波光环 + 背景压暗 + 火星 + 重击声，一集只给最关键的 5–8 处；soft = 收敛版（压下来 + 小光环 + 轻压暗），牌匾、名片用",
+                                    "en": "Hit (fx/hit.tsx): hard = flash, shake, shockwave ring, dimmed picture, sparks and a slam sound, for the 5–8 key words of an episode; soft = the landing, a small ring and a light dim"}}},
     "looks": {"file": "looks.toml", "zh": "背景氛围", "en": "Looks", "key": "kind",
               "common": {"at": {"type": "number", "min": 0, "max": 1, "zh": "什么时候淡入（镜头的几分之几）", "en": "When it fades in (fraction of the shot)"}}},
 }
@@ -56,6 +59,13 @@ def kind(tr):
     if not tr:
         return "cut"
     return tr if isinstance(tr, str) else tr.get("kind", "cut")
+
+
+def tr_len(tr):
+    """How many frames a shot's transition takes (its own len, or the catalog default; a cut takes none)."""
+    if isinstance(tr, dict) and tr.get("len") is not None:
+        return int(tr["len"])
+    return int(transitions().get(kind(tr), {}).get("len", 0) or 0)
 
 
 def needs_prev(tr):

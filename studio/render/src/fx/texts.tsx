@@ -11,6 +11,7 @@
 import React from 'react';
 import {Easing, interpolate, spring} from 'remotion';
 import {FONT, FPS, SERIF} from '../theme';
+import {goldText, slam} from './hit';
 
 type P = {o: any; f: number; dur: number; start: number};
 const INK = '#2b2b33';
@@ -181,12 +182,15 @@ const Counter: React.FC<P> = ({o, f}) => {
   const v = Math.round(from + (to - from) * e);
   const done = f >= len;
   const k = pop(f, 14);
-  const bump = done ? 1 + 0.12 * Math.exp(-(f - len) / 4) : 1;
+  // hit: the final number lands like a blow (fx/hit.tsx); otherwise a small bump
+  const bump = o.hit && o.hit !== 'none' ? (done ? slam(f - len + 1).scale : 1) : done ? 1 + 0.12 * Math.exp(-(f - len) / 4) : 1;
+  const gold = o.style === 'gold';
   return (
     <div style={{position: 'absolute', left: o.x ?? 960, top: o.y ?? 330, transform: `translate(-50%, -50%) scale(${k * bump})`, textAlign: 'center', fontFamily: SERIF}}>
-      {o.label && <div style={{fontSize: 40, fontWeight: 800, color: INK, letterSpacing: 6, WebkitTextStroke: '0px', textShadow: '0 0 8px #fff, 0 0 8px #fff'}}>{o.label}</div>}
+      {o.label && <div style={{fontSize: 40, fontWeight: 800, color: gold ? '#ffe9b0' : INK, letterSpacing: 6, WebkitTextStroke: '0px',
+        textShadow: gold ? '0 0 10px rgba(0,0,0,.8), 0 0 4px rgba(0,0,0,.8)' : '0 0 8px #fff, 0 0 8px #fff'}}>{o.label}</div>}
       <div style={{fontSize: o.size ?? 150, fontWeight: 900, color: col(o.color, GOLD), lineHeight: 1.05, fontVariantNumeric: 'tabular-nums',
-        WebkitTextStroke: `6px ${INK}`, paintOrder: 'stroke fill', letterSpacing: 2} as any}>
+        WebkitTextStroke: `6px ${INK}`, paintOrder: 'stroke fill', letterSpacing: 2, ...(gold ? {...goldText(o.size ?? 150), WebkitTextStroke: '0px'} : {})} as any}>
         {o.prefix ?? ''}{v.toLocaleString('en-US').replace(/,/g, o.sep ?? '')}<span style={{fontSize: (o.size ?? 150) * 0.38, marginLeft: 8}}>{o.unit ?? ''}</span>
       </div>
     </div>
@@ -195,22 +199,29 @@ const Counter: React.FC<P> = ({o, f}) => {
 
 /** 章节牌匾: a dark plaque with a gold rim drops in, a gloss sweeps across it once, a seal lands beside it. */
 const Title: React.FC<P> = ({o, f}) => {
-  const k = Easing.out(Easing.back(1.6))(lin(f, 0, 12));
-  const sweep = lin(f, 12, 30);
+  const hit = o.hit && o.hit !== 'none';
+  const k = hit ? 1 : Easing.out(Easing.back(1.6))(lin(f, 0, 12));   // hit: lands in place (fx/hit.tsx) instead of dropping in
+  const sl = hit ? slam(f) : {scale: 1, blur: 0, opacity: 1};
+  const sweep = lin(f, hit ? 6 : 12, hit ? 24 : 30);
+  const gold = o.style === 'gold';
   const chars = [...(o.text ?? '')];
   // big enough to read as a chapter break: by length, 180 / 150 / 120; everything else scales with it
   const px = o.size ?? (chars.length <= 3 ? 180 : chars.length <= 5 ? 150 : 120);
   const u = px / 96;
   return (
-    <div style={{position: 'absolute', left: 0, right: 0, top: o.y ?? 170, display: 'flex', justifyContent: 'center', transform: `translateY(${(1 - k) * -160}px)`, opacity: lin(f, 0, 5)}}>
-      <div style={{position: 'relative', background: 'linear-gradient(#3a2a22, #22180f)', border: `${Math.round(6 * u)}px solid ${GOLD}`, outline: `${Math.round(3 * u)}px solid ${INK}`, borderRadius: 10 * u,
-        padding: `${22 * u}px ${70 * u}px ${18 * u}px`, fontFamily: SERIF, fontWeight: 900, fontSize: px, lineHeight: 1.15, color: GOLD, letterSpacing: px * 0.19, overflow: 'visible', boxShadow: `0 ${12 * u}px 0 rgba(0,0,0,.25)`, textAlign: 'center'}}>
-        <div style={{position: 'absolute', inset: 0, overflow: 'hidden', borderRadius: 4}}>
+    <div style={{position: 'absolute', left: 0, right: 0, top: o.y ?? 170, display: 'flex', justifyContent: 'center',
+      transform: `translateY(${(1 - k) * -160}px) scale(${sl.scale})`, opacity: hit ? sl.opacity : lin(f, 0, 5), filter: sl.blur > 0.1 ? `blur(${sl.blur.toFixed(1)}px)` : undefined}}>
+      <div style={{position: 'relative', fontFamily: SERIF, fontWeight: 900, fontSize: px, lineHeight: 1.15, letterSpacing: px * 0.19, overflow: 'visible', textAlign: 'center',
+        padding: `${22 * u}px ${70 * u}px ${18 * u}px`,
+        ...(gold ? {} : {background: 'linear-gradient(#3a2a22, #22180f)', border: `${Math.round(6 * u)}px solid ${GOLD}`, outline: `${Math.round(3 * u)}px solid ${INK}`, borderRadius: 10 * u,
+          color: GOLD, boxShadow: `0 ${12 * u}px 0 rgba(0,0,0,.25)`})}}>
+        {!gold && <div style={{position: 'absolute', inset: 0, overflow: 'hidden', borderRadius: 4}}>
           <div style={{position: 'absolute', top: -40, bottom: -40, width: 120, left: `${-20 + sweep * 130}%`, transform: 'skewX(-20deg)',
             background: 'linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent)', opacity: sweep > 0 && sweep < 1 ? 1 : 0}} />
-        </div>
-        {chars.join('')}
-        {o.sub && <div style={{fontSize: Math.max(30, px * 0.3), letterSpacing: px * 0.06, color: '#f6e7c1', textAlign: 'center', marginTop: 6 * u, fontWeight: 700}}>{o.sub}</div>}
+        </div>}
+        {gold ? <span style={goldText(px)}>{chars.join('')}</span> : chars.join('')}
+        {o.sub && <div style={{fontSize: Math.max(30, px * 0.3), letterSpacing: px * 0.06, color: '#f6e7c1', textAlign: 'center', marginTop: 6 * u, fontWeight: 700,
+          textShadow: gold ? '0 0 12px rgba(0,0,0,.85)' : undefined}}>{o.sub}</div>}
         {o.seal && <MiniSeal text={o.seal} f={f - 20} size={Math.round(86 * Math.min(u, 1.5))} style={{right: -46 * u, bottom: -40 * u}} />}  {/* seal pressed on the bottom-right corner */}
       </div>
     </div>
@@ -230,10 +241,24 @@ export const bigLines = (text: string, size?: number) => {
  * into place far away, overshooting a little; a long phrase breaks at its commas onto lines. Used for every 成语 line
  * (IdiomCard) and as an overlay for any short phrase that should hit hard.
  */
-export const BigWords: React.FC<{text: string; src?: string; f: number; size?: number; stagger?: number; color?: string; y?: number}> = ({text, src, f, size, stagger = 4, color, y = 430}) => {
+export const BigWords: React.FC<{text: string; src?: string; f: number; size?: number; stagger?: number; color?: string; y?: number; hit?: string; gold?: boolean}> = (
+  {text, src, f, size, stagger = 4, color, y = 430, hit, gold}) => {
   const {lines, px} = bigLines(text, size);
   let i = 0;
   const total = lines.reduce((a, l) => a + [...l].length, 0);
+  if (hit && hit !== 'none') {
+    // 重击: the whole phrase lands at once, from 1.3× in 4 frames, no bounce (fx/hit.tsx draws the flash and the ring)
+    const sl = slam(f);
+    const look = gold ? goldText(px) : {color: col(color, GOLD), WebkitTextStroke: `${Math.round(px * 0.045)}px ${INK}`, paintOrder: 'stroke fill', textShadow: `0 ${px * 0.05}px 0 rgba(43,43,51,.35)`};
+    const fl = [sl.blur > 0.1 ? `blur(${sl.blur.toFixed(1)}px)` : '', (look as any).filter ?? ''].join(' ').trim();
+    return (
+      <div style={{position: 'absolute', left: 0, right: 0, top: y, transform: `translateY(-50%) scale(${sl.scale})`, opacity: sl.opacity, textAlign: 'center', fontFamily: SERIF, fontWeight: 900, lineHeight: 1.12}}>
+        {lines.map((l, li) => <div key={li} style={{whiteSpace: 'nowrap', fontSize: px, letterSpacing: px * 0.08}}><span style={{...look, filter: fl || undefined} as any}>{l}</span></div>)}
+        {src && <div style={{fontSize: 46, fontWeight: 800, color: gold ? '#ffe9b0' : INK, marginTop: 18, letterSpacing: 6, opacity: lin(f, 10, 20),
+          textShadow: gold ? '0 0 12px rgba(0,0,0,.9), 0 0 4px rgba(0,0,0,.9)' : '0 0 10px #fff, 0 0 10px #fff, 0 0 4px #fff'}}>{src}</div>}
+      </div>
+    );
+  }
   return (
     <div style={{position: 'absolute', left: 0, right: 0, top: y, transform: 'translateY(-50%)', textAlign: 'center', fontFamily: SERIF, fontWeight: 900, lineHeight: 1.12}}>
       {lines.map((l, li) => (
@@ -254,6 +279,6 @@ export const BigWords: React.FC<{text: string; src?: string; f: number; size?: n
     </div>
   );
 };
-const BigWordsOverlay: React.FC<P> = ({o, f}) => <BigWords text={o.text ?? ''} src={o.src} f={f} size={o.size} stagger={o.stagger} color={o.color} y={o.y} />;
+const BigWordsOverlay: React.FC<P> = ({o, f}) => <BigWords text={o.text ?? ''} src={o.src} f={f} size={o.size} stagger={o.stagger} color={o.color} y={o.y} hit={o.hit} gold={o.style === 'gold'} />;
 
 export const TEXTS: Record<string, React.FC<P>> = {quote: Quote, profile: Profile, tag: Tag, ties: Ties, write: Write, counter: Counter, title: Title, bigwords: BigWordsOverlay};

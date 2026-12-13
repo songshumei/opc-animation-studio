@@ -50,7 +50,7 @@ export type ShotStatus = {
 export type EpStatus = {
   project: string; episode: string; total: number; fps: number; shots: ShotStatus[];
   lines: {id: string; from: number; to: number; speech: number; audio: string | null; text: string; seg: string}[];
-  missing_lines: string[]; sfx: {name: string; from: number; volume: number; url: string}[];
+  missing_lines: string[]; sfx: {name: string; from: number; volume: number; url: string}[]; ducks?: [number, number][];
   music?: MusicClip[]; beats?: {beats: number[]; bars: number[]}; beat_sync?: boolean;
   ep_draft_url: string | null; ep_full_url: string | null; pending?: boolean;
 };
