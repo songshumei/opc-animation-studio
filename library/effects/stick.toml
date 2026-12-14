@@ -59,7 +59,7 @@ banner = {zh = "竖幅旗", en = "Banner", params = {text = "旗上的字 text o
 plaque = {zh = "牌匾", en = "Plaque", params = {text = "匾上的字 text on it"}}
 bars = {zh = "栅栏 / 牢笼", en = "Bars / cage", params = {w = "宽度 width", n = "根数 count"}}
 crowd = {zh = "人群", en = "Crowd", note_zh = "一排排小人，会轻轻晃", note_en = "Rows of little figures, swaying", params = {n = "人数 count", w = "宽度 width", color = "颜色 colour"}}
-mapboard = {zh = "地图板", en = "Map board", note_zh = "板上标地名，可以逐个出现", note_en = "A board with place marks that can appear one by one", params = {w = "宽度 width", marks = "[{x, y, text, at?, color?}]，x/y 是板内 0..1 · positions 0..1 inside the board"}}
+mapboard = {zh = "地图板", en = "Map board", note_zh = "板上标地名，可以逐个出现", note_en = "A board with place marks that can appear one by one", params = {w = "宽度 width", marks = "[{x, y, text, at?, color?}]，x/y 是板内 0..1 · positions 0..1 inside the board", field = "true = 井田：空田地上画两横两竖（井字），marks 变成格子里的大字 · a well-field grid; marks become big characters in the cells"}}
 flag = {zh = "军旗", en = "Flag", hold = true, params = {text = "旗上的字 text", color = "颜色 colour"}}
 ding = {zh = "鼎", en = "Ding cauldron", hold = true, note_zh = "九鼎、王权", note_en = "The Nine Cauldrons, royal power", params = {n = "几个 count"}}
 boat = {zh = "船", en = "Boat"}

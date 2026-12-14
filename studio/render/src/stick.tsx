@@ -984,7 +984,7 @@ const BGBase: React.FC<{kind: string; f: number; v?: boolean}> = ({kind, f, v}) 
 
 type Mark = {x: number; y: number; text?: string; at?: number; color?: string};
 type Prop = {map?: any; kind: string; x: number; y: number; s?: number; at?: number; text?: string; w?: number; n?: number;
-  color?: string; lit?: boolean; marks?: Mark[]; dir?: number; h?: number; until?: number; top?: boolean; place?: any; dx?: number; dy?: number};
+  color?: string; lit?: boolean; marks?: Mark[]; field?: boolean; dir?: number; h?: number; until?: number; top?: boolean; place?: any; dx?: number; dy?: number};
 
 const SERIF = '"Noto Serif SC", serif';
 const Wheel: React.FC<{x: number; y: number; r: number; f: number; spin?: number}> = ({x, y, r, f, spin = 0}) => (
@@ -1290,7 +1290,17 @@ const MapBoard: React.FC<{p: Prop; f: number; dur: number}> = ({p, f, dur}) => {
   return <g stroke={INK} strokeWidth={5} strokeLinejoin="round">
     <path d={`M${-W * 0.3},0 L${-W * 0.24},${top + H} M${W * 0.3},0 L${W * 0.24},${top + H}`} strokeWidth={12} strokeLinecap="round" />
     <rect x={-W / 2 - 16} y={top - 16} width={W + 32} height={H + 32} rx={14} fill="#8a5a33" />
-    {p.map ? <HexMapView f={f} dur={dur} params={p.map} x={-W / 2} y={top} w={W} h={H} /> : <>
+    {p.map ? <HexMapView f={f} dur={dur} params={p.map} x={-W / 2} y={top} w={W} h={H} /> : p.field ? <>
+    {/* field = true: 井田 — a plain field cut by two lines each way, drawn one after another (2026-12-14, 用户：只要画横竖线，出现井的样子) */}
+    <rect x={-W / 2} y={top} width={W} height={H} fill="#dfe8b4" />
+    {[[1 / 3, 'v'], [2 / 3, 'v'], [1 / 3, 'h'], [2 / 3, 'h']].map(([k, d], i) => {
+      const t0 = (p.at ?? 0) * dur + i * 7, q = Math.max(0, Math.min(1, (f - t0) / 9));
+      if (q <= 0) return null;
+      const L = d === 'v' ? H : W;
+      return <path key={i} d={d === 'v' ? `M${-W / 2 + W * (k as number)},${top} v${H}` : `M${-W / 2},${top + H * (k as number)} h${W}`}
+        stroke="#6b4a22" strokeWidth={10} strokeLinecap="round" fill="none" strokeDasharray={L} strokeDashoffset={L * (1 - q)} />;
+    })}
+    </> : <>
     <rect x={-W / 2} y={top} width={W} height={H} fill="#f3e6c4" />
     <path d={`M${-W / 2 + 40},${top + H * 0.62} Q${-W * 0.25},${top + H * 0.25} ${-W * 0.02},${top + H * 0.42} T${W * 0.3},${top + H * 0.36} Q${W * 0.42},${top + H * 0.5} ${W / 2 - 20},${top + H * 0.44}`} stroke="#d9a63a" strokeWidth={14} fill="none" strokeLinecap="round" />
     <path d={`M${-W / 2 + 60},${top + H * 0.85} Q${-W * 0.1},${top + H * 0.72} ${W * 0.2},${top + H * 0.82} T${W / 2 - 20},${top + H * 0.78}`} stroke="#6ab8e8" strokeWidth={12} fill="none" strokeLinecap="round" />
@@ -1301,6 +1311,7 @@ const MapBoard: React.FC<{p: Prop; f: number; dur: number}> = ({p, f, dur}) => {
       const k = Easing.out(Easing.back(2.4))(Math.min(1, (f - t) / 8));
       const mx = (m.x <= 1.5 ? m.x - 0.5 : (m.x - p.x) / (p.s ?? 1) / W) * W, my = top + (m.y <= 1.5 ? m.y : 0.5) * H;
       const tl = (m.text ?? '').length;
+      if (p.field) return <text key={i} x={mx} y={my + 26} textAnchor="middle" fontSize={Math.min(W, H * 1.6) * 0.16 * k} fontWeight={900} fill={m.color ?? '#5b6b2e'} stroke="none" style={{fontFamily: SERIF}}>{m.text}</text>;
       return <g key={i} transform={`translate(${mx},${my}) scale(${k})`}>
         <path d="M0,0 C-26,-30 -26,-60 0,-60 C26,-60 26,-30 0,0z" fill={m.color ?? '#e0433a'} strokeWidth={4} />
         <circle cx={0} cy={-40} r={8} fill="#fff" strokeWidth={3} />

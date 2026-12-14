@@ -562,7 +562,7 @@ export function Timeline({silent, onSilent, project, ep, st, getFrame, isPlaying
           {(lib?.music ?? [{file: m.file, name: m.file}]).map((x) => <option key={x.file} value={x.file}>{x.name}</option>)}
         </select>
         <span className="pw-fk">{tx('音量')}</span>
-        <input type="range" min={0} max={2} step={0.05} defaultValue={m.volume} key={`${m.file}${m.volume}`} onPointerUp={(e) => set({volume: Number((e.target as HTMLInputElement).value)}, tx('配乐音量'))} />
+        <input type="range" min={0} max={4} step={0.05} defaultValue={m.volume} key={`${m.file}${m.volume}`} onPointerUp={(e) => set({volume: Number((e.target as HTMLInputElement).value)}, tx('配乐音量'))} />
         <span className="dim">{Math.round(m.volume * 100)}%</span>
         <span className="pw-fk">{tx('从曲子第几秒开始')}</span>
         <input className="text tl-num" type="number" step={0.1} min={0} defaultValue={m.in} key={`in${m.in}`} onBlur={(e) => Number(e.target.value) !== m.in && set({in: Number(e.target.value)}, tx('配乐起点'))} />
