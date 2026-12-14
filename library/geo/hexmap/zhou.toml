@@ -1,0 +1,509 @@
+# 周代疆域格子地图（hexmap）的数据定义 · Zhou-era hex territory map
+#
+# 疆域来自 Seshat Cliopatria（CC BY 4.0，https://github.com/Seshat-Global-History-Databank/cliopatria）：每个时间切片里每个
+# 格子的中心落在哪个国家的多边形里，就归哪个国家。Cliopatria 有错或者太粗的地方，用下面的 [[fix]] 按「城邑归属」重新划分：
+# 不画格子，只写「某城某年到某年属某国」（史实可查），程序把那片地方按最近的城邑分给各国。
+# 生成：python3 studio/pipeline/hexmap.py <cliopatria.geojson> <natural-earth 目录>  → studio/render/public/geo/hexmap-zhou.json
+# 校对报告：同时写 library/geo/hexmap/zhou-check.md（每条 [[check]] 通过与否）。
+#
+# Borders come from Seshat Cliopatria (CC BY 4.0). Where it is wrong or too coarse, [[fix]] re-divides an area by
+# "which city belonged to which state when" (checkable facts), nearest city wins. Nobody paints cells.
+
+[meta]
+title = "周代疆域格子地图"
+source_zh = "疆域：Seshat Cliopatria（CC BY 4.0），按城邑归属修正"
+license = "CC BY 4.0"
+
+[grid]
+bbox = [97.0, 125.5, 21.0, 43.5]   # lon0, lon1, lat0, lat1
+K = 100                            # px per degree of latitude (same projection as geo.tsx)
+R = 19                             # hex radius in px (≈ 0.19° ≈ 21 km)
+years = [-1240, -202]              # which Cliopatria slices to keep
+
+# 国名、颜色、都城（翻牌从都城开始）。key = Cliopatria 的英文名；也可以是 fix 新造的中文名
+[states]
+"Shang Dynasty" = {zh = "商", color = "#8a5a9e", capital = "殷"}
+"Zhou Dynasty" = {zh = "周", color = "#c8a23c", capital = "镐京"}
+"Eastern Zhou" = {zh = "周", color = "#e0c050", capital = "洛邑"}
+"周" = {zh = "周", color = "#c8a23c", capital = "镐京"}
+"Qin" = {zh = "秦", color = "#3d3d48", capital = "雍"}
+"Qin Dynasty" = {zh = "秦", color = "#3d3d48", capital = "咸阳"}
+"Jin" = {zh = "晋", color = "#4f7fbf", capital = "绛"}
+"Chu" = {zh = "楚", color = "#d2452f", capital = "郢"}
+"Qi" = {zh = "齐", color = "#2f9e8f", capital = "临淄"}
+"Yan" = {zh = "燕", color = "#6e8b3d", capital = "蓟"}
+"Lu" = {zh = "鲁", color = "#b5651d", capital = "曲阜"}
+"Song" = {zh = "宋", color = "#9b6fb0", capital = "商丘"}
+"Wey" = {zh = "卫", color = "#5aa6c8", capital = "濮阳"}
+"Zheng" = {zh = "郑", color = "#c97b9a", capital = "新郑"}
+"Chen" = {zh = "陈", color = "#a0a04a", capital = "宛丘"}
+"Cai" = {zh = "蔡", color = "#7aa07a", capital = "上蔡"}
+"Cao" = {zh = "曹", color = "#b0907a", capital = "陶丘"}
+"Teng" = {zh = "滕", color = "#9a8f80", capital = "滕"}
+"Zhu" = {zh = "邾", color = "#8f9a80", capital = "邾"}
+"Xu" = {zh = "徐", color = "#7f8fa0", capital = "徐"}
+"Wu" = {zh = "吴", color = "#3a8fd0", capital = "姑苏"}
+"Yue" = {zh = "越", color = "#2f7a5a", capital = "会稽"}
+"Han" = {zh = "韩", color = "#e08a2a", capital = "阳翟"}
+"Zhao" = {zh = "赵", color = "#5b6fd6", capital = "邯郸"}
+"Wei" = {zh = "魏", color = "#c0392b", capital = "安邑"}
+"Zhongshan" = {zh = "中山", color = "#8c7a5b", capital = "灵寿"}
+"Minyue" = {zh = "闽越", color = "#5f8f6f", capital = "东冶"}
+"(Spring and Autumn States)" = {zh = "小国", color = "#b8ad94", minor = true}
+"(Warring States China)" = {zh = "小国", color = "#b8ad94", minor = true}
+"鲁" = {zh = "鲁", color = "#b5651d", capital = "曲阜"}
+"齐" = {zh = "齐", color = "#2f9e8f", capital = "临淄"}
+"晋" = {zh = "晋", color = "#4f7fbf", capital = "绛"}
+"卫" = {zh = "卫", color = "#5aa6c8", capital = "朝歌"}
+"燕" = {zh = "燕", color = "#6e8b3d", capital = "蓟"}
+"宋" = {zh = "宋", color = "#9b6fb0", capital = "商丘"}
+"蔡" = {zh = "蔡", color = "#7aa07a", capital = "上蔡"}
+"陈" = {zh = "陈", color = "#a0a04a", capital = "宛丘"}
+"曹" = {zh = "曹", color = "#b0907a", capital = "陶丘"}
+"邢" = {zh = "邢", color = "#9a7f6a", capital = "邢"}
+"应" = {zh = "应", color = "#8a9a6a", capital = "应"}
+"韩" = {zh = "韩", color = "#e08a2a", capital = "阳翟"}
+"赵" = {zh = "赵", color = "#5b6fd6", capital = "邯郸"}
+"魏" = {zh = "魏", color = "#c0392b", capital = "安邑"}
+"郑" = {zh = "郑", color = "#c97b9a", capital = "新郑"}
+
+# 城邑坐标（今地，经纬度取今县城/遗址附近，示意级）
+[places]
+"镐京" = [108.77, 34.23]
+"洛邑" = [112.45, 34.68]
+"殷" = [114.30, 36.12]
+"周原" = [107.85, 34.45]
+"雍" = [107.40, 34.52]
+"咸阳" = [108.71, 34.33]
+"西垂" = [105.20, 34.02]
+"绛" = [111.37, 35.62]
+"翼" = [111.72, 35.74]
+"曲沃" = [111.47, 35.64]
+"郢" = [112.18, 30.42]
+"临淄" = [118.35, 36.85]
+"营丘" = [118.35, 36.85]
+"即墨" = [120.45, 36.39]
+"莒" = [118.83, 35.58]
+"蓟" = [116.35, 39.90]
+"燕下都" = [115.49, 39.35]
+"曲阜" = [116.99, 35.58]
+"商丘" = [115.65, 34.41]
+"朝歌" = [114.20, 35.61]
+"濮阳" = [115.03, 35.76]
+"新郑" = [113.74, 34.40]
+"宛丘" = [114.88, 33.73]
+"上蔡" = [114.26, 33.26]
+"陶丘" = [115.57, 35.07]
+"滕" = [117.15, 35.08]
+"邾" = [116.97, 35.40]
+"徐" = [118.0, 33.9]
+"姑苏" = [120.60, 31.30]
+"会稽" = [120.58, 30.00]
+"东冶" = [119.30, 26.08]
+"邢" = [114.50, 37.07]
+"应" = [113.20, 33.80]
+"安邑" = [111.07, 35.08]
+"大梁" = [114.35, 34.79]
+"邺" = [114.38, 36.32]
+"河内" = [113.20, 35.10]
+"少梁" = [110.45, 35.48]
+"晋阳" = [112.55, 37.87]
+"邯郸" = [114.49, 36.60]
+"中牟" = [114.30, 35.90]
+"代" = [114.60, 39.84]
+"离石" = [111.13, 37.52]
+"平阳" = [111.52, 36.08]
+"宜阳" = [112.18, 34.52]
+"阳翟" = [113.47, 34.15]
+"上党" = [113.10, 36.20]
+"灵寿" = [114.38, 38.31]
+"成都" = [104.07, 30.67]
+"宛" = [112.53, 33.00]
+"寿春" = [116.78, 32.57]
+"陈郢" = [114.88, 33.73]
+"彭城" = [117.18, 34.27]
+"定陶" = [115.57, 35.07]
+"陈仓" = [107.37, 34.37]
+"平阳秦" = [107.25, 34.40]
+"荥阳" = [113.38, 34.79]
+"新蔡" = [114.98, 32.75]
+"下蔡" = [116.80, 32.70]
+"王城" = [112.40, 34.67]
+"巩" = [112.95, 34.75]
+"顾" = [115.30, 38.50]
+"武遂" = [111.70, 35.10]
+
+# ---------------------------------------------------------------- 修正（按城邑重新划分）
+# 西周：Cliopatria 只有「周」一整块。按分封诸侯的都城，在这块里就近划分；离所有都城都远的地方仍算周（王畿与未封之地）。
+[[fix]]
+id = "xizhou-fengjian"
+label = "西周分封（推算）"
+years = [-1046, -771]
+make_snapshot = -1046                 # 以 -1000 切片的「周」为底，新出一个 -1046 的快照
+base_year = -1000
+area = ["Zhou Dynasty"]
+max_km = 170                           # 离所有都城都超过这么远：留给 rest
+# （Cliopatria 的「周」不包括镐京和蓟附近，下面两条认领补上）
+rest = ""                              # 离所有封国都城都远（淮夷、戎狄之地）：不归任何人
+note = "推算示意：Cliopatria 西周只有一整块，诸侯范围按都城就近划分，不是考古测绘"
+source = "《史记·周本纪》《左传·定公四年》分封记载；都城位置据考古发现（曲阜鲁故城、琉璃河燕都、天马—曲村晋都等）"
+cities = [
+  {city = "镐京", state = "周"}, {city = "洛邑", state = "周"},
+  {city = "曲阜", state = "鲁"}, {city = "营丘", state = "齐"}, {city = "翼", state = "晋"},
+  {city = "朝歌", state = "卫"}, {city = "蓟", state = "燕"}, {city = "商丘", state = "宋"},
+  {city = "上蔡", state = "蔡"}, {city = "宛丘", state = "陈"}, {city = "陶丘", state = "曹"},
+  {city = "邢", state = "邢"}, {city = "应", state = "应"},
+]
+
+[[fix]]
+id = "xizhou-core"
+kind = "claim"
+label = "西周王畿与燕"
+years = [-1046, -771]
+state = "周"
+cities = ["镐京", "周原"]
+km = 120
+take = ["none", "Zhou Dynasty"]
+source = "丰镐、周原遗址"
+[[fix]]
+id = "xizhou-yan"
+kind = "claim"
+years = [-1046, -771]
+state = "燕"
+cities = ["蓟"]
+km = 90
+take = ["none", "Zhou Dynasty"]
+label = "燕（琉璃河）"
+source = "琉璃河燕国都城遗址"
+
+# 三家分晋以后：Cliopatria 里韩、赵、魏的位置有错（魏被画在今河北中北部）。三家的总范围照用，内部按各国城邑重新划分。
+[[fix]]
+id = "sanjin"
+label = "韩赵魏按城邑重划"
+years = [-404, -226]
+area = ["Han", "Zhao", "Wei"]
+source = "《史记·魏世家》《赵世家》《韩世家》；《资治通鉴》卷一"
+cities = [
+  {city = "安邑", state = "Wei", to = -340},  {city = "少梁", state = "Wei", to = -331},
+  {city = "大梁", state = "Wei", from = -361}, {city = "邺", state = "Wei"}, {city = "河内", state = "Wei"},
+  {city = "晋阳", state = "Zhao"}, {city = "中牟", state = "Zhao", to = -387}, {city = "邯郸", state = "Zhao", from = -386},
+  {city = "代", state = "Zhao"}, {city = "离石", state = "Zhao"},
+  {city = "平阳", state = "Han"}, {city = "宜阳", state = "Han"}, {city = "阳翟", state = "Han"},
+  {city = "新郑", state = "Han", from = -375}, {city = "上党", state = "Han"},
+]
+
+# ---------------------------------------------------------------- 修正 Cliopatria 的错位（城邑认领 / 整国并入 / 收缩）
+# 先认领小国、王畿，再处理大国，最后是秦灭六国。认领只从 take 列出的国家手里拿（"none" = 无主地）。
+[[fix]]
+id = "qin-early"
+kind = "claim"
+label = "早期秦国补上关中西部"
+years = [-770, -481]
+state = "Qin"
+cities = ["雍", "陈仓", "西垂", "平阳秦"]
+km = 95
+take = ["none", "Zhou Dynasty"]
+note = "Cliopatria 的春秋秦只画了关中东部，都城雍（今宝鸡凤翔）在疆域外"
+source = "《史记·秦本纪》：襄公始国（前 770），德公居雍（前 677）"
+
+[[fix]]
+id = "zheng-cai-chen"
+kind = "divide"
+label = "郑、蔡、陈按都城重划"
+years = [-750, -479]
+area = ["Zheng", "Cai", "Chen"]
+note = "Cliopatria 把蔡画在新郑一带、郑整体偏北"
+source = "《史记·郑世家》《管蔡世家》《陈杞世家》；蔡迁州来（前 493）、陈亡于楚（前 478）"
+cities = [
+  {city = "新郑", state = "Zheng"}, {city = "荥阳", state = "Zheng"},
+  {city = "上蔡", state = "Cai", to = -494}, {city = "新蔡", state = "Cai", to = -494}, {city = "下蔡", state = "Cai", from = -493},
+  {city = "宛丘", state = "Chen"},
+]
+
+[[fix]]
+id = "cai-claim"
+kind = "claim"
+label = "蔡国都城一带"
+years = [-750, -494]
+state = "Cai"
+cities = ["上蔡"]
+km = 45
+take = ["Chu", "Zheng", "Chen", "none"]
+source = "《史记·管蔡世家》"
+
+[[fix]]
+id = "chen-claim"
+kind = "claim"
+label = "陈国到前 479 年还在"
+years = [-750, -479]
+state = "Chen"
+cities = ["宛丘"]
+km = 45
+take = ["Chu", "Zheng", "Cai", "none"]
+source = "《左传·哀公十七年》：楚灭陈（前 478）"
+
+[[fix]]
+id = "wu-early"
+kind = "limit"
+label = "吴国早期只在太湖一带"
+years = [-750, -586]
+state = "Wu"
+cities = ["姑苏"]
+km = 140
+note = "寿梦（前 585）以前吴国很小"
+source = "《史记·吴太伯世家》"
+
+[[fix]]
+id = "wu-gusu"
+kind = "claim"
+label = "吴都姑苏一带"
+years = [-585, -474]
+state = "Wu"
+cities = ["姑苏"]
+km = 90
+take = ["Yue", "none"]
+note = "Cliopatria 前 500 年起把姑苏算给了越"
+source = "《史记·吴太伯世家》：越灭吴（前 473）"
+
+[[fix]]
+id = "chu-yue"
+kind = "claim"
+label = "楚灭越后据吴越故地"
+years = [-333, -224]
+state = "Chu"
+cities = ["会稽", "姑苏"]
+km = 120
+take = ["Minyue", "Yue", "none"]
+source = "《史记·越王勾践世家》：楚威王大败越，尽取故吴地至浙江"
+
+[[fix]]
+id = "zhou-wangji"
+kind = "claim"
+label = "东周王畿"
+years = [-770, -257]
+state = "Eastern Zhou"
+cities = ["洛邑", "王城", "巩"]
+km = 38
+take = ["Han", "Jin", "Zheng", "Wei", "Chu", "none"]
+note = "Cliopatria 的王畿太小、偏离洛邑"
+source = "《史记·周本纪》：秦灭西周（前 256）、东周（前 249）"
+
+[[fix]]
+id = "zheng-late"
+kind = "claim"
+label = "郑国到前 376 年还在"
+years = [-478, -376]
+state = "Zheng"
+cities = ["新郑", "荥阳"]
+km = 45
+take = ["Chu", "Han", "Song", "Wei", "none"]
+source = "《史记·郑世家》：韩灭郑（前 375）"
+
+[[fix]]
+id = "han-zheng"
+kind = "claim"
+label = "韩灭郑后据新郑"
+years = [-375, -231]
+state = "Han"
+cities = ["新郑"]
+km = 50
+take = ["Chu", "Zheng", "Song", "none"]
+source = "《史记·韩世家》：哀侯二年灭郑，徙都郑"
+
+[[fix]]
+id = "wei-daliang"
+kind = "claim"
+label = "魏都大梁一带"
+years = [-361, -226]
+state = "Wei"
+cities = ["大梁"]
+km = 60
+take = ["Chu", "Song", "Han", "none"]
+source = "《史记·魏世家》：惠王九年（前 361）徙治大梁"
+
+[[fix]]
+id = "zhao-jinyang"
+kind = "claim"
+label = "赵国晋阳一带"
+years = [-404, -229]
+state = "Zhao"
+cities = ["晋阳"]
+km = 80
+take = ["none", "Wei", "Han"]
+source = "《史记·赵世家》：晋阳为赵氏根本"
+
+[[fix]]
+id = "zhongshan-move"
+kind = "merge"
+label = "Cliopatria 错放的「中山」并入燕"
+years = [-366, -292]
+from = "Zhongshan"
+to = "Yan"
+note = "Cliopatria 把中山画在燕国南部"
+source = "中山都灵寿，今河北平山（中山王厝墓）"
+
+[[fix]]
+id = "zhongshan"
+kind = "claim"
+label = "中山国（都灵寿）"
+years = [-380, -297]
+state = "Zhongshan"
+cities = ["灵寿", "顾"]
+km = 60
+take = ["Zhao", "Wei", "Yan", "none"]
+source = "《史记·赵世家》：惠文王三年（前 296）灭中山"
+
+[[fix]]
+id = "zhao-zhongshan"
+kind = "claim"
+label = "赵灭中山"
+years = [-296, -229]
+state = "Zhao"
+cities = ["灵寿", "顾"]
+km = 60
+take = ["Zhongshan", "Wei", "Yan", "none"]
+source = "《史记·赵世家》"
+
+[[fix]]
+id = "yan-ji"
+kind = "claim"
+label = "燕国都蓟一带"
+years = [-404, -223]
+state = "Yan"
+cities = ["蓟", "燕下都"]
+km = 110
+take = ["none", "Wei", "Zhao", "Zhongshan", "Qi"]
+note = "Cliopatria 战国后期把燕整块挪到了辽东"
+source = "《史记·燕召公世家》；燕下都遗址（易县）"
+
+[[fix]]
+id = "ying-278"
+kind = "claim"
+label = "白起拔郢"
+years = [-278, -224]
+state = "Qin"
+cities = ["郢", "宛"]
+km = 150
+take = ["Chu", "Han", "none"]
+source = "《史记·白起王翦列传》：前 278 年拔郢，置南郡"
+
+[[fix]]
+id = "qin-unify"
+kind = "merge"
+label = "秦灭六国（按年份并入）"
+years = [-230, -202]
+from = ["Han"]
+to = "Qin"
+source = "《史记·秦始皇本纪》：十七年（前 230）灭韩"
+[[fix]]
+id = "qin-zhao"
+kind = "merge"
+years = [-228, -202]
+from = ["Zhao"]
+to = "Qin"
+label = "秦灭赵"
+source = "前 228 年虏赵王迁"
+[[fix]]
+id = "qin-wei"
+kind = "merge"
+years = [-225, -202]
+from = ["Wei"]
+to = "Qin"
+label = "秦灭魏"
+source = "前 225 年王贲引河沟灌大梁"
+[[fix]]
+id = "qin-daliang"
+kind = "claim"
+years = [-225, -202]
+state = "Qin"
+cities = ["大梁"]
+km = 70
+take = ["Chu", "none"]
+label = "大梁归秦"
+source = "前 225 年"
+[[fix]]
+id = "qin-xinzheng"
+kind = "claim"
+years = [-230, -202]
+state = "Qin"
+cities = ["新郑"]
+km = 60
+take = ["Chu", "Han", "none"]
+label = "新郑归秦"
+source = "前 230 年内史腾攻韩，置颍川郡"
+[[fix]]
+id = "qin-chu"
+kind = "merge"
+years = [-223, -202]
+from = ["Chu"]
+to = "Qin"
+label = "秦灭楚"
+source = "前 223 年王翦破楚"
+[[fix]]
+id = "qin-yan"
+kind = "merge"
+years = [-222, -202]
+from = ["Yan", "Zhongshan"]
+to = "Qin"
+label = "秦灭燕"
+source = "前 222 年王贲虏燕王喜"
+[[fix]]
+id = "qin-yan2"
+kind = "claim"
+years = [-222, -202]
+state = "Qin"
+cities = ["蓟", "燕下都"]
+km = 130
+take = ["none"]
+label = "燕地归秦"
+source = "前 222 年"
+[[fix]]
+id = "qin-qi"
+kind = "merge"
+years = [-221, -202]
+from = ["Qi", "Wey", "Lu", "Song", "Eastern Zhou", "Zhou Dynasty"]
+to = "Qin"
+label = "秦灭齐，天下一统"
+source = "前 221 年王贲自燕南攻齐"
+
+# ---------------------------------------------------------------- 校对（某年某城应属某国）
+[[check]]
+year = -1046
+items = [["曲阜", "鲁"], ["蓟", "燕"], ["朝歌", "卫"], ["翼", "晋"], ["营丘", "齐"], ["镐京", "周"]]
+source = "西周分封"
+[[check]]
+year = -700
+items = [["雍", "秦"], ["绛", "晋"], ["临淄", "齐"], ["曲阜", "鲁"], ["新郑", "郑"], ["郢", "楚"], ["商丘", "宋"], ["蓟", "燕"]]
+source = "春秋前期列国都城"
+[[check]]
+year = -500
+items = [["姑苏", "吴"], ["会稽", "越"], ["绛", "晋"], ["宛丘", "陈"], ["上蔡", "蔡"]]
+source = "春秋后期"
+[[check]]
+year = -400
+items = [["安邑", "魏"], ["晋阳", "赵"], ["平阳", "韩"], ["新郑", "郑"], ["临淄", "齐"], ["洛邑", "周"]]
+source = "三家分晋（前 403）后；郑前 375 年才被韩所灭"
+[[check]]
+year = -350
+items = [["新郑", "韩"], ["邯郸", "赵"], ["安邑", "魏"], ["灵寿", "中山"], ["会稽", "越"]]
+source = "韩灭郑（前 375）、赵迁邯郸（前 386）"
+[[check]]
+year = -300
+items = [["大梁", "魏"], ["咸阳", "秦"], ["成都", "秦"], ["商丘", "宋"], ["灵寿", "中山"], ["会稽", "楚"]]
+source = "秦灭蜀（前 316）、楚灭越（前 334 前后）；赵灭中山在前 296"
+[[check]]
+year = -260
+items = [["灵寿", "赵"], ["洛邑", "周"], ["郢", "秦"], ["曲阜", "鲁"]]
+source = "赵灭中山（前 296）、白起拔郢（前 278）、楚灭鲁在前 249"
+[[check]]
+year = -229
+items = [["新郑", "秦"], ["邯郸", "赵"], ["大梁", "魏"], ["寿春", "楚"], ["临淄", "齐"]]
+source = "秦灭韩（前 230）"
+[[check]]
+year = -224
+items = [["邯郸", "秦"], ["大梁", "秦"], ["寿春", "楚"], ["蓟", "燕"], ["临淄", "齐"]]
+source = "秦灭赵（前 228）、灭魏（前 225）"
+[[check]]
+year = -221
+items = [["临淄", "秦"], ["蓟", "秦"], ["寿春", "秦"]]
+source = "秦灭楚（前 223）、燕（前 222）、齐（前 221）"
