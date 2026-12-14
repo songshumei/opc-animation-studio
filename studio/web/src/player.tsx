@@ -162,7 +162,7 @@ export const ShotPlayer: React.FC<{st: EpStatus; shot: ShotStatus; blocks: boole
 };
 
 /** range: frames at 30 fps. With a range the player is a short video of just that part (its bar and clock show only that part, and it loops). */
-export const EpisodePlayer: React.FC<{st: EpStatus; blocks: boolean; playerRef?: any; range?: {from: number; to: number; play?: boolean} | null}> = ({st, blocks, playerRef, range}) => {
+export const EpisodePlayer: React.FC<{st: EpStatus; blocks: boolean; playerRef?: any; range?: {from: number; to: number; play?: boolean} | null; rate?: number}> = ({st, blocks, playerRef, range, rate = 1}) => {
   const from = range ? Math.max(0, range.from) : 0;
   const len = range ? Math.max(1, Math.min(st.total, range.to) - from) : st.total;
   const shots = useMemo(() => (range ? st.shots.filter((s) => s.from < from + len && s.from + s.dur > from).map((s) => ({...s, from: s.from - from})) : st.shots),
@@ -203,6 +203,7 @@ export const EpisodePlayer: React.FC<{st: EpStatus; blocks: boolean; playerRef?:
       errorFallback={PreviewError}
       numberOfSharedAudioTags={32} // narration + music + several sound effects can overlap (the default 5 crashed the preview)
       loop={!!range}
+      playbackRate={rate}   // 倍速预览（声音也跟着变快，音调不变）
       autoPlay={!!range?.play}
       style={frameStyle([fw, fh])}
     />

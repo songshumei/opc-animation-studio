@@ -50,6 +50,7 @@ export function Workbench({project}: {project: string}) {
   const [histEp, setHistEp] = useState('ep01');
   const box = useRef<HTMLDivElement>(null);
   const playerRef = useRef<any>(null);
+  const [rate, setRate] = useState(() => Number(localStorage.getItem('pv-rate')) || 1);   // 倍速预览
   (window as any).__pv = playerRef; // for debugging the preview from the console
   const loop = useRef<{from: number; to: number} | null>(null);
   // what the preview is limited to: a scene, a whole segment, or (null) the whole episode
@@ -325,7 +326,10 @@ export function Workbench({project}: {project: string}) {
     <div className="pw-preview">
       {(
         <>
-          {quiet && quiet.lines.length ? <div className="pv-wrap"><EpisodePlayer st={quiet} blocks playerRef={playerRef} range={range} /><SoundNote st={quiet} />
+          {quiet && quiet.lines.length ? <div className="pv-wrap"><EpisodePlayer st={quiet} blocks playerRef={playerRef} range={range} rate={rate} /><SoundNote st={quiet} />
+             <select className="pv-rate" value={rate} onChange={(e) => { const r = Number(e.target.value); setRate(r); localStorage.setItem('pv-rate', String(r)); }} title={tx('预览倍速（声音跟着变快，音调不变）')}>
+               {[1, 1.25, 1.5, 2, 3].map((r) => <option key={r} value={r}>{r === 1 ? tx('1× 正常') : `${r}×`}</option>)}
+             </select>
              <PreviewEdit project={project} episode={ep.id} obj={selObj} getFrame={getFrame} /></div> :
            !st && ep.doc?.status_error ? <div className="card pw-novid pw-sterr"><b><i className="codicon codicon-error" /> {tx('这一集的状态算不出来，所以分镜、时间和预览都是空的')}</b>
              <div className="dim">{tx('原因：')}{ep.doc.status_error}</div>
