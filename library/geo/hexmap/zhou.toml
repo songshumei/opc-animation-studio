@@ -15,7 +15,9 @@ source_zh = "疆域：Seshat Cliopatria（CC BY 4.0），按城邑归属修正"
 license = "CC BY 4.0"
 
 [grid]
-bbox = [97.0, 125.5, 21.0, 43.5]   # lon0, lon1, lat0, lat1
+bbox = [90.77407917786057, 135.0, 19.29, 45.21]   # lon0, lon1, lat0, lat1
+# 2026-12-14 放宽（原 [97, 125.5, 21, 43.5]）：1-03～1-07 固定取景要装下前 256 年全部格子（含闽越）。
+# 中纬度仍是 32.25、左上角挪了整 16 列 / 6 行，格子和原来一格不差地对齐，校对结果不变
 K = 100                            # px per degree of latitude (same projection as geo.tsx)
 R = 19                             # hex radius in px (≈ 0.19° ≈ 21 km)
 years = [-1240, -202]              # which Cliopatria slices to keep

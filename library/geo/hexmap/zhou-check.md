@@ -2,10 +2,10 @@
 
 疆域：Seshat Cliopatria（CC BY 4.0），按城邑归属修正；陆地与河流：Natural Earth（公有领域）。由 `studio/pipeline/hexmap.py` 生成，不要手改。
 
-- 格子：4723 个陆地格
+- 格子：7244 个陆地格
 - 快照：45 个（年份：-1240、-1046、-770、-750、-585、-550、-500、-493、-480、-478、-473、-450、-404、-386、-383、-380、-375、-366、-361、-350、-339、-337、-333、-326、-315、-296、-291、-284、-278、-277、-256、-247、-230、-228、-225、-223、-222、-221、-218、-212、-210、-208、-206、-203、-202）
 
-- 范围内没有收进 [states] 的政权（没上色）：(Eighteen Kingdoms)、Changshan、Dai、Eighteen Kingdoms、Han Dynasty、Hán、Jiaodong Kingdom、Jiujiang、Kingdom of Henan、Liaodong、Linjiang、Nanyue、Qi Kingdom、Sai、Western Chu、Xiongnu、Yin、Yong、Âu Lạc
+- 范围内没有收进 [states] 的政权（没上色）：(Eighteen Kingdoms)、(Mahajanapadas)、Changshan、Dai、Eighteen Kingdoms、Han Dynasty、Hán、Jiaodong Kingdom、Jiujiang、Kingdom of Henan、Liaodong、Linjiang、Magadha - Shaishunaga Dynasty、Maurya Empire、Nanda Empire、Nanyue、Qi Kingdom、Sai、Western Chu、Xiongnu、Yin、Yong、Yuezhi、Âu Lạc
 
 ## 修正
 

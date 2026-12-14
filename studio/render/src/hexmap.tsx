@@ -16,6 +16,8 @@ import {FONT, SERIF, SceneProps, lerp} from './theme';
  *   view    {c: [lon, lat], w: degrees of longitude} or [start, end]; default: fits every coloured state shown
  *   places  ["咸阳", "郢"]      cities to mark (names from the map's [places])
  *   year    true                the year plaque, bottom left (false to hide); yearSide "right" puts it bottom right
+ *   box     [l, t, r, b]        the part of the frame (0..1) the states are fitted into, e.g. [0.2, 0.03, 0.8, 0.85] keeps the
+ *                               sides and bottom clear for figures; sea and land still fill the whole frame. view is placed in it too
  *   minor   false               also name the uncoloured neighbours
  *   show    ["周", "鲁", "卫"]   only these states are drawn (by Chinese name); the rest is open land
  *   pop     [{state = "鲁", at = 0.2}]  the state bounces at `at` (0..1 of the shot) to draw the eye
@@ -116,14 +118,21 @@ export const HexMapView: React.FC<{f: number; dur: number; params: any; x: numbe
     return {x: lerp(p.x, q.x, k), y: lerp(p.y, q.y, k), w: lerp(p.w, q.w, k)};
   };
   const vv = params.view ? (Array.isArray(params.view) ? params.view : [params.view, params.view]) : null;
+  const bx: number[] = params.box ?? [0, 0, 1, 1], bw = bx[2] - bx[0], bh = bx[3] - bx[1];
+  const asp = (VW * bw) / (VH * bh);
   const toBox = (v: any) => {
     const w = v.w * d.K * d.cx;
     const [x, y] = [(v.c[0] - d.bbox[0]) * d.K * d.cx, (d.bbox[3] - v.c[1]) * d.K];
-    return {x: x - w / 2, y: y - (w * VH) / VW / 2, w};
+    return {x: x - w / 2, y: y - w / asp / 2, w};
+  };
+  // a view of the box → the view of the whole frame
+  const whole = (b: {x: number; y: number; w: number}) => {
+    const w = b.w / bw;
+    return {x: b.x - bx[0] * w, y: b.y - (bx[1] * w * VH) / VW, w};
   };
   const hold = step > 0 ? cl((into - per * flipShare) / Math.max(1, len - per * flipShare)) : cl(into / len);
-  const box0 = vv ? toBox(vv[0]) : fit(VW / VH, 1.0);
-  const box1 = vv ? toBox(vv[1]) : fit(VW / VH, 0.96);
+  const box0 = whole(vv ? toBox(vv[0]) : fit(asp, 1.0));
+  const box1 = whole(vv ? toBox(vv[1]) : fit(asp, 0.96));
   const kc = vv ? ease(f / Math.max(1, dur)) : hold;
   const vb = {x: lerp(box0.x, box1.x, kc), y: lerp(box0.y, box1.y, kc), w: lerp(box0.w, box1.w, kc)};
   // never show past the edge of the grid: no wider or taller than it, and inside it
@@ -194,6 +203,7 @@ export const HexMapView: React.FC<{f: number; dur: number; params: any; x: numbe
   const y0 = steps[Math.max(0, step - 1)].year, y1 = steps[step].year;
   const yr = step > 0 ? Math.round(lerp(y0, y1, ease(kFlip))) : y1;
 
+  const right = params.yearSide === 'right';
   const credit = (d.source.startsWith('Borders: jiangshan') ? '疆域：江山时序 jiangshan-map（GPL-3.0）' : '疆域：Seshat Cliopatria（CC BY 4.0），有修正') + ' · 示意';
   const yearW = (yearText(yr).length * 32 + 80) * u, yearH = 84 * u;
   const pop = 1 + (flipping ? 0.06 * Math.sin(Math.PI * kFlip) : 0);
@@ -269,14 +279,14 @@ export const HexMapView: React.FC<{f: number; dur: number; params: any; x: numbe
         })()}
       </svg>
       {params.year !== false && (
-        <g transform={`translate(${params.yearSide === 'right' ? X + VW - 40 * u - yearW : X + 40 * u} ${Y + VH - 36 * u}) scale(${pop})`}>
+        <g transform={`translate(${right ? X + VW - 110 * u - yearW : X + 110 * u} ${Y + VH - 64 * u}) scale(${pop})`}>
           <rect x={0} y={-yearH} width={yearW} height={yearH} rx={14 * u} fill="rgba(255,250,236,.94)" stroke={INK} strokeWidth={4 * u} />
           <text x={yearW / 2} y={-yearH * 0.27} textAnchor="middle" fontFamily={SERIF} fontWeight={900} fontSize={54 * u} fill={INK}>
             {yearText(yr)}<tspan fontSize={32 * u} dx={6 * u}>年</tspan>
           </text>
         </g>
       )}
-      <text x={X + VW - 14 * u} y={Y + VH - 10 * u} textAnchor="end" fontFamily={FONT} fontSize={Math.max(11, 13 * u)} fill="#2b4a58" opacity={0.7}>{credit}</text>
+      <text x={right && params.year !== false ? X + 110 * u : X + VW - 110 * u} y={Y + VH - 34 * u} textAnchor={right && params.year !== false ? 'start' : 'end'} fontFamily={FONT} fontSize={Math.max(11, 13 * u)} fill="#2b4a58" opacity={0.7}>{credit}</text>
     </g>
   );
 };
