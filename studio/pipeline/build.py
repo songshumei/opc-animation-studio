@@ -881,13 +881,16 @@ def make_intro(img, out, w=1920, h=1080):
 LUFS, TRUE_PEAK = -14.0, -1.5      # loudness target of the exported episode (what video sites normalise to)
 
 
-def _loudness(f, chain=""):
-    """Integrated loudness and true peak of an audio file, after an optional filter chain."""
-    r = subprocess.run([FFMPEG, "-hide_banner", "-nostats", "-i", str(f), "-vn", "-af", chain + f"loudnorm=I={LUFS}:TP={TRUE_PEAK}:print_format=json",
+def _loudness(f, chain="", peak=False):
+    """Integrated loudness (LUFS) of an audio file after an optional filter chain, and with peak=True its true peak (dBTP;
+    else None). ebur128 measures the same as loudnorm's input_i at ~1/15 the time (loudnorm took 42 s a pass on a 26-minute
+    episode, which made the preview's sound slow to follow an edit)."""
+    r = subprocess.run([FFMPEG, "-hide_banner", "-nostats", "-i", str(f), "-vn", "-af", chain + "ebur128=framelog=quiet" + (":peak=true" if peak else ""),
                         "-f", "null", "-"], capture_output=True, text=True, encoding="utf-8", errors="replace")
-    e = r.stderr
-    m = json.loads(e[e.rindex("{"):e.rindex("}") + 1])
-    return float(m["input_i"]), float(m["input_tp"])
+    e = r.stderr[r.stderr.rindex("Summary:"):]
+    i = float(re.search(r"I:\s+(-?[\d.]+|-inf) LUFS", e).group(1))
+    tp = float(re.search(r"Peak:\s+(-?[\d.]+|-inf) dBFS", e).group(1)) if peak else None
+    return i, tp
 
 
 def louder(mix, audio):
@@ -906,14 +909,25 @@ def louder(mix, audio):
                 break
             g += (LUFS - i) * 1.4
     subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", str(mix), "-af", chain(g).rstrip(","), "-ar", "48000", "-c:a", "aac", "-b:a", "192k", str(audio)], check=True)
-    i, tp = _loudness(audio)
+    i, tp = _loudness(audio, peak=True)
     print(f"响度 {i0:.1f} → {i:.1f} LUFS（目标 {LUFS:.0f}），峰值 {tp:.1f} dBTP")
 
 
-def music_inputs(P, t0, t1, pre, inputs, filters, labels):
-    """Add the music clips that play inside [t0, t1) to an ffmpeg mix (inputs / filters / labels are extended).
-    The first clip of the export also plays under the cover (pre frames; it starts that much earlier in its track), so the
-    music is already there when the picture starts."""
+SR = 48000   # the mix's sample rate
+
+
+def mix_events(P, t0, t1, pre):
+    """Everything that sounds in frames [t0, t1) of the export: narration, sound effects and music pieces, as plain data
+    (seconds; pre = cover frames in front: narration and sfx start after the cover, the first music piece under it).
+    The one description both the export and the preview's sound are mixed from (mix_audio), and their fingerprint."""
+    ev = []
+    for lid, tm in P.timing.items():
+        if tm["audio"] and t0 <= tm["from"] < t1:
+            ev.append({"file": str(tm["audio"]), "at": (tm["from"] - t0 + pre) / FPS, "vol": 1.0})
+    for name, fr, vol in P.sfx_events:
+        if t0 <= fr < t1:
+            ev.append({"file": str(PUBLIC / "sfx" / f"{name}.wav"), "at": (fr - t0 + pre) / FPS, "vol": float(vol)})
+    # music: the first clip of the export also plays under the cover (it starts that much earlier in its track)
     for c, (fi, fo) in zip(P.music, music_fades(P.music, P.total)):
         a, b = max(c["_from"], t0), min(c["_to"], t1)
         if a >= b or c["muted"]:
@@ -923,20 +937,127 @@ def music_inputs(P, t0, t1, pre, inputs, filters, labels):
         under = pre / FPS if a == t0 and pre else 0
         ss, delay = ss - under, delay - under
         d = (b - a) / FPS + under
-        n_ = c["len"] or 0
-        ss = ss % n_ if n_ else max(0.0, ss)
-        fi_ = fi if a == c["_from"] else 0.05     # a segment cut out of a clip has no cross-fade at its edges
-        fo_ = fo if b == c["_to"] else 0.05
-        inputs += ["-stream_loop", "-1", "-ss", f"{ss:.3f}", "-i", str(c["path"])]
-        n = len([x for x in inputs if x == "-i"]) - 1
-        ms = round(delay * 1000)
-        # 重击: a dip in the 0.2 s before each hit, back up over 0.15 s after it (times in this piece's own clock)
-        dips = "".join(f"*(1-{dep}*clip((t-{th - 0.2:.3f})/0.06,0,1)*clip(({th + 0.15:.3f}-t)/0.15,0,1))"
-                       for fr, dep in getattr(P, "ducks", []) if a <= fr < b for th in [(fr - a) / FPS + under])
-        vol = f"volume='{c['gain']:.5f}{dips}':eval=frame" if dips else f"volume={c['gain']:.5f}"
-        filters.append(f"[{n}:a]atrim=0:{d:.3f},asetpts=PTS-STARTPTS,afade=t=in:d={fi_:.3f},afade=t=out:st={max(0, d - fo_):.3f}:d={fo_:.3f},"
-                       f"{vol},adelay={ms}|{ms},aresample=48000[a{n}]")
-        labels.append(f"[a{n}]")
+        ev.append({"file": str(c["path"]), "at": delay, "music": True, "vol": float(c["gain"]), "ss": ss, "d": d,
+                   # a segment cut out of a clip has no cross-fade at its edges
+                   "fi": fi if a == c["_from"] else 0.05, "fo": fo if b == c["_to"] else 0.05,
+                   # 重击: a dip in the 0.2 s before each hit, back up over 0.15 s after it (times in this piece's clock)
+                   "dips": [[(fr - a) / FPS + under, dep] for fr, dep in getattr(P, "ducks", []) if a <= fr < b]})
+    return ev, (t1 - t0 + pre) / FPS
+
+
+def _pcm(f, music):
+    """A sound file decoded once to 48 kHz 16-bit (music stereo, voice and sfx mono), cached by path, size and time."""
+    import hashlib
+    import numpy as np
+    from paths import CACHE
+    st = Path(f).stat()
+    ch = 2 if music else 1
+    key = hashlib.sha1(f"{f}|{st.st_size}|{int(st.st_mtime)}|{ch}".encode()).hexdigest()[:20]
+    c = CACHE / "pcm" / f"{key}.s16"
+    if not c.exists():
+        c.parent.mkdir(parents=True, exist_ok=True)
+        tmp = c.with_suffix(f".{os.getpid()}-{__import__('threading').get_ident()}.tmp")
+        subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", str(f), "-vn", "-ac", str(ch), "-ar", str(SR), "-f", "s16le", str(tmp)], check=True)
+        tmp.replace(c)
+    a = np.fromfile(c, dtype=np.int16)
+    return a.reshape(-1, ch) if music else a
+
+
+def _wav_f32(path, frames):
+    """A WAV header for 32-bit float stereo at SR."""
+    import struct
+    n = frames * 8
+    return struct.pack("<4sI4s4sIHHIIHH4sI", b"RIFF", 36 + n, b"WAVE", b"fmt ", 16, 3, 2, SR, SR * 8, 8, 32, b"data", n)
+
+
+def mix_audio(P, t0, t1, pre, audio):
+    """Mix [t0, t1) (mix_events) and bring it to LUFS with the limiter (louder) -> audio (.m4a): the export's sound, and
+    the preview's (preview_audio). Each source is decoded once (_pcm) and added at its place, a minute at a time: the old
+    single ffmpeg amix of ~700 delayed inputs took 15+ minutes for a 26-minute episode."""
+    import numpy as np
+    from concurrent.futures import ThreadPoolExecutor
+    ev, dur = mix_events(P, t0, t1, pre)
+    uniq = list(dict.fromkeys((e["file"], bool(e.get("music"))) for e in ev))   # (a sound effect is used many times)
+    with ThreadPoolExecutor(2) as ex:
+        got = dict(zip(uniq, ex.map(lambda u: _pcm(*u), uniq)))
+    pcm = [got[(e["file"], bool(e.get("music")))] for e in ev]
+    N = round(dur * SR)
+    for e, x in zip(ev, pcm):
+        e["s0"] = round(e["at"] * SR)
+        e["n"] = round(e["d"] * SR) if e.get("music") else len(x)
+    mix = audio.with_name(f"_mix-{audio.stem}.wav")
+    CH = SR * 60
+    with open(mix, "wb") as out:
+        out.write(_wav_f32(mix, N))
+        for c0 in range(0, N, CH):
+            c1 = min(N, c0 + CH)
+            buf = np.zeros((c1 - c0, 2), dtype=np.float32)
+            for e, x in zip(ev, pcm):
+                a, b = max(c0, e["s0"]), min(c1, e["s0"] + e["n"])
+                if a >= b:
+                    continue
+                k = np.arange(a - e["s0"], b - e["s0"])          # sample index within this event
+                if not e.get("music"):
+                    v = x[k].astype(np.float32) * (e["vol"] / 32768)
+                    buf[a - c0:b - c0] += v[:, None]
+                    continue
+                L = len(x)
+                if not L:
+                    continue
+                idx = (round(e["ss"] * SR) + k) % L    # the track loops (ffmpeg -stream_loop -1 before)
+                t = k / SR
+                g = np.full(len(k), e["vol"], dtype=np.float64)
+                if e["fi"] > 0:
+                    g *= np.clip(t / e["fi"], 0, 1)
+                if e["fo"] > 0:
+                    g *= np.clip((e["d"] - t) / e["fo"], 0, 1)
+                for th, dep in e["dips"]:
+                    g *= 1 - dep * np.clip((t - (th - 0.2)) / 0.06, 0, 1) * np.clip((th + 0.15 - t) / 0.15, 0, 1)
+                buf[a - c0:b - c0] += x[idx].astype(np.float32) * (g / 32768).astype(np.float32)[:, None]
+            out.write(buf.astype("<f4").tobytes())
+    louder(mix, audio)
+    mix.unlink(missing_ok=True)
+    return audio
+
+
+def export_pre(P):
+    """Frames of cover the whole-episode export starts with (its narration and sfx start that much later)."""
+    return INTRO_FRAMES if cover_image(P) else 0
+
+
+def preview_audio_key(P):
+    """Fingerprint of the whole-episode export's sound (mix_events + every input file's size and time): when it is
+    unchanged the preview can play the exported sound as it is (2026-12-14, 用户：预览听到的就是导出的)."""
+    import hashlib
+    pre = export_pre(P)
+    ev, dur = mix_events(P, 0, P.total, pre)
+    st = []
+    for f in dict.fromkeys(e["file"] for e in ev):
+        try:
+            t = Path(f).stat()
+            st.append([f, t.st_size, int(t.st_mtime)])
+        except OSError:
+            st.append([f, None])
+    h = hashlib.sha1(json.dumps([ev, dur, st, LUFS, TRUE_PEAK, "np1"], ensure_ascii=False, default=str).encode()).hexdigest()[:16]
+    return h, pre
+
+
+def preview_audio(P, key=None):
+    """The export's sound for the preview: cache/<p>/<e>/preview-audio/<key>.m4a (same mix, loudness and limiter as
+    assemble; starts with the cover's `pre` frames, the player skips them). Returns (path, pre)."""
+    key, pre = (key, export_pre(P)) if key else preview_audio_key(P)
+    d = P.out / "preview-audio"
+    f = d / f"{key}.m4a"
+    if not f.exists():
+        d.mkdir(parents=True, exist_ok=True)
+        tmp = d / f"_tmp-{key}.m4a"
+        mix_audio(P, 0, P.total, pre, tmp)
+        tmp.replace(f)
+        # keep the newest few (undo flips back and forth)
+        olds = sorted((x for x in d.glob("*.m4a") if not x.name.startswith("_")), key=lambda x: x.stat().st_mtime)
+        for old in olds[:-4]:
+            old.unlink(missing_ok=True)
+    return f, pre
 
 
 def assemble(P, seg=None):
@@ -955,29 +1076,8 @@ def assemble(P, seg=None):
     lst.write_text((q(intro) if intro else "") + "".join(q(s["_clip"]) for s in shots), encoding="utf-8")
     video = out / f"video{tag}.mp4"
     subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(video)], check=True)
-    inputs, filters, labels = [], [], []
-    for lid, tm in P.timing.items():
-        if tm["audio"] and t0 <= tm["from"] < t1:
-            inputs += ["-i", str(tm["audio"])]
-            n = len(inputs) // 2 - 1
-            ms = round((tm["from"] - t0 + pre) / FPS * 1000)
-            filters.append(f"[{n}:a]adelay={ms}|{ms},aresample=48000[a{n}]")
-            labels.append(f"[a{n}]")
-    for name, fr, vol in P.sfx_events:
-        if not t0 <= fr < t1:
-            continue
-        inputs += ["-i", str(PUBLIC / "sfx" / f"{name}.wav")]
-        n = len(inputs) // 2 - 1
-        ms = round((fr - t0 + pre) / FPS * 1000)
-        filters.append(f"[{n}:a]adelay={ms}|{ms},volume={vol},aresample=48000[a{n}]")
-        labels.append(f"[a{n}]")
-    music_inputs(P, t0, t1, pre, inputs, filters, labels)
-    dur_s = (t1 - t0 + pre) / FPS
-    graph = ";".join(filters) + f";{''.join(labels)}amix=inputs={len(labels)}:normalize=0:duration=longest,atrim=0:{dur_s:.3f}[mix]"
-    mix, audio = out / f"_mix{tag}.wav", out / f"audio{tag}.m4a"
-    subprocess.run([FFMPEG, "-y", "-loglevel", "error", *inputs, "-filter_complex", graph, "-map", "[mix]", "-ar", "48000", "-c:a", "pcm_f32le", str(mix)], check=True)
-    louder(mix, audio)
-    mix.unlink(missing_ok=True)
+    audio = out / f"audio{tag}.m4a"
+    mix_audio(P, t0, t1, pre, audio)
     if P.draft:
         final = out / "ep-draft.mp4"
     else:

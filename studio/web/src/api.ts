@@ -51,6 +51,8 @@ export type EpStatus = {
   project: string; episode: string; total: number; fps: number; shots: ShotStatus[];
   lines: {id: string; from: number; to: number; speech: number; audio: string | null; text: string; seg: string}[];
   missing_lines: string[]; sfx: {name: string; from: number; volume: number; url: string}[]; ducks?: [number, number][];
+  /** the export's own sound (same mix, loudness, limiter); url null while the server mixes it; pre = cover frames it starts with */
+  preview_audio?: {key: string; url: string | null; pre: number} | null;
   music?: MusicClip[]; beats?: {beats: number[]; bars: number[]}; beat_sync?: boolean; sub_font?: string; sub_size?: number;
   ep_draft_url: string | null; ep_full_url: string | null; pending?: boolean;
 };

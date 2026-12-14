@@ -143,10 +143,52 @@ def _make_status(P, rendering=None):
         "beats": _beats(P),
         "beat_sync": bool(P.meta.get("beat_sync")),
         "sub_font": P.meta.get("sub_font", "sans"), "sub_size": int(P.meta.get("sub_size", 44)),
+        "preview_audio": _preview_audio(P),
         "ep_draft_url": _url(ep_draft) if ep_draft.exists() else None,
         "ep_full_url": _url(ep_full) if ep_full.exists() else None,
         "updated": time.time(),
     }
+
+
+def _preview_audio(P):
+    """The export's own sound for the preview (build.preview_audio): {key, url (None while it is being mixed), pre}."""
+    try:
+        key, pre = build.preview_audio_key(P)
+    except Exception:  # noqa: BLE001  (a missing voice file etc.: the preview plays the pieces)
+        return None
+    f = P.out / "preview-audio" / f"{key}.m4a"
+    return {"key": key, "pre": pre, "url": _url(f) if f.exists() else None}
+
+
+# the preview's sound is mixed on its own thread (not the job queue: a long export must not hold it up); the newest
+# request per episode wins, older ones are dropped
+_pa_want: dict[tuple, tuple] = {}   # (project, episode) -> (key, the Plan the refresh made: only read here)
+_pa_wake = threading.Event()
+
+
+def _want_preview_audio(P, st):
+    pa = st.get("preview_audio")
+    if pa and not pa["url"]:
+        _pa_want[(P.proj, P.ep)] = (pa["key"], P)
+        _pa_wake.set()
+
+
+def _preview_audio_worker():
+    while True:
+        _pa_wake.wait(10)
+        _pa_wake.clear()
+        while _pa_want:
+            ep, (key, P) = next(iter(_pa_want.items()))
+            try:
+                build.preview_audio(P, key)
+                st = _status.get(ep)
+                if st and st.get("preview_audio") and st["preview_audio"]["key"] == key:
+                    st["preview_audio"] = {**st["preview_audio"], "url": _url(P.out / "preview-audio" / f"{key}.m4a")}
+                    hub.publish({"type": "status", "project": ep[0], "episode": ep[1]})
+            except Exception:  # noqa: BLE001
+                traceback.print_exc()
+            if _pa_want.get(ep, (None,))[0] == key:   # (a newer request for this episode stays queued)
+                _pa_want.pop(ep, None)
 
 
 def _music(P):
@@ -190,6 +232,7 @@ def _refresh(project, episode, auto_draft=True, actor="系统"):
     _status_err.pop((project, episode), None)
     old = _status.get((project, episode))
     _status[(project, episode)] = st
+    _want_preview_audio(P, st)
     if old is None or {k: v for k, v in old.items() if k != "updated"} != {k: v for k, v in st.items() if k != "updated"}:
         hub.publish({"type": "status", "project": project, "episode": episode})   # (nothing new: the page need not reload)
     # auto_draft is ignored since 2026-12-07: the workbench preview is drawn live in the browser from the shot specs,
@@ -321,6 +364,7 @@ def worker():
 
 def start():
     threading.Thread(target=worker, daemon=True, name="jobs").start()
+    threading.Thread(target=_preview_audio_worker, daemon=True, name="preview-audio").start()
     # initial state of every episode (no drafts queued at start-up)
     for pr in workspace.projects():
         for ep in pr["episodes"]:

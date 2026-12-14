@@ -2,6 +2,7 @@
 // so the workbench itself shows up at once.
 import React, {Suspense} from 'react';
 import {tx} from './i18n';
+import type {EpStatus} from './api';
 
 // After the web page is rebuilt, a page that was already open asks for old chunk files (Assets-xxxx.js) that are gone:
 // the tab then hangs on 「正在加载…」. Reload once to get the new page (guarded so it never loops).
@@ -33,3 +34,10 @@ const LWs = React.lazy(() => retry(() => import('./proto/Workshop').then((m) => 
 export const Workshop = (p: React.ComponentProps<typeof LWs>) => <Suspense fallback={wait(tx('角色工坊'))}><LWs {...p} /></Suspense>;
 const LDiff = React.lazy(() => retry(() => import('./monaco').then((m) => ({default: m.DiffView}))));
 export const DiffView = (p: React.ComponentProps<typeof LDiff>) => <Suspense fallback={wait(tx('对比'))}><LDiff {...p} /></Suspense>;
+
+/** Over the preview while the export's sound is being mixed: what plays is close, but not the final sound. */
+export const SoundNote: React.FC<{st: EpStatus | null | undefined}> = ({st}) => (st?.preview_audio && !st.preview_audio.url ? (
+  <div className="pv-sound-note" title={tx('导出时整体响度拉到 -14 LUFS 并限幅；服务器正在按导出的方式重算这条声音，算好后预览自动换成它')}>
+    <i className="codicon codicon-loading codicon-modifier-spin" /> {tx('声音不是最终效果，正在重算')}
+  </div>) : null);
+

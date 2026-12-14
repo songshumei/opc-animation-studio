@@ -92,8 +92,11 @@ const EpisodeComp: React.FC<{shots: ShotStatus[]; clips: Clip[]; blocks: boolean
 
 const SFX_LEN = 120; // sound effects are short (≤ 4 s)
 
-/** Narration, sound effects (and music for whole episodes) that fall inside [from, from+dur). */
+/** The sound of [from, from+dur): the export's own mix when the server has it (so what you hear is what gets exported:
+ *  loudness and limiter included, 2026-12-14), else narration, sound effects (and music for whole episodes) as pieces. */
 export function clipsFor(st: EpStatus, from: number, dur: number, music: boolean): Clip[] {
+  const pa = st.preview_audio;
+  if (pa?.url) return [{url: pa.url, from: 0, len: dur, trim: pa.pre + from}];
   const out: Clip[] = [];
   for (const l of st.lines) if (l.audio && l.from < from + dur && l.from + l.speech > from) out.push({url: l.audio, from: l.from - from, len: l.speech + 15});
   for (const s of st.sfx) if (s.from >= from && s.from < from + dur) out.push({url: s.url, from: s.from - from, volume: s.volume, len: SFX_LEN});
@@ -136,6 +139,7 @@ const frameStyle = ([w, h]: [number, number]): React.CSSProperties =>
 export const ShotPlayer: React.FC<{st: EpStatus; shot: ShotStatus; blocks: boolean}> = ({st, shot, blocks}) => {
   const [fw, fh] = frameSize(shot.spec);
   const clips = useMemo(() => clipsFor(st, shot.from, shot.dur, false), [st, shot]);
+  // (with the export's sound a shot plays its music too, as in the export)
   const inputProps = useMemo(() => ({spec: shot.spec, clips, blocks}), [shot.spec, clips, blocks]);
   return (
     <Player

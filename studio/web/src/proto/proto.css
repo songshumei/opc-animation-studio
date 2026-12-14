@@ -617,6 +617,10 @@
 
 /* editing objects on the preview */
 .pv-wrap { position: relative; }
+/* the export's sound is still being mixed (player.tsx clipsFor) */
+.pv-sound-note { position: absolute; top: 8px; right: 8px; z-index: 5; padding: 3px 10px; border-radius: 4px; font-size: 12px;
+  background: rgba(40, 30, 0, .82); color: #ffd479; pointer-events: auto; }
+.pv-sound-note .codicon { font-size: 12px; vertical-align: -2px; }
 .pv-edit { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .pv-box { position: absolute; border: 2px solid var(--focus); border-radius: 4px; pointer-events: auto; cursor: move; transform: translate(-50%, -100%); }
 .pv-box span { position: absolute; left: 0; top: -20px; background: var(--focus); color: #fff; font-size: 11px; padding: 1px 5px; border-radius: 3px; white-space: nowrap; }

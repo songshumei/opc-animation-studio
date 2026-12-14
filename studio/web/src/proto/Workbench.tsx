@@ -2,7 +2,7 @@
 // three views (讲述顺序 / 因果链 / 历史时间) and a layout switch. Every text is editable in place; edits save at once and can be undone (see edit.tsx).
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {EpStatus} from '../api';
-import {EpisodePlayer} from '../lazy';
+import {EpisodePlayer, SoundNote} from '../lazy';
 import {projTick, subscribe} from '../api';
 import {errToast, setWbWhere, toast} from '../ui';
 import {Episode, fmt, KItem, loadSeries, Scene, Series, yearLabel} from './model';
@@ -325,7 +325,7 @@ export function Workbench({project}: {project: string}) {
     <div className="pw-preview">
       {(
         <>
-          {quiet && quiet.lines.length ? <div className="pv-wrap"><EpisodePlayer st={quiet} blocks playerRef={playerRef} range={range} />
+          {quiet && quiet.lines.length ? <div className="pv-wrap"><EpisodePlayer st={quiet} blocks playerRef={playerRef} range={range} /><SoundNote st={quiet} />
              <PreviewEdit project={project} episode={ep.id} obj={selObj} getFrame={getFrame} /></div> :
            !st && ep.doc?.status_error ? <div className="card pw-novid pw-sterr"><b><i className="codicon codicon-error" /> {tx('这一集的状态算不出来，所以分镜、时间和预览都是空的')}</b>
              <div className="dim">{tx('原因：')}{ep.doc.status_error}</div>
@@ -494,7 +494,7 @@ function Pop({icon, title, children}: {icon: string; title: string; children: (c
 function useQuiet(st: EpStatus | null, silent: boolean) {
   return useMemo(() => {
     if (!st || !silent) return st;
-    return {...st, lines: st.lines.map((l) => ({...l, audio: null})), shots: st.shots.map((s) => ({...s, spec: {...s.spec, subtitle: null}}))};
+    return {...st, preview_audio: null, lines: st.lines.map((l) => ({...l, audio: null})), shots: st.shots.map((s) => ({...s, spec: {...s.spec, subtitle: null}}))};
   }, [st, silent]);
 }
 

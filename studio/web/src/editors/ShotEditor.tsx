@@ -1,7 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import {api, ApiError, fmtSec, loadEpisode} from '../api';
 import {CodeEditor} from '../lazy';
-import {ShotPlayer} from '../lazy';
+import {ShotPlayer, SoundNote} from '../lazy';
 import {MarkdownView} from '../markdown';
 import {KnowledgeBanner} from '../views/Estimate';
 import {choose, closeTab, confirmBox, errToast, setDirty, toast, useStore} from '../ui';
@@ -111,7 +111,7 @@ export function ShotEditor({project, episode, shot, no, lineNo, tabKey, onDelete
           </div>
           {st && ss ? (
             mode === 'blocks' || mode === 'live' ? (
-              <ShotPlayer st={st} shot={ss} blocks={mode === 'blocks'} />
+              <div style={{position: 'relative'}}><ShotPlayer st={st} shot={ss} blocks={mode === 'blocks'} /><SoundNote st={st} /></div>
             ) : (mode === 'draft' ? ss.draft_url : ss.full_url) ? (
               <video key={mode === 'draft' ? ss.draft_url! : ss.full_url!} src={(mode === 'draft' ? ss.draft_url : ss.full_url)!} controls loop />
             ) : (
