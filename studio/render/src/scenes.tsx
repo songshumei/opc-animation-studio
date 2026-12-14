@@ -2,6 +2,7 @@ import React from 'react';
 import {AbsoluteFill, interpolate, spring, staticFile, useVideoConfig} from 'remotion';
 import {Character} from './Character';
 import {GeoMap} from './geo';
+import {HexMapScene} from './hexmap';
 import {SetScene} from './sprite';
 import {SlipWell} from './three/SlipWell';
 import {MuyeBattle} from './three/MuyeBattle';
@@ -616,6 +617,7 @@ export const SCENES: Record<string, React.FC<SceneProps>> = {
   eyes: Eyes,
   map: MapScene,
   geo: GeoMap,
+  hexmap: HexMapScene,
   set: SetScene,
   counter: Counter,
   box: Box,
