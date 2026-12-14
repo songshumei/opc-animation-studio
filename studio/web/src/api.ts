@@ -53,7 +53,7 @@ export type EpStatus = {
   missing_lines: string[]; sfx: {name: string; from: number; volume: number; url: string}[]; ducks?: [number, number][];
   /** the export's own sound (same mix, loudness, limiter); url null while the server mixes it; pre = cover frames it starts with */
   preview_audio?: {key: string; url: string | null; pre: number} | null;
-  music?: MusicClip[]; beats?: {beats: number[]; bars: number[]}; beat_sync?: boolean; sub_font?: string; sub_size?: number;
+  music?: MusicClip[]; beats?: {beats: number[]; bars: number[]}; beat_sync?: boolean; sub_font?: string; sub_size?: number; cover?: {url: string; frames: number} | null;
   ep_draft_url: string | null; ep_full_url: string | null; pending?: boolean;
 };
 /** A clip on a music track (frames at 30 fps). i: its index in the script's [[music]] (null: the old single-music

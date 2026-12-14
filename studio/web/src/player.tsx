@@ -1,7 +1,7 @@
 // Live preview in the browser: the same React components the server renders, drawn by this computer's GPU.
 import React, {useMemo} from 'react';
 import {Player} from '@remotion/player';
-import {AbsoluteFill, Html5Audio, Sequence} from 'remotion';
+import {AbsoluteFill, Html5Audio, Img, Sequence} from 'remotion';
 import {ShotView} from '@render/shot';
 import type {EpStatus, MusicClip, ShotStatus} from './api';
 import {tx} from './i18n';
@@ -73,10 +73,13 @@ const ShotComp: React.FC<{spec: any; clips: Clip[]; blocks: boolean}> = ({spec, 
 /** A three.js shot (template xxx3d), or one whose transition draws a three.js shot before it. */
 const is3d = (spec: any) => /3d$/.test(spec?.template ?? '') || /3d$/.test(spec?.prev?.template ?? '');
 
-const EpisodeComp: React.FC<{shots: ShotStatus[]; clips: Clip[]; blocks: boolean}> = ({shots, clips, blocks}) => {
+const EpisodeComp: React.FC<{shots: ShotStatus[]; clips: Clip[]; blocks: boolean; cover?: {url: string; frames: number} | null}> = ({shots, clips, blocks, cover}) => {
   const K = k(blocks);
   return (
     <AbsoluteFill style={{background: '#000'}}>
+      {cover && <Sequence from={0} durationInFrames={Math.max(1, K(cover.frames))} name="封面">
+        <Img src={cover.url} style={{width: '100%', height: '100%', objectFit: 'cover'}} />
+      </Sequence>}
       {shots.map((s) => (
         // premount: a shot is mounted (hidden) before its turn, so a 3D scene has its canvas and textures ready when it
         // shows; otherwise the first frames show the bare backdrop (2-35 -> 2-36 flashed sky blue, 2026-12-14)
@@ -164,16 +167,35 @@ export const EpisodePlayer: React.FC<{st: EpStatus; blocks: boolean; playerRef?:
   const len = range ? Math.max(1, Math.min(st.total, range.to) - from) : st.total;
   const shots = useMemo(() => (range ? st.shots.filter((s) => s.from < from + len && s.from + s.dur > from).map((s) => ({...s, from: s.from - from})) : st.shots),
     [st.shots, range, from, len]);
-  const clips = useMemo(() => clipsFor(st, from, len, true), [st, from, len]);
-  const inputProps = useMemo(() => ({shots, clips, blocks}), [shots, clips, blocks]);
+  // the whole episode opens on its cover, as the export does (2026-12-14). The cover's frames come first in the player;
+  // playerRef stays in episode frames (seekTo(0) = the very start, with the cover; during the cover the frame is 0)
+  const cover = !range && st.cover ? st.cover : null, intro = cover ? cover.frames : 0;
+  const shots2 = useMemo(() => (intro ? shots.map((s) => ({...s, from: s.from + intro})) : shots), [shots, intro]);
+  const clips = useMemo(() => {
+    const c = clipsFor(st, from, len, true), pa = st.preview_audio;
+    if (!intro) return c;
+    if (pa?.url) return [{url: pa.url, from: 0, len: len + intro, trim: Math.max(0, pa.pre - intro) + from}];   // the export's sound has the cover in front already
+    return c.map((x) => ({...x, from: x.from + intro}));
+  }, [st, from, len, intro]);
+  const inputProps = useMemo(() => ({shots: shots2, clips, blocks, cover}), [shots2, clips, blocks, cover]);
+  const introK = blocks ? Math.round(intro / 2) : intro;
+  const setRef = (r: any) => {
+    if (!playerRef) return;
+    playerRef.current = r && introK ? new Proxy(r, {get: (t, key) => {
+      if (key === 'getCurrentFrame') return () => Math.max(0, t.getCurrentFrame() - introK);
+      if (key === 'seekTo') return (x: number) => t.seekTo(x <= 0 ? 0 : x + introK);
+      const v = t[key];
+      return typeof v === 'function' ? v.bind(t) : v;
+    }}) : r;
+  };
   const [fw, fh] = frameSize(st.shots[0]?.spec);
   return (
     <Player
       key={range ? `${from}-${len}` : 'all'}
-      ref={playerRef}
+      ref={setRef}
       component={EpisodeComp as any}
       inputProps={inputProps}
-      durationInFrames={Math.max(1, blocks ? Math.ceil(len / 2) : len)}
+      durationInFrames={Math.max(1, blocks ? Math.ceil((len + intro) / 2) : len + intro)}
       fps={blocks ? 15 : 30}
       compositionWidth={fw}
       compositionHeight={fh}

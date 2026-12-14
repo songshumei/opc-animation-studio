@@ -144,6 +144,9 @@ def _make_status(P, rendering=None):
         "beat_sync": bool(P.meta.get("beat_sync")),
         "sub_font": P.meta.get("sub_font", "sans"), "sub_size": int(P.meta.get("sub_size", 44)),
         "preview_audio": _preview_audio(P),
+        # the export opens on the episode cover for INTRO_FRAMES: the preview shows it too (player.tsx)
+        "cover": ({"url": f"/api/episodes/{P.proj}/{P.ep}/cover/h?v={ci.stat().st_mtime_ns}", "frames": build.INTRO_FRAMES}
+                  if (ci := build.cover_image(P)) else None),
         "ep_draft_url": _url(ep_draft) if ep_draft.exists() else None,
         "ep_full_url": _url(ep_full) if ep_full.exists() else None,
         "updated": time.time(),
