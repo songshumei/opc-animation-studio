@@ -6,8 +6,9 @@
 //   props   = [{kind, x, y, s?, at?, until?, ...}]  y = base (ground); at = pop-in time; until = gone from then on
 //             tree house hill table(w) throne chair(text="big") banner(text) plaque(text) bars(w,n)
 //             flag(text,color) ding(n) boat horse chariot slips(text) box altar beacon(lit) bow axe cart wheat(n)
-//             board(text,color) mapboard(w, h?, marks=[{x,y,text,at?,color?}], x/y 0..1 inside the board; map = {hexmap params} puts the real
-//             territory map on the board face, flipping through the years: see hexmap.tsx) crowd(n,w,color?) fire star(color?)
+//             board(text,color) mapboard(w, h?, marks=[{x,y,text,at?,color?}], x/y 0..1 inside the board; map = {hexmap params} is
+//             different: no board, the real territory map fills the whole frame in place of bg, flipping through the years, and the
+//             figures stand in front of it; its x/y/w are ignored. The year plaque goes to the side with fewer figures. see hexmap.tsx) crowd(n,w,color?) fire star(color?)
 //             footprint sheep bird(color: gold = 凤凰) ice baby
 //             dir = -1 flips horse chariot boat cart bow axe sheep bird
 //   bounce  = 1                                      动作弹性: 0 plain ease, 1 default (overshoot, wind-up, squash; walks lean back before and carry on after), up to 1.5
@@ -1355,13 +1356,17 @@ export const StickScene: React.FC<SceneProps> = ({f, dur, params}) => {
   const props: Prop[] = (params.props ?? []).map((p: Prop) => ({...p, y: L(p.y)}));
   const flyers: Flyer[] = (params.flyers ?? []).map((fl: Flyer) => ({...fl, from: LP(fl.from), to: LP(fl.to)}));
   const fxs: Fx[] = (params.fx ?? []).map((x: Fx) => ({...x, y: L(x.y)}));
+  // a mapboard with a real map is a full-frame map behind everything (2026-12-14: 地图镜头全屏，不放在小画框里)
+  const mapProp = props.find((p) => p.kind === 'mapboard' && p.map);
+  const yearSide = actors.reduce((n, a) => n + ((a.x ?? 960) < 960 ? 1 : -1), 0) > 0 ? 'right' : 'left';
   const front = props.filter((p) => p.kind === 'table' || p.kind === 'bars');
-  const back = props.filter((p) => !front.includes(p));
+  const back = props.filter((p) => !front.includes(p) && p !== mapProp);
   const order = [...actors].sort((a, b) => (a.z ?? a.y ?? 900) - (b.z ?? b.y ?? 900));
   return (
     <VividCtx.Provider value={params.palette === 'vivid'}><AbsoluteFill>
       <svg viewBox="0 0 1920 1080" width="100%" height="100%">
-        <BG kind={params.bg ?? 'sky'} f={g} v={params.palette === 'vivid'} tone={params.palette === 'vivid' ? params.tone : undefined} />
+        {mapProp ? <HexMapView f={f} dur={dur} params={{yearSide, ...mapProp.map}} x={0} y={0} w={1920} h={1080} />
+          : <BG kind={params.bg ?? 'sky'} f={g} v={params.palette === 'vivid'} tone={params.palette === 'vivid' ? params.tone : undefined} />}
         {params.figure === 'cover' && <TrimDefs />}
         {back.map((p, i) => <PropView key={i} p={p} f={f} dur={dur} gf={g} />)}
         {order.map((a, i) => params.figure === 'cover' ? <CoverFigure key={i} a={a} f={tw(f)} g={tw(g)} dur={dur} showTag={params.tags !== false} bounce={params.bounce ?? 1} cont={!!params._cont} /> : <Figure key={i} a={a} f={tw(f)} g={tw(g)} dur={dur} showTag={params.tags !== false} q={params.q === true || params.style === 'q'} bounce={params.bounce ?? 1} cont={!!params._cont} />)}

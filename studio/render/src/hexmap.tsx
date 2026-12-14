@@ -15,7 +15,7 @@ import {FONT, SERIF, SceneProps, lerp} from './theme';
  *   flip    0.55                share of each step spent turning over (the rest holds)
  *   view    {c: [lon, lat], w: degrees of longitude} or [start, end]; default: fits every coloured state shown
  *   places  ["咸阳", "郢"]      cities to mark (names from the map's [places])
- *   year    true                the year plaque, bottom left (false to hide)
+ *   year    true                the year plaque, bottom left (false to hide); yearSide "right" puts it bottom right
  *   minor   false               also name the uncoloured neighbours
  *   show    ["周", "鲁", "卫"]   only these states are drawn (by Chinese name); the rest is open land
  *   pop     [{state = "鲁", at = 0.2}]  the state bounces at `at` (0..1 of the shot) to draw the eye
@@ -269,7 +269,7 @@ export const HexMapView: React.FC<{f: number; dur: number; params: any; x: numbe
         })()}
       </svg>
       {params.year !== false && (
-        <g transform={`translate(${X + 40 * u} ${Y + VH - 36 * u}) scale(${pop})`}>
+        <g transform={`translate(${params.yearSide === 'right' ? X + VW - 40 * u - yearW : X + 40 * u} ${Y + VH - 36 * u}) scale(${pop})`}>
           <rect x={0} y={-yearH} width={yearW} height={yearH} rx={14 * u} fill="rgba(255,250,236,.94)" stroke={INK} strokeWidth={4 * u} />
           <text x={yearW / 2} y={-yearH * 0.27} textAnchor="middle" fontFamily={SERIF} fontWeight={900} fontSize={54 * u} fill={INK}>
             {yearText(yr)}<tspan fontSize={32 * u} dx={6 * u}>年</tspan>
