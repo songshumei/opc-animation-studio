@@ -4,7 +4,7 @@ import {Role} from './mock';
 import {tx} from '../i18n';
 
 export type KItem = {id: string; title: string; ep: number | null; kind: 'event' | 'myth' | 'chain'; group: string; fields: Record<string, string>};
-export type Line = {id: string; seg: string; text: string; speak: boolean; from: number; to: number; year?: number; refs: string[];
+export type Line = {id: string; seg: string; text: string; speak: boolean; from: number; to: number; year?: number; pause?: number; hold?: number; refs: string[];
   opens: string[]; closes: string[]; quote?: [string, string]; shots: string[]; scene?: string; who?: string; en?: string};
 export type Scene = {id: string; sid: string | null; no: number; seg: string; role: Role | '待分场'; point: string; visual: string; year: number | null;
   assets: string[]; lines: Line[]; from: number; to: number; refs: string[]};
@@ -80,7 +80,7 @@ function buildEpisode(id: string, doc: any, st: EpStatus | null, target: number)
   const tm = Object.fromEntries((st?.lines ?? []).map((l) => [l.id, l]));
   const lines: Line[] = doc.lines.map((l: any) => ({
     id: l.id, seg: l.seg, who: l.who, text: l.text ?? '', speak: l.speak !== false, from: tm[l.id]?.from ?? 0, to: tm[l.id]?.to ?? 0,
-    year: l.year, refs: l.refs ?? [], opens: l.opens ?? [], closes: l.closes ?? [], quote: l.quote ? [l.quote, l.quote_src ?? ''] : undefined,
+    year: l.year, pause: l.pause, hold: l.hold, refs: l.refs ?? [], opens: l.opens ?? [], closes: l.closes ?? [], quote: l.quote ? [l.quote, l.quote_src ?? ''] : undefined,
     shots: doc.shots.filter((s: any) => s.line === l.id).map((s: any) => s.id), scene: l.scene, en: l.en,
   }));
   const sdef = Object.fromEntries((doc.scenes ?? []).map((s: any) => [s.id, s]));

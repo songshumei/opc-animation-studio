@@ -29,7 +29,7 @@ from .config import PROJECTS, VAR, episode_dir
 
 UNDO = VAR / "undo"
 ROLES = ["钩子", "铺垫", "解释", "冲突", "反转", "悬念", "梗"]
-LINE_FIELDS = {"en", "text", "seg", "hold", "opens", "closes", "year", "speak", "refs", "quote", "quote_src", "scene"}
+LINE_FIELDS = {"en", "text", "seg", "hold", "pause", "opens", "closes", "year", "speak", "refs", "quote", "quote_src", "scene"}
 SCENE_FIELDS = {"role", "point", "visual", "year", "assets", "seg"}
 PLAN_FIELDS = {"question", "content", "notes", "ids", "memes", "cliffhanger", "secs"}
 
@@ -335,6 +335,10 @@ def _clean(k, v):
         if isinstance(v, str):
             v = [x for x in re.split(r"[\s,，、]+", v) if x]
         return [str(x) for x in v]
+    if k in ("pause", "hold"):   # seconds (句后停顿 / 无旁白停顿)
+        if v == "" or v is None:
+            return None
+        return max(0.0, min(30.0, round(float(v), 2))) or None
     if k in ("year", "secs"):
         if v == "" or v is None:
             return None

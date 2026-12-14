@@ -589,6 +589,7 @@ export const Battle: React.FC<SceneProps> = ({f, dur, params}) => {
 };
 
 import {LayersScene} from "./motion/layers";
+import {EndCard} from "./endcard";
 import {WhiteboardScene} from "./motion/whiteboard";
 import {PixelScene} from "./motion/pixel";
 export const SCENES: Record<string, React.FC<SceneProps>> = {
@@ -626,6 +627,7 @@ export const SCENES: Record<string, React.FC<SceneProps>> = {
   gui: Gui,
   battle: Battle,
   stick: StickScene,
+  endcard: EndCard,   // 结束卡：大字「结束」+ 封面缩略图
 };
 
 /** 火柴人版 3D 场景（2026-12-09）：每个 xxx3d 都有一个 stickxxx3d，同一个场景，人物画成 Q 版火柴人纸片（kit StickCtx）。

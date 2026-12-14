@@ -729,7 +729,7 @@ function LineRow({e, sc, l, i, kmap, isOpen, sel, pickLine, pickShot, ops, act, 
       <td className="pw-t"><b className="pw-lv">{tx('句')}</b> {fmt(l.from)}<div className="dim" title={tx('内部 ID（不变）') + ` ${l.id}`}>{lineNo(e, l.id)}</div></td>
       <td className="pw-say">
         {l.who && <span title={tx('这句不是旁白念的：用这个角色的音色')} style={{display: 'inline-block', fontSize: 12, fontWeight: 700, color: '#141820', background: l.who === '观众' ? '#8fd3ff' : '#ffd98a', borderRadius: 4, padding: '0 6px', marginRight: 6}}>{l.who}</span>}
-        {l.speak ? <EText value={l.text} multiline render={hl} onSave={(v) => set({text: v}, '旁白')} title={tx('点击修改旁白（会重新配音）；【】括起来的词在字幕里高亮')} /> : <span className="dim">{tx('（无旁白，停顿）')}</span>}
+        {l.speak ? <EText value={l.text} multiline render={hl} onSave={(v) => set({text: v}, '旁白')} title={tx('点击修改旁白（会重新配音）；【】括起来的词在字幕里高亮')} /> : <span className="dim">{tx('（无旁白，停顿')} <EText value={l.hold === undefined ? '' : String(l.hold)} placeholder="2" onSave={(v) => set({hold: v.trim() || 2}, '停顿秒数')} title={tx('这段停顿多少秒')} /> {tx('秒）')}</span>}
         {l.speak && e.hasEn && (
           <div className={`pw-en ${l.en ? '' : 'missing'}`} onClick={(ev) => ev.stopPropagation()}>
             <span className="pw-en-k">EN</span>
@@ -742,6 +742,9 @@ function LineRow({e, sc, l, i, kmap, isOpen, sel, pickLine, pickShot, ops, act, 
             render={() => <Refs refs={l.refs} kmap={kmap} />} title={tx('点击修改，用顿号分开：上07、A3')} />
           <span className="dim">{tx('年份')}</span>
           <EText value={l.year === undefined ? '' : String(l.year)} placeholder="—" onSave={(v) => set({year: v.trim()}, '年份')} render={(v) => yearLabel(+v)} />
+          {l.speak && <><span className="dim">{tx('句后停顿')}</span>
+          <EText value={l.pause === undefined ? '' : String(l.pause)} placeholder="—" onSave={(v) => set({pause: v.trim()}, '句后停顿')} render={(v) => tx('{0} 秒', v)}
+            title={tx('念完这句后画面多停几秒（秒数，可写小数；空 = 不停）。这句最后一个镜头会跟着变长')} /></>}
         </div>
         <span className="pw-acts line">
           {act(tx('上移'), 'arrow-up', () => ops(e, [{op: 'move_line', id: l.id, dir: -1}], tx('上移句 {0}', lineNo(e, l.id))))}

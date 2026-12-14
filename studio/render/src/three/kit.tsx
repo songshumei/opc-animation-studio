@@ -6,7 +6,7 @@ import React, {useLayoutEffect, useMemo, useRef} from 'react';
 import {Easing} from 'remotion';
 import * as THREE from 'three';
 import {useLoader, useThree} from '@react-three/fiber';
-import {staticFile} from 'remotion';
+import {staticFile, useVideoConfig} from 'remotion';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {useDraft} from '../theme';
 
@@ -23,6 +23,13 @@ export function rng(seed: number) {
  * Returns the frame/duration on the full timeline.
  */
 export function useRange(f: number, dur: number, params: any, full = 300) {
+  // hold = 2: the scene's animation finishes 2 s before the shot ends and the last picture stays (停住 2 秒)
+  const {fps} = useVideoConfig();
+  if (params?.hold) {
+    const d = Math.max(2, dur - Math.round(params.hold * fps));
+    f = Math.min(f, d - 1);
+    dur = d;
+  }
   const r = params?.range;
   if (!r) return {f, dur};
   const t = Math.min(1, f / Math.max(1, dur - 1));

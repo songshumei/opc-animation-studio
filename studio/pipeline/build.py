@@ -462,7 +462,8 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
         else:
             f, d = None, ln["hold"]
         nxt = lines[i + 1] if i + 1 < len(lines) else None
-        span = d + (LINE_GAP if nxt and nxt["seg"] == ln["seg"] else SEG_GAP)
+        # pause = seconds of picture after the line has been said (句后停顿): its last shot runs on that much longer
+        span = d + (LINE_GAP if nxt and nxt["seg"] == ln["seg"] else SEG_GAP) + float(ln.get("pause", 0) or 0)
         cut = None
         if sync and bm and t:
             # the cut into this line lands on a beat: one in the pause before it (the picture changes a moment before the
@@ -662,6 +663,18 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
             prev_stick = None
             legacy_t0 = None
         art = []
+        if params.get("image") == "cover":   # 结束卡 (endcard): the episode's cover picture, staged like a project picture
+            ci = cover_image(P)
+            if ci:
+                rel = f"proj/{proj}/{epname}/cover-{ci.name}"
+                dst = PUBLIC / rel
+                if not dst.exists() or dst.stat().st_mtime < ci.stat().st_mtime:
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(ci, dst)
+                params = {**params, "image": rel}
+                art.append((f"cover/{ci.name}", int(ci.stat().st_mtime)))
+            else:
+                params = {k: v for k, v in params.items() if k != "image"}
         params = stage_art(params, proj, art)
         if size != ASPECTS["16:9"] and template not in PORTRAIT_OK:
             raise RuntimeError(f"竖屏（9:16）目前只支持 {' / '.join(sorted(PORTRAIT_OK))} 模板：镜头 {s['id']} 用的是 {template}")
