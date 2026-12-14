@@ -166,6 +166,7 @@ def episode_meta(pid: str, script: dict) -> tuple[dict, str]:
     d = load(pid)["defaults"]
     meta = {"voice": d["voice"], "rate": d["rate"], "bgm": d.get("bgm") or None, "bgm_volume": d["bgm_volume"], "beat_sync": bool(d.get("beat_sync")),
             "sub_font": d.get("sub_font") or "sans", "sub_size": d.get("sub_size") or 44,
+            "watermark": d.get("watermark") or "", "watermark_alpha": d.get("watermark_alpha") or 0.03,
             **script.get("episode", {})}
     style = script.get("style", {}).get("prompt") or d.get("style", "")
     if d.get("art_style"):  # the asset library's art style wins: shots, characters and scenes then match

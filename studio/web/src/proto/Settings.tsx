@@ -148,6 +148,15 @@ export function SeriesSettings({S}: {S: Series}) {
       <Row label={tx('字幕')} hint={tx('整个系列的字幕字体和字号；也可以点时间轴上「旁白」两个字来改')}>
         <SubtitleLook font={d.sub_font ?? 'sans'} size={d.sub_size ?? 44} save={save} />
       </Row>
+      <Row label={tx('隐藏水印')} hint={tx('申明版权：这行字会淡淡地藏在每个镜头里（位置随机、每 4 秒换一处），肉眼几乎看不见，把画面对比度拉高就能看出来。改了要重新渲染所有镜头')}>
+        <input className="text" style={{width: 260}} defaultValue={d.watermark ?? ''} key={`wm${d.watermark ?? ''}`} placeholder={tx('例：©周朝八百年 · 某某出品')}
+          onBlur={(e) => e.target.value.trim() !== (d.watermark ?? '') && save('defaults.watermark', e.target.value.trim())}
+          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
+        <span className="pw-fk" style={{margin: '0 6px 0 12px'}}>{tx('强度')}</span>
+        <select className="text" value={String(d.watermark_alpha ?? 0.03)} onChange={(e) => save('defaults.watermark_alpha', Number(e.target.value))}>
+          {[[0.02, '很淡'], [0.03, '淡（推荐）'], [0.05, '稍明显']].map(([v, l]) => <option key={v} value={String(v)}>{tx(l as string)}</option>)}
+        </select>
+      </Row>
       <Row label={tx('统一画风')} hint={tx('资产库里的画风：角色、场景、道具和镜头画面都用它，所以前后一致')}>
         <ArtStyle value={d.art_style ?? ''} onSave={(v) => save('defaults.art_style', v)} />
       </Row>

@@ -27,6 +27,7 @@ export type ShotSpec = {
   draft?: boolean; // 15 fps, 720p, block-out 3D (see build.py --draft)
   beats?: {heavy: number[]; accents: number[]}; // 对拍 (beat sync): shot-local frames of the music's heavy hits and accents (keywords pop on accents)
   sub?: {font?: string; size?: number};          // 字幕字体、字号 (系列设置): absent = 黑体 44
+  wm?: {text: string; a?: number};              // 隐藏水印 (系列设置 defaults.watermark)
 };
 
 const Camera: React.FC<{cam: any; f: number; dur: number; children: React.ReactNode; cover?: boolean}> = ({cam, f, dur, children, cover}) => {
@@ -145,7 +146,26 @@ export const ShotView: React.FC<{spec: ShotSpec}> = ({spec}) => {
           </React.Fragment>
       ))}
       {hits.length > 0 && <HitTop f={f} hits={hits} W={width} H={height} />}
+      {spec.wm?.text && <Watermark text={spec.wm.text} a={spec.wm.a ?? 0.03} id={spec.id} f={f} W={width} H={height} />}
     </AbsoluteFill>
     </DraftCtx.Provider>
   );
+};
+
+/** 隐藏水印（系列设置 defaults.watermark）: the text, very faint (a = 0.03 → every pixel under it moves 8 of 255 levels), at a spot picked from the shot id that
+ * moves every 4 s, a little tilted.
+ * The eye barely sees it; raising the contrast of a frame (曲线 / 色阶) shows it plainly. Never under the subtitles. */
+const Watermark: React.FC<{text: string; a: number; id: string; f: number; W: number; H: number}> = ({text, a, id, f, W, H}) => {
+  const slot = Math.floor(f / 120);
+  let h = 2166136261;
+  for (const ch of `${id}#${slot}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const r1 = ((h >>> 0) % 10000) / 10000, r2 = ((Math.imul(h, 48271) >>> 0) % 10000) / 10000, r3 = ((Math.imul(h, 69621) >>> 0) % 10000) / 10000;
+  const fs = Math.round(Math.min(W, H) * 0.04);
+  const x = W * (0.06 + r1 * 0.62), y = H * (0.1 + r2 * 0.62), rot = (r3 - 0.5) * 24;
+  const st: React.CSSProperties = {position: 'absolute', left: 0, top: 0, fontSize: fs, fontWeight: 700, whiteSpace: 'nowrap', fontFamily: '"Noto Sans SC", sans-serif', letterSpacing: '0.08em'};
+  return <AbsoluteFill style={{pointerEvents: 'none'}}>
+    {/* difference with a near-black grey: every pixel under the letters moves by the same few levels (a = 0.05 → 13 of 255),
+        on light and dark pictures alike, with no visible edge or shadow */}
+    <div style={{...st, left: x, top: y, transform: `rotate(${rot}deg)`, color: `rgb(${Math.round(a * 255)},${Math.round(a * 255)},${Math.round(a * 255)})`, mixBlendMode: 'difference'}}>{text}</div>
+  </AbsoluteFill>;
 };

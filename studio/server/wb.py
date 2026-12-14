@@ -115,7 +115,8 @@ SETTING_NAMES = {"title": "名称", "pitch": "一句话目标", "audience": "目
                  "generate.tone": "口吻", "generate.humor": "幽默程度", "generate.memes": "网络梗密度", "generate.hook": "钩子补充说明", "generate.hook_secs": "钩子时限", "generate.hook_kinds": "钩子类型", "langs": "其他语言版本",
                  "generate.notes": "其他要求", "generate.gates": "人工把关", "defaults.voice": "配音", "defaults.rate": "语速",
                  "defaults.bgm": "背景音乐", "defaults.bgm_volume": "配乐音量", "defaults.beat_sync": "对拍", "defaults.style": "统一画风",
-                 "defaults.sub_font": "字幕字体", "defaults.sub_size": "字幕字号"}
+                 "defaults.sub_font": "字幕字体", "defaults.sub_size": "字幕字号",
+                 "defaults.watermark": "隐藏水印", "defaults.watermark_alpha": "水印强度"}
 
 
 SUB_FONTS = ("sans", "serif", "kai")   # 字幕字体（render/src/theme.ts SUB_FONTS）
@@ -130,6 +131,10 @@ def _setting(k, v):
         return bool(v)
     if k == "defaults.sub_font":
         return v if v in SUB_FONTS else "sans"
+    if k == "defaults.watermark":   # 隐藏水印：一行字，空 = 不加
+        return " ".join(str(v or "").split())[:40]
+    if k == "defaults.watermark_alpha":
+        return min(0.15, max(0.02, round(float(v or 0.03), 3)))
     if k == "defaults.sub_size":
         return min(96, max(24, round(float(v or 44))))
     if k == "defaults.bgm_volume":
