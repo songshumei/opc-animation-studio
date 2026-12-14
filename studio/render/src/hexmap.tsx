@@ -17,6 +17,10 @@ import {FONT, SERIF, SceneProps, lerp} from './theme';
  *   places  ["咸阳", "郢"]      cities to mark (names from the map's [places])
  *   year    true                the year plaque, bottom left (false to hide)
  *   minor   false               also name the uncoloured neighbours
+ *   show    ["周", "鲁", "卫"]   only these states are drawn (by Chinese name); the rest is open land
+ *   pop     [{state = "鲁", at = 0.2}]  the state bounces at `at` (0..1 of the shot) to draw the eye
+ *   reveal  true                with pop: a state stays hidden until its pop, then grows in (分封 one by one)
+ *   route   {from = "镐京", to = "洛邑", at = 0.3, len = 0.3}  an arrow drawn from one city to another (迁都, 出兵)
  */
 
 type Snap = {year: number; own: string; labels: Record<string, [number, number, number, number]>};
@@ -47,13 +51,35 @@ const INK = '#2b2b33';
 const DIRS = [0, 60, 120, 180, 240, 300].map((a) => (a * Math.PI) / 180);
 const ease = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const cl = (v: number) => Math.max(0, Math.min(1, v));
+/** A pop: grows in from 0.55 with an overshoot (reveal), or a bump up and back (highlight). t = frames since it. */
+const bounce = (t: number, grow: boolean) =>
+  grow ? 1 - 0.45 * Math.exp(-t / 5) * Math.cos(t / 2.4) : 1 + 0.22 * Math.exp(-t / 6) * Math.sin(t / 2.4);
 const yearText = (y: number) => (y < 0 ? `前 ${-y}` : `${y}`);
 
+/** The whole frame is the map. */
 export const HexMapScene: React.FC<SceneProps> = ({f, dur, params}) => {
-  const {width: VW, height: VH} = useVideoConfig();
+  const {width, height} = useVideoConfig();
+  return (
+    <AbsoluteFill style={{background: SEA}}>
+      <svg viewBox={`0 0 ${width} ${height}`} width="100%" height="100%">
+        <HexMapView f={f} dur={dur} params={params} x={0} y={0} w={width} h={height} />
+      </svg>
+    </AbsoluteFill>
+  );
+};
+
+/**
+ * The map inside a box of an outer svg (x, y, w, h in its units): the hexmap scene, or the face of a 火柴人 mapboard
+ * (stick.tsx, prop `mapboard` with `map = {...}`) with the figures still standing in front. Besides the params above,
+ * `at` / `until` (0..1 of the shot) set when the map's own timeline runs; before `at` it holds the first year.
+ */
+export const HexMapView: React.FC<{f: number; dur: number; params: any; x: number; y: number; w: number; h: number}> = ({f: f0, dur: dur0, params, x: X, y: Y, w: VW, h: VH}) => {
   const d = useHex(params.map ?? 'zhou');
   const g = useMemo(() => (d ? prepare(d) : null), [d]);
-  if (!d || !g) return <AbsoluteFill style={{background: SEA}} />;
+  if (!d || !g) return <rect x={X} y={Y} width={VW} height={VH} fill={SEA} />;
+  const t0 = (params.at ?? 0) * dur0, t1 = (params.until ?? 1) * dur0;
+  const f = Math.max(0, Math.min(f0, t1) - t0), dur = Math.max(1, t1 - t0);
+  const u = Math.max(0.5, VW / 1920);                     // size of the plaque and credit, relative to a full frame
 
   // which snapshots, in order
   const snapAt = (y: number) => {
@@ -100,7 +126,8 @@ export const HexMapScene: React.FC<SceneProps> = ({f, dur, params}) => {
   const box1 = vv ? toBox(vv[1]) : fit(VW / VH, 0.96);
   const kc = vv ? ease(f / Math.max(1, dur)) : hold;
   const vb = {x: lerp(box0.x, box1.x, kc), y: lerp(box0.y, box1.y, kc), w: lerp(box0.w, box1.w, kc)};
-  // never show past the edge of the grid
+  // never show past the edge of the grid: no wider or taller than it, and inside it
+  vb.w = Math.min(vb.w, d.W, (d.H * VW) / VH);
   const vh = (vb.w * VH) / VW;
   vb.x = vb.w >= d.W ? (d.W - vb.w) / 2 : Math.max(0, Math.min(d.W - vb.w, vb.x));
   vb.y = vh >= d.H ? (d.H - vh) / 2 : Math.max(0, Math.min(d.H - vh, vb.y));
@@ -115,10 +142,28 @@ export const HexMapScene: React.FC<SceneProps> = ({f, dur, params}) => {
   }
   const groups = g.groups(B, moving);                      // cells that do not change are the same in A and B
   // neighbours without a colour of their own: a shade darker than open land, so the states in the story stand out
-  const colorOf = (o: string) => (o === '' ? LAND : d.states[g.idx(o)].minor && !params.minor ? '#e2d3ae' : d.states[g.idx(o)].color);
+  const colorOf = (o: string) => (o === '' || hidden(o) ? LAND : d.states[g.idx(o)].minor && !params.minor ? '#e2d3ae' : d.states[g.idx(o)].color);
 
+  // show / pop / reveal: per state (Chinese name), on the shot's clock
+  const pops: Record<string, number> = {};
+  (params.pop ?? []).forEach((p: any) => (pops[p.state] = (p.at ?? 0) * dur0));
+  const showSet: Set<string> | null = params.show ? new Set(params.show) : null;
+  const hidden = (o: string) => {
+    if (!o) return false;
+    const zh = d.states[g.idx(o)].zh;
+    if (showSet && !showSet.has(zh)) return true;
+    return !!params.reveal && zh in pops && f0 < pops[zh];
+  };
+  const popK = (zh: string) => (zh in pops && f0 >= pops[zh] ? f0 - pops[zh] : -1);   // frames since its pop
+  const hiddenCodes = new Set<string>();
+  d.cells.forEach((_, i) => {
+    for (const sn of [A, B]) {
+      const o = own(sn, i);
+      if (o && hidden(o)) hiddenCodes.add(o);
+    }
+  });
   // borders: crossfade A -> B over the flip
-  const bA = g.borders(A), bB = g.borders(B);
+  const bA = g.borders(A, hiddenCodes), bB = g.borders(B, hiddenCodes);
   const bk = step > 0 ? ease(kFlip) : 1;
 
   // labels: same state glides, others fade
@@ -128,13 +173,16 @@ export const HexMapScene: React.FC<SceneProps> = ({f, dur, params}) => {
   ids.forEach((k) => {
     const st = d.states[+k];
     if (st.minor && !params.minor) return;
+    if (showSet && !showSet.has(st.zh)) return;
+    if (params.reveal && st.zh in pops && f0 < pops[st.zh]) return;
     const a = LA[k], b = LB[k];
     const kk = step > 0 ? ease(cl((kFlip - 0.3) / 0.7)) : 1;
     const p = a && b ? [lerp(a[0], b[0], kk), lerp(a[1], b[1], kk), lerp(a[2], b[2], kk), lerp(a[3], b[3], kk)] : (b ?? a)!;
     const op = a && b ? 1 : b ? kk : 1 - kk;
     if (op <= 0.01 || p[2] < 4) return;
     const px = Math.max(20 * s, Math.min(96 * s, p[3] * R * 0.95, Math.sqrt(p[2]) * R * 0.55));   // by how deep the land is
-    const scale = b && !a ? 0.6 + 0.4 * kk : 1;
+    const pk = popK(st.zh);
+    const scale = (b && !a ? 0.6 + 0.4 * kk : 1) * (pk >= 0 ? bounce(pk, !!params.reveal) : 1);
     labels.push(
       <text key={k} x={p[0]} y={p[1]} dy={px * 0.36} textAnchor="middle" fontFamily={SERIF} fontWeight={900} fontSize={px}
         fill="#fff" stroke={INK} strokeWidth={px * 0.16} paintOrder="stroke" opacity={op}
@@ -145,16 +193,34 @@ export const HexMapScene: React.FC<SceneProps> = ({f, dur, params}) => {
   const y0 = steps[Math.max(0, step - 1)].year, y1 = steps[step].year;
   const yr = step > 0 ? Math.round(lerp(y0, y1, ease(kFlip))) : y1;
 
+  const credit = (d.source.startsWith('Borders: jiangshan') ? '疆域：江山时序 jiangshan-map（GPL-3.0）' : '疆域：Seshat Cliopatria（CC BY 4.0），有修正') + ' · 示意';
+  const yearW = (yearText(yr).length * 32 + 80) * u, yearH = 84 * u;
+  const pop = 1 + (flipping ? 0.06 * Math.sin(Math.PI * kFlip) : 0);
   return (
-    <AbsoluteFill style={{background: SEA}}>
-      <svg viewBox={`${vb.x} ${vb.y} ${vb.w} ${(vb.w * VH) / VW}`} width="100%" height="100%">
+    <g>
+      <rect x={X} y={Y} width={VW} height={VH} fill={SEA} />
+      <svg x={X} y={Y} width={VW} height={VH} viewBox={`${vb.x} ${vb.y} ${vb.w} ${(vb.w * VH) / VW}`} preserveAspectRatio="xMidYMid slice">
         <defs>
           <filter id="hx-shadow" x="-5%" y="-5%" width="110%" height="110%">
             <feDropShadow dx={0} dy={6 * s} stdDeviation={5 * s} floodColor="#1d3a48" floodOpacity={0.35} />
           </filter>
         </defs>
         <g filter="url(#hx-shadow)">
-          {[...groups.entries()].map(([o, p]) => <path key={o || '-'} d={p} fill={colorOf(o)} />)}
+          {[...groups.entries()].map(([o, p]) => {
+            const st = o ? d.states[g.idx(o)] : null;
+            const pk = st && !hidden(o) ? popK(st.zh) : -1;
+            // open land: the gaps between cells closed, so it reads as ground and the states as tiles on it
+            if (!o || hidden(o) || (st!.minor && !params.minor)) return <path key={o || '-'} d={p} fill={colorOf(o)} stroke={colorOf(o)} strokeWidth={R * 0.1} />;
+            if (pk < 0 || pk > 40) return <path key={o || '-'} d={p} fill={colorOf(o)} />;
+            const L = d.snaps[B].labels[String(g.idx(o))] ?? d.snaps[A].labels[String(g.idx(o))];
+            const sc = bounce(pk, !!params.reveal);
+            const cxy = L ? `${L[0]} ${L[1]}` : '0 0';
+            return (
+              <g key={o} transform={`translate(${cxy}) scale(${sc}) translate(${L ? -L[0] : 0} ${L ? -L[1] : 0})`}>
+                <path d={p} fill={colorOf(o)} stroke="#fff" strokeWidth={R * 0.35 * Math.max(0, 1 - pk / 18)} />
+              </g>
+            );
+          })}
         </g>
         {d.rivers.map((p, i) => <path key={i} d={p} fill="none" stroke="#5aa6c4" strokeWidth={Math.max(2.2, 3 * s)} strokeLinecap="round" strokeLinejoin="round" opacity={0.85} />)}
         <path d={bA} fill="none" stroke={INK} strokeWidth={Math.max(3, 4 * s)} strokeLinecap="round" opacity={0.75 * (1 - bk)} />
@@ -181,18 +247,35 @@ export const HexMapScene: React.FC<SceneProps> = ({f, dur, params}) => {
           );
         })}
         {labels}
+        {params.route && (() => {
+          const r = params.route, a = d.places[r.from], b = d.places[r.to];
+          if (!a || !b) return null;
+          const k = ease(cl((f0 - (r.at ?? 0.2) * dur0) / Math.max(1, (r.len ?? 0.3) * dur0)));
+          if (k <= 0) return null;
+          const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2 - Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.3;
+          const P = (t: number) => [(1 - t) ** 2 * a[0] + 2 * (1 - t) * t * mx + t * t * b[0], (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * my + t * t * b[1]];
+          const pts = Array.from({length: 41}, (_, i) => P((i / 40) * k));
+          const [ex, ey] = pts[pts.length - 1], [px, py] = pts[pts.length - 2];
+          const ang = (Math.atan2(ey - py, ex - px) * 180) / Math.PI;
+          return (
+            <g>
+              <path d={'M' + pts.map((q) => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join(' L')} fill="none" stroke="#fff" strokeWidth={16 * s} strokeLinecap="round" />
+              <path d={'M' + pts.map((q) => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join(' L')} fill="none" stroke="#c8332b" strokeWidth={9 * s} strokeLinecap="round" strokeDasharray={`${22 * s} ${14 * s}`} />
+              <path d={`M${18 * s},0 L${-14 * s},${-14 * s} L${-8 * s},0 L${-14 * s},${14 * s}z`} transform={`translate(${ex} ${ey}) rotate(${ang})`} fill="#c8332b" stroke="#fff" strokeWidth={3 * s} />
+            </g>
+          );
+        })()}
       </svg>
       {params.year !== false && (
-        <div style={{position: 'absolute', left: 48, bottom: 40, padding: '10px 26px 12px', background: 'rgba(255,250,236,.92)', border: `4px solid ${INK}`,
-          borderRadius: 14, boxShadow: '0 6px 0 rgba(43,43,51,.35)', fontFamily: SERIF, fontWeight: 900, fontSize: 56, color: INK, letterSpacing: 2,
-          transform: `scale(${1 + (flipping ? 0.06 * Math.sin(Math.PI * kFlip) : 0)})`, transformOrigin: 'left bottom'}}>
-          {yearText(yr)}<span style={{fontSize: 34, marginLeft: 8}}>年</span>
-        </div>
+        <g transform={`translate(${X + 40 * u} ${Y + VH - 36 * u}) scale(${pop})`}>
+          <rect x={0} y={-yearH} width={yearW} height={yearH} rx={14 * u} fill="rgba(255,250,236,.94)" stroke={INK} strokeWidth={4 * u} />
+          <text x={yearW / 2} y={-yearH * 0.27} textAnchor="middle" fontFamily={SERIF} fontWeight={900} fontSize={54 * u} fill={INK}>
+            {yearText(yr)}<tspan fontSize={32 * u} dx={6 * u}>年</tspan>
+          </text>
+        </g>
       )}
-      <div style={{position: 'absolute', right: 20, bottom: 10, fontFamily: FONT, fontSize: 13, color: '#2b4a58', opacity: 0.7}}>
-        {d.source.startsWith('Borders: jiangshan') ? '疆域：江山时序 jiangshan-map（GPL-3.0）' : '疆域：Seshat Cliopatria（CC BY 4.0），有修正'} · 示意
-      </div>
-    </AbsoluteFill>
+      <text x={X + VW - 14 * u} y={Y + VH - 10 * u} textAnchor="end" fontFamily={FONT} fontSize={Math.max(11, 13 * u)} fill="#2b4a58" opacity={0.7}>{credit}</text>
+    </g>
   );
 };
 
@@ -219,26 +302,31 @@ function prepare(d: Hex) {
     }
     return p + 'Z';
   };
-  const bCache = new Map<number, string>();
-  const borders = (s: number) => {
-    if (bCache.has(s)) return bCache.get(s)!;
+  const bCache = new Map<any, string>();
+  const borders = (s: number, hide?: Set<string>) => {
+    const ck = s + (hide && hide.size ? ':' + [...hide].sort().join('') : '');
+    if (bCache.has(ck as any)) return bCache.get(ck as any)!;
+    const own = (sn: number, i: number) => {
+      const o = owner(sn, i);
+      return hide && hide.has(o) ? '' : o;
+    };
     let p = '';
     d.cells.forEach(([x, y], i) => {
-      const o = owner(s, i);
+      const o = own(s, i);
       DIRS.forEach((_, k) => {
         const j = nb[i][k];
         if (j > i || (j < 0 && !o)) return;                 // each shared edge once; coast edges only for owned land
-        if (j >= 0 && owner(s, j) === o) return;
+        if (j >= 0 && own(s, j) === o) return;
         const mi = (c: string) => !c || d.states[idx(c)].minor;
-        if (j >= 0 && mi(o) && mi(owner(s, j))) return;   // no lines between uncoloured neighbours
-        if (j >= 0 && !o && !owner(s, j)) return;
+        if (j >= 0 && mi(o) && mi(own(s, j))) return;   // no lines between uncoloured neighbours
+        if (j >= 0 && !o && !own(s, j)) return;
         const a = 60 * k;
         const [x1, y1] = vx(x, y, a - 30, R), [x2, y2] = vx(x, y, a + 30, R);
         if (j < 0) return;                                  // the sea edge: no line, the shadow does it
         p += `M${x1.toFixed(1)} ${y1.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}`;
       });
     });
-    bCache.set(s, p);
+    bCache.set(ck as any, p);
     return p;
   };
   // cells that change hands, each with a delay 0..1: distance (in cells) from the new owner's old land, so a conquest

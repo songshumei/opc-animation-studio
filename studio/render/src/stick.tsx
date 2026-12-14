@@ -6,7 +6,8 @@
 //   props   = [{kind, x, y, s?, at?, until?, ...}]  y = base (ground); at = pop-in time; until = gone from then on
 //             tree house hill table(w) throne chair(text="big") banner(text) plaque(text) bars(w,n)
 //             flag(text,color) ding(n) boat horse chariot slips(text) box altar beacon(lit) bow axe cart wheat(n)
-//             board(text,color) mapboard(w, marks=[{x,y,text,at?,color?}], x/y 0..1 inside the board) crowd(n,w,color?) fire star(color?)
+//             board(text,color) mapboard(w, h?, marks=[{x,y,text,at?,color?}], x/y 0..1 inside the board; map = {hexmap params} puts the real
+//             territory map on the board face, flipping through the years: see hexmap.tsx) crowd(n,w,color?) fire star(color?)
 //             footprint sheep bird(color: gold = 凤凰) ice baby
 //             dir = -1 flips horse chariot boat cart bow axe sheep bird
 //   bounce  = 1                                      动作弹性: 0 plain ease, 1 default (overshoot, wind-up, squash; walks lean back before and carry on after), up to 1.5
@@ -29,6 +30,7 @@ const VividCtx = createContext(false);
 import {AbsoluteFill, Easing, interpolate} from 'remotion';
 import {FONT, SceneProps} from './theme';
 import {isLatin} from './subsplit';
+import {HexMapView} from './hexmap';
 
 // 火柴人词汇 (the names a shot may use), one line each: pipeline/fxlib.py --check compares them with the catalog
 // library/effects/stick.toml, and build.py refuses names that are not there. Add a name here AND in the catalog
@@ -940,7 +942,7 @@ const BGBase: React.FC<{kind: string; f: number; v?: boolean}> = ({kind, f, v}) 
 };
 
 type Mark = {x: number; y: number; text?: string; at?: number; color?: string};
-type Prop = {kind: string; x: number; y: number; s?: number; at?: number; text?: string; w?: number; n?: number;
+type Prop = {map?: any; kind: string; x: number; y: number; s?: number; at?: number; text?: string; w?: number; n?: number;
   color?: string; lit?: boolean; marks?: Mark[]; dir?: number; h?: number; until?: number};
 
 const SERIF = '"Noto Serif SC", serif';
@@ -1213,10 +1215,12 @@ const MapBoard: React.FC<{p: Prop; f: number; dur: number}> = ({p, f, dur}) => {
   return <g stroke={INK} strokeWidth={5} strokeLinejoin="round">
     <path d={`M${-W * 0.3},0 L${-W * 0.24},${top + H} M${W * 0.3},0 L${W * 0.24},${top + H}`} strokeWidth={12} strokeLinecap="round" />
     <rect x={-W / 2 - 16} y={top - 16} width={W + 32} height={H + 32} rx={14} fill="#8a5a33" />
+    {p.map ? <HexMapView f={f} dur={dur} params={p.map} x={-W / 2} y={top} w={W} h={H} /> : <>
     <rect x={-W / 2} y={top} width={W} height={H} fill="#f3e6c4" />
     <path d={`M${-W / 2 + 40},${top + H * 0.62} Q${-W * 0.25},${top + H * 0.25} ${-W * 0.02},${top + H * 0.42} T${W * 0.3},${top + H * 0.36} Q${W * 0.42},${top + H * 0.5} ${W / 2 - 20},${top + H * 0.44}`} stroke="#d9a63a" strokeWidth={14} fill="none" strokeLinecap="round" />
     <path d={`M${-W / 2 + 60},${top + H * 0.85} Q${-W * 0.1},${top + H * 0.72} ${W * 0.2},${top + H * 0.82} T${W / 2 - 20},${top + H * 0.78}`} stroke="#6ab8e8" strokeWidth={12} fill="none" strokeLinecap="round" />
     {[[-0.38, 0.3], [-0.3, 0.22], [0.34, 0.66]].map(([x, y], i) => <path key={i} d={`M${W * x - 40},${top + H * y + 20} L${W * x},${top + H * y - 30} L${W * x + 40},${top + H * y + 20}z`} fill="#9cbf86" strokeWidth={4} />)}
+    </>}
     {(p.marks ?? []).map((m, i) => {
       const t = (m.at ?? 0) * dur; if (f < t) return null;
       const k = Easing.out(Easing.back(2.4))(Math.min(1, (f - t) / 8));

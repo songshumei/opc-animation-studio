@@ -138,7 +138,7 @@ years = [-1240, -202]              # which Cliopatria slices to keep
 [[fix]]
 id = "xizhou-fengjian"
 label = "西周分封（推算）"
-years = [-1046, -771]
+years = [-1046, -751]                  # 到 Cliopatria 春秋列国出现（前 750）为止；前 770 起镐京不再是周都
 make_snapshot = -1046                 # 以 -1000 切片的「周」为底，新出一个 -1046 的快照
 base_year = -1000
 area = ["Zhou Dynasty"]
@@ -148,7 +148,7 @@ rest = ""                              # 离所有封国都城都远（淮夷、
 note = "推算示意：Cliopatria 西周只有一整块，诸侯范围按都城就近划分，不是考古测绘"
 source = "《史记·周本纪》《左传·定公四年》分封记载；都城位置据考古发现（曲阜鲁故城、琉璃河燕都、天马—曲村晋都等）"
 cities = [
-  {city = "镐京", state = "周"}, {city = "洛邑", state = "周"},
+  {city = "镐京", state = "周", to = -771}, {city = "洛邑", state = "周", to = -771},
   {city = "曲阜", state = "鲁"}, {city = "营丘", state = "齐"}, {city = "翼", state = "晋"},
   {city = "朝歌", state = "卫"}, {city = "蓟", state = "燕"}, {city = "商丘", state = "宋"},
   {city = "上蔡", state = "蔡"}, {city = "宛丘", state = "陈"}, {city = "陶丘", state = "曹"},
@@ -284,7 +284,7 @@ years = [-770, -257]
 state = "Eastern Zhou"
 cities = ["洛邑", "王城", "巩"]
 km = 38
-take = ["Han", "Jin", "Zheng", "Wei", "Chu", "none"]
+take = ["Han", "Jin", "Zheng", "Wei", "Chu", "周", "晋", "卫", "应", "蔡", "陈", "宋", "Zhou Dynasty", "none"]
 note = "Cliopatria 的王畿太小、偏离洛邑"
 source = "《史记·周本纪》：秦灭西周（前 256）、东周（前 249）"
 

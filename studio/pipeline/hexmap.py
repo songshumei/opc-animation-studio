@@ -180,7 +180,7 @@ def main():
             if own[i] not in area_:
                 continue
             d, s = min((km((lon, lat), p), s) for p, s in pts)
-            own[i] = s if d <= fx.get("max_km", 1e9) else fx.get("rest", own[i])
+            own[i] = s if d <= fx.get("max_km", 1e9) else (fx.get("rest", own[i]) or None)   # rest = "" → nobody
         return own
 
     snaps = []
