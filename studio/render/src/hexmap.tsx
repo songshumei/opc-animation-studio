@@ -26,7 +26,7 @@ import {FONT, SERIF, SceneProps, lerp} from './theme';
 type Snap = {year: number; own: string; labels: Record<string, [number, number, number, number]>};
 type Hex = {W: number; H: number; R: number; K: number; cx: number; bbox: number[]; chars: string; width: number; source: string;
   cells: [number, number][]; states: {id: string; zh: string; color: string; minor: boolean}[]; places: Record<string, [number, number]>;
-  snaps: Snap[]; rivers: string[]};
+  snaps: Snap[]; rivers: string[]; land?: string};
 
 const cache: Record<string, Hex | Promise<Hex>> = {};
 function useHex(name: string): Hex | null {
@@ -142,6 +142,7 @@ export const HexMapView: React.FC<{f: number; dur: number; params: any; x: numbe
   }
   const groups = g.groups(B, moving);                      // cells that do not change are the same in A and B
   // neighbours without a colour of their own: a shade darker than open land, so the states in the story stand out
+  const blank = (o: string) => !o || hidden(o) || (d.states[g.idx(o)].minor && !params.minor);
   const colorOf = (o: string) => (o === '' || hidden(o) ? LAND : d.states[g.idx(o)].minor && !params.minor ? '#e2d3ae' : d.states[g.idx(o)].color);
 
   // show / pop / reveal: per state (Chinese name), on the shot's clock
@@ -205,12 +206,13 @@ export const HexMapView: React.FC<{f: number; dur: number; params: any; x: numbe
             <feDropShadow dx={0} dy={6 * s} stdDeviation={5 * s} floodColor="#1d3a48" floodOpacity={0.35} />
           </filter>
         </defs>
+        {d.land && <path d={d.land} fill={LAND} stroke="#b9a983" strokeWidth={Math.max(1.5, 2 * s)} strokeLinejoin="round" />}
         <g filter="url(#hx-shadow)">
           {[...groups.entries()].map(([o, p]) => {
             const st = o ? d.states[g.idx(o)] : null;
             const pk = st && !hidden(o) ? popK(st.zh) : -1;
-            // open land: the gaps between cells closed, so it reads as ground and the states as tiles on it
-            if (!o || hidden(o) || (st!.minor && !params.minor)) return <path key={o || '-'} d={p} fill={colorOf(o)} stroke={colorOf(o)} strokeWidth={R * 0.1} />;
+            // open land and uncoloured neighbours: no hexes, just the flat land under them (old maps without an outline: closed tiles)
+            if (!o || hidden(o) || (st!.minor && !params.minor)) return d.land ? null : <path key={o || '-'} d={p} fill={colorOf(o)} stroke={colorOf(o)} strokeWidth={R * 0.1} />;
             if (pk < 0 || pk > 40) return <path key={o || '-'} d={p} fill={colorOf(o)} />;
             const L = d.snaps[B].labels[String(g.idx(o))] ?? d.snaps[A].labels[String(g.idx(o))];
             const sc = bounce(pk, !!params.reveal);
@@ -232,7 +234,7 @@ export const HexMapView: React.FC<{f: number; dur: number; params: any; x: numbe
           const lift = Math.sin(Math.PI * t);
           return (
             <g key={i} transform={`translate(${x} ${y - lift * R * 0.5}) scale(${Math.max(0.04, sx) * (1 + 0.25 * lift)} ${1 + 0.25 * lift})`}>
-              <path d={g.hexPath(0, 0, R * 0.97)} fill={colorOf(t < 0.5 ? from : to)} stroke={t >= 0.5 && t < 1 ? '#fff' : 'none'} strokeWidth={R * 0.12 * (1 - t)} />
+              <path d={g.hexPath(0, 0, R * 0.97)} opacity={d.land && blank(t < 0.5 ? from : to) ? 0 : 1} fill={colorOf(t < 0.5 ? from : to)} stroke={t >= 0.5 && t < 1 ? '#fff' : 'none'} strokeWidth={R * 0.12 * (1 - t)} />
             </g>
           );
         })}

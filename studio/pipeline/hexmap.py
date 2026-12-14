@@ -285,6 +285,19 @@ def main():
                 rivers.append("M" + " L".join(f"{x:.0f} {y:.0f}" for x, y in pts))
 
     sidx = {s: i for i, s in enumerate(states_cfg)}
+    # land outline (Natural Earth), projected and thinned: open land is drawn flat, only states are hexes
+    land_d = []
+    for bb, rs in land:
+        for r in rs[:1]:
+            pts, last = [], None
+            for lon, lat in r:
+                p = proj(max(lon0 - 2, min(lon1 + 2, lon)), max(lat0 - 2, min(lat1 + 2, lat)))
+                if last is None or abs(p[0] - last[0]) + abs(p[1] - last[1]) >= 3:
+                    pts.append(p)
+                    last = p
+            if len(pts) > 3:
+                land_d.append("M" + " L".join(f"{x:.0f} {y:.0f}" for x, y in pts) + "Z")
+
     used = sorted({o for s in snaps for o in s["own"] if o}, key=lambda s: sidx[s])
     uidx = {s: i for i, s in enumerate(used)}
     width = 1 if len(used) <= len(CHARS) else 2
@@ -302,6 +315,7 @@ def main():
         "snaps": [{"year": s["year"], "fixes": s["fixes"], "own": "".join(enc(uidx[o]) if o else "." * width for o in s["own"]),
                    "labels": {str(uidx[o]): v for o, v in labels(s["own"]).items()}} for s in snaps],
         "rivers": rivers,
+        "land": "".join(land_d),
     }
     dst = PUBLIC / "geo" / f"hexmap-{name}.json"
     dst.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
