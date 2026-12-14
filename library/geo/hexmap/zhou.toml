@@ -46,7 +46,7 @@ years = [-1240, -202]              # which Cliopatria slices to keep
 "Yue" = {zh = "越", color = "#2f7a5a", capital = "会稽"}
 "Han" = {zh = "韩", color = "#e08a2a", capital = "阳翟"}
 "Zhao" = {zh = "赵", color = "#5b6fd6", capital = "邯郸"}
-"Wei" = {zh = "魏", color = "#c0392b", capital = "安邑"}
+"Wei" = {zh = "魏", color = "#8cbf3a", capital = "安邑"}
 "Zhongshan" = {zh = "中山", color = "#8c7a5b", capital = "灵寿"}
 "Minyue" = {zh = "闽越", color = "#5f8f6f", capital = "东冶"}
 "(Spring and Autumn States)" = {zh = "小国", color = "#b8ad94", minor = true}
