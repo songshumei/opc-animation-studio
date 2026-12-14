@@ -22,6 +22,17 @@ SFX = {
     # 重击 (fx/hit.tsx): a falling low thump with a short crack on top; build.py adds them to every hit by itself
     "slam": "aevalsrc='0.75*sin(2*PI*(32+70*exp(-16*t))*t)*exp(-3.2*t)+0.35*sin(2*PI*58*t)*exp(-8*t)+0.3*(2*random(0)-1)*exp(-35*t)':d=1.8,lowpass=f=4000,volume=0.7",
     "slam_soft": "aevalsrc='0.6*sin(2*PI*(48+55*exp(-20*t))*t)*exp(-6*t)+0.18*(2*random(0)-1)*exp(-45*t)':d=0.9,lowpass=f=3000",
+    # 2026-12-14 重特效（各有各的声音，不全是刀声）
+    "thud": "aevalsrc='0.9*sin(2*PI*(52+40*exp(-30*t))*t)*exp(-7*t)+0.25*(2*random(0)-1)*exp(-60*t)':d=1.2,lowpass=f=1200",       # 沉闷的咚：红字砸下
+    "wind": "anoisesrc=d=1.8:c=pink:a=0.5,bandpass=f=700:width_type=h:w=900,tremolo=f=0.8:d=0.6,afade=t=in:d=0.5,afade=t=out:st=1.0:d=0.8",  # 风声：烛火吹灭
+    "thunder": "aevalsrc='0.95*(2*random(0)-1)*(exp(-22*t)+0.55*exp(-1.3*t)*(0.65+0.35*sin(2*PI*2.3*t)))':d=3.0,lowpass=f=900",   # 炸雷
+    "arrow": "aevalsrc='0.35*sin(2*PI*(2600-1500*t)*t)*min(1,t*8)*exp(-2*t)+0.25*(2*random(0)-1)*min(1,t*6)*exp(-3*t)':d=0.6,highpass=f=900",  # 破空箭声
+    "thunk": "aevalsrc='0.8*sin(2*PI*(170+260*exp(-45*t))*t)*exp(-13*t)+0.35*(2*random(0)-1)*exp(-80*t)':d=0.5,lowpass=f=3000",   # 中箭
+    "fire": "anoisesrc=d=2.6:c=brown:a=0.9,lowpass=f=1100,tremolo=f=6:d=0.35,afade=t=in:d=0.35,afade=t=out:st=1.6:d=1.0",       # 轰燃
+    "crackle": "aevalsrc='0.9*(2*random(0)-1)*gt(random(1),0.9985)':d=2.0,highpass=f=1500,afade=t=out:st=1.2:d=0.8",             # 噼啪
+    "crash": "aevalsrc='0.7*(2*random(0)-1)*exp(-9*t)+0.6*sin(2*PI*(70+60*exp(-25*t))*t)*exp(-8*t)':d=1.3,bandpass=f=1500:width_type=h:w=2600",  # 木门碎裂
+    "rumble": "anoisesrc=d=3.0:c=brown:a=1.0,lowpass=f=260,afade=t=in:d=0.15,afade=t=out:st=1.4:d=1.6,volume=1.6",              # 城墙崩塌
+    "tear": "anoisesrc=d=0.9:c=white:a=0.6,bandpass=f=3200:width_type=h:w=2500,tremolo=f=38:d=0.8,afade=t=in:d=0.05,afade=t=out:st=0.6:d=0.3",  # 撕纸
 }
 
 

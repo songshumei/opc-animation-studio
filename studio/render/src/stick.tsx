@@ -29,6 +29,7 @@ import React, {createContext, useContext} from 'react';
 /** true when the 鲜明配色 (palette = "vivid") is on: figures then cast a fuller, softer shadow */
 const VividCtx = createContext(false);
 import {AbsoluteFill, Easing, interpolate} from 'remotion';
+import {BigFxView, BIG_FX, UNDER_FX, TearMap} from './bigfx';
 import {FONT, SceneProps} from './theme';
 import {isLatin} from './subsplit';
 import {HexMapView, useMapPoint} from './hexmap';
@@ -42,7 +43,7 @@ export const STICK_POSES = ['stand', 'point', 'hold', 'throwback', 'throw', 'che
 export const STICK_FACES = ['plain', 'happy', 'smug', 'angry', 'sad', 'shock', 'talk', 'dead', 'cry'];
 export const STICK_LOOKS = ['stick', 'bun', 'boss', 'king', 'woman', 'suit', 'tianzi', 'zhuhou', 'general', 'farmer', 'scholar'];
 export const STICK_ACC = ['shades', 'chain', 'beard', 'old', 'headband', 'cape', 'jade'];
-export const STICK_FX = ['puff', 'bang', 'lines', 'cloud', '!', '?', 'sweat', 'whisper', 'slash'];
+export const STICK_FX = ['puff', 'bang', 'lines', 'cloud', '!', '?', 'sweat', 'whisper', 'slash', 'tear', 'stampword', 'candle', 'lightning', 'arrow', 'blaze', 'doorburst', 'wallfall'];  // 后 7 个在 bigfx.tsx
 
 const INK = '#2b2b33';
 const GROUND = 860; // 地面线（各背景的地平线都在这里）
@@ -108,8 +109,8 @@ const poseAt = (keys: Key[], f: number, bn: number): Pose => {
 /** A damped wobble starting x frames ago: + stretches (taller, thinner), − squashes. */
 const wobble = (x: number) => (x < 0 || x > 40 ? 0 : Math.exp(-x / 7) * Math.sin(x * 0.45 + 0.6));
 
-type Act = {at: number; pose?: string; face?: string; to?: [number, number] | number; move?: number; hold?: string};
-type Actor = {name?: string; x: number; y?: number; s?: number; dir?: number; look?: string; color?: string; z?: number; tag?: boolean; acts?: Act[]; walk?: boolean; q?: boolean; acc?: string[]};
+type Act = {at: number; look?: string; pose?: string; face?: string; to?: [number, number] | number; move?: number; hold?: string};
+type Actor = {show?: number; name?: string; x: number; y?: number; s?: number; dir?: number; look?: string; color?: string; z?: number; tag?: boolean; acts?: Act[]; walk?: boolean; q?: boolean; acc?: string[]};
 
 // body proportions: normal (~3.4 heads tall) and Q版 (~2.2 heads tall, big head, short wide body)
 type Build = {hipY: number; shY: number; headR: number; neck: number; leg: [number, number]; arm: [number, number]; bodyX: number; hand: number; shX: number; armMax: number};
@@ -317,11 +318,13 @@ const Baby: React.FC<{s?: number}> = ({s = 1}) => (
   </g>
 );
 
+// an act may change the look mid-shot: {at = 0.25, look = "bun"} = the crown is knocked off
+const lookAt = (a: Actor, f: number, dur: number) => (a.acts ?? []).filter((x) => x.look && f >= x.at * dur).pop()?.look ?? a.look ?? 'bun';
 const Figure: React.FC<{a: Actor; f: number; g: number; dur: number; showTag: boolean; q?: boolean; bounce: number; cont?: boolean}> = ({a, f, g, dur, showTag, q, bounce, cont}) => {
   const vivid = useContext(VividCtx);
   const st = actorAt(a, f, dur, !!(a.q ?? q), bounce, g);
   const p = st.pose;
-  const look = a.look ?? 'bun';
+  const look = lookAt(a, f, dur);
   const s = a.s ?? 1;
   const B = (a.q ?? q) ? CHIBI : NORMAL;
   const {hipY, shY} = B;
@@ -597,7 +600,7 @@ const CoverFigure: React.FC<{a: Actor; f: number; g: number; dur: number; showTa
   const vivid = useContext(VividCtx);
   const st = actorAt(a, f, dur, true, bounce, g);
   const p = st.pose;
-  const look = a.look ?? 'bun';
+  const look = lookAt(a, f, dur);
   const s = a.s ?? 1;
   const B = CB, {hipY, shY} = B;
   const [base, trim] = ROBE2[look] ?? ROBE2.bun;
@@ -1334,7 +1337,16 @@ const HeldItem: React.FC<{kind: string; f: number}> = ({kind, f}) => {
   const art = propArt({kind, x: 0, y: 0}, f);
   return art ? <g transform={`translate(${dx},${dy}) scale(${k})`}>{art}</g> : null;
 };
-const PropView: React.FC<{p: Prop; f: number; dur: number; gf?: number}> = ({p, f, dur, gf = f}) => {
+// fall = 0.45: from 45% of the shot the prop topples over around its foot (a tree struck by lightning, wheat flattened)
+const PropView: React.FC<{p: Prop; f: number; dur: number; gf?: number}> = (props) => {
+  const {p, f, dur} = props;
+  const fa = (p as any).fall;
+  if (fa === undefined || f < fa * dur) return <PropBody {...props} />;
+  const k = Easing.out(Easing.bounce)(Math.min(1, (f - fa * dur) / 12));
+  const dir = (p as any).fallDir ?? (p.kind === 'tree' ? -1 : 1);
+  return <g transform={`rotate(${dir * 82 * k} ${p.x} ${p.y})`}><PropBody {...props} /></g>;
+};
+const PropBody: React.FC<{p: Prop; f: number; dur: number; gf?: number}> = ({p, f, dur, gf = f}) => {
   const s = p.s ?? 1;
   const t = (p.at ?? 0) * dur;
   // a prop with `at` pops in at that moment (bars drop instead, below)
@@ -1391,10 +1403,12 @@ const PropView: React.FC<{p: Prop; f: number; dur: number; gf?: number}> = ({p, 
 };
 
 // ---------------- effects ----------------
-type Fx = {at: number; kind: string; x: number; y: number; s?: number; len?: number; angle?: number; place?: any; dx?: number; dy?: number};
-const FxView: React.FC<{fx: Fx; f: number; dur: number}> = ({fx, f, dur}) => {
+type Fx = {at: number; kind: string; x: number; y: number; s?: number; len?: number; angle?: number; place?: any; dx?: number; dy?: number; [k: string]: any};
+const FxView: React.FC<{fx: Fx; f: number; dur: number; pass?: 'under' | 'over'}> = ({fx, f, dur, pass = 'over'}) => {
   const t = fx.at * dur, len = (fx.len ?? 0.18) * dur;
   if (f < t || f > t + len) return null;
+  if (BIG_FX.includes(fx.kind)) return <BigFxView fx={fx as any} fr={f - t} lenF={len} pass={pass} />;
+  if (pass === 'under') return null;
   const k = (f - t) / len;
   const pop = Easing.out(Easing.back(2))(Math.min(1, (f - t) / 6));
   const fade = k > 0.8 ? (1 - k) / 0.2 : 1;
@@ -1511,14 +1525,19 @@ export const StickScene: React.FC<SceneProps> = ({f, dur, params}) => {
   const yearSide = actors.reduce((n, a) => n + ((a.x ?? 960) < 960 ? 1 : -1), 0) > 0 ? 'right' : 'left';
   const front = props.filter((p) => p.kind === 'table' || p.kind === 'bars');
   const back = props.filter((p) => !front.includes(p) && p !== mapProp && !p.top);
-  const order = [...actors].sort((a, b) => (a.z ?? a.y ?? 900) - (b.z ?? b.y ?? 900));
+  const tearFx = mapProp ? fxs.find((x) => x.kind === 'tear') : undefined;
+  const under = fxs.filter((x) => UNDER_FX.includes(x.kind));
+  // show = 0.4: the figure is not there before 40% of the shot (comes out of a breach, a cloud of dust …)
+  const order = [...actors].filter((a) => a.show === undefined || f >= a.show * dur).sort((a, b) => (a.z ?? a.y ?? 900) - (b.z ?? b.y ?? 900));
   return (
     <VividCtx.Provider value={params.palette === 'vivid'}><AbsoluteFill>
       <svg viewBox="0 0 1920 1080" width="100%" height="100%">
-        {mapProp ? <HexMapView f={f} dur={dur} params={{yearSide, ...mapProp.map}} x={0} y={0} w={1920} h={1080} />
+        {mapProp ? (tearFx ? <TearMap fx={tearFx as any} f={f} dur={dur} map={<HexMapView f={f} dur={dur} params={{yearSide, ...mapProp.map}} x={0} y={0} w={1920} h={1080} />} />
+          : <HexMapView f={f} dur={dur} params={{yearSide, ...mapProp.map}} x={0} y={0} w={1920} h={1080} />)
           : <BG kind={params.bg ?? 'sky'} f={g} v={params.palette === 'vivid'} tone={params.palette === 'vivid' ? params.tone : undefined} />}
         {params.figure === 'cover' && <TrimDefs />}
         {back.map((p, i) => <PropView key={i} p={p} f={f} dur={dur} gf={g} />)}
+        {under.map((x, i) => <FxView key={i} fx={x} f={f} dur={dur} pass="under" />)}
         {order.map((a, i) => params.figure === 'cover' ? <CoverFigure key={i} a={a} f={tw(f)} g={tw(g)} dur={dur} showTag={params.tags !== false} bounce={params.bounce ?? 1} cont={!!params._cont} /> : <Figure key={i} a={a} f={tw(f)} g={tw(g)} dur={dur} showTag={params.tags !== false} q={params.q === true || params.style === 'q'} bounce={params.bounce ?? 1} cont={!!params._cont} />)}
         {front.map((p, i) => <PropView key={i} p={p} f={f} dur={dur} gf={g} />)}
         {late.map((p, i) => <PropView key={i} p={p} f={f} dur={dur} gf={g} />)}
