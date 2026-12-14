@@ -127,6 +127,12 @@ export function Timeline({silent, onSilent, project, ep, st, getFrame, isPlaying
   useEffect(() => void api.get('/api/sounds').then(setLib).catch(() => {}), []);
   // the playhead follows the preview (drawn directly, not through React, so the tracks don't redraw 60 times a second)
   const follow = useRef(true);
+  // scrolled by hand (scrollbar, wheel) while playing: stop following until the playhead is back in view,
+  // jumps, or playback starts again (2026-12-14, 用户：播放时拖滚动条会被拉回去)
+  const manual = useRef(false);
+  const manualAt = useRef(0);
+  const byHand = () => ((manual.current = true), (manualAt.current = performance.now()));
+  const wasPlaying = useRef(false);
   const lastF = useRef(0);
   const curRef = useRef<string | null>(null);
   const Lref = useRef(L);
@@ -139,8 +145,10 @@ export function Timeline({silent, onSilent, project, ep, st, getFrame, isPlaying
       if (clock.current) clock.current.textContent = fmtT(f);
       // keep the playhead in view while playing, and when it jumps (a line or shot picked in the tree) out of view;
       // scrolling the tracks by hand leaves the frame alone, so it doesn't pull the view back
-      const x = f * z - Lref.current, jumped = Math.abs(f - lastF.current) > 3;
-      if ((x > laneW - 30 || x < 0) && ((follow.current && isPlaying()) || (jumped && !isPlaying()))) setLeft(Math.max(0, f * z - laneW * (jumped ? 0.4 : 0.25)));
+      const x = f * z - Lref.current, jumped = Math.abs(f - lastF.current) > 3, playing = isPlaying();
+      if (jumped || (playing && !wasPlaying.current) || (x >= 0 && x <= laneW - 30 && performance.now() - manualAt.current > 300)) manual.current = false;
+      wasPlaying.current = playing;
+      if ((x > laneW - 30 || x < 0) && ((follow.current && !manual.current && playing) || (jumped && !playing))) setLeft(Math.max(0, f * z - laneW * (jumped ? 0.4 : 0.25)));
       lastF.current = f;
       const cs = shotAt(f)?.id ?? null;
       if (cs !== curRef.current) (curRef.current = cs, setCurShot(cs));
@@ -325,6 +333,7 @@ export function Timeline({silent, onSilent, project, ep, st, getFrame, isPlaying
       setZ(nz);
       setLeft(Math.max(0, f * nz - ((e.clientX - box.current!.getBoundingClientRect().left) / uz() - HEAD)));
     } else {
+      byHand();
       setLeft((l) => Math.max(0, Math.min(maxLeft, Math.min(l, maxLeft) + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY))));
     }
   };
@@ -660,7 +669,7 @@ export function Timeline({silent, onSilent, project, ep, st, getFrame, isPlaying
       </div>
       <div className="tl-scroll" onMouseDown={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
-        const go = (x: number) => setLeft(Math.max(0, Math.min(maxLeft, ((x - r.left) / r.width) * total * z - laneW / 2)));
+        const go = (x: number) => (byHand(), setLeft(Math.max(0, Math.min(maxLeft, ((x - r.left) / r.width) * total * z - laneW / 2))));
         go(e.clientX);
         const move = (m: MouseEvent) => go(m.clientX);
         const up = () => (window.removeEventListener('mousemove', move), window.removeEventListener('mouseup', up));
