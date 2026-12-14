@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {AbsoluteFill, continueRender, delayRender, staticFile, useVideoConfig} from 'remotion';
 import {FONT, SERIF, SceneProps, lerp} from './theme';
 
@@ -23,6 +23,10 @@ import {FONT, SERIF, SceneProps, lerp} from './theme';
  *   pop     [{state = "鲁", at = 0.2}]  the state bounces at `at` (0..1 of the shot) to draw the eye
  *   reveal  true                with pop: a state stays hidden until its pop, then grows in (分封 one by one)
  *   route   {from = "镐京", to = "洛邑", at = 0.3, len = 0.3}  an arrow drawn from one city to another (迁都, 出兵)
+ *   routes  [{path = ["曲阜", "濮阳", "商丘"], at, len, color?, w?, bend?}, {from = [110.2, 32.1], to = "孟津"}]  several arrows;
+ *           a path runs through every point; points are places of the map or [lon, lat]; linear = true: drawn at a steady speed
+ *   tags    [{state = "楚", text = "王", at = 0.2}]  a gold badge pops onto the state's name (称王)
+ *   fit     "all"               one still view holding every state of every year shown (no push-in)
  */
 
 type Snap = {year: number; own: string; labels: Record<string, [number, number, number, number]>};
@@ -31,12 +35,12 @@ type Hex = {W: number; H: number; R: number; K: number; cx: number; bbox: number
   snaps: Snap[]; rivers: string[]; land?: string};
 
 const cache: Record<string, Hex | Promise<Hex>> = {};
-function useHex(name: string): Hex | null {
-  const hit = cache[name];
+function useHex(name: string | null): Hex | null {
+  const hit = name ? cache[name] : undefined;
   const [d, setD] = useState<Hex | null>(hit && !(hit instanceof Promise) ? hit : null);
-  const [handle] = useState(() => (d ? null : delayRender(`hexmap ${name}`)));
+  const [handle] = useState(() => (d || !name ? null : delayRender(`hexmap ${name}`)));
   useEffect(() => {
-    if (d) return;
+    if (d || !name) return;
     const p = hit instanceof Promise ? hit : (cache[name] = fetch(staticFile(`geo/hexmap-${name}.json`)).then((r) => r.json()));
     p.then((v) => {
       cache[name] = v;
@@ -75,10 +79,17 @@ export const HexMapScene: React.FC<SceneProps> = ({f, dur, params}) => {
  * (stick.tsx, prop `mapboard` with `map = {...}`) with the figures still standing in front. Besides the params above,
  * `at` / `until` (0..1 of the shot) set when the map's own timeline runs; before `at` it holds the first year.
  */
-export const HexMapView: React.FC<{f: number; dur: number; params: any; x: number; y: number; w: number; h: number}> = ({f: f0, dur: dur0, params, x: X, y: Y, w: VW, h: VH}) => {
-  const d = useHex(params.map ?? 'zhou');
-  const g = useMemo(() => (d ? prepare(d) : null), [d]);
-  if (!d || !g) return <rect x={X} y={Y} width={VW} height={VH} fill={SEA} />;
+const prepCache = new WeakMap<Hex, ReturnType<typeof prepare>>();
+const prep = (d: Hex) => {
+  let g = prepCache.get(d);
+  if (!g) prepCache.set(d, (g = prepare(d)));
+  return g;
+};
+const lonlat = (d: Hex, [lon, lat]: number[]): [number, number] => [(lon - d.bbox[0]) * d.K * d.cx, (d.bbox[3] - lat) * d.K];
+
+/** Where the camera is on frame f0 (of a shot dur0 long), for a map drawn in a VW × VH box: the years shown, which flip is
+ * running, and the view box (map units). HexMapView draws with it; useMapPoint (stick.tsx) places figures with it. */
+function frameOf(d: Hex, g: ReturnType<typeof prepare>, params: any, f0: number, dur0: number, VW: number, VH: number) {
   const t0 = (params.at ?? 0) * dur0, t1 = (params.until ?? 1) * dur0;
   const f = Math.max(0, Math.min(f0, t1) - t0), dur = Math.max(1, t1 - t0);
   const u = Math.max(0.5, VW / 1920);                     // size of the plaque and credit, relative to a full frame
@@ -108,11 +119,12 @@ export const HexMapView: React.FC<{f: number; dur: number; params: any; x: numbe
   const kFlip = step > 0 ? cl(into / (per * flipShare)) : 1;
   const A = step > 0 ? steps[step - 1].snap : steps[0].snap;
   const B = steps[step].snap;
-  const own = (s: number, i: number) => g.owner(s, i);
 
   // camera
   // default camera: frames the land of the year on screen, moving with the flip; a slow push in on each hold
-  const fitA = g.fitView([A]), fitB = g.fitView([B]);
+  // fit = "all": one still view that holds every state of every year shown (no camera move)
+  const all = params.fit === 'all' ? g.fitView(steps.map((x) => x.snap)) : null;
+  const fitA = all ?? g.fitView([A]), fitB = all ?? g.fitView([B]);
   const fit = (aspect: number, zoom: number) => {
     const p = fitA(aspect, zoom), q = fitB(aspect, zoom), k = step > 0 ? ease(cl(kFlip * 1.25)) : 1;
     return {x: lerp(p.x, q.x, k), y: lerp(p.y, q.y, k), w: lerp(p.w, q.w, k)};
@@ -132,7 +144,7 @@ export const HexMapView: React.FC<{f: number; dur: number; params: any; x: numbe
   };
   const hold = step > 0 ? cl((into - per * flipShare) / Math.max(1, len - per * flipShare)) : cl(into / len);
   const box0 = whole(vv ? toBox(vv[0]) : fit(asp, 1.0));
-  const box1 = whole(vv ? toBox(vv[1]) : fit(asp, 0.96));
+  const box1 = whole(vv ? toBox(vv[1]) : fit(asp, all ? 1.0 : 0.96));
   const kc = vv ? ease(f / Math.max(1, dur)) : hold;
   const vb = {x: lerp(box0.x, box1.x, kc), y: lerp(box0.y, box1.y, kc), w: lerp(box0.w, box1.w, kc)};
   // never show past the edge of the grid: no wider or taller than it, and inside it
@@ -141,7 +153,32 @@ export const HexMapView: React.FC<{f: number; dur: number; params: any; x: numbe
   vb.x = vb.w >= d.W ? (d.W - vb.w) / 2 : Math.max(0, Math.min(d.W - vb.w, vb.x));
   vb.y = vh >= d.H ? (d.H - vh) / 2 : Math.max(0, Math.min(d.H - vh, vb.y));
   const s = vb.w / VW;                                    // svg units per screen pixel
+  return {f, dur, u, steps, n, step, kFlip, flipping, A, B, vb, s, hold, into, len};
+}
+
+
+
+/** For a 火柴人 shot over a full-frame map (1920 × 1080): turns a place name of the map ("孟津") or [lon, lat] into the point
+ * on screen at frame f, so figures, props and effects can stand where things happened. null when the shot has no map. */
+export function useMapPoint(params: any | null, f: number, dur: number) {
+  const d = useHex(params ? params.map ?? 'zhou' : null);
+  if (!d || !params) return null;
+  const {vb} = frameOf(d, prep(d), params, f, dur, 1920, 1080);
+  const k = 1920 / vb.w;
+  return (pt: any): [number, number] | null => {
+    const q = typeof pt === 'string' ? d.places[pt] : Array.isArray(pt) && pt.length === 2 && typeof pt[0] === 'number' ? lonlat(d, pt) : null;
+    return q ? [(q[0] - vb.x) * k, (q[1] - vb.y) * k] : null;
+  };
+}
+
+export const HexMapView: React.FC<{f: number; dur: number; params: any; x: number; y: number; w: number; h: number}> = ({f: f0, dur: dur0, params, x: X, y: Y, w: VW, h: VH}) => {
+  const d = useHex(params.map ?? 'zhou');
+  if (!d) return <rect x={X} y={Y} width={VW} height={VH} fill={SEA} />;
+  const g = prep(d);
+  const {f, dur, u, steps, step, kFlip, flipping, A, B, vb, s} = frameOf(d, g, params, f0, dur0, VW, VH);
+  const own = (sn: number, i: number) => g.owner(sn, i);
   const R = d.R;
+  const P = (pt: any): [number, number] | null => (typeof pt === 'string' ? d.places[pt] ?? null : Array.isArray(pt) ? lonlat(d, pt) : null);
 
   // static layers: one path per owner (cells not flipping right now)
   const moving = new Map<number, number>();                // cell -> its own progress 0..1
@@ -259,24 +296,61 @@ export const HexMapView: React.FC<{f: number; dur: number; params: any; x: numbe
           );
         })}
         {labels}
-        {params.route && (() => {
-          const r = params.route, a = d.places[r.from], b = d.places[r.to];
-          if (!a || !b) return null;
-          const k = ease(cl((f0 - (r.at ?? 0.2) * dur0) / Math.max(1, (r.len ?? 0.3) * dur0)));
+        {(params.routes ?? (params.route ? [params.route] : [])).map((r: any, ri: number) => {
+          // a route: from → to, or a path through several places ([lon, lat] works too); drawn on as an arrow
+          const pts0 = (r.path ?? [r.from, r.to]).map(P).filter(Boolean) as [number, number][];
+          if (pts0.length < 2) return null;
+          const k0 = cl((f0 - (r.at ?? 0.2) * dur0) / Math.max(1, (r.len ?? 0.3) * dur0)), k = r.linear ? k0 : ease(k0);   // linear: steady speed (a walker keeps pace)
           if (k <= 0) return null;
-          const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2 - Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.3;
-          const P = (t: number) => [(1 - t) ** 2 * a[0] + 2 * (1 - t) * t * mx + t * t * b[0], (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * my + t * t * b[1]];
-          const pts = Array.from({length: 41}, (_, i) => P((i / 40) * k));
+          const bend = r.bend ?? (pts0.length > 2 ? 0.12 : 0.3);
+          const all: number[][] = [];
+          for (let j = 0; j + 1 < pts0.length; j++) {
+            const a = pts0[j], b = pts0[j + 1];
+            const mx = (a[0] + b[0]) / 2 , my = (a[1] + b[1]) / 2 - Math.hypot(b[0] - a[0], b[1] - a[1]) * bend;
+            for (let i = j ? 1 : 0; i <= 30; i++) {
+              const t = i / 30;
+              all.push([(1 - t) ** 2 * a[0] + 2 * (1 - t) * t * mx + t * t * b[0], (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * my + t * t * b[1]]);
+            }
+          }
+          // cut at k of the whole length (not of the point count: segments differ in length)
+          const cum = [0];
+          for (let i = 1; i < all.length; i++) cum.push(cum[i - 1] + Math.hypot(all[i][0] - all[i - 1][0], all[i][1] - all[i - 1][1]));
+          const goal = cum[cum.length - 1] * k;
+          let m = 1;
+          while (m < all.length - 1 && cum[m] < goal) m++;
+          const q = cl((goal - cum[m - 1]) / Math.max(1e-6, cum[m] - cum[m - 1]));
+          const pts = [...all.slice(0, m), [lerp(all[m - 1][0], all[m][0], q), lerp(all[m - 1][1], all[m][1], q)]];
           const [ex, ey] = pts[pts.length - 1], [px, py] = pts[pts.length - 2];
           const ang = (Math.atan2(ey - py, ex - px) * 180) / Math.PI;
+          const w = (r.w ?? 1) * s, col = r.color ?? '#c8332b';
+          const dd = 'M' + pts.map((q) => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join(' L');
           return (
-            <g>
-              <path d={'M' + pts.map((q) => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join(' L')} fill="none" stroke="#fff" strokeWidth={16 * s} strokeLinecap="round" />
-              <path d={'M' + pts.map((q) => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join(' L')} fill="none" stroke="#c8332b" strokeWidth={9 * s} strokeLinecap="round" strokeDasharray={`${22 * s} ${14 * s}`} />
-              <path d={`M${18 * s},0 L${-14 * s},${-14 * s} L${-8 * s},0 L${-14 * s},${14 * s}z`} transform={`translate(${ex} ${ey}) rotate(${ang})`} fill="#c8332b" stroke="#fff" strokeWidth={3 * s} />
+            <g key={ri}>
+              <path d={dd} fill="none" stroke="#fff" strokeWidth={16 * w} strokeLinecap="round" strokeLinejoin="round" />
+              <path d={dd} fill="none" stroke={col} strokeWidth={9 * w} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={`${22 * w} ${14 * w}`} />
+              <path d={`M${18 * w},0 L${-14 * w},${-14 * w} L${-8 * w},0 L${-14 * w},${14 * w}z`} transform={`translate(${ex} ${ey}) rotate(${ang})`} fill={col} stroke="#fff" strokeWidth={3 * w} />
             </g>
           );
-        })()}
+        })}
+        {(params.tags ?? []).map((t: any, ti: number) => {
+          // a badge on a state's name (称王: 「王」), popping in at `at`
+          const t0 = (t.at ?? 0) * dur0;
+          if (f0 < t0) return null;
+          const LB2 = d.snaps[B].labels;
+          const id = Object.keys(LB2).find((k) => d.states[+k].zh === t.state);
+          if (!id) return null;
+          const L = LB2[id];
+          const px = Math.max(20 * s, Math.min(96 * s, L[3] * R * 0.95, Math.sqrt(L[2]) * R * 0.55));
+          const rr = 34 * s, sc = bounce(f0 - t0, true);
+          const cx = L[0] + px * 0.62 + rr * 0.6, cy = L[1] - px * 0.5 - rr * 0.4;
+          return (
+            <g key={ti} transform={`translate(${cx} ${cy}) scale(${sc})`}>
+              <path d={`M${-rr * 0.9},${-rr * 0.55} L${-rr * 0.5},${-rr * 1.25} L0,${-rr * 0.7} L${rr * 0.5},${-rr * 1.25} L${rr * 0.9},${-rr * 0.55}z`} fill="#f2c443" stroke={INK} strokeWidth={3 * s} strokeLinejoin="round" />
+              <circle r={rr} fill="#f2c443" stroke={INK} strokeWidth={4 * s} />
+              <text y={rr * 0.36} textAnchor="middle" fontFamily={SERIF} fontWeight={900} fontSize={rr * 1.15} fill="#8a1f14">{t.text ?? '王'}</text>
+            </g>
+          );
+        })}
       </svg>
       {params.year !== false && (
         <g transform={`translate(${right ? X + VW - 110 * u - yearW : X + 110 * u} ${Y + VH - 64 * u}) scale(${pop})`}>

@@ -145,11 +145,31 @@ export function SeriesSettings({S}: {S: Series}) {
             <Listen key={`${ve}${re}`} src={() => api.get(`/api/voice-sample?voice=${encodeURIComponent(ve)}&rate=${encodeURIComponent(re)}`).then((r: any) => r.url)} />
           </Row>);
       })()}
+      <Row label={tx('字幕')} hint={tx('整个系列的字幕字体和字号；也可以点时间轴上「旁白」两个字来改')}>
+        <SubtitleLook font={d.sub_font ?? 'sans'} size={d.sub_size ?? 44} save={save} />
+      </Row>
       <Row label={tx('统一画风')} hint={tx('资产库里的画风：角色、场景、道具和镜头画面都用它，所以前后一致')}>
         <ArtStyle value={d.art_style ?? ''} onSave={(v) => save('defaults.art_style', v)} />
       </Row>
     </div>
   );
+}
+
+export const SUB_FONT_NAMES: [string, string][] = [['sans', '黑体'], ['serif', '宋体'], ['kai', '楷体']];
+
+/** 字幕字体、字号 (project [defaults] sub_font / sub_size): shared by 系列设置 and the timeline's 旁白 properties. */
+export function SubtitleLook({font, size, save}: {font: string; size: number; save: (k: string, v: any) => any}) {
+  return <>
+    <span className="pw-fk" style={{margin: '0 6px 0 0'}}>{tx('字体')}</span>
+    <select className="text" value={font} onChange={(e) => save('defaults.sub_font', e.target.value)}>
+      {SUB_FONT_NAMES.map(([k, l]) => <option key={k} value={k}>{tx(l)}</option>)}
+    </select>
+    <span className="pw-fk" style={{margin: '0 6px 0 12px'}}>{tx('字号')}</span>
+    <input className="text tl-num" type="number" min={24} max={96} step={2} defaultValue={size} key={`sz${size}`}
+      onBlur={(e) => Number(e.target.value) !== size && save('defaults.sub_size', Number(e.target.value))}
+      onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
+    <span className="dim" style={{marginLeft: 6}}>{tx('默认 44（竖屏自动放大）')}</span>
+  </>;
 }
 
 /** The project's art style: one of the asset library's styles (changing it switches every asset image the shots use). */

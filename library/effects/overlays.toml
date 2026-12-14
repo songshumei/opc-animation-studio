@@ -211,6 +211,7 @@ sub = {type = "text", zh = "副标题", en = "Subtitle"}
 seal = {type = "text", zh = "右下角印章的字（不写就没有）", en = "Seal on the bottom-right corner (none if left out)"}
 size = {type = "number", default = "auto", zh = "字号；默认按字数：3 字内 180，5 字内 150，再长 120（副标题、边框、印章跟着放大）", en = "Size; default by length: ≤3 180, ≤5 150, else 120 (subtitle, frame and seal scale with it)"}
 y = {type = "number", default = 170, zh = "顶边高度", en = "Top edge"}
+pos = {type = "enum", values = ["center", "tl"], default = "center", zh = "位置：center = 上方正中；tl = 左上角、小一号（不挡地图）", en = "Where: center = top middle; tl = top-left corner, smaller (keeps a map clear)"}
 
 [seal]
 zh = "印章砸下"

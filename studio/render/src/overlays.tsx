@@ -1,6 +1,6 @@
 import React from 'react';
 import {AbsoluteFill, Img, interpolate, spring, staticFile, useVideoConfig} from 'remotion';
-import {C, FONT, SERIF, prog, rnd, FPS} from './theme';
+import {C, FONT, SERIF, SUB_FONTS, prog, rnd, FPS} from './theme';
 import {splitSubtitle, pieceWeight, isLatin} from './subsplit';
 import {TEXTS, BigWords} from './fx/texts';
 import {MAPS} from './fx/maps';
@@ -76,7 +76,7 @@ const Freeze: React.FC<{o: O; f: number}> = ({o, f}) => {
   const k = spring({frame: f, fps, config: {damping: 11}});
   return (
     <AbsoluteFill>
-      <AbsoluteFill style={{background: 'radial-gradient(ellipse at center, rgba(0,0,0,0) 40%, rgba(0,0,0,.7) 100%)'}} />
+      {/* 2026-12-14 不压暗画面（用户：这类特效都不要遮罩） */}
       <div style={{position: 'absolute', left: 0, right: 0, bottom: 170, textAlign: 'center', fontFamily: FONT,
         fontSize: 64, fontWeight: 800, color: C.meme, whiteSpace: 'pre-line', lineHeight: 1.35,
         transform: `scale(${0.85 + 0.15 * k})`, opacity: k, textShadow: '0 3px 0 #000, 0 0 18px rgba(0,0,0,.9)'}}>
@@ -233,7 +233,7 @@ const markedPulse = (text: string, f: number, p0: number, p1: number, accents: n
   });
 };
 
-export const Subtitle: React.FC<{text: string; f: number; from: number; to: number; accents?: number[]}> = ({text, f, from, to, accents}) => {
+export const Subtitle: React.FC<{text: string; f: number; from: number; to: number; accents?: number[]; look?: {font?: string; size?: number}}> = ({text, f, from, to, accents, look}) => {
   // 9:16: shorter lines, and higher up (the bottom of a phone screen is covered by the app's buttons and captions)
   const {width, height} = useVideoConfig();
   const tall = height > width;
@@ -246,7 +246,7 @@ export const Subtitle: React.FC<{text: string; f: number; from: number; to: numb
   const [p0, p1] = pieceSpans(pieces, from, to)[i];   // when this piece shows, and when it gives way
   return (
     <div style={{position: 'absolute', left: 0, right: 0, bottom: tall ? 400 : 56, display: 'flex', justifyContent: 'center'}}>
-      <div style={{fontFamily: FONT, fontSize: tall ? 54 : 44, fontWeight: 700, color: C.white, textAlign: 'center', lineHeight: 1.45, whiteSpace: 'nowrap',
+      <div style={{fontFamily: SUB_FONTS[look?.font ?? 'sans'] ?? FONT, fontSize: (look?.size ?? 44) * (tall ? 54 / 44 : 1), fontWeight: 700, color: C.white, textAlign: 'center', lineHeight: 1.45, whiteSpace: 'nowrap',
         letterSpacing: isLatin(text) ? 0 : 1, background: 'rgba(0,0,0,.55)', borderRadius: 14, padding: '4px 28px',
         WebkitTextStroke: '6px #000', paintOrder: 'stroke fill', textShadow: '0 2px 4px rgba(0,0,0,.6)'}}>
         {accents ? markedPulse(subtitleText(pieces[i]), f, p0, p1, accents) : marked(subtitleText(pieces[i]))}
@@ -258,15 +258,16 @@ export const Subtitle: React.FC<{text: string; f: number; from: number; to: numb
 const fadeIO = (f: number, from: number, to: number, n = 8) =>
   interpolate(f, [from, from + n, to - n, to], [0, 1, 1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
 
-/** The narrator asks: the question big and alone mid-screen, the picture dimmed behind it (no subtitle for this line). */
+/** The narrator asks: the question big and alone mid-screen (no subtitle for this line). The picture is not dimmed
+ * (2026-12-14, 用户：不要灰色遮罩): the type carries a thick dark outline instead, so it reads on any picture. */
 export const AskCard: React.FC<{text: string; f: number; from: number; to: number}> = ({text, f, from, to}) => {
   const {fps} = useVideoConfig();
   const k = fadeIO(f, from, to);
   const s = spring({frame: f - from, fps, config: {damping: 14, mass: 0.7}});
   return (
-    <AbsoluteFill style={{background: `rgba(6,9,20,${0.62 * k})`, display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: k}}>
-      <div style={{fontFamily: SERIF, fontSize: 92, fontWeight: 800, color: C.white, textAlign: 'center', maxWidth: 1560, lineHeight: 1.3, letterSpacing: isLatin(text) ? 1 : 4,
-        transform: `scale(${0.86 + 0.14 * s})`, textShadow: '0 4px 30px rgba(0,0,0,.8)'}}>
+    <AbsoluteFill style={{display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: k}}>
+      <div style={{fontFamily: SERIF, fontSize: 96, fontWeight: 900, color: C.white, textAlign: 'center', maxWidth: 1560, lineHeight: 1.3, letterSpacing: isLatin(text) ? 1 : 4,
+        transform: `scale(${0.86 + 0.14 * s})`, WebkitTextStroke: '14px #15111f', paintOrder: 'stroke fill', textShadow: '0 8px 0 rgba(0,0,0,.35)'} as any}>
         {marked(text.replace(/【|】/g, ''))}
         <div style={{width: 120 * s, height: 6, background: C.gold, margin: '34px auto 0', borderRadius: 3}} />
       </div>
@@ -295,15 +296,14 @@ export const SayBubble: React.FC<{text: string; f: number; from: number; to: num
   );
 };
 
-/** A 成语 / classical phrase: its characters fly in one by one, big (BigWords), over a soft dark wash; the subtitle below
- * says it in plain words. */
+/** A 成语 / classical phrase: its characters fly in one by one, big (BigWords); the subtitle below says it in plain words.
+ * No dark wash over the picture any more (2026-12-14, 用户：这类特效都不要遮罩). */
 export const IdiomCard: React.FC<{idiom: string; src?: string; f: number; from: number; to: number; hit?: string}> = ({idiom, src, f, from, to, hit}) => {
   const h = hit === 'soft' || hit === 'hard';
   // hit (fx/hit.tsx): it lands at once in gold over a darker wash; the flash and rings are drawn by the shot
   const k = h ? Math.min(1, Math.max(0, (f - from) / 2), Math.max(0, (to - f) / 6)) : fadeIO(f, from, to, 8);
-  const a = h ? (hit === 'hard' ? [0.62, 0.5] : [0.55, 0.3]) : [0.5, 0.18];
   return (
-    <AbsoluteFill style={{background: `radial-gradient(ellipse 62% 48% at 50% 42%, rgba(6,9,20,${a[0] * k}) 0%, rgba(6,9,20,${a[1] * k}) 100%)`, opacity: h ? 1 : k}}>
+    <AbsoluteFill style={{opacity: h ? 1 : k}}>
       <BigWords text={idiom} src={src} f={f - from} y={420} hit={hit} gold={h} />
     </AbsoluteFill>
   );

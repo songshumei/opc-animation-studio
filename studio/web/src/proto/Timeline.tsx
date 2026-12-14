@@ -10,6 +10,7 @@ import {saveOps, saveProject, saveShots} from './edit';
 import {Episode} from './model';
 import {tx} from '../i18n';
 import {shotNo, lineNo} from './shotno';
+import {SubtitleLook} from './Settings';
 
 const FPS = 30;
 const HEAD = 76;          // track name column (px)
@@ -20,7 +21,7 @@ const CATS: [Cat, string][] = [['text', '文字'], ['actor', '角色'], ['prop',
 export type TlObj = Obj;
 type Obj = {key: string; cat: Cat; shot: ShotStatus; i: number; from: number; to: number; label: string; keys?: number[]; path: (string | number)[]};
 type Sfx = {key: string; shot: ShotStatus; i: number; at: number; name: string; volume?: number};
-type Sel = {kind: 'music'; m: MusicClip} | {kind: 'obj'; o: Obj} | {kind: 'sfx'; x: Sfx} | null;
+type Sel = {kind: 'music'; m: MusicClip} | {kind: 'obj'; o: Obj} | {kind: 'sfx'; x: Sfx} | {kind: 'narr'} | null;
 type Drag = {key: string; from: number; to: number; track?: number; act?: number; actAt?: number} | null;
 type Lib = {music: {file: string; name: string; url: string; bpm: number | null; secs: number | null}[]; sfx: string[]; sfx_secs?: Record<string, number>};
 
@@ -457,7 +458,8 @@ export function Timeline({silent, onSilent, project, ep, st, getFrame, isPlaying
     </Row>
   );
   const voiceRow = (
-    <Row h={26} cls={`tl-voice ${silent ? 'muted' : ''}`}
+    <Row h={26} cls={`tl-voice ${silent ? 'muted' : ''} ${sel?.kind === 'narr' ? 'sel' : ''}`} onHead={() => setSel({kind: 'narr'})}
+      title={tx('点「旁白」：在属性里改全部字幕的字体和字号')}
       name={<span className="tl-mhead">{tx('旁白')}{onSilent && <button className={`icon-btn tl-mute ${silent ? 'on' : ''}`}
         title={silent ? tx('预览已去掉配音和字幕；点击恢复') : tx('静音预览：去掉配音和字幕，只看画面，检验「不看字幕也懂」（只影响预览，不保存，不影响导出）')}
         onMouseDown={(e) => e.stopPropagation()} onClick={(e) => (e.stopPropagation(), onSilent(!silent))}>
@@ -532,6 +534,14 @@ export function Timeline({silent, onSilent, project, ep, st, getFrame, isPlaying
   // ---------- the selected item's settings ----------
   const inspector = () => {
     if (!sel) return null;
+    if (sel.kind === 'narr') {
+      return <>
+        <b><i className="codicon codicon-comment" /> {tx('旁白 · 字幕')}</b>
+        <SubtitleLook font={st.sub_font ?? 'sans'} size={st.sub_size ?? 44}
+          save={(k: string, v: any) => void saveProject(project, null, {[k]: v}, tx('字幕样式')).catch(() => {})} />
+        <span className="dim">{tx('整个系列通用，系列设置里也能改')}</span>
+      </>;
+    }
     if (sel.kind === 'music') {
       const m = sel.m;
       const set = (fields: any, label: string) => m.legacy

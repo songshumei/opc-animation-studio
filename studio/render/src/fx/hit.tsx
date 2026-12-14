@@ -53,7 +53,8 @@ export const shake = (f: number, hits: Hit[]) => {
  * so a bright paper picture doesn't turn muddy grey and the gold still stands out. */
 export const HitDim: React.FC<{f: number; hits: Hit[]}> = ({f, hits}) => (
   <>
-    {hits.filter((h) => h.dim !== false).map((h, i) => {
+    {/* 2026-12-14 用户：这类特效都不要遮罩 — only a hit that asks for it (dim = true) darkens the picture */}
+    {hits.filter((h) => h.dim === true).map((h, i) => {
       const t = f - h.at;
       if (t < 0 || f >= h.end) return null;
       const v = (h.level === 'hard' ? 1 : 0.55) * Math.min(cl(t / 3), cl((h.end - f) / 6));

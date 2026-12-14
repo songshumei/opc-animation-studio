@@ -26,6 +26,7 @@ export type ShotSpec = {
   hud?: HudState;
   draft?: boolean; // 15 fps, 720p, block-out 3D (see build.py --draft)
   beats?: {heavy: number[]; accents: number[]}; // 对拍 (beat sync): shot-local frames of the music's heavy hits and accents (keywords pop on accents)
+  sub?: {font?: string; size?: number};          // 字幕字体、字号 (系列设置): absent = 黑体 44
 };
 
 const Camera: React.FC<{cam: any; f: number; dur: number; children: React.ReactNode; cover?: boolean}> = ({cam, f, dur, children, cover}) => {
@@ -140,7 +141,7 @@ export const ShotView: React.FC<{spec: ShotSpec}> = ({spec}) => {
         : x.who ? <SayBubble key={x.from} text={x.text} f={f} from={x.from} to={x.to} x={x.say_x} />
         : <React.Fragment key={x.from}>
             {x.idiom && <IdiomCard idiom={x.idiom} src={x.idiom_src} f={f} from={lines.find((y) => y.to === x.to && y.text === x.text)?.from ?? x.from} to={x.to} hit={x.hit} />}
-            <Subtitle text={x.text} f={f} from={x.from} to={x.to} accents={spec.beats?.accents} />
+            <Subtitle text={x.text} f={f} from={x.from} to={x.to} accents={spec.beats?.accents} look={spec.sub} />
           </React.Fragment>
       ))}
       {hits.length > 0 && <HitTop f={f} hits={hits} W={width} H={height} />}

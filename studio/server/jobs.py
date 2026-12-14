@@ -142,6 +142,7 @@ def _make_status(P, rendering=None):
         "ducks": [list(d) for d in getattr(P, "ducks", [])],   # 重击: the music dips before each hit (player.tsx)
         "beats": _beats(P),
         "beat_sync": bool(P.meta.get("beat_sync")),
+        "sub_font": P.meta.get("sub_font", "sans"), "sub_size": int(P.meta.get("sub_size", 44)),
         "ep_draft_url": _url(ep_draft) if ep_draft.exists() else None,
         "ep_full_url": _url(ep_full) if ep_full.exists() else None,
         "updated": time.time(),

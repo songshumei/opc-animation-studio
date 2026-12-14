@@ -208,10 +208,12 @@ const Title: React.FC<P> = ({o, f}) => {
   const gold = o.style === 'gold';
   const chars = [...(o.text ?? '')];
   // big enough to read as a chapter break: by length, 180 / 150 / 120; everything else scales with it
-  const px = o.size ?? (chars.length <= 3 ? 180 : chars.length <= 5 ? 150 : 120);
+  // pos = "tl": a smaller plaque in the top-left corner, out of the way of a map (2026-12-14)
+  const tl = o.pos === 'tl';
+  const px = o.size ?? (tl ? 84 : chars.length <= 3 ? 180 : chars.length <= 5 ? 150 : 120);
   const u = px / 96;
   return (
-    <div style={{position: 'absolute', left: 0, right: 0, top: o.y ?? 170, display: 'flex', justifyContent: 'center',
+    <div style={{position: 'absolute', left: tl ? 70 : 0, right: tl ? undefined : 0, top: o.y ?? (tl ? 50 : 170), display: 'flex', justifyContent: tl ? 'flex-start' : 'center',
       transform: `translateY(${(1 - k) * -160}px) scale(${sl.scale})`, opacity: hit ? sl.opacity : lin(f, 0, 5), filter: sl.blur > 0.1 ? `blur(${sl.blur.toFixed(1)}px)` : undefined}}>
       <div style={{position: 'relative', fontFamily: SERIF, fontWeight: 900, fontSize: px, lineHeight: 1.15, letterSpacing: px * 0.19, overflow: 'visible', textAlign: 'center',
         padding: `${22 * u}px ${70 * u}px ${18 * u}px`,

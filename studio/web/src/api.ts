@@ -51,7 +51,7 @@ export type EpStatus = {
   project: string; episode: string; total: number; fps: number; shots: ShotStatus[];
   lines: {id: string; from: number; to: number; speech: number; audio: string | null; text: string; seg: string}[];
   missing_lines: string[]; sfx: {name: string; from: number; volume: number; url: string}[]; ducks?: [number, number][];
-  music?: MusicClip[]; beats?: {beats: number[]; bars: number[]}; beat_sync?: boolean;
+  music?: MusicClip[]; beats?: {beats: number[]; bars: number[]}; beat_sync?: boolean; sub_font?: string; sub_size?: number;
   ep_draft_url: string | null; ep_full_url: string | null; pending?: boolean;
 };
 /** A clip on a music track (frames at 30 fps). i: its index in the script's [[music]] (null: the old single-music

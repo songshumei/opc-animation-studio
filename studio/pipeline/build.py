@@ -680,6 +680,9 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
                 "subtitle": sub, "subtitles": subs, "hud": hud}
         if bm:
             spec["beats"] = sync
+        # 字幕字体、字号（系列设置 / 剧集 [episode]）: only when not the default, so other episodes' clips stay current
+        if meta.get("sub_font", "sans") != "sans" or int(meta.get("sub_size", 44)) != 44:
+            spec["sub"] = {"font": meta.get("sub_font", "sans"), "size": int(meta.get("sub_size", 44))}
         if s.get("look"):
             spec["look"] = s["look"]  # 背景氛围 (fx/looks.tsx)
         if prev_pic and fxlib.needs_prev(s.get("transition")):

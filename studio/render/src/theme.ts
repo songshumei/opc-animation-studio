@@ -35,6 +35,9 @@ loadFont({family: 'Noto Sans SC', url: staticFile('fonts/NotoSansSC.ttf'), weigh
 export const FONT = '"Noto Sans SC", "WenQuanYi Micro Hei", sans-serif';
 /** Titles, names, cards. */
 export const SERIF = '"Noto Serif SC", "Noto Sans SC", serif';
+loadFont({family: 'LXGW WenKai', url: staticFile('fonts/LXGWWenKaiLite-Regular.ttf'), weight: '400'});
+/** 字幕字体 (系列设置「字幕字体」, spec.sub.font): sans 黑体 / serif 宋体 / kai 楷体 (server: wb.SUB_FONTS) */
+export const SUB_FONTS: Record<string, string> = {sans: FONT, serif: SERIF, kai: '"LXGW WenKai", "Noto Sans SC", sans-serif'};
 
 /** 0..1 progress between frames a and b, eased. */
 export const prog = (f: number, a: number, b: number, ease = Easing.inOut(Easing.cubic)) =>

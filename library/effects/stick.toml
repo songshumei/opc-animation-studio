@@ -43,6 +43,7 @@ mountain = {zh = "山", en = "Mountains", note_zh = "岐山、雪山、远方", 
 night = {zh = "夜空", en = "Night sky", note_zh = "星星月亮、烽火、夜里赶路", note_en = "Stars and moon, beacons, night travel"}
 temple = {zh = "宗庙", en = "Temple", note_zh = "祭祀、祖先牌位", note_en = "Ancestral temple, rituals"}
 palace = {zh = "宫殿外景", en = "Palace", note_zh = "宫门、台阶、王城", note_en = "Palace front, steps, royal city"}
+bagua = {zh = "八卦", en = "Bagua", note_zh = "玄幻夜空：太极阴阳鱼居中旋转，外圈先天八卦长短横线和卦名", note_en = "Mystic night sky: a turning yin-yang with the eight trigrams around it"}
 
 # ---------------------------------------------------------------- props: props = [{kind, x, y, s?, at?, until?, dir?, …}]
 # x = centre, y = base (usually the ground, 860); s = scale; at / until = appear / gone; dir = -1 flips (horse chariot
@@ -92,6 +93,8 @@ bomb = {zh = "炸弹", en = "Bomb", note_zh = "现代梗", note_en = "Modern jok
 lutai = {zh = "鹿台", en = "Lutai tower", note_zh = "纣王的鹿台", note_en = "King Zhou's Deer Terrace"}
 leaf = {zh = "桐叶", en = "Leaf", hold = true, note_zh = "桐叶封弟", note_en = "The paulownia-leaf enfeoffment"}
 star = {zh = "星星", en = "Star", hold = true, params = {color = "颜色 colour"}}
+glyph = {zh = "发光大字", en = "Glowing character", note_zh = "金色圆章里一个大字，背后光芒转动（天命：德、道）", note_en = "One big character in a gold seal with turning rays", params = {text = "字 character", color = "颜色 colour"}}
+phoenix = {zh = "凤凰", en = "Phoenix", note_zh = "长尾翎、冠羽、展翅扇动；朝右，dir = -1 朝左", note_en = "Long tail plumes, crest, beating wings; faces right"}
 
 # ---------------------------------------------------------------- poses: acts = [{at, pose = "…"}]
 # Changes between poses spring (wind-up, overshoot, limbs follow, squash); see the shot's bounce.
@@ -166,3 +169,4 @@ cloud = {zh = "思考云", en = "Thought cloud"}
 "?" = {zh = "问号", en = "Question mark"}
 sweat = {zh = "冒汗", en = "Sweat drop"}
 whisper = {zh = "悄悄话", en = "Whisper marks"}
+slash = {zh = "一刀划破屏幕", en = "Screen slash", note_zh = "日漫拔刀斩：白光一闪，刀光斜着划过整个画面，留下一道裂缝到 len 结束；配 [camera] shakeAt 震屏", note_en = "Anime sword cut: white flash, a blade of light across the frame, a crack left open until len ends; pair with shakeAt", params = {angle = "角度 degrees (default -18)"}}

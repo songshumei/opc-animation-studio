@@ -31,18 +31,18 @@ const VividCtx = createContext(false);
 import {AbsoluteFill, Easing, interpolate} from 'remotion';
 import {FONT, SceneProps} from './theme';
 import {isLatin} from './subsplit';
-import {HexMapView} from './hexmap';
+import {HexMapView, useMapPoint} from './hexmap';
 
 // 火柴人词汇 (the names a shot may use), one line each: pipeline/fxlib.py --check compares them with the catalog
 // library/effects/stick.toml, and build.py refuses names that are not there. Add a name here AND in the catalog
 // when you draw something new below.
-export const STICK_BG = ['sky', 'white', 'dark', 'room', 'hall', 'paper', 'field', 'plain', 'wall', 'river', 'mountain', 'night', 'temple', 'palace'];
-export const STICK_PROPS = ['tree', 'house', 'hill', 'table', 'throne', 'chair', 'banner', 'plaque', 'bars', 'crowd', 'mapboard', 'flag', 'ding', 'boat', 'horse', 'chariot', 'slips', 'box', 'altar', 'beacon', 'bow', 'axe', 'cart', 'wheat', 'board', 'fire', 'footprint', 'sheep', 'bird', 'ice', 'baby', 'ligui', 'hezun', 'copper', 'fish', 'hoe', 'rod', 'qin', 'bowl', 'bed', 'bomb', 'lutai', 'leaf', 'star'];
+export const STICK_BG = ['sky', 'white', 'dark', 'room', 'hall', 'paper', 'field', 'plain', 'wall', 'river', 'mountain', 'night', 'temple', 'palace', 'bagua'];
+export const STICK_PROPS = ['tree', 'house', 'hill', 'table', 'throne', 'chair', 'banner', 'plaque', 'bars', 'crowd', 'mapboard', 'flag', 'ding', 'boat', 'horse', 'chariot', 'slips', 'box', 'altar', 'beacon', 'bow', 'axe', 'cart', 'wheat', 'board', 'fire', 'footprint', 'sheep', 'bird', 'ice', 'baby', 'ligui', 'hezun', 'copper', 'fish', 'hoe', 'rod', 'qin', 'bowl', 'bed', 'bomb', 'lutai', 'leaf', 'star', 'glyph', 'phoenix'];
 export const STICK_POSES = ['stand', 'point', 'hold', 'throwback', 'throw', 'cheer', 'shrug', 'bow', 'kneel', 'sit', 'sad', 'angry', 'fist', 'dust', 'fall', 'headhold', 'gong', 'pray', 'run', 'think', 'facepalm', 'shoot'];
 export const STICK_FACES = ['plain', 'happy', 'smug', 'angry', 'sad', 'shock', 'talk', 'dead', 'cry'];
 export const STICK_LOOKS = ['stick', 'bun', 'boss', 'king', 'woman', 'suit', 'tianzi', 'zhuhou', 'general', 'farmer', 'scholar'];
 export const STICK_ACC = ['shades', 'chain', 'beard', 'old', 'headband', 'cape', 'jade'];
-export const STICK_FX = ['puff', 'bang', 'lines', 'cloud', '!', '?', 'sweat', 'whisper'];
+export const STICK_FX = ['puff', 'bang', 'lines', 'cloud', '!', '?', 'sweat', 'whisper', 'slash'];
 
 const INK = '#2b2b33';
 const GROUND = 860; // 地面线（各背景的地平线都在这里）
@@ -915,10 +915,50 @@ const BG: React.FC<{kind: string; f: number; v?: boolean; tone?: string}> = ({ki
     <VividLight /></>;
   return <BGBase kind={kind} f={f} v={v} />;
 };
+/** 八卦 background (玄幻): a night-violet sky, a glowing 太极 turning in the middle, the eight trigrams (先天八卦) on a ring
+ * turning the other way with their names, gold light rising. */
+const TRI: [string, number[]][] = [['乾', [1, 1, 1]], ['巽', [0, 1, 1]], ['坎', [0, 1, 0]], ['艮', [0, 0, 1]], ['坤', [0, 0, 0]], ['震', [1, 0, 0]], ['离', [1, 0, 1]], ['兑', [1, 1, 0]]];
+const Bagua: React.FC<{f: number}> = ({f}) => {
+  const cx = 960, cy = 440, R0 = 150;
+  const rnd = (i: number) => Math.abs(Math.sin(i * 91.7 + 3.3) * 1e4 % 1);
+  return <>
+    <defs>
+      <radialGradient id="bgBagua" cx="50%" cy="42%" r="75%"><stop offset="0" stopColor="#3a2a7a" /><stop offset="0.55" stopColor="#170f3c" /><stop offset="1" stopColor="#06051a" /></radialGradient>
+      <radialGradient id="bgHalo" cx="50%" cy="50%" r="50%"><stop offset="0" stopColor="#ffe08a" stopOpacity={0.55} /><stop offset="1" stopColor="#ffe08a" stopOpacity={0} /></radialGradient>
+      <filter id="bgGlow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation={6} result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
+    </defs>
+    <rect width={1920} height={1080} fill="url(#bgBagua)" />
+    {Array.from({length: 90}, (_, i) => <circle key={i} cx={rnd(i) * 1920} cy={rnd(i + 200) * 1080} r={1 + rnd(i + 400) * 2.2} fill="#fff" opacity={0.25 + 0.6 * Math.abs(Math.sin(f / 12 + i))} />)}
+    <circle cx={cx} cy={cy} r={520} fill="url(#bgHalo)" opacity={0.5 + 0.1 * Math.sin(f / 9)} />
+    <g transform={`translate(${cx},${cy}) rotate(${-f * 0.35})`} filter="url(#bgGlow)">
+      <circle r={455} fill="none" stroke="#f2c443" strokeWidth={4} opacity={0.8} />
+      <circle r={410} fill="none" stroke="#7fe3ff" strokeWidth={2} opacity={0.6} strokeDasharray="6 10" />
+      <circle r={250} fill="none" stroke="#f2c443" strokeWidth={3} opacity={0.7} />
+      {TRI.map(([name, lines], i) => <g key={name} transform={`rotate(${i * 45})`}>
+        {lines.map((yang, j) => { const yy = -(282 + j * 30); return yang
+          ? <rect key={j} x={-62} y={yy - 9} width={124} height={18} rx={4} fill="#f2c443" />
+          : <g key={j}><rect x={-62} y={yy - 9} width={52} height={18} rx={4} fill="#f2c443" /><rect x={10} y={yy - 9} width={52} height={18} rx={4} fill="#f2c443" /></g>; })}
+        <text y={-418} textAnchor="middle" fontSize={44} fontWeight={900} fill="#fff3c4" style={{fontFamily: SERIF}}>{name}</text>
+      </g>)}
+    </g>
+    <g transform={`translate(${cx},${cy}) rotate(${f * 1.2})`} filter="url(#bgGlow)">
+      <circle r={R0 + 10} fill="none" stroke="#fff3c4" strokeWidth={4} opacity={0.8} />
+      <circle r={R0} fill="#f8f4e6" />
+      <path d={`M0,${-R0} A${R0},${R0} 0 0 1 0,${R0} A${R0 / 2},${R0 / 2} 0 0 1 0,0 A${R0 / 2},${R0 / 2} 0 0 0 0,${-R0}z`} fill="#15112a" />
+      <circle cy={-R0 / 2} r={R0 / 7} fill="#15112a" />
+      <circle cy={R0 / 2} r={R0 / 7} fill="#f8f4e6" />
+    </g>
+    {Array.from({length: 26}, (_, i) => { const t = ((f * 0.6 + rnd(i + 70) * 600) % 600) / 600;
+      return <circle key={i} cx={200 + rnd(i + 90) * 1520} cy={1040 - t * 900} r={2 + rnd(i) * 3} fill="#ffd84a" opacity={Math.sin(t * Math.PI) * 0.8} />; })}
+    <ellipse cx={960} cy={905} rx={720} ry={70} fill="#7fe3ff" opacity={0.12} />
+    <rect y={900} width={1920} height={180} fill="#0b0920" opacity={0.55} />
+  </>;
+};
 const BGBase: React.FC<{kind: string; f: number; v?: boolean}> = ({kind, f, v}) => {
   const pc = (a: string, b: string) => (v ? b : a);
   if (BG2_KINDS.includes(kind)) return <BG2 kind={kind} f={f} v={v} />;
   if (kind === 'white') return <rect width={1920} height={1080} fill="#fff" />;  // asset sheets (角色图)
+  if (kind === 'bagua') return <Bagua f={f} />;
   if (kind === 'dark') return <>
     <rect width={1920} height={1080} fill={pc('#4a4d5c', '#3d4466')} />
     {Array.from({length: 9}, (_, i) => <g key={i}>{Array.from({length: 6}, (_, j) => <rect key={j} x={(i * 230 + (j % 2) * 115) - 60} y={j * 140} width={220} height={130} fill={pc('#525667', '#47507a')} stroke="#43465300" />)}</g>)}
@@ -944,7 +984,7 @@ const BGBase: React.FC<{kind: string; f: number; v?: boolean}> = ({kind, f, v}) 
 
 type Mark = {x: number; y: number; text?: string; at?: number; color?: string};
 type Prop = {map?: any; kind: string; x: number; y: number; s?: number; at?: number; text?: string; w?: number; n?: number;
-  color?: string; lit?: boolean; marks?: Mark[]; dir?: number; h?: number; until?: number};
+  color?: string; lit?: boolean; marks?: Mark[]; dir?: number; h?: number; until?: number; top?: boolean; place?: any; dx?: number; dy?: number};
 
 const SERIF = '"Noto Serif SC", serif';
 const Wheel: React.FC<{x: number; y: number; r: number; f: number; spin?: number}> = ({x, y, r, f, spin = 0}) => (
@@ -1118,6 +1158,40 @@ const propArt = (p: Prop, f: number): React.ReactNode => {
         <circle cx={52} cy={-50} r={4} fill={INK} stroke="none" />
         <path d={`M10,-20 Q30,${-70 + flap} 70,${-56 + flap * 1.2} Q40,-24 10,-10z`} fill={c} />
         {p.color && <path d="M40,-66 q-4,-26 10,-34 M48,-68 q2,-24 18,-28" stroke={c} strokeWidth={6} fill="none" strokeLinecap="round" />}
+      </g>; }
+    case 'glyph': { // 发光的大字（天命：「德」「道」）: a gold seal with the character, rays turning behind it
+      const c = p.color ?? '#f2c443', pulse = 1 + Math.sin(f / 5) * 0.05;
+      return <g transform={`scale(${pulse})`}>
+        <g transform={`rotate(${f * 1.5})`} opacity={0.55}>{Array.from({length: 12}, (_, i) => <path key={i} d="M-14,-96 L0,-150 L14,-96z" fill={c} transform={`rotate(${i * 30})`} />)}</g>
+        <circle r={98} fill={c} opacity={0.25} />
+        <circle r={82} fill={c} stroke={INK} strokeWidth={6} />
+        <circle r={68} fill="#fff6d8" stroke="#b8862a" strokeWidth={4} />
+        <text y={32} textAnchor="middle" fontSize={92} fontWeight={900} fill="#a2261c" style={{fontFamily: SERIF}}>{p.text ?? '德'}</text>
+      </g>; }
+    case 'phoenix': { // 凤凰: long flowing tail plumes with eye spots, crest, wings beating; faces right (dir = -1 flips)
+      const flap = Math.sin(f * 0.45), sway = Math.sin(f / 7);
+      const plume = (i: number) => {
+        const a = 12 + i * 14 + sway * 6, L2 = 260 + i * 30, ex = -Math.cos(rad(a)) * L2 - 40, ey = Math.sin(rad(a)) * L2 * 0.55 + 10;
+        return <g key={i}>
+          <path d={`M-40,0 C-120,${10 + i * 8} ${ex + 80},${ey - 40 + sway * 10} ${ex},${ey}`} fill="none" stroke={['#e0433a', '#f2a43a', '#f2c443', '#e0433a', '#c0392b'][i]} strokeWidth={16 - i} strokeLinecap="round" />
+          <ellipse cx={ex} cy={ey} rx={20} ry={13} fill="#f2c443" stroke={INK} strokeWidth={3} transform={`rotate(${-a / 2} ${ex} ${ey})`} />
+          <circle cx={ex} cy={ey} r={7} fill="#2f7fbf" stroke={INK} strokeWidth={2} />
+        </g>;
+      };
+      const wing = (up: number, back: boolean) => <path transform={`rotate(${up} 0 -10)`} fill={back ? '#e0433a' : 'url(#phxWing)'} stroke={INK} strokeWidth={4} strokeLinejoin="round"
+        d="M-10,-10 C-20,-80 30,-150 110,-170 C90,-140 100,-130 80,-112 C110,-118 120,-110 120,-100 C95,-90 92,-82 80,-74 C105,-70 110,-60 105,-52 C70,-48 50,-30 20,-6z" />;
+      return <g transform={`translate(0,${Math.sin(f / 8) * 10})`} stroke={INK} strokeLinejoin="round">
+        <defs><linearGradient id="phxBody" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffd84a" /><stop offset="1" stopColor="#e0433a" /></linearGradient>
+          <linearGradient id="phxWing" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#e0433a" /><stop offset="0.6" stopColor="#f2a43a" /><stop offset="1" stopColor="#ffd84a" /></linearGradient></defs>
+        {[4, 3, 2, 1, 0].map(plume)}
+        {wing(-30 * flap - 15, true)}
+        <path d="M-60,4 C-40,-30 30,-40 60,-26 C70,-10 50,20 0,24 C-30,26 -55,20 -60,4z" fill="url(#phxBody)" strokeWidth={4} />
+        <path d="M44,-24 C58,-50 60,-78 78,-92 C92,-100 108,-96 112,-84 C100,-80 92,-70 90,-58 C86,-40 70,-20 56,-10z" fill="url(#phxBody)" strokeWidth={4} />
+        <path d="M110,-88 L136,-80 L110,-74z" fill="#f2a43a" strokeWidth={3} />
+        <circle cx={100} cy={-86} r={4} fill={INK} stroke="none" />
+        <path d="M94,-96 q-6,-30 8,-44 M100,-98 q2,-26 20,-36 M88,-94 q-14,-22 -6,-40" fill="none" stroke="#e0433a" strokeWidth={5} strokeLinecap="round" />
+        {[[102, -140], [120, -134], [82, -134]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r={6} fill="#f2c443" strokeWidth={2} />)}
+        {wing(40 * flap + 5, false)}
       </g>; }
     case 'ice': return <g stroke={INK} strokeWidth={4} strokeLinejoin="round">
       <path d="M-260,0 L-230,-50 L240,-56 L270,0z" fill="#cdeefc" />
@@ -1306,7 +1380,7 @@ const PropView: React.FC<{p: Prop; f: number; dur: number; gf?: number}> = ({p, 
 };
 
 // ---------------- effects ----------------
-type Fx = {at: number; kind: string; x: number; y: number; s?: number; len?: number};
+type Fx = {at: number; kind: string; x: number; y: number; s?: number; len?: number; angle?: number; place?: any; dx?: number; dy?: number};
 const FxView: React.FC<{fx: Fx; f: number; dur: number}> = ({fx, f, dur}) => {
   const t = fx.at * dur, len = (fx.len ?? 0.18) * dur;
   if (f < t || f > t + len) return null;
@@ -1326,11 +1400,51 @@ const FxView: React.FC<{fx: Fx; f: number; dur: number}> = ({fx, f, dur}) => {
       <path d="M-60,-40 Q-60,-80 0,-80 Q60,-80 60,-40 Q60,0 0,0 L-20,24 L-14,0 Q-60,0 -60,-40z" fill="#fff" stroke={INK} strokeWidth={4} />
       {[-24, 0, 24].map((x) => <circle key={x} cx={x} cy={-40} r={7} fill={INK} />)}</g>;
     case 'sweat': return <g transform={tr} opacity={fade}><path d="M0,0 q14,22 0,32 q-14,-10 0,-32z" fill="#5ab4f0" stroke={INK} strokeWidth={3} /></g>;
+    case 'slash': return <Slash fx={fx} fr={f - t} />;
     default: return null;
   }
 };
 
-type Flyer = {kind: string; from: [number, number]; to: [number, number]; at: number; len?: number; arc?: number; s?: number; color?: string; stay?: boolean; dir?: number};
+/** 一刀划破屏幕（日漫拔刀斩）: white flash, a blade of light sweeps across the frame through (x, y) at `angle` (degrees, default
+ * -18), then a crack stays open along its line until the effect ends (give len up to the end of the shot). Shake the camera
+ * with [camera] shakeAt at the same time. */
+const Slash: React.FC<{fx: Fx; fr: number}> = ({fx, fr}) => {
+  const a = rad(fx.angle ?? -18), ux = Math.cos(a), uy = Math.sin(a), H = 1300;
+  const x1 = fx.x - ux * H, y1 = fx.y - uy * H;
+  const sweep = Math.min(1, fr / 4);
+  const xe = x1 + ux * 2 * H * sweep, ye = y1 + uy * 2 * H * sweep;
+  const flash = fr < 2 ? 1 : Math.max(0, 1 - (fr - 2) / 7);
+  const blade = fr < 8 ? 1 : Math.max(0, 1 - (fr - 8) / 8);
+  const ck = Math.min(1, Math.max(0, (fr - 3) / 5));
+  // the crack: a jagged line along the cut, a few short branches; fixed shape (no randomness per frame)
+  const rnd = (i: number) => Math.sin(i * 12.9898 + 4.1) * 43758.5453 % 1;
+  const nx = -uy, ny = ux, N = 36;
+  const pts = Array.from({length: N + 1}, (_, i) => {
+    const d = -H + (2 * H * i) / N, off = i === 0 || i === N ? 0 : rnd(i) * 16 * ck;
+    return [fx.x + ux * d + nx * off, fx.y + uy * d + ny * off];
+  });
+  const crack = 'M' + pts.map((q) => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join(' L');
+  const br = [6, 11, 15, 20, 24, 29].map((i, j) => {
+    const [bx, by] = pts[i], sgn = j % 2 ? 1 : -1, l = (40 + Math.abs(rnd(i + 50)) * 70) * ck;
+    return `M${bx},${by} l${(ux * 0.4 + nx * sgn) * l * 0.6},${(uy * 0.4 + ny * sgn) * l * 0.6} l${(ux * 0.2 + nx * sgn * 0.6) * l * 0.5},${(uy * 0.2 + ny * sgn * 0.6) * l * 0.5}`;
+  }).join(' ');
+  return <g>
+    <defs><filter id="slashGlow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation={10} /></filter></defs>
+    {ck > 0 && <g opacity={ck}>
+      <path d={crack} fill="none" stroke="#fff" strokeWidth={16} strokeLinejoin="round" strokeLinecap="round" opacity={0.9} />
+      <path d={br} fill="none" stroke="#fff" strokeWidth={10} strokeLinecap="round" opacity={0.9} />
+      <path d={crack} fill="none" stroke="#14111c" strokeWidth={7} strokeLinejoin="round" strokeLinecap="round" />
+      <path d={br} fill="none" stroke="#14111c" strokeWidth={4} strokeLinecap="round" />
+    </g>}
+    {blade > 0 && <g opacity={blade}>
+      <line x1={x1} y1={y1} x2={xe} y2={ye} stroke="#9fe8ff" strokeWidth={46} strokeLinecap="round" filter="url(#slashGlow)" />
+      <line x1={x1} y1={y1} x2={xe} y2={ye} stroke="#fff" strokeWidth={16} strokeLinecap="round" />
+    </g>}
+    {flash > 0 && <rect width={1920} height={1080} fill="#fff" opacity={flash * 0.9} />}
+  </g>;
+};
+
+type Flyer = {kind: string; from: [number, number]; to: [number, number]; at: number; len?: number; arc?: number; s?: number; color?: string; stay?: boolean; dir?: number; text?: string};
 const FlyerView: React.FC<{fl: Flyer; f: number; dur: number}> = ({fl, f, dur}) => {
   const t = fl.at * dur, len = (fl.len ?? 0.25) * dur;
   if (f < t) return null;
@@ -1338,7 +1452,7 @@ const FlyerView: React.FC<{fl: Flyer; f: number; dur: number}> = ({fl, f, dur}) 
   const x = fl.from[0] + (fl.to[0] - fl.from[0]) * k;
   const y = fl.from[1] + (fl.to[1] - fl.from[1]) * k - Math.sin(k * Math.PI) * (fl.arc ?? 260);
   if (k >= 1 && !fl.stay) return null;
-  if (fl.kind !== 'baby') return <g transform={`translate(${x},${y}) scale(${(fl.s ?? 1) * (fl.dir === -1 ? -1 : 1)},${fl.s ?? 1})`}>{propArt({kind: fl.kind, x: 0, y: 0, color: fl.color}, f)}</g>;
+  if (fl.kind !== 'baby') return <g transform={`translate(${x},${y}) scale(${(fl.s ?? 1) * (fl.dir === -1 ? -1 : 1)},${fl.s ?? 1})`}>{propArt({kind: fl.kind, x: 0, y: 0, color: fl.color, text: fl.text}, f)}</g>;
   return <g transform={`translate(${x},${y}) rotate(${k * 540})`}><Baby s={0.9} /></g>;
 };
 
@@ -1351,16 +1465,41 @@ export const StickScene: React.FC<SceneProps> = ({f, dur, params}) => {
   // 站位前后次序不变。所有镜头统一，不用逐镜改。
   const L = (y: number) => (y > GROUND ? GROUND + (y - GROUND) * 0.5 : y);
   const LP = (pt: [number, number]): [number, number] => [pt[0], L(pt[1])];
-  const actors: Actor[] = (params.actors ?? []).map((a: Actor) => ({...a, y: L(a.y ?? 900),
-    acts: a.acts?.map((ac) => (Array.isArray(ac.to) ? {...ac, to: LP(ac.to as [number, number])} : ac))}));
-  const props: Prop[] = (params.props ?? []).map((p: Prop) => ({...p, y: L(p.y)}));
-  const flyers: Flyer[] = (params.flyers ?? []).map((fl: Flyer) => ({...fl, from: LP(fl.from), to: LP(fl.to)}));
-  const fxs: Fx[] = (params.fx ?? []).map((x: Fx) => ({...x, y: L(x.y)}));
+  // over a full-frame map, anything can stand at a place of the map: place = "孟津" (or [lon, lat]), dx/dy = offset in
+  // pixels; an act's to = "朝歌" walks there; a flyer's from/to may be places too. Placed things are not squeezed (L).
+  const mapRaw = (params.props ?? []).find((p: any) => p.kind === 'mapboard' && p.map);
+  const mp = useMapPoint(mapRaw ? mapRaw.map : null, f, dur);
+  const PL = (o: any): [number, number] | null => {
+    const q = o.place !== undefined && mp ? mp(o.place) : null;
+    return q ? [q[0] + (o.dx ?? 0), q[1] + (o.dy ?? 0)] : null;
+  };
+  const TO = (t: any): [number, number] | number | undefined => {
+    if (t && typeof t === 'object' && !Array.isArray(t)) return PL(t) ?? undefined;   // {place = "孟津", dx = -80}
+    if (typeof t === 'string' || (Array.isArray(t) && t.length === 2 && Math.abs(t[0]) <= 180 && Math.abs(t[1]) <= 90 && !Number.isInteger(t[0]))) {
+      const q = mp ? mp(t) : null;
+      return q ?? undefined;
+    }
+    return Array.isArray(t) ? LP(t as [number, number]) : t;
+  };
+  const actors: Actor[] = (params.actors ?? []).map((a: Actor) => {
+    const q = PL(a);
+    return {...a, ...(q ? {x: q[0], y: q[1]} : {y: L(a.y ?? 900)}), acts: a.acts?.map((ac) => (ac.to !== undefined ? {...ac, to: TO(ac.to)} : ac))};
+  });
+  const props: Prop[] = (params.props ?? []).map((p: Prop) => {
+    const q = PL(p);
+    return q ? {...p, x: q[0], y: q[1]} : {...p, y: L(p.y)};
+  });
+  const flyers: Flyer[] = (params.flyers ?? []).map((fl: Flyer) => ({...fl, from: (TO(fl.from) as [number, number]) ?? fl.from, to: (TO(fl.to) as [number, number]) ?? fl.to}));
+  const fxs: Fx[] = (params.fx ?? []).map((x: Fx) => {
+    const q = PL(x);
+    return q ? {...x, x: q[0], y: q[1]} : {...x, y: L(x.y)};
+  });
   // a mapboard with a real map is a full-frame map behind everything (2026-12-14: 地图镜头全屏，不放在小画框里)
   const mapProp = props.find((p) => p.kind === 'mapboard' && p.map);
+  const late = props.filter((p) => p.top);   // top = true: drawn over the figures (a boat on the map, a pin)
   const yearSide = actors.reduce((n, a) => n + ((a.x ?? 960) < 960 ? 1 : -1), 0) > 0 ? 'right' : 'left';
   const front = props.filter((p) => p.kind === 'table' || p.kind === 'bars');
-  const back = props.filter((p) => !front.includes(p) && p !== mapProp);
+  const back = props.filter((p) => !front.includes(p) && p !== mapProp && !p.top);
   const order = [...actors].sort((a, b) => (a.z ?? a.y ?? 900) - (b.z ?? b.y ?? 900));
   return (
     <VividCtx.Provider value={params.palette === 'vivid'}><AbsoluteFill>
@@ -1371,6 +1510,7 @@ export const StickScene: React.FC<SceneProps> = ({f, dur, params}) => {
         {back.map((p, i) => <PropView key={i} p={p} f={f} dur={dur} gf={g} />)}
         {order.map((a, i) => params.figure === 'cover' ? <CoverFigure key={i} a={a} f={tw(f)} g={tw(g)} dur={dur} showTag={params.tags !== false} bounce={params.bounce ?? 1} cont={!!params._cont} /> : <Figure key={i} a={a} f={tw(f)} g={tw(g)} dur={dur} showTag={params.tags !== false} q={params.q === true || params.style === 'q'} bounce={params.bounce ?? 1} cont={!!params._cont} />)}
         {front.map((p, i) => <PropView key={i} p={p} f={f} dur={dur} gf={g} />)}
+        {late.map((p, i) => <PropView key={i} p={p} f={f} dur={dur} gf={g} />)}
         {flyers.map((fl, i) => <FlyerView key={i} fl={fl} f={f} dur={dur} />)}
         {fxs.map((x, i) => <FxView key={i} fx={x} f={f} dur={dur} />)}
       </svg>
