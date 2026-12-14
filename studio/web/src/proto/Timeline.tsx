@@ -502,7 +502,7 @@ export function Timeline({silent, onSilent, project, ep, st, getFrame, isPlaying
         const key = `m/${m.i ?? 'legacy'}/${m.file}/${m.from}`;
         const p = pos(key, m.from, m.to, m.track);
         if (p.track !== t || !vis(p.from, p.to)) return null;
-        const on = sel?.kind === 'music' && sel.m === m;
+        const on = sel?.kind === 'music' && sel.m.i === m.i && sel.m.legacy === m.legacy && sel.m.track === m.track;
         const done = (mode: 'move' | 'l' | 'r') => (a: number, b: number, tr?: number) =>
           void putMusic(m, a, b, tr ?? m.track, mode === 'l' ? m.in + (a - m.from) / FPS : m.in, mode === 'move' ? tx('移动配乐') : tx('裁剪配乐'));
         const inBeats = beats.filter((b) => b > p.from && b < p.to && b >= v0 && b <= v1);
@@ -552,7 +552,9 @@ export function Timeline({silent, onSilent, project, ep, st, getFrame, isPlaying
       </>;
     }
     if (sel.kind === 'music') {
-      const m = sel.m;
+      // the clip as it is now (sel keeps the object from when it was clicked; after a save the status has new ones:
+      // the panel showed the old volume, 2026-12-14 用户：拉了音量，数字还是 100%)
+      const m = music.find((x) => x.i === sel.m.i && x.legacy === sel.m.legacy && x.track === sel.m.track) ?? music.find((x) => x.i === sel.m.i && x.legacy === sel.m.legacy) ?? sel.m;
       const set = (fields: any, label: string) => m.legacy
         ? void musicSave([{op: 'music_set', i: 0, fields}], label)
         : void saveOps(project, ep.id, ep.version, [{op: 'music_set', i: m.i, fields}], label).catch(() => {});
@@ -562,7 +564,9 @@ export function Timeline({silent, onSilent, project, ep, st, getFrame, isPlaying
           {(lib?.music ?? [{file: m.file, name: m.file}]).map((x) => <option key={x.file} value={x.file}>{x.name}</option>)}
         </select>
         <span className="pw-fk">{tx('音量')}</span>
-        <input type="range" min={0} max={4} step={0.05} defaultValue={m.volume} key={`${m.file}${m.volume}`} onPointerUp={(e) => set({volume: Number((e.target as HTMLInputElement).value)}, tx('配乐音量'))} />
+        <input type="range" min={0} max={4} step={0.05} defaultValue={m.volume} key={`${m.file}${m.volume}`}
+          onInput={(e) => { const t = e.currentTarget.nextElementSibling; if (t) t.textContent = `${Math.round(Number(e.currentTarget.value) * 100)}%`; }}
+          onPointerUp={(e) => Number(e.currentTarget.value) !== m.volume && set({volume: Number(e.currentTarget.value)}, tx('配乐音量'))} />
         <span className="dim">{Math.round(m.volume * 100)}%</span>
         <span className="pw-fk">{tx('从曲子第几秒开始')}</span>
         <input className="text tl-num" type="number" step={0.1} min={0} defaultValue={m.in} key={`in${m.in}`} onBlur={(e) => Number(e.target.value) !== m.in && set({in: Number(e.target.value)}, tx('配乐起点'))} />
@@ -571,7 +575,7 @@ export function Timeline({silent, onSilent, project, ep, st, getFrame, isPlaying
       </>;
     }
     if (sel.kind === 'sfx') {
-      const x = sel.x;
+      const x = sfx.find((y) => y.key === sel.x.key) ?? sel.x;   // as it is now (see the music clip above)
       return <>
         <b>{tx('音效')}</b>
         <select className="text" value={x.name} onChange={(e) => shotOps({[x.shot.id]: [{op: 'set', path: ['sfx', x.i, 'name'], value: e.target.value}]}, tx('换音效'))}>
