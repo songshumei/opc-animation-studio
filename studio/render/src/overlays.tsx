@@ -314,13 +314,13 @@ export const SayBubble: React.FC<{text: string; f: number; from: number; to: num
 
 /** A 成语 / classical phrase: its characters fly in one by one, big (BigWords); the subtitle below says it in plain words.
  * No dark wash over the picture any more (2026-12-14, 用户：这类特效都不要遮罩). */
-export const IdiomCard: React.FC<{idiom: string; src?: string; f: number; from: number; to: number; hit?: string}> = ({idiom, src, f, from, to, hit}) => {
+export const IdiomCard: React.FC<{idiom: string; src?: string; f: number; from: number; to: number; hit?: string; y?: number}> = ({idiom, src, f, from, to, hit, y = 420}) => {
   const h = hit === 'soft' || hit === 'hard';
   // hit (fx/hit.tsx): it lands at once in gold over a darker wash; the flash and rings are drawn by the shot
   const k = h ? Math.min(1, Math.max(0, (f - from) / 2), Math.max(0, (to - f) / 6)) : fadeIO(f, from, to, 8);
   return (
     <AbsoluteFill style={{opacity: h ? 1 : k}}>
-      <BigWords text={idiom} src={src} f={f - from} y={420} hit={hit} gold={h} />
+      <BigWords text={idiom} src={src} f={f - from} y={y} hit={hit} gold={h} />
     </AbsoluteFill>
   );
 };
