@@ -70,12 +70,18 @@ const ShotComp: React.FC<{spec: any; clips: Clip[]; blocks: boolean}> = ({spec, 
   </AbsoluteFill>
 );
 
+/** A three.js shot (template xxx3d), or one whose transition draws a three.js shot before it. */
+const is3d = (spec: any) => /3d$/.test(spec?.template ?? '') || /3d$/.test(spec?.prev?.template ?? '');
+
 const EpisodeComp: React.FC<{shots: ShotStatus[]; clips: Clip[]; blocks: boolean}> = ({shots, clips, blocks}) => {
   const K = k(blocks);
   return (
     <AbsoluteFill style={{background: '#000'}}>
       {shots.map((s) => (
-        <Sequence key={s.id} from={K(s.from)} durationInFrames={Math.max(1, K(s.from + s.dur) - K(s.from))} name={s.id}>
+        // premount: a shot is mounted (hidden) before its turn, so a 3D scene has its canvas and textures ready when it
+        // shows; otherwise the first frames show the bare backdrop (2-35 -> 2-36 flashed sky blue, 2026-12-14)
+        <Sequence key={s.id} from={K(s.from)} durationInFrames={Math.max(1, K(s.from + s.dur) - K(s.from))} name={s.id}
+          premountFor={s.from > 0 ? K(is3d(s.spec) ? 60 : 15) : undefined}>
           <ShotGuard id={s.id}><ShotView spec={blocks ? {...s.spec, draft: true} : s.spec} /></ShotGuard>
         </Sequence>
       ))}

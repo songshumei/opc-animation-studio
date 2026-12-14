@@ -225,7 +225,7 @@ export const MuyeStick: React.FC<SceneProps> = ({f: f0, dur: d0, params}) => {
   const arrowGeo = useMemo(() => propGeometry([[new THREE.BoxGeometry(1.5, 0.07, 0.07), '#2b2b33', [0, 0, 0]], [new THREE.ConeGeometry(0.09, 0.24, 3), '#2b2b33', [0.82, 0, 0], [0, 0, -Math.PI / 2]], [new THREE.BoxGeometry(0.3, 0.2, 0.03), '#d63b33', [-0.66, 0, 0]], [new THREE.BoxGeometry(0.3, 0.03, 0.2), '#d63b33', [-0.66, 0, 0]]]), []);
 
   return (
-    <AbsoluteFill style={{background: '#9fd3f5'}}>
+    <AbsoluteFill style={{background: 'linear-gradient(#9fd3f5 0%, #cfe3ea 42%, #e3cf9e 52%, #d8c08a 100%)'}}>{/* sky over sand: what shows until the 3D canvas draws */}
       <ThreeCanvas dpr={dpr()} width={width} height={height} camera={{fov: 46, near: 0.1, far: 900}} gl={{antialias: true}}>
         <fog attach="fog" args={['#d6edf9', 160, 520]} />
         <Rig keys={keys} t={t} f={f} shake={t > turnAt + 0.05 && t < turnAt + 0.2 ? 0.05 : 0} />
