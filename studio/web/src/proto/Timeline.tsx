@@ -145,8 +145,12 @@ export function Timeline({silent, onSilent, project, ep, st, getFrame, isPlaying
       if (clock.current) clock.current.textContent = fmtT(f);
       // keep the playhead in view while playing, and when it jumps (a line or shot picked in the tree) out of view;
       // scrolling the tracks by hand leaves the frame alone, so it doesn't pull the view back
-      const x = f * z - Lref.current, jumped = Math.abs(f - lastF.current) > 3, playing = isPlaying();
-      if (jumped || (playing && !wasPlaying.current) || (x >= 0 && x <= laneW - 30 && performance.now() - manualAt.current > 300)) manual.current = false;
+      // jumped = a seek (tree / ruler click), not playback: while playing the frame may skip a few at a time when the
+      // preview is busy, which used to count as a jump and pull a hand-scrolled view back (2026-12-14 第二次修)
+      const playing = isPlaying(), df = f - lastF.current;
+      const x = f * z - Lref.current, jumped = playing ? df < -2 || df > 45 : Math.abs(df) > 3;
+      // scrolled by hand: no following at all until the next seek or the next press of play
+      if ((jumped && performance.now() - manualAt.current > 300) || (playing && !wasPlaying.current)) manual.current = false;
       wasPlaying.current = playing;
       if ((x > laneW - 30 || x < 0) && ((follow.current && !manual.current && playing) || (jumped && !playing))) setLeft(Math.max(0, f * z - laneW * (jumped ? 0.4 : 0.25)));
       lastF.current = f;
