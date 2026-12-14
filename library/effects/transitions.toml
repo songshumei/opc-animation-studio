@@ -78,14 +78,14 @@ source = "built-in"
 [whip]
 zh = "甩入（单边）"
 en = "Whip in (one-sided)"
-what_zh = "新镜头带横向模糊从右侧甩入，前一镜不动"
-what_en = "The new shot whips in from the right with motion blur; the previous shot does not move"
+what_zh = "上一镜向左甩出、新镜头从右侧甩入，两者都带横向模糊"
+what_en = "The last shot is flung out to the left as the new one whips in from the right, both motion-blurred"
 use_zh = "轻快的话题切换"
 use_en = "Quick, light change of topic"
 avoid_zh = "想要两镜都动的真甩镜，用 whip-pan"
 avoid_en = "For a real pan where both shots move, use whip-pan"
 len = 9
-prev = false
+prev = true
 energy = "mid"
 example = 'transition = "whip"'
 source = "built-in"

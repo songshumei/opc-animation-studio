@@ -183,7 +183,9 @@ const Counter: React.FC<P> = ({o, f}) => {
   const done = f >= len;
   const k = pop(f, 14);
   // hit: the final number lands like a blow (fx/hit.tsx); otherwise a small bump
-  const bump = o.hit && o.hit !== 'none' ? (done ? slam(f - len + 1).scale : 1) : done ? 1 + 0.12 * Math.exp(-(f - len) / 4) : 1;
+  // hard: the final number also jumps up to 1.3× its counting size and stays there
+  const sl = slam(f - len + 1);
+  const bump = o.hit === 'hard' ? (done ? 1.3 + (sl.scale - 1) * 2 : 1) : o.hit === 'soft' ? (done ? sl.scale : 1) : done ? 1 + 0.12 * Math.exp(-(f - len) / 4) : 1;
   const gold = o.style === 'gold';
   return (
     <div style={{position: 'absolute', left: o.x ?? 960, top: o.y ?? 330, transform: `translate(-50%, -50%) scale(${k * bump})`, textAlign: 'center', fontFamily: SERIF}}>

@@ -35,7 +35,7 @@ A transition plays at the **start of the shot it is written in**; "prev" = the p
 | `fade` | 黑场淡入 | Fade from black | 低 low |  | 14 |
 | `flash` | 白闪 | White flash | 高 high |  | 9 |
 | `zoom` | 冲入 | Zoom in | 中 mid |  | 9 |
-| `whip` | 甩入（单边） | Whip in (one-sided) | 中 mid |  | 9 |
+| `whip` | 甩入（单边） | Whip in (one-sided) | 中 mid | ✓ | 9 |
 | `dissolve` | 叠化 | Dissolve | 低 low | ✓ | 14 |
 | `push` | 推屏 | Push | 中 mid | ✓ | 16 |
 | `whip-pan` | 甩镜（急刹） | Whip pan (brake) | 高 high | ✓ | 14 |
@@ -127,8 +127,8 @@ transition = "zoom"
 
 ![whip](previews/whip.png)
 
-- **画面**：新镜头带横向模糊从右侧甩入，前一镜不动
-- **What**: The new shot whips in from the right with motion blur; the previous shot does not move
+- **画面**：上一镜向左甩出、新镜头从右侧甩入，两者都带横向模糊
+- **What**: The last shot is flung out to the left as the new one whips in from the right, both motion-blurred
 - **何时用**：轻快的话题切换
 - **Use**: Quick, light change of topic
 - **别用于**：想要两镜都动的真甩镜，用 whip-pan

@@ -89,7 +89,10 @@ export const TRANSITIONS: Record<string, Tr> = {
   fade: {len: 14, prev: false, draw: ({B, k}) => <>{B}<Black o={1 - eIO(k)} /></>},
   flash: {len: 9, prev: false, draw: ({B, k}) => <>{B}<White o={1 - eIO(k)} /></>},
   zoom: {len: 9, prev: false, draw: ({B, k}) => { const e = eIO(k); return <><Full style={{transform: `scale(${1 + (1 - e) * 0.5})`, filter: e < 1 ? `blur(${(1 - e) * 10}px)` : undefined}}>{B}</Full><Black o={1 - e} /></>; }},
-  whip: {len: 9, prev: false, draw: ({B, k}) => { const e = eIO(k); return <Full style={{transform: `translateX(${(1 - e) * 1920}px)`, filter: e < 1 ? `blur(${(1 - e) * 18}px)` : undefined}}>{B}</Full>; }},
+  // whip: the last shot is flung out to the left as the new one flies in from the right, both smeared (until 2026-12-14
+  // only the new one moved, over the bare dark-blue backdrop)
+  whip: {len: 9, prev: true, draw: ({A, B, k, W}) => { const e = eIO(k); const bl = e > 0 && e < 1 ? `blur(${(Math.sin(e * Math.PI) * 18).toFixed(1)}px)` : undefined;
+    return <><Full style={{transform: `translateX(${-e * W}px)`, filter: bl}}>{A}</Full><Full style={{transform: `translateX(${(1 - e) * W}px)`, filter: bl}}>{B}</Full></>; }},
 
   // ---- two-sided ----
   dissolve: {len: 14, prev: true, draw: ({A, B, k, p}) => { const e = eIO(k); const push = p.push ?? 0.04; return <>{A}<Full style={{opacity: e, transform: push ? `scale(${1 + push * (1 - e)})` : undefined}}>{B}</Full></>; }},
