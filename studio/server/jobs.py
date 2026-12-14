@@ -250,7 +250,7 @@ def _progress(jid, project, episode):
     state = {"i": 0, "n": 0, "phase": "", "active": {}}   # active: shot id -> [frames done, frames], while it renders
 
     def send(prog):
-        prog = {**prog, "i": state["i"], "n": state["n"], "phase": state["phase"], "plan": state.get("plan"),
+        prog = {**prog, "i": state["i"], "n": state["n"], "phase": state["phase"], "plan": state.get("plan"), "reused": state.get("reused", 0),
                 "active": [[k, d, t] for k, (d, t) in state["active"].items()]}
         db.run("UPDATE jobs SET progress=? WHERE id=?", json.dumps(prog, ensure_ascii=False), jid)
         hub.publish({"type": "progress", "job": jid, "project": project, "episode": episode, **prog})
@@ -260,6 +260,10 @@ def _progress(jid, project, episode):
         if line.startswith("渲染："):   # the renderer starts: show how it uses this machine (cores, half / full speed, GPU)
             from paths import render_plan  # studio/pipeline
             state["plan"] = render_plan(getattr(on_line, "speed", None))
+            prog = {"shot": "", "done": 0, "total": 0}
+        elif line.startswith("REUSED "):   # shots already rendered: the progress counts the whole episode, not only what's left
+            _, k, _all = line.split()
+            state["reused"] = int(k)
             prog = {"shot": "", "done": 0, "total": 0}
         elif line.startswith("PROGRESS "):
             _, sid, done, total = line.split()

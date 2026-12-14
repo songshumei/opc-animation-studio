@@ -835,6 +835,8 @@ def missing_sources(shots):
 def render(P, ids=None, stills=False, on_line=None, on_proc=None, speed=None):
     """Render the given shots (default: every shot that is not current). on_line(str) receives renderer output."""
     todo = [s for s in P.shots if (s["id"] in ids if ids is not None else s["_todo"])]
+    if on_line and not stills and ids is None:   # shots already current count toward the whole-episode progress (2026-12-14)
+        on_line(f"REUSED {len(P.shots) - len(todo)} {len(P.shots)}\n")
     miss = missing_sources(todo)
     if miss:
         raise RuntimeError("这些镜头用的图片还不存在（art/ 开头的在项目的 art 文件夹里，其他的相对 studio/render/public/），先生成或放好素材，或者先不渲染这几镜：\n"

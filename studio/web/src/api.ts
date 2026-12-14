@@ -70,7 +70,7 @@ export type EpDoc = {
 };
 /** i of n shots finished; done/total frames of the current shot; phase 渲染 / 拼接 (exports) */
 export type Plan = {concurrency: number; cores: number; mem_gb: number; full: boolean; gl: string; shots?: number; per_shot?: number};
-export type Prog = {shot: string; done: number; total: number; i?: number; n?: number; phase?: string; plan?: Plan | null;
+export type Prog = {shot: string; done: number; total: number; i?: number; n?: number; phase?: string; plan?: Plan | null; reused?: number;
   active?: [string, number, number][]};   // every shot rendering right now: [id, frames done, frames]
 
 /** Share of the whole job done: finished shots plus the parts of the ones rendering now. */
@@ -78,6 +78,12 @@ export function progFrac(p: Prog): number {
   if (!p.n) return 0;
   const part = p.active ? p.active.reduce((a, [, d, t]) => a + (t ? d / t : 0), 0) : (p.total ? p.done / p.total : 0);
   return Math.min(1, ((p.i ?? 0) + part) / p.n);
+}
+
+/** Share of the whole episode: shots reused from earlier renders count as done (2026-12-14, 用户：按全片算). */
+export function wholeFrac(p: Prog): number {
+  const r = p.reused ?? 0;
+  return p.n ? Math.min(1, (r + progFrac(p) * p.n) / (r + p.n)) : 0;
 }
 
 /** How the renderer uses this computer: "渲染用 4 / 8 核（留一半给别的程序）· CPU 画画面". */
@@ -93,7 +99,8 @@ export function progText(j: {started: number | null}, p: Prog | null | undefined
   const shot = p.total ? p.done / p.total : 0;
   if (!p.n) return p.shot ? `${p.shot} ${Math.round(100 * shot)}%` : '';
   const f = progFrac(p);
-  let s = tx('已完成 {0}/{1} 镜 · 共 {2}%', p.i ?? 0, p.n, Math.round(100 * f));
+  const r = p.reused ?? 0;
+  let s = tx('已完成 {0}/{1} 镜 · 共 {2}%', (p.i ?? 0) + r, p.n + r, Math.round(100 * wholeFrac(p)));
   const el = j.started ? Date.now() / 1000 - j.started : 0;
   if (f > 0.02 && el > 30) {
     const m = Math.round((el / f - el) / 60);
