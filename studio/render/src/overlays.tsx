@@ -260,15 +260,31 @@ const fadeIO = (f: number, from: number, to: number, n = 8) =>
 
 /** The narrator asks: the question big and alone mid-screen (no subtitle for this line). The picture is not dimmed
  * (2026-12-14, 用户：不要灰色遮罩): the type carries a thick dark outline instead, so it reads on any picture. */
+/** An ask card's lines: one if it fits (≤ 15 characters at full size), else split after the comma (，、；：) nearest the middle. */
+const askRows = (text: string): string[] => {
+  const t = text.replace(/【|】/g, '');
+  if (t.length <= 15) return [t];
+  const cuts = [...t.matchAll(/[，、；：,]/g)].map((m) => m.index! + 1).filter((i) => i > 1 && i < t.length - 1);
+  if (!cuts.length) return [t];
+  const c = cuts.reduce((b, i) => (Math.abs(i - t.length / 2) < Math.abs(b - t.length / 2) ? i : b));
+  return [t.slice(0, c), t.slice(c)];
+};
+
 export const AskCard: React.FC<{text: string; f: number; from: number; to: number}> = ({text, f, from, to}) => {
   const {fps} = useVideoConfig();
   const k = fadeIO(f, from, to);
   const s = spring({frame: f - from, fps, config: {damping: 14, mass: 0.7}});
+  // a question too long for one line breaks at the comma nearest its middle, never mid-phrase (2026-12-14, 用户：
+  // 根据逗号分成两行); each line stays whole, and the type shrinks if a line still doesn't fit
+  const plain = text.replace(/【|】/g, '');
+  const rows = askRows(text);
+  const longest = Math.max(...rows.map((r) => r.replace(/【|】/g, '').length));
+  const fs = isLatin(plain) ? 96 : Math.min(96, Math.floor(1560 / (longest * 1.05)) - 4);
   return (
     <AbsoluteFill style={{display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: k}}>
-      <div style={{fontFamily: SERIF, fontSize: 96, fontWeight: 900, color: C.white, textAlign: 'center', maxWidth: 1560, lineHeight: 1.3, letterSpacing: isLatin(text) ? 1 : 4,
+      <div style={{fontFamily: SERIF, fontSize: fs, fontWeight: 900, color: C.white, textAlign: 'center', maxWidth: 1560, lineHeight: 1.3, letterSpacing: isLatin(text) ? 1 : 4,
         transform: `scale(${0.86 + 0.14 * s})`, WebkitTextStroke: '14px #15111f', paintOrder: 'stroke fill', textShadow: '0 8px 0 rgba(0,0,0,.35)'} as any}>
-        {marked(text.replace(/【|】/g, ''))}
+        {isLatin(plain) ? marked(plain) : rows.map((r, i) => <div key={i} style={{whiteSpace: 'nowrap'}}>{marked(r.replace(/【|】/g, ''))}</div>)}
         <div style={{width: 120 * s, height: 6, background: C.gold, margin: '34px auto 0', borderRadius: 3}} />
       </div>
     </AbsoluteFill>
