@@ -281,7 +281,8 @@ export const AskCard: React.FC<{text: string; f: number; from: number; to: numbe
   const longest = Math.max(...rows.map((r) => r.replace(/【|】/g, '').length));
   const fs = isLatin(plain) ? 96 : Math.min(96, Math.floor(1560 / (longest * 1.05)) - 4);
   return (
-    <AbsoluteFill style={{display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: k}}>
+    // upper part of the picture, not the middle: in the middle it sat on the figures' heads and name tags (2026-12-14)
+    <AbsoluteFill style={{display: 'flex', alignItems: 'center', justifyContent: 'flex-start', paddingTop: 130, opacity: k}}>
       <div style={{fontFamily: SERIF, fontSize: fs, fontWeight: 900, color: C.white, textAlign: 'center', maxWidth: 1560, lineHeight: 1.3, letterSpacing: isLatin(text) ? 1 : 4,
         transform: `scale(${0.86 + 0.14 * s})`, WebkitTextStroke: '14px #15111f', paintOrder: 'stroke fill', textShadow: '0 8px 0 rgba(0,0,0,.35)'} as any}>
         {isLatin(plain) ? marked(plain) : rows.map((r, i) => <div key={i} style={{whiteSpace: 'nowrap'}}>{marked(r.replace(/【|】/g, ''))}</div>)}
