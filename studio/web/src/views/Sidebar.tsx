@@ -36,7 +36,7 @@ export function Projects({onPicked, onFold, folded}: {onPicked: () => void; onFo
   const t = useTabs();
   const cur = t.active?.startsWith('wb:') ? t.active.slice(3) : '';
   // 导出：项目打成一个 zip（项目、用到的资产和配乐；可选带上已渲染的镜头），拿到另一台机器上「导入项目」接着编辑
-  const exportProject = async (p: {id: string; title: string}) => {
+  const exportProject = async (p: {id: string; title: string; ver?: string}) => {
     let sz: any;
     toast(tx('正在计算导出大小…'));
     try {
@@ -47,7 +47,7 @@ export function Projects({onPicked, onFold, folded}: {onPicked: () => void; onFo
     }
     const opts = [{value: '0', label: tx('不带（约 {0} MB；新机器上导出成片前要重新渲染）', Math.max(1, Math.round(sz.base_mb)))}];
     if (sz.renders) opts.push({value: '1', label: tx('带上 {0} 个已渲染的镜头（约 {1} MB；新机器上不用重新渲染）', sz.renders, Math.round(sz.base_mb + sz.renders_mb))});
-    const v = await ask(tx('导出项目「{0}」', p.title), [{name: 'renders', label: tx('已经渲染好的镜头'), value: '0', options: opts}], tx('导出'),
+    const v = await ask(tx('导出项目「{0}」（版本 {1}）', p.title, p.ver || '?'), [{name: 'renders', label: tx('已经渲染好的镜头'), value: '0', options: opts}], tx('导出'),
       tx('得到一个 .zip：项目本身、配音，加上它用到的资产库素材和配乐。在另一台机器的项目列表里点「导入项目」选它，就能接着编辑。'));
     if (!v) return;
     toast(tx('正在打包，打好后浏览器会开始下载'));
@@ -71,6 +71,8 @@ export function Projects({onPicked, onFold, folded}: {onPicked: () => void; onFo
       }
       const names = (xs: any[]) => xs.slice(0, 8).map((x) => x.name).join('、') + (xs.length > 8 ? tx(' 等') : '');
       const lines = [tx('项目「{0}」，{1} 个文件，导出于 {2}', s.title, s.files, String(s.exported || '').slice(0, 16).replace('T', ' '))];
+      if (s.version) lines.push(tx('导出时的版本：{0}', s.version) + (s.here_version ? tx('（这台机器上现在是 {0}{1}）', s.here_version, s.here_version === s.version ? tx('，已经一样') : '') : ''));
+      if (s.history) lines.push(tx('带了 {0} 条修改历史：导入后接到这台机器的「版本」历史里（说明、作者、时间不变）', s.history));
       if (s.voice) lines.push(tx('带了 {0} 句配音（不用重新合成）', s.voice));
       if (s.renders) lines.push(tx('带了 {0} 个已渲染的镜头', s.renders));
       if (s.assets_new.length) lines.push(tx('资产库会新加 {0} 个：{1}', s.assets_new.length, names(s.assets_new)));
@@ -88,7 +90,9 @@ export function Projects({onPicked, onFold, folded}: {onPicked: () => void; onFo
       try {
         const r = await api.post('/api/projects/import/apply', {token: s.token, mode: v.mode || 'new', assets: v.assets || 'keep'});
         await loadProjects();
-        toast(tx('已导入「{0}」', r.title));
+        if (r.version_ok === false) toast(tx('导入后的版本 {0} 和导出时的 {1} 不一样：导入不完整，请重新导入', r.version, r.expected), 'error');
+        else if (r.history === -1) toast(tx('文件已导入（版本 {0}），但修改历史没能加进来：{1}', r.version, r.history_error), 'error');
+        else toast(r.version_ok ? tx('已导入「{0}」，版本 {1}，和导出时一致', r.title, r.version) + (r.history ? tx('；{0} 条修改历史已加入', r.history) : '') : tx('已导入「{0}」，版本 {1}', r.title, r.version));
         openWorkbench(r.id);
         onPicked();
       } catch (e) {
@@ -131,7 +135,7 @@ export function Projects({onPicked, onFold, folded}: {onPicked: () => void; onFo
             <div key={p.id} className={`row proj-row ${cur === p.id ? 'cur' : ''}`} onClick={() => (openWorkbench(p.id), onPicked())} title={tx('在工作台里打开')}>
               <i className="codicon codicon-project" />
               <span className="label">{p.title}</span>
-              <span className="desc">{p.episodes.length} {tx('集')}</span>
+              <span className="desc" title={tx('内容版本：项目文件一样，在哪台机器上都是这个号；导出、导入后对一下就知道是不是同一份')}>{p.episodes.length} {tx('集')}{p.ver ? ` · ${p.ver}` : ''}</span>
               <button className="icon-btn proj-export" title={tx('导出项目：打成一个 .zip，拿到另一台机器上接着编辑')} onClick={(e) => (e.stopPropagation(), exportProject(p))}><i className="codicon codicon-cloud-download" /></button>
             </div>
           ))}

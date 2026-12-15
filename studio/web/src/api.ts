@@ -34,7 +34,7 @@ export const api = {
   del: (u: string) => call('DELETE', u),
 };
 
-export type Project = {id: string; title: string; episodes: {id: string; title: string}[]};
+export type Project = {id: string; title: string; episodes: {id: string; title: string}[]; ver?: string};  // ver: 内容版本号
 /** 分镜: how the shot is planned (shot file [board] table). */
 export type Board = {
   status?: '保留' | '修改' | '新做'; size?: string; move?: string; picture?: string; action?: string; screen?: string; sound?: string; asset?: string;

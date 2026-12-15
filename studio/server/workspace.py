@@ -89,6 +89,34 @@ def file_at(relpath: str, commit_id: str) -> str:
 
 # ---------------- reading ----------------
 
+_ver_cache: dict = {}
+TEXT_SUFFIX = {".toml", ".md", ".json", ".txt", ".csv", ".srt", ".yaml", ".yml"}
+
+
+def content_version(pid: str) -> str:
+    """内容版本号: 8 hex of a hash over every file of the project (path + bytes), the same on any machine that has the same
+    content, so 导出 / 导入 can be checked by this one number (2026-12-15, 用户：只看版本号就知道导入对不对).
+    Left out: the project's title (an import may rename it), line endings of text files (Windows git may turn LF into CRLF)."""
+    d = PROJECTS / pid
+    files = sorted(f for f in d.rglob("*") if f.is_file()) if d.is_dir() else []
+    key = tuple((f.as_posix(), f.stat().st_mtime_ns, f.stat().st_size) for f in files)
+    hit = _ver_cache.get(pid)
+    if hit and hit[0] == key:
+        return hit[1]
+    h = hashlib.sha256()
+    for f in files:
+        rel = f.relative_to(d).as_posix()
+        b = f.read_bytes()
+        if f.suffix.lower() in TEXT_SUFFIX:
+            b = b.replace(b"\r\n", b"\n")
+        if rel == "project.toml":
+            b = re.sub(rb"(?m)^title\s*=.*\n?", b"", b, count=1)
+        h.update(rel.encode("utf-8") + b"\0" + str(len(b)).encode() + b"\0" + b)
+    v = h.hexdigest()[:8]
+    _ver_cache[pid] = (key, v)
+    return v
+
+
 def projects():
     out = []
     for d in sorted(PROJECTS.iterdir()):
@@ -103,7 +131,7 @@ def projects():
         for e in sorted((d / "episodes").glob("*/script.toml")):
             meta = tomllib.loads(e.read_text(encoding="utf-8")).get("episode", {})
             eps.append({"id": e.parent.name, "title": meta.get("title", e.parent.name)})
-        out.append({"id": d.name, "title": title, "episodes": eps})
+        out.append({"id": d.name, "title": title, "episodes": eps, "ver": content_version(d.name)})
     return out
 
 

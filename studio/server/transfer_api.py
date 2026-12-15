@@ -7,7 +7,8 @@ zip 里有：
   cache/<e>/voice/…         当前用到的配音（总是带：新机器上不用一句句重新合成，时长也和原来一模一样，
                             否则重新合成的配音长短稍有不同，时间轴一动，带过去的镜头就对不上了）
   cache/<e>/shots/…         （勾选时）已经渲染好的镜头，新机器上不用重渲
-  manifest.json             版本、每个文件的修改时间（还原后镜头缓存的指纹才对得上）、资产卡
+  history.bundle            修改历史：改过这个项目的每一次提交（说明、作者、时间不变），导入时接到那台机器的历史后面
+  manifest.json             内容版本号、每个文件的修改时间（还原后镜头缓存的指纹才对得上）、资产卡
 
 草稿、静帧不带：新机器上会自己重新生成。导入先上传、看清楚会发生什么，再确认。"""
 from __future__ import annotations
@@ -30,7 +31,7 @@ from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
 from . import hub, workspace
-from .config import CACHE, MEDIA, PROJECTS, ROOT
+from .config import CACHE, MEDIA, PROJECTS, ROOT, WS
 
 try:
     import tomllib
@@ -184,23 +185,119 @@ def export_project(p: str, renders: int = 0):
     title = _project_title(pdir)
     manifest = {
         "format": FORMAT, "project": p, "title": title, "exported": datetime.now().astimezone().isoformat(timespec="seconds"),
-        "studio": _program_version(), "renders": bool(renders),
+        "studio": _program_version(), "renders": bool(renders), "version": workspace.content_version(p),
         "assets": {k: lib["assets"][k] for k in aids},
         "groups": [g for g in lib.get("groups", []) if isinstance(g, dict) and g.get("id") in groups],
         "styles": lib.get("styles", {}),
         "mtimes": {arc: f.stat().st_mtime for f, arc in items},
     }
     out = TMP / f"export-{p}-{secrets.token_hex(4)}.zip"
+    hb = TMP / f"history-{secrets.token_hex(4)}.bundle"
+    try:
+        manifest["history"] = _history_bundle(p, hb)
+    except Exception as e:  # noqa: BLE001  (no git here, or a broken repo: the project still goes, without its history)
+        manifest["history"], manifest["history_error"] = 0, str(e)[:200]
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         for f, arc in items:
             z.write(f, arc, compress_type=zipfile.ZIP_STORED if f.suffix.lower() in STORED else zipfile.ZIP_DEFLATED)
+        if manifest["history"] and hb.exists():
+            z.write(hb, "history.bundle", compress_type=zipfile.ZIP_STORED)
         z.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=1))
+    hb.unlink(missing_ok=True)
     safe = re.sub(r'[\\/:*?"<>|]+', "_", title)
     name = f"{safe}-{datetime.now():%Y-%m-%d}.zip"
     return FileResponse(out, media_type="application/zip", filename=name, background=BackgroundTask(lambda: out.unlink(missing_ok=True)))
 
 
 # ---------------- import: upload → look → apply ----------------
+
+# ---------------- 修改历史 (git) ----------------
+# The workspace is one git repo for every project. A project's history goes along as a chain of commits whose tree is the
+# project folder only (same messages, authors, times); importing replays that chain on top of the other machine's history,
+# with projects/<id>/ set to each commit's folder and the rest of that repo as it is. Nothing there is rewritten or lost.
+
+def _wgit(*args, env=None, inp=None, check=True) -> str:
+    e = {**os.environ, **(env or {})}
+    r = subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=WS, capture_output=True, env=e, input=inp, timeout=300)
+    if check and r.returncode != 0:
+        raise workspace.Invalid("git：" + r.stderr.decode("utf-8", "replace").strip()[:300])
+    return r.stdout.decode("utf-8", "replace").strip()
+
+
+def _has_git() -> bool:
+    return (WS / ".git").exists() and bool(shutil.which("git"))
+
+
+_META = "%an%x00%ae%x00%ad%x00%cn%x00%ce%x00%cd%x00%B"
+
+
+def _meta_env(c: str) -> tuple[dict, bytes]:
+    an, ae, ad, cn, ce, cd, msg = _wgit("show", "-s", "--date=raw", f"--format={_META}", c).split("\0", 6)
+    return ({"GIT_AUTHOR_NAME": an, "GIT_AUTHOR_EMAIL": ae, "GIT_AUTHOR_DATE": ad,
+             "GIT_COMMITTER_NAME": cn, "GIT_COMMITTER_EMAIL": ce, "GIT_COMMITTER_DATE": cd}, (msg.strip() + "\n").encode("utf-8"))
+
+
+def _history_bundle(pid: str, out: Path) -> int:
+    """The project's commits as a bundle file; returns how many (0: no history, no file)."""
+    if not _has_git() or not _wgit("rev-parse", "-q", "--verify", "HEAD", check=False):
+        return 0
+    commits = _wgit("rev-list", "--reverse", "HEAD", "--", f"projects/{pid}").split()
+    prev, n = None, 0
+    for c in commits:
+        sub = _wgit("rev-parse", "-q", "--verify", f"{c}:projects/{pid}", check=False)
+        if not sub:   # the project was deleted in this commit: nothing to carry
+            continue
+        env, msg = _meta_env(c)
+        prev = _wgit("commit-tree", sub, *(["-p", prev] if prev else []), env=env, inp=msg)
+        n += 1
+    if not prev:
+        return 0
+    ref = f"refs/css-export/{secrets.token_hex(4)}"
+    _wgit("update-ref", ref, prev)
+    try:
+        _wgit("bundle", "create", str(out), ref)
+    finally:
+        _wgit("update-ref", "-d", ref, check=False)
+    return n
+
+
+def _replay_history(bundle: Path, target: str) -> int:
+    """Import side: append the bundle's commits to this repo's history, projects/<target>/ = each commit's tree."""
+    if not _has_git():
+        return 0
+    heads = _wgit("bundle", "list-heads", str(bundle)).split()
+    if len(heads) < 2:
+        return 0
+    tmp_ref = f"refs/css-import/{secrets.token_hex(4)}"
+    idx = TMP / f"index-{secrets.token_hex(4)}"
+    with workspace._git_lock:
+        _wgit("fetch", "-q", "--no-tags", str(bundle), f"{heads[1]}:{tmp_ref}")
+        try:
+            parent = _wgit("rev-parse", "-q", "--verify", "HEAD", check=False) or None
+            old = parent
+            ienv = {"GIT_INDEX_FILE": str(idx)}
+            n = 0
+            for c in _wgit("rev-list", "--reverse", tmp_ref).split():
+                if parent:
+                    _wgit("read-tree", parent, env=ienv)
+                else:
+                    _wgit("read-tree", "--empty", env=ienv)
+                _wgit("rm", "-r", "-q", "-f", "--cached", "--ignore-unmatch", "--", f"projects/{target}", env=ienv)
+                _wgit("read-tree", f"--prefix=projects/{target}/", f"{c}^{{tree}}", env=ienv)
+                tree = _wgit("write-tree", env=ienv)
+                env, msg = _meta_env(c)
+                parent = _wgit("commit-tree", tree, *(["-p", parent] if parent else []), env=env, inp=msg)
+                n += 1
+            if n:
+                _wgit("update-ref", "HEAD", parent, *([old] if old else []))
+                # the real index still holds the old projects/<target>: match it to the new HEAD (files on disk untouched),
+                # so 版本 shows only what really differs from the last commit
+                _wgit("reset", "-q", "HEAD", "--", f"projects/{target}", check=False)
+            return n
+        finally:
+            _wgit("update-ref", "-d", tmp_ref, check=False)
+            idx.unlink(missing_ok=True)
+
 
 def _safe(name: str) -> bool:
     p = PurePosixPath(name)
@@ -233,7 +330,7 @@ def _read(token: str):
     pid = m.get("project") or ""
     workspace.check_id(pid, "项目编号")
     for n in z.namelist():
-        ok = _safe(n) and (n == "manifest.json" or n.startswith((f"projects/{pid}/", "library/assets/", "media/", "cache/")))
+        ok = _safe(n) and (n in ("manifest.json", "history.bundle") or n.startswith((f"projects/{pid}/", "library/assets/", "media/", "cache/")))
         if not ok:
             z.close()
             raise workspace.Invalid(f"项目文件里有不该有的路径：{n}")
@@ -272,7 +369,9 @@ def _summary(z: zipfile.ZipFile, m: dict) -> dict:
             pass
     titles = {p["title"] for p in workspace.projects()}
     return {
-        "project": pid, "title": m.get("title") or pid, "exported": m.get("exported"),
+        "project": pid, "title": m.get("title") or pid, "exported": m.get("exported"), "version": m.get("version"),
+        "history": m.get("history", 0) if "history.bundle" in z.namelist() else 0,
+        "here_version": workspace.content_version(pid) if here.is_dir() else None,
         "exists": here.is_dir(), "here_title": _project_title(here) if here.is_dir() else None,
         "title_taken": (m.get("title") in titles) and not here.is_dir(),
         "files": sum(1 for n in z.namelist() if n.startswith(f"projects/{pid}/")),
@@ -352,7 +451,7 @@ def import_apply(request: Request, body: dict = Body(...)):
             shutil.rmtree(A.ROOT_DIR / aid, ignore_errors=True)
         for info in z.infolist():
             n = info.filename
-            if info.is_dir() or n == "manifest.json":
+            if info.is_dir() or n in ("manifest.json", "history.bundle"):
                 continue
             parts = n.split("/")
             if parts[0] == "projects":
@@ -383,5 +482,21 @@ def import_apply(request: Request, body: dict = Body(...)):
     for e in sorted((pdir / "episodes").glob("*/script.toml")):
         jobs.enqueue("refresh", target, e.parent.name, {"auto_draft": False}, actor=who)
     hub.publish({"type": "projects"})
-    workspace.commit([pdir], f"导入项目「{title}」", who)
-    return {"id": target, "title": title}
+    hist, hist_err = 0, ""
+    if s.get("history"):
+        hb = TMP / f"history-{secrets.token_hex(4)}.bundle"
+        try:
+            with zipfile.ZipFile(f) as z2, z2.open("history.bundle") as a, open(hb, "wb") as b:
+                shutil.copyfileobj(a, b)
+            hist = _replay_history(hb, target)
+        except Exception as e:  # noqa: BLE001  (the files are in; only the history could not be added)
+            hist = -1
+            hist_err = str(e)[:200]
+        finally:
+            hb.unlink(missing_ok=True)
+    ver = workspace.content_version(target)
+    want = m.get("version")
+    workspace.commit([pdir], f"导入项目「{title}」" + (f"（版本 {ver}）" if ver else ""), who)
+    # the check: the project as it now is here has the version it had when exported (zips from older programs carry none)
+    return {"id": target, "title": title, "version": ver, "expected": want, "version_ok": (ver == want) if want else None,
+            "history": hist, **({"history_error": hist_err} if hist == -1 else {})}
