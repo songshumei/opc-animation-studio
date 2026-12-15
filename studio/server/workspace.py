@@ -117,6 +117,14 @@ def content_version(pid: str) -> str:
     return v
 
 
+def project_title(pid: str) -> str:
+    f = PROJECTS / pid / "project.toml"
+    try:
+        return tomllib.loads(f.read_text(encoding="utf-8")).get("title") or pid
+    except Exception:  # noqa: BLE001
+        return pid
+
+
 def version_num(pid: str) -> int:
     """版本号 v1, v2 …: project.toml `version`, +1 at every 提交 of this project (vc.commit). Before the first such 提交 it is
     1 — never counted from git: two machines' histories differ, so a count would not match (2026-12-15: an import showed v46)."""

@@ -393,6 +393,48 @@ def api_split_episode(p: str, e: str, request: Request, body: dict = Body(...)):
     return _op(request, "split_episode", f"{p}/{e}", body, r)
 
 
+def _dir_mb(d) -> float:
+    return sum(f.stat().st_size for f in d.rglob("*") if f.is_file()) / 2**20 if d.is_dir() else 0.0
+
+
+def _project_jobs(p: str):
+    """Render / export jobs of this project that are running or waiting (refresh jobs don't count: they are dropped)."""
+    return db.q("SELECT id, kind, state FROM jobs WHERE project=? AND state IN ('running','queued') AND kind != 'refresh'", p)
+
+
+@app.get("/api/projects/{p}/delete-info")
+def api_project_delete_info(p: str):
+    """What deleting a project removes: sizes of its rendered cache and exported videos, and any job in the way."""
+    workspace.check_id(p, "项目编号")
+    from .config import CACHE, EXPORTS
+    d = workspace.PROJECTS / p
+    if not d.is_dir():
+        raise workspace.Invalid(f"没有这个项目：{p}")
+    return {"title": workspace.project_title(p), "files": sum(1 for f in d.rglob("*") if f.is_file()),
+            "files_mb": round(_dir_mb(d), 1), "cache_mb": round(_dir_mb(CACHE / "projects" / p), 1),
+            "exports_mb": round(_dir_mb(EXPORTS / p), 1), "jobs": _project_jobs(p)}
+
+
+@app.post("/api/projects/{p}/delete")
+def api_project_delete(p: str, request: Request, body: dict = Body(...)):
+    """Delete a project (body {confirm: the project's name}). Its files: undoable; its cache and exported videos: gone."""
+    workspace.check_id(p, "项目编号")
+    import shutil
+    from .config import CACHE, EXPORTS, PUBLIC
+    title = workspace.project_title(p)
+    if (body.get("confirm") or "").strip() != title:
+        raise workspace.Invalid("输入的项目名称不对，没有删除")
+    if _project_jobs(p):
+        raise workspace.Invalid("这个项目还有正在渲染或排队的任务：先在任务列表里取消，再删除")
+    db.run("DELETE FROM jobs WHERE project=? AND state='queued' AND kind='refresh'", p)
+    r = wb.delete_project(p, actor(request))
+    freed = _dir_mb(CACHE / "projects" / p) + _dir_mb(EXPORTS / p)
+    for x in (CACHE / "projects" / p, EXPORTS / p, PUBLIC / "proj" / p):
+        shutil.rmtree(x, ignore_errors=True)
+    hub.publish({"type": "projects"})
+    return _op(request, "delete_project", p, None, {**r, "freed_mb": round(freed, 1)})
+
+
 @app.delete("/api/projects/{p}/episodes/{eid}")
 def api_del_episode(p: str, eid: str, request: Request):
     workspace.check_id(p)

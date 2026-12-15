@@ -1,6 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import {api, Job, loadProjects, ShotStatus, store, progText, planText, progFrac, wholeFrac, jobProg} from '../api';
-import {ask, errToast, openFile, openWorkbench, toast, useStore, useTabs} from '../ui';
+import {ask, choose, closeTabs, errToast, openFile, openWorkbench, toast, useStore, useTabs} from '../ui';
+import {pushUndo} from '../proto/edit';
 import {tx, LANG} from '../i18n';
 
 export function shotDot(s?: ShotStatus, running?: boolean) {
@@ -52,6 +53,44 @@ export function Projects({onPicked, onFold, folded}: {onPicked: () => void; onFo
     if (!v) return;
     toast(tx('正在打包，打好后浏览器会开始下载'));
     location.href = `/api/projects/${encodeURIComponent(p.id)}/export?renders=${v.renders}`;
+  };
+  // 删除项目：要输入项目名才删；项目文件可以撤销，渲染缓存和导出的视频直接删掉（腾出磁盘）
+  const deleteProject = async (p: {id: string; title: string}) => {
+    let info: any;
+    try {
+      info = await api.get(`/api/projects/${encodeURIComponent(p.id)}/delete-info`);
+    } catch (e) {
+      return errToast(e);
+    }
+    if (info.jobs?.length) return toast(tx('「{0}」还有 {1} 个正在渲染或排队的任务：先在任务列表里取消，再删除', p.title, info.jobs.length), 'error');
+    const mb = (x: number) => (x >= 1024 ? `${(x / 1024).toFixed(1)} GB` : `${Math.round(x)} MB`);
+    const text = [
+      tx('会删除：项目文件 {0} 个（剧本、镜头、知识地图、设置、封面）', info.files),
+      tx('        渲染缓存 {0}、导出的视频 {1}', mb(info.cache_mb), mb(info.exports_mb)),
+      tx('项目文件在「提交」之前可以撤销，提交以后也能在历史版本里找回；缓存和导出的视频删了就找不回。'),
+    ].join('\n');
+    const v = await ask(tx('删除项目「{0}」？', info.title), [{name: 'confirm', label: tx('请输入项目名称确认'), placeholder: info.title}], tx('删除'), text);
+    if (!v) return;
+    if ((v.confirm || '').trim() !== info.title) return toast(tx('项目名称不对，没有删除'), 'error');
+    let r: any;
+    try {
+      r = await api.post(`/api/projects/${encodeURIComponent(p.id)}/delete`, {confirm: v.confirm.trim()});
+    } catch (e) {
+      return errToast(e);
+    }
+    closeTabs([`wb:${p.id}`]);
+    await loadProjects();
+    const c = await choose(tx('已删除项目「{0}」', info.title), tx('腾出了 {0} 磁盘。项目文件还能找回：现在点「撤销删除」，或以后在任意工作台按 Ctrl+Z。', mb(r.freed_mb)),
+      [{label: tx('撤销删除'), value: 'undo', kind: 'secondary'}, {label: tx('好'), value: 'ok', kind: 'primary'}]);
+    if (c === 'undo') {
+      try {
+        await api.post('/api/wb/undo', {token: r.undo, redo: false});
+        await loadProjects();
+        toast(tx('已找回项目「{0}」（渲染缓存要重新生成）', info.title));
+      } catch (e) {
+        errToast(e);
+      }
+    } else pushUndo(r.undo, r.label);
   };
   const importProject = () => {
     const inp = document.createElement('input');
@@ -139,6 +178,7 @@ export function Projects({onPicked, onFold, folded}: {onPicked: () => void; onFo
               <span className="label">{p.title}</span>
               <span className="desc" title={tx('版本号：每提交一次加 1。两台机器上版本号一样、又都没有「未提交」，内容就完全一样')}>{p.episodes.length} {tx('集')}{p.vnum ? ` · v${p.vnum}` : ''}{p.dirty ? tx('（未提交）') : ''}</span>
               <button className="icon-btn proj-export" title={tx('导出项目：打成一个 .zip，拿到另一台机器上接着编辑')} onClick={(e) => (e.stopPropagation(), exportProject(p))}><i className="codicon codicon-cloud-download" /></button>
+              <button className="icon-btn proj-export" title={tx('删除项目（要输入项目名确认；项目文件可以撤销）')} onClick={(e) => (e.stopPropagation(), deleteProject(p))}><i className="codicon codicon-trash" /></button>
             </div>
           ))}
           <div className="row dim" onClick={newProject}><i className="codicon codicon-add" /><span className="label">{tx('新建项目')}</span></div>

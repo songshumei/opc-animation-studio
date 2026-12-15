@@ -14,6 +14,7 @@ back if the files are still as the write left them; redo puts the "after" back i
 import json
 import re
 import secrets
+import shutil
 import time
 try:
     import tomllib
@@ -94,17 +95,30 @@ def undo(token: str, redo: bool, actor: str):
     paths = []
     for x in s["files"]:
         fp = workspace.WS / x["path"]
-        cur = fp.read_text(encoding="utf-8") if fp.exists() else None
-        if cur != x[want]:
+        if "before_file" in x:   # a binary file of a deleted project (image, audio): kept in the undo store, checked by being there
+            ok = fp.exists() if want == "before" else not fp.exists()
+        else:
+            cur = fp.read_text(encoding="utf-8") if fp.exists() else None
+            ok = cur == x[want]
+        if not ok:
             raise workspace.Invalid(f"「{s['label']}」之后 {x['path'].split('/')[-1]} 又被改过，不能{'重做' if redo else '撤销'}；请先撤销后面的修改")
     for x in s["files"]:
         fp = workspace.WS / x["path"]
-        if x[put] is None:
+        if put == "before" and "before_file" in x:
+            fp.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(UNDO / x["before_file"], fp)
+        elif x[put] is None:
             fp.unlink(missing_ok=True)
         else:
             fp.parent.mkdir(parents=True, exist_ok=True)  # undoing a deleted episode brings its folders back
             fp.write_text(x[put], encoding="utf-8")
         paths.append(fp)
+    if put == "after":   # a redone project deletion leaves no empty folders behind
+        for x in s["files"]:
+            d = (workspace.WS / x["path"]).parent
+            while d != PROJECTS and d.is_dir() and not any(d.iterdir()):
+                d.rmdir()
+                d = d.parent
     c = workspace.commit(paths, f"{'重做' if redo else '撤销'}：{s['label']}", actor)
     return {"label": s["label"], "commit": c, "project": s["project"]}
 
@@ -307,6 +321,33 @@ def delete_episode(p, eid, actor):
     token = f"{int(time.time())}-{secrets.token_hex(4)}"
     (UNDO / f"{token}.json").write_text(json.dumps({"label": label, "project": p, "files": snap, "actor": actor}, ensure_ascii=False), encoding="utf-8")
     return {"undo": token, "commit": None, "label": label}
+
+
+def delete_project(p, actor):
+    """Delete a whole project folder, undoable like any edit: text files go into the undo snapshot, other files (images,
+    audio) are moved into the undo store (var/undo/files/<token>/) and come back on 撤销. Until 提交 it is only an edit;
+    after 提交 the files are still in the history. (2026-12-15)"""
+    d = PROJECTS / p
+    if not d.is_dir():
+        raise workspace.Invalid(f"没有这个项目：{p}")
+    title = workspace.project_title(p)
+    token = f"{int(time.time())}-{secrets.token_hex(4)}"
+    store = UNDO / "files" / token
+    snap = []
+    for f in sorted(x for x in d.rglob("*") if x.is_file()):
+        rel = workspace.rel(f)
+        try:
+            snap.append({"path": rel, "before": f.read_text(encoding="utf-8"), "after": None})
+        except UnicodeDecodeError:
+            keep = store / f.relative_to(d)
+            keep.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(f, keep)
+            snap.append({"path": rel, "before": None, "before_file": keep.relative_to(UNDO).as_posix(), "after": None})
+    UNDO.mkdir(parents=True, exist_ok=True)
+    label = f"删除项目「{title}」"
+    (UNDO / f"{token}.json").write_text(json.dumps({"label": label, "project": p, "files": snap, "actor": actor}, ensure_ascii=False), encoding="utf-8")
+    shutil.rmtree(d)
+    return {"undo": token, "commit": None, "label": label, "files": len(snap)}
 
 
 def set_knowledge(p, text: str, base, actor):
