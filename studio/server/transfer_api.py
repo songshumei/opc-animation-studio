@@ -477,7 +477,6 @@ def import_apply(request: Request, body: dict = Body(...)):
             doc = tomlkit.parse(pf.read_text(encoding="utf-8"))
             doc["title"] = title
             pf.write_text(tomlkit.dumps(doc), encoding="utf-8")
-    f.unlink(missing_ok=True)
     from . import jobs
     for e in sorted((pdir / "episodes").glob("*/script.toml")):
         jobs.enqueue("refresh", target, e.parent.name, {"auto_draft": False}, actor=who)
@@ -494,6 +493,7 @@ def import_apply(request: Request, body: dict = Body(...)):
             hist_err = str(e)[:200]
         finally:
             hb.unlink(missing_ok=True)
+    f.unlink(missing_ok=True)   # only now: the history above is read from this zip (2026-12-15: it was deleted first)
     ver = workspace.content_version(target)
     want = m.get("version")
     workspace.commit([pdir], f"导入项目「{title}」" + (f"（版本 {ver}）" if ver else ""), who)
