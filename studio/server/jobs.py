@@ -10,12 +10,13 @@ Kinds, by default priority (lower runs first):
   export    60  full render of every stale shot, then assemble
 """
 import json
+import os
 import threading
 import time
 import traceback
 
 from . import db, hub, workspace
-from .config import CACHE, EXPORTS, PUBLIC, episode_cache
+from .config import CACHE, EXPORTS, PUBLIC, VAR, episode_cache
 
 import build  # studio/pipeline/build.py (on sys.path via config)
 
@@ -245,6 +246,19 @@ def _refresh(project, episode, auto_draft=True, actor="系统"):
 
 # ---------------- worker ----------------
 
+JOB_LOGS = VAR / "logs" / "jobs"   # one file per render / export job: plan, each shot's time, errors (2026-12-15: a slow
+                                   # export on Windows could not be looked into, nothing of the renderer was kept)
+
+
+def job_log(jid, text: str):
+    try:
+        JOB_LOGS.mkdir(parents=True, exist_ok=True)
+        with open(JOB_LOGS / f"job-{jid}.log", "a", encoding="utf-8") as h:
+            h.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')}  {text.rstrip()}\n")
+    except OSError:
+        pass
+
+
 def _progress(jid, project, episode):
     # whole-job position: i shots of n finished, phase 渲染 / 拼接 (set by the caller via on_line.state / on_line.phase)
     state = {"i": 0, "n": 0, "phase": "", "active": {}}   # active: shot id -> [frames done, frames], while it renders
@@ -257,6 +271,8 @@ def _progress(jid, project, episode):
 
     def on_line(line):
         line = line.strip()
+        if line and not line.startswith(("PROGRESS ", "[Tab ")):   # per-frame progress and empty browser console lines stay out
+            job_log(jid, line)
         if line.startswith("渲染："):   # the renderer starts: show how it uses this machine (cores, half / full speed, GPU)
             from paths import render_plan  # studio/pipeline
             state["plan"] = render_plan(getattr(on_line, "speed", None))
@@ -355,13 +371,24 @@ def worker():
             _wake.wait(5)
             _wake.clear()
             continue
-        db.run("UPDATE jobs SET state='running', started=? WHERE id=?", time.time(), job["id"])
+        t0 = time.time()
+        db.run("UPDATE jobs SET state='running', started=? WHERE id=?", t0, job["id"])
         _current.update(job=job["id"], proc=None, cancel=False)
         hub.publish({"type": "jobs"})
+        logged = job["kind"] != "refresh"   # refresh runs after every edit: no file for it
+        if logged:
+            from paths import render_plan  # studio/pipeline
+            import platform
+            job_log(job["id"], f"开始 {job['kind']} {job['project']}/{job['episode']} {job['args'] or ''} · {platform.platform()} · "
+                               f"{os.cpu_count()} 核 · 渲染设置 {render_plan(json.loads(job['args'] or '{}').get('speed'))}")
         try:
             _run(job)
             db.run("UPDATE jobs SET state='done', finished=? WHERE id=?", time.time(), job["id"])
+            if logged:
+                job_log(job["id"], f"完成，用时 {time.time() - t0:.0f} 秒")
         except Exception as ex:  # noqa: BLE001
+            if logged:
+                job_log(job["id"], f"{'取消' if _current['cancel'] else '失败'}，用时 {time.time() - t0:.0f} 秒：{ex}\n{traceback.format_exc()[-3000:]}")
             state = "cancelled" if _current["cancel"] else "failed"
             db.run("UPDATE jobs SET state=?, finished=?, error=? WHERE id=?", state, time.time(),
                    "" if state == "cancelled" else f"{ex}\n{traceback.format_exc()[-1500:]}", job["id"])
