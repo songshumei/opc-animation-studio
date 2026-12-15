@@ -254,8 +254,8 @@ function useImage(url: string | null | undefined) {
   return img;
 }
 
-/** The series' standard sizes (docs/封面规格.md): 横版 300 px title, 竖版 230 px; the subtitle a quarter of it. */
-const std = (W: number, H: number) => (W >= H ? {title: 300, sub: 75} : {title: 230, sub: 58});
+/** The series' standard sizes (docs/封面规格.md): YouTube 横版 300 px title, 抖音横版 240 (its 4:3 crop is narrower), 竖版 230. */
+const std = (kind: Kind) => (kind.size[0] >= kind.size[1] ? {title: kind.crop ? 240 : 300, sub: 75} : {title: 230, sub: 58});
 /** The platform's crop, centred (抖音: 4:3 of a 横版, 3:4 of a 竖版); null = none. */
 function safeRect(kind: Kind) {
   const [W, H] = kind.size;
@@ -364,7 +364,7 @@ function inkBox(im: HTMLImageElement): Box {
 
 /** Where things go when the cover has no layout of its own yet. */
 function defaults(ctx: CanvasRenderingContext2D, kind: Kind, bg: HTMLImageElement | null, fg: HTMLImageElement | null, title: string, sub: string): Layout {
-  const [W, H] = kind.size, S = std(W, H), safe = safeRect(kind) ?? {x: 0, y: 0, w: W, h: H}, vert = W < H, m = 30;
+  const [W, H] = kind.size, S = std(kind), safe = safeRect(kind) ?? {x: 0, y: 0, w: W, h: H}, vert = W < H, m = 30;
   const lay: Layout = {};
   if (bg) {
     const sc = Math.max(W / bg.naturalWidth, H / bg.naturalHeight), w = bg.naturalWidth * sc;
@@ -415,7 +415,7 @@ function defBreak(t: string, vert: boolean) {
 
 /** The layout actually used: what was saved over the defaults; a locked text has the standard size. */
 function effective(saved: Layout | undefined, def: Layout, kind: Kind): Layout {
-  const S = std(...kind.size), out: Layout = {};
+  const S = std(kind), out: Layout = {};
   for (const o of OBJS) {
     const v = saved?.[o] || def[o] ? {...def[o], ...saved?.[o]} as L : undefined;
     if (!v) continue;
@@ -444,7 +444,7 @@ function check(s: Scene, bx: Partial<Record<Obj, Box>>): Issue[] {
     if (o !== 'fg' && !inside(b, frame)) out.push({level: 'err', text: `${ONAME[o]}超出了画面`, obj: o});
     else if (safe && !inside(b, safe)) out.push({level: 'err', text: `${ONAME[o]}出了安全框，平台会裁掉`, obj: o});
   }
-  const S = std(W, H);
+  const S = std(s.kind);
   for (const o of ['title', 'sub'] as const) {
     const l = s.lay[o];
     if (l?.size && Math.abs(l.size / S[o] - 1) > 0.1) out.push({level: 'warn', text: `${ONAME[o]}字号 ${Math.round(l.size)}，不是全系列统一的 ${S[o]}`, obj: o});
@@ -479,7 +479,7 @@ function CoverEditor({p, e, c, k0, reload, onClose}: {p: string; e: string; c: C
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, []);
-  const kind = c.kinds[k], [W, H] = kind.size, S = std(W, H);
+  const kind = c.kinds[k], [W, H] = kind.size, S = std(kind);
   const title = c.fields.title, sub = c.fields.subtitle;
   const mctx = useMemo(() => document.createElement('canvas').getContext('2d')!, []);
   const def = useMemo(() => defaults(mctx, kind, bg, fg, title, sub), [kind, bg, fg, title, sub, fontOk]);
