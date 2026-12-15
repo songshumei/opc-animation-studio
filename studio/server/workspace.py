@@ -119,7 +119,7 @@ def content_version(pid: str) -> str:
 
 def version_num(pid: str) -> int:
     """版本号 v1, v2 …: project.toml `version`, +1 at every 提交 of this project (vc.commit). Before the first such 提交 it is
-    the number of commits that changed the project so far (2026-12-15, 用户：版本号不要 e2b7022c 这种字符串)."""
+    1 — never counted from git: two machines' histories differ, so a count would not match (2026-12-15: an import showed v46)."""
     pf = PROJECTS / pid / "project.toml"
     try:
         v = tomllib.loads(pf.read_text(encoding="utf-8")).get("version")
@@ -127,10 +127,7 @@ def version_num(pid: str) -> int:
             return v
     except Exception:  # noqa: BLE001
         pass
-    try:
-        return int(git("rev-list", "--count", "HEAD", "--", f"projects/{pid}", check=False) or 0)
-    except ValueError:
-        return 0
+    return 1
 
 
 def dirty(pid: str) -> bool:

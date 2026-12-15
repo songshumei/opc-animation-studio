@@ -277,8 +277,12 @@ def _replay_history(bundle: Path, target: str) -> int:
             parent = _wgit("rev-parse", "-q", "--verify", "HEAD", check=False) or None
             old = parent
             ienv = {"GIT_INDEX_FILE": str(idx)}
+            # commits this machine already has (an earlier import of the same project): same message and author time
+            have = set(_wgit("log", "--format=%ad%x1f%s", "--date=raw", "--", f"projects/{target}", check=False).splitlines()) if parent else set()
             n = 0
             for c in _wgit("rev-list", "--reverse", tmp_ref).split():
+                if _wgit("show", "-s", "--format=%ad%x1f%s", "--date=raw", c) in have:
+                    continue
                 if parent:
                     _wgit("read-tree", parent, env=ienv)
                 else:
