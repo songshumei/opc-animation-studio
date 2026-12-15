@@ -11,6 +11,7 @@ Edits go through wb._write_all (undo + 版本 like every other edit). No image A
 import importlib.util
 import math
 import time
+from urllib.parse import quote
 try:
     import tomllib
 except ModuleNotFoundError:   # Python 3.10
@@ -19,7 +20,7 @@ except ModuleNotFoundError:   # Python 3.10
 import tomlkit
 from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
 from . import hub, wb, workspace
 from .config import MEDIA, PUBLIC, STUDIO, episode_dir
@@ -54,6 +55,25 @@ def _dir(p, e):
     if not (d / "script.toml").exists():
         raise HTTPException(404, "没有这一集")
     return d
+
+
+def _as_jpg(f, limit=None) -> bytes:
+    """The picture as JPG bytes (transparency onto white); quality lowered until it fits `limit` bytes."""
+    import io
+    from PIL import Image
+    im = Image.open(f)
+    if im.mode in ("RGBA", "LA", "P"):
+        im = im.convert("RGBA")
+        bg = Image.new("RGB", im.size, "white")
+        bg.paste(im, mask=im.getchannel("A"))
+        im = bg
+    im = im.convert("RGB")
+    for q in (92, 88, 84, 80, 75, 70, 60):
+        b = io.BytesIO()
+        im.save(b, "JPEG", quality=q, optimize=True)
+        if not limit or b.tell() <= limit:
+            break
+    return b.getvalue()
 
 
 def _img(d, k):
@@ -278,5 +298,10 @@ def cover_file(p: str, e: str, k: str, download: int = 0):
     if not g:
         raise HTTPException(404, "没有这张图")
     name = f"{p}-{e}-封面-{KINDS[k][0] if k in KINDS else SOURCES.get(k, '内容图原图')}{g.suffix}"
+    if download and k in KINDS:   # a finished cover always downloads as .jpg (the platforms take JPG; YouTube ≤ 2 MB)
+        name = name.rsplit(".", 1)[0] + ".jpg"
+        if g.suffix.lower() not in (".jpg", ".jpeg"):
+            return Response(_as_jpg(g, 1_950_000 if k == "h" else None), media_type="image/jpeg", headers={
+                "Cache-Control": "no-cache", "Content-Disposition": f"attachment; filename*=utf-8''{quote(name)}"})
     return FileResponse(g, headers={"Cache-Control": "no-cache"}, filename=name if download else None,
                         content_disposition_type="attachment" if download else "inline")
