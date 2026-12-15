@@ -117,6 +117,27 @@ def content_version(pid: str) -> str:
     return v
 
 
+def version_num(pid: str) -> int:
+    """版本号 v1, v2 …: project.toml `version`, +1 at every 提交 of this project (vc.commit). Before the first such 提交 it is
+    the number of commits that changed the project so far (2026-12-15, 用户：版本号不要 e2b7022c 这种字符串)."""
+    pf = PROJECTS / pid / "project.toml"
+    try:
+        v = tomllib.loads(pf.read_text(encoding="utf-8")).get("version")
+        if isinstance(v, int) and v > 0:
+            return v
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        return int(git("rev-list", "--count", "HEAD", "--", f"projects/{pid}", check=False) or 0)
+    except ValueError:
+        return 0
+
+
+def dirty(pid: str) -> bool:
+    """The project has changes not yet 提交 (so it is no longer exactly its 版本号)."""
+    return bool(git("status", "--porcelain", "--untracked-files=all", "--", f"projects/{pid}", check=False))
+
+
 def projects():
     out = []
     for d in sorted(PROJECTS.iterdir()):
@@ -131,7 +152,8 @@ def projects():
         for e in sorted((d / "episodes").glob("*/script.toml")):
             meta = tomllib.loads(e.read_text(encoding="utf-8")).get("episode", {})
             eps.append({"id": e.parent.name, "title": meta.get("title", e.parent.name)})
-        out.append({"id": d.name, "title": title, "episodes": eps, "ver": content_version(d.name)})
+        out.append({"id": d.name, "title": title, "episodes": eps, "ver": content_version(d.name),
+                    "vnum": version_num(d.name), "dirty": dirty(d.name)})
     return out
 
 

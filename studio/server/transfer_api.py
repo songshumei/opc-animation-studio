@@ -186,6 +186,7 @@ def export_project(p: str, renders: int = 0):
     manifest = {
         "format": FORMAT, "project": p, "title": title, "exported": datetime.now().astimezone().isoformat(timespec="seconds"),
         "studio": _program_version(), "renders": bool(renders), "version": workspace.content_version(p),
+        "num": workspace.version_num(p), "dirty": workspace.dirty(p),
         "assets": {k: lib["assets"][k] for k in aids},
         "groups": [g for g in lib.get("groups", []) if isinstance(g, dict) and g.get("id") in groups],
         "styles": lib.get("styles", {}),
@@ -205,7 +206,7 @@ def export_project(p: str, renders: int = 0):
         z.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=1))
     hb.unlink(missing_ok=True)
     safe = re.sub(r'[\\/:*?"<>|]+', "_", title)
-    name = f"{safe}-{datetime.now():%Y-%m-%d}-{manifest['version']}.zip"   # 版本号 in the name: which copy it is, at a glance
+    name = f"{safe}-v{manifest['num']}{'-未提交' if manifest['dirty'] else ''}-{datetime.now():%Y-%m-%d}.zip"   # 版本号 in the name: which copy it is, at a glance
     return FileResponse(out, media_type="application/zip", filename=name, background=BackgroundTask(lambda: out.unlink(missing_ok=True)))
 
 
@@ -372,6 +373,8 @@ def _summary(z: zipfile.ZipFile, m: dict) -> dict:
         "project": pid, "title": m.get("title") or pid, "exported": m.get("exported"), "version": m.get("version"),
         "history": m.get("history", 0) if "history.bundle" in z.namelist() else 0,
         "here_version": workspace.content_version(pid) if here.is_dir() else None,
+        "num": m.get("num"), "dirty": bool(m.get("dirty")),
+        "here_num": workspace.version_num(pid) if here.is_dir() else None, "here_dirty": workspace.dirty(pid) if here.is_dir() else False,
         "exists": here.is_dir(), "here_title": _project_title(here) if here.is_dir() else None,
         "title_taken": (m.get("title") in titles) and not here.is_dir(),
         "files": sum(1 for n in z.namelist() if n.startswith(f"projects/{pid}/")),
@@ -498,5 +501,5 @@ def import_apply(request: Request, body: dict = Body(...)):
     want = m.get("version")
     workspace.commit([pdir], f"导入项目「{title}」" + (f"（版本 {ver}）" if ver else ""), who)
     # the check: the project as it now is here has the version it had when exported (zips from older programs carry none)
-    return {"id": target, "title": title, "version": ver, "expected": want, "version_ok": (ver == want) if want else None,
+    return {"id": target, "title": title, "version": ver, "expected": want, "num": workspace.version_num(target), "want_num": m.get("num"), "version_ok": (ver == want) if want else None,
             "history": hist, **({"history_error": hist_err} if hist == -1 else {})}

@@ -8,6 +8,8 @@ import json
 import re
 import subprocess
 
+import tomlkit
+
 from . import workspace
 from .config import VAR, WS
 
@@ -113,6 +115,25 @@ def commit(message: str, actor: str, project: str | None = None):
         msg = "；".join(uniq[:6]) + (f" 等 {len(uniq)} 处" if len(uniq) > 6 else "") if uniq else \
             "修改 " + "、".join(dict.fromkeys(describe(p)[1] for p in paths[:6]))
     email = f"{re.sub(r'[^A-Za-z0-9]', '', actor) or 'user'}@studio.local"
+    # 版本号: every project this 提交 changes goes up by one (project.toml `version`), in this same commit
+    bumped = {}
+    for p in dict.fromkeys(c["project"] for c in st["changes"] if c["path"] in paths and c["project"]):
+        pf = workspace.PROJECTS / p / "project.toml"
+        if not pf.is_file():
+            continue
+        n = workspace.version_num(p) + 1
+        doc = tomlkit.parse(pf.read_text(encoding="utf-8"))
+        doc["version"] = n
+        pf.write_text(tomlkit.dumps(doc), encoding="utf-8")
+        bumped[p] = n
+        rel = f"projects/{p}/project.toml"
+        if rel not in paths:
+            paths.append(rel)
+    if len(bumped) == 1:
+        msg = f"v{next(iter(bumped.values()))}：{msg}"
+    elif bumped:
+        titles = _titles()
+        msg = "（" + "、".join(f"{titles.get(p, p)} v{n}" for p, n in bumped.items()) + "）" + msg
     with workspace._git_lock:
         # a path that is gone from disk AND already staged as deleted is unknown to `git add` ("pathspec did not match"):
         # stage what exists with add, record what is gone with rm --cached (--ignore-unmatch covers already-staged deletions)
@@ -126,7 +147,7 @@ def commit(message: str, actor: str, project: str | None = None):
             _git("-c", f"user.name={actor}", "-c", f"user.email={email}", "commit", "-q", "-m", msg, "--", *paths)
         else:
             _git("-c", f"user.name={actor}", "-c", f"user.email={email}", "commit", "-q", "-m", msg)
-    return {"commit": _git("rev-parse", "--short", "HEAD").strip(), "message": msg}
+    return {"commit": _git("rev-parse", "--short", "HEAD").strip(), "message": msg, "versions": bumped}
 
 
 def log(limit=100, skip=0):
