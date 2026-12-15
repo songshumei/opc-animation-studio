@@ -227,12 +227,29 @@ export function jobLabel(j: Job) {
 
 export function Jobs() {
   const s = useStore();
+  // two blocks (2026-12-15, 用户：排队的和已经完成的分开): running + waiting on top, finished (done / failed / cancelled) below, foldable
+  const active = s.jobs.filter((j) => j.state === 'running' || j.state === 'queued');
+  const finished = s.jobs.filter((j) => j.state !== 'running' && j.state !== 'queued');
+  const [foldDone, setFoldDone] = useState(() => localStorage.getItem('jobs-fold-done') === '1');
+  const fold = () => setFoldDone((v) => (localStorage.setItem('jobs-fold-done', v ? '0' : '1'), !v));
   return (
     <section style={{display: 'flex', flexDirection: 'column', height: '100%'}}>
       <div className="view-title"><span>{tx('任务队列')}</span></div>
       <div className="view-body">
-        {s.jobs.length === 0 && <div className="dim" style={{padding: '8px 20px'}}>{tx('没有任务')}</div>}
-        {s.jobs.map((j) => {
+        <div className="job-group">{tx('进行中 / 排队')}{active.length ? `（${active.length}）` : ''}</div>
+        {active.length === 0 && <div className="dim" style={{padding: '4px 20px 8px'}}>{tx('没有正在进行或排队的任务')}</div>}
+        {active.map(jobCard)}
+        <div className="job-group clickable" onClick={fold} title={tx('点一下折叠 / 展开')}>
+          <i className={`codicon codicon-chevron-${foldDone ? 'right' : 'down'}`} />{tx('已完成')}{finished.length ? `（${finished.length}）` : ''}
+        </div>
+        {!foldDone && finished.length === 0 && <div className="dim" style={{padding: '4px 20px 8px'}}>{tx('还没有完成的任务')}</div>}
+        {!foldDone && finished.map(jobCard)}
+      </div>
+    </section>
+  );
+}
+
+function jobCard(j: Job) {
           const prog = jobProg(j);
           return (
             <div className="job" key={j.id}>
@@ -268,10 +285,6 @@ export function Jobs() {
               {j.state === 'failed' && j.error && <div className="err">{tx(j.error.split('\n')[0])}</div>}
             </div>
           );
-        })}
-      </div>
-    </section>
-  );
 }
 
 // ---------------- history ----------------
