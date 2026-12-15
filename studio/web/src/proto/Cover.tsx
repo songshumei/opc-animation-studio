@@ -1,33 +1,47 @@
-// 封面设置 of an episode: 横屏 16:9 and 竖屏 9:16 pictures (uploaded: made outside with the prompts below, or anywhere),
-// the title text to put on them, and the image prompts. Stored in episodes/<e>/cover.toml and episodes/<e>/cover/{h,v}.<ext>.
-import React, {useEffect, useRef, useState} from 'react';
-import {api, store} from '../api';
+// 封面设置 of an episode. The cover is made of four objects: a 背景图 and a 内容图 (made outside with the two prompts below
+// and uploaded; the 内容图's white background is cleared on the server), the 主标题 and the 副标题 (drawn here, in the
+// series' one title style: docs/封面规格.md). The 封面编辑器 places them on each finished cover - YouTube 横版 (cover/h, the
+// export opens on it), 抖音横版 (dh) and 抖音竖版 (v), whose platforms crop to 4:3 / 3:4 - and exports each as a JPG.
+// Stored in episodes/<e>/cover.toml (texts, prompts, [layout.<kind>]) and episodes/<e>/cover/.
+import React, {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import {createPortal} from 'react-dom';
+import {api} from '../api';
 import {confirmBox, copyText, errToast, toast, useStore} from '../ui';
 import {EText, pushUndo} from './edit';
 import {tx} from '../i18n';
 
+type K = 'h' | 'dh' | 'v';
+type Obj = 'bg' | 'fg' | 'title' | 'sub';
 type Img = {url: string; file: string; size: [number, number] | null; kb: number; warn: string | null} | null;
-type Cover = {fields: Record<string, string>; images: Record<'h' | 'v', Img>; kinds: Record<'h' | 'v', {name: string; ratio: string; size: [number, number]}>};
+type Src = {url: string; size: [number, number] | null; src_url: string | null} | null;
+type Kind = {name: string; ratio: string; size: [number, number]; crop: [number, number] | null};
+type L = {x: number; y: number; w?: number; size?: number; brk?: string; lock?: boolean};
+type Layout = Partial<Record<Obj, L>>;
+type Cover = {fields: Record<string, string>; images: Record<K, Img>; sources: Record<'bg' | 'fg', Src>; layout: Partial<Record<K, Layout>>;
+  kinds: Record<K, Kind>; font: {url: string; name: string; ok: boolean}};
 
+const KS: K[] = ['h', 'dh', 'v'];
+const OBJS: Obj[] = ['bg', 'fg', 'sub', 'title'];   // drawing order, bottom to top
+const ONAME: Record<Obj, string> = {bg: '背景图', fg: '内容图', title: '主标题', sub: '副标题'};
 const base = (p: string, e: string) => `/api/episodes/${encodeURIComponent(p)}/${encodeURIComponent(e)}/cover`;
 
 export function CoverSettings({p, e}: {p: string; e: string}) {
   const s = useStore();
   const [c, setC] = useState<Cover | null>(null);
+  const [ed, setEd] = useState<K | null>(null);   // the editor is open on this cover
   const load = () => api.get(base(p, e)).then(setC).catch(errToast);
   useEffect(() => void load(), [p, e, s.fsTick]);
   if (!c) return <div className="pw-settings dim">{tx('正在读取封面…')}</div>;
   const save = (k: string, v: string) => api.patch(base(p, e), {fields: {[k]: v}}).then((r: any) => (pushUndo(r.undo, r.label), load())).catch(errToast);
-  const copy = (t: string) => copyText(t);
   const F = c.fields;
   const askAI = async () => {
-    const has = !!(F.prompt_h || F.prompt_v);
+    const has = !!(F.prompt_bg || F.prompt_fg);
     if (has && !(await confirmBox(tx('让 AI 写封面提示词'), tx('这一集已经有提示词了。AI 会写一版新的，把现在的替换掉（可以 Ctrl+Z 撤销，或在「版本」里找回）。'), tx('写新的')))) return;
     const text = tx('给 {0} 写封面：先通读这一集的剧本，抓住全集最有冲突、最能概括主题的一个画面。', e) +
-      tx('写进 episodes/{0}/cover.toml：title 主标题、subtitle 副标题（一句话钩子，15 字以内）、badge 角标、', e) +
-      tx('prompt_h 横屏 16:9 出图提示词、prompt_v 竖屏 9:16 出图提示词、negative 负面提示词。') +
-      tx('要求：画风和这一集的镜头一致；提示词里写清人物、动作、表情、背景、构图，并给标题留出干净的空白（竖屏底部 12% 也空着，避开平台按钮）；') +
-      tx('画面里不要出现任何文字（标题字后期加）；中文写，另在 notes 里附一版英文。只写提示词，不要调用出图接口。');
+      tx('写进 episodes/{0}/cover.toml：title 主标题（短，像「周朝八百年」）、subtitle 副标题（一句话钩子，15 字以内）、', e) +
+      tx('prompt_bg 背景提示词（只画场景，不画人物、不画字；2048×2048 方图，横竖版都从里面裁）、') +
+      tx('prompt_fg 内容提示词（主角、配角和关键道具，一次出齐；纯白背景、粗黑描边，方便抠图；不画字；光线方向和背景一致）、negative 负面提示词。') +
+      tx('要求：画风和这一集的镜头一致；标题字由封面编辑器加，出图时不让 AI 写字；中文写，另在 notes 里附一版英文。只写提示词，不要调用出图接口。');
     try {
       await api.post('/api/chat', {text, context: {project: p, episode: e}});
       toast(tx('已发到 AI 对话，写好会自动填进这里'));
@@ -35,31 +49,49 @@ export function CoverSettings({p, e}: {p: string; e: string}) {
       errToast(err);
     }
   };
+  const prompt = (k: string, l: string) => (
+    <Row key={k} label={l}>
+      <div className="pw-cover-prompt">
+        <EText value={F[k]} multiline placeholder={tx('还没写')} onSave={(v) => save(k, v)} />
+        {F[k] && <button className="btn secondary small" onClick={() => copyText(F[k])}><i className="codicon codicon-copy" />{tx('复制')}</button>}
+      </div>
+    </Row>
+  );
   return (
     <div className="pw-settings pw-cover" onClick={(ev) => ev.stopPropagation()}>
-      <div className="pw-set-sec">{tx('封面图')} <span className="dim">{tx('拿下面的提示词去外面出图，再传上来；点框或把图片拖进框里都行（PNG / JPG / WebP，20 MB 以内）')}</span></div>
+      <div className="pw-set-sec">{tx('成品封面')} <span className="dim">{tx('YouTube 和抖音分开做：内容一样，排版不同（抖音会把横版裁成 4:3、竖版裁成 3:4）')}</span>
+        <button className="btn small" style={{marginLeft: 10}} onClick={() => setEd('h')}><i className="codicon codicon-edit" />{tx('打开封面编辑器')}</button>
+      </div>
       <div className="pw-cover-pics">
-        {(['h', 'v'] as const).map((k) => <Pic key={k} p={p} e={e} k={k} img={c.images[k]} kind={c.kinds[k]} title={F.title} subtitle={F.subtitle} badge={F.badge} reload={load} />)}
+        {KS.map((k) => <Pic key={k} p={p} e={e} k={k} img={c.images[k]} kind={c.kinds[k]} reload={load} onEdit={() => setEd(k)} />)}
       </div>
 
-      <div className="pw-set-sec">{tx('标题字')} <span className="dim">{tx('后期加在图上（AI 写中文字常出错，所以出图时不让它写字）；这里记下来，方便统一')}</span></div>
+      <div className="pw-set-sec">{tx('素材')} <span className="dim">{tx('拿下面的提示词去外面出图再传上来；内容图用纯白背景出，传上来会自动抠掉白底')}</span></div>
+      <div className="pw-cover-pics">
+        {(['bg', 'fg'] as const).map((k) => <SrcPic key={k} p={p} e={e} k={k} src={c.sources[k]} reload={load} />)}
+      </div>
+
+      <div className="pw-set-sec">{tx('标题字')} <span className="dim">{tx('由封面编辑器写在图上，字体、颜色、字号全系列统一（AI 写中文字常出错，所以出图时不让它写字）')}</span></div>
       <Row label={tx('主标题')}><EText value={F.title} placeholder={tx('例：周朝八百年')} onSave={(v) => save('title', v)} /></Row>
       <Row label={tx('副标题')}><EText value={F.subtitle} placeholder={tx('例：靠亲戚坐稳天下，又被亲戚掀翻')} onSave={(v) => save('subtitle', v)} /></Row>
       <Row label={tx('角标')}><EText value={F.badge} placeholder={tx('例：前 1046 — 前 256')} onSave={(v) => save('badge', v)} /></Row>
 
       <div className="pw-set-sec">{tx('出图提示词')} <span className="dim">{tx('复制出去用；点文字可以改')}</span>
-        <button className="btn secondary small" style={{marginLeft: 10}} onClick={askAI} title={tx('发到 AI 对话：通读这一集，写标题字和横竖屏提示词，填进这里（不调用出图接口，不花钱）')}>
+        <button className="btn secondary small" style={{marginLeft: 10}} onClick={askAI} title={tx('发到 AI 对话：通读这一集，写标题字、背景和内容提示词，填进这里（不调用出图接口，不花钱）')}>
           <i className="codicon codicon-sparkle" />{tx('让 AI 写提示词')}</button>
       </div>
-      {([['prompt_h', tx('横屏 16:9')], ['prompt_v', tx('竖屏 9:16')], ['negative', tx('负面提示词')]] as const).map(([k, l]) => (
-        <Row key={k} label={l}>
-          <div className="pw-cover-prompt">
-            <EText value={F[k]} multiline placeholder={tx('还没写')} onSave={(v) => save(k, v)} />
-            {F[k] && <button className="btn secondary small" onClick={() => copy(F[k])}><i className="codicon codicon-copy" />{tx('复制')}</button>}
-          </div>
-        </Row>
-      ))}
+      {prompt('prompt_bg', tx('背景提示词'))}
+      {prompt('prompt_fg', tx('内容提示词'))}
+      {prompt('negative', tx('负面提示词'))}
+      {(F.prompt_h || F.prompt_v) && (
+        <details className="pw-cover-old">
+          <summary>{tx('以前的横屏、竖屏整图提示词')}</summary>
+          {prompt('prompt_h', tx('横屏 16:9'))}
+          {prompt('prompt_v', tx('竖屏 9:16'))}
+        </details>
+      )}
       <Row label={tx('备注')}><EText value={F.notes} multiline placeholder={tx('例：用的哪个出图工具、种子、要改的地方')} onSave={(v) => save('notes', v)} /></Row>
+      {ed && createPortal(<CoverEditor p={p} e={e} c={c} k0={ed} reload={load} onClose={() => setEd(null)} />, document.body)}
     </div>
   );
 }
@@ -68,21 +100,40 @@ const Row = ({label, children}: {label: string; children: React.ReactNode}) => (
   <div className="pw-set-row"><span className="pw-fk">{label}</span><div className="pw-set-v">{children}</div></div>
 );
 
-function Pic({p, e, k, img, kind, title, subtitle, badge, reload}: {p: string; e: string; k: 'h' | 'v'; img: Img; kind: Cover['kinds']['h'];
-  title: string; subtitle: string; badge: string; reload: () => void}) {
+async function upload(url: string, f: Blob, type: string) {
+  const r = await fetch(url, {method: 'POST', headers: {'Content-Type': type, 'X-Studio-Via': 'web'}, body: f});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.detail || d.error || `HTTP ${r.status}`);
+  return d;
+}
+
+/** A drop zone: click or drag a picture in. */
+function Drop({busy, has, ratio, onFile, children, title}: {busy: boolean; has: boolean; ratio: string; onFile: (f: File) => void; children: React.ReactNode; title?: string}) {
   const input = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
-  const [text, setText] = useState(false);   // show the title text over the picture (a mock-up, not burnt into the file)
-  const send = async (f: File | undefined) => {
-    if (!f) return;
+  return (
+    <>
+      <div className={`pw-cover-frame ${over ? 'over' : ''}`} style={{aspectRatio: ratio}} onClick={() => !busy && input.current?.click()}
+        title={title ?? (has ? tx('点击或拖入图片：换一张') : tx('点击或拖入图片上传'))}
+        onDragOver={(ev) => (ev.preventDefault(), setOver(true))} onDragLeave={() => setOver(false)}
+        onDrop={(ev) => (ev.preventDefault(), setOver(false), ev.dataTransfer.files[0] && onFile(ev.dataTransfer.files[0]))}>
+        {children}
+        {!has && <div className="pw-cover-empty"><i className="codicon codicon-cloud-upload" /><div>{tx('点击或拖入图片上传')}</div></div>}
+        {busy && <div className="pw-cover-busy"><i className="codicon codicon-loading codicon-modifier-spin" /> {tx('上传中…')}</div>}
+      </div>
+      <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(ev) => (ev.target.files?.[0] && onFile(ev.target.files[0]), (ev.target.value = ''))} />
+    </>
+  );
+}
+
+function Pic({p, e, k, img, kind, reload, onEdit}: {p: string; e: string; k: K; img: Img; kind: Kind; reload: () => void; onEdit: () => void}) {
+  const [busy, setBusy] = useState(false);
+  const send = async (f: File) => {
     if (!/^image\/(png|jpeg|webp)$/.test(f.type)) return toast(tx('只收 PNG、JPG、WebP 图片'));
     if (img && !(await confirmBox(tx('换{0}封面', kind.name), tx('用「{0}」替换现在的{1}封面？\n旧图在「版本」里还能找回（提交过的话）。', f.name, kind.name), tx('替换')))) return;
     setBusy(true);
     try {
-      const r = await fetch(`${base(p, e)}/${k}`, {method: 'POST', headers: {'Content-Type': f.type, 'X-Studio-Via': 'web'}, body: f});
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.detail || d.error || `HTTP ${r.status}`);
+      const d = await upload(`${base(p, e)}/${k}`, f, f.type);
       toast(tx('{0}封面已上传{1}', kind.name, d.size ? `（${d.size[0]}×${d.size[1]}）` : ''));
       reload();
     } catch (err) {
@@ -96,33 +147,576 @@ function Pic({p, e, k, img, kind, title, subtitle, badge, reload}: {p: string; e
     api.del(`${base(p, e)}/${k}`).then(reload).catch(errToast);
   };
   return (
-    <div className={`pw-cover-pic k-${k}`}>
-      <div className="pw-cover-head"><b>{kind.name} {kind.ratio}</b><span className="dim">{tx('建议')} {kind.size[0]}×{kind.size[1]}</span></div>
-      <div className={`pw-cover-frame ${over ? 'over' : ''}`} style={{aspectRatio: `${kind.size[0]} / ${kind.size[1]}`}}
-        onClick={() => !busy && input.current?.click()} title={img ? tx('点击或拖入图片：换一张') : tx('点击或拖入图片上传')}
-        onDragOver={(ev) => (ev.preventDefault(), setOver(true))} onDragLeave={() => setOver(false)}
-        onDrop={(ev) => (ev.preventDefault(), setOver(false), send(ev.dataTransfer.files[0]))}>
-        {img ? <img src={img.url} /> : <div className="pw-cover-empty"><i className="codicon codicon-cloud-upload" /><div>{tx('点击或拖入图片上传')}</div></div>}
-        {img && text && (title || subtitle || badge) && (
-          <div className="pw-cover-text">
-            {badge && <span className="b">{badge}</span>}
-            {title && <div className="t">{title}</div>}
-            {subtitle && <div className="s">{subtitle}</div>}
-          </div>
-        )}
-        {busy && <div className="pw-cover-busy"><i className="codicon codicon-loading codicon-modifier-spin" /> {tx('上传中…')}</div>}
+    <div className={`pw-cover-pic k-${k === 'v' ? 'v' : 'h'}`}>
+      <div className="pw-cover-head"><b>{tx(kind.name)} {kind.ratio}</b>
+        <span className="dim">{kind.size[0]}×{kind.size[1]}{kind.crop ? tx('，平台裁成 {0}', kind.crop.join(':')) : ''}</span></div>
+      <Drop busy={busy} has={!!img} ratio={`${kind.size[0]} / ${kind.size[1]}`} onFile={send}
+        title={tx('点击或拖入图片：直接上传做好的封面（一般用封面编辑器导出）')}>
+        {img && <img src={img.url} />}
+      </Drop>
+      <div className="pw-cover-meta">
+        {img && <span className="dim">{img.size ? `${img.size[0]}×${img.size[1]}` : ''} · {img.kb} KB</span>}
+        {img?.warn && <span className="warn" title={img.warn}><i className="codicon codicon-warning" /> {tx(img.warn)}</span>}
+        <span className="spacer" />
+        <button className="btn secondary small" onClick={onEdit}><i className="codicon codicon-edit" />{tx('排版')}</button>
+        {img && <a className="btn secondary small" href={`${base(p, e)}/${k}?download=1`}><i className="codicon codicon-cloud-download" />{tx('下载')}</a>}
+        {img && <button className="btn secondary small" onClick={del}><i className="codicon codicon-trash" />{tx('删除')}</button>}
       </div>
-      <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(ev) => (send(ev.target.files?.[0]), (ev.target.value = ''))} />
-      {img && (
+    </div>
+  );
+}
+
+function SrcPic({p, e, k, src, reload}: {p: string; e: string; k: 'bg' | 'fg'; src: Src; reload: () => void}) {
+  const [busy, setBusy] = useState(false);
+  const [raw, setRaw] = useState(false);   // 内容图: show the upload as it was, not the cut
+  const name = tx(ONAME[k]);
+  const send = async (f: File) => {
+    if (!/^image\/(png|jpeg|webp)$/.test(f.type)) return toast(tx('只收 PNG、JPG、WebP 图片'));
+    if (src && !(await confirmBox(tx('换{0}', name), tx('用「{0}」替换现在的{1}？三个封面的排版都会用新图。', f.name, name), tx('替换')))) return;
+    setBusy(true);
+    try {
+      const d = await upload(`${base(p, e)}/${k}`, f, f.type);
+      toast(k === 'fg' ? tx('内容图已上传，白底已抠掉（看看边上有没有漏抠的白边）') : tx('{0}已上传{1}', name, d.size ? `（${d.size[0]}×${d.size[1]}）` : ''));
+      reload();
+    } catch (err) {
+      errToast(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const recut = async (holes: boolean) => {
+    setBusy(true);
+    try {
+      await api.post(`${base(p, e)}/fg/cut`, {holes});
+      toast(holes ? tx('重新抠好了：人物和身体之间圈住的白底也抠掉了') : tx('重新抠好了'));
+      reload();
+    } catch (err) {
+      errToast(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const del = async () => {
+    if (!(await confirmBox(tx('删掉{0}', name), tx('删掉{0}？', name), tx('删除'), true))) return;
+    api.del(`${base(p, e)}/${k}`).then(reload).catch(errToast);
+  };
+  const ratio = src?.size ? `${src.size[0]} / ${src.size[1]}` : '1 / 1';
+  return (
+    <div className={`pw-cover-pic k-src ${k === 'fg' ? 'checker' : ''}`}>
+      <div className="pw-cover-head"><b>{name}</b>
+        <span className="dim">{k === 'bg' ? tx('只有场景，不画人和字；建议 2048×2048') : tx('人物和道具，纯白背景出图；格子底 = 已抠掉')}</span></div>
+      <Drop busy={busy} has={!!src} ratio={ratio} onFile={send}>
+        {src && <img src={raw && src.src_url ? src.src_url : src.url} style={{objectFit: 'contain'}} />}
+      </Drop>
+      {src && (
         <div className="pw-cover-meta">
-          <span className="dim">{img.size ? `${img.size[0]}×${img.size[1]}` : ''} · {img.kb} KB</span>
-          {img.warn && <span className="warn" title={img.warn}><i className="codicon codicon-warning" /> {img.warn}</span>}
+          <span className="dim">{src.size ? `${src.size[0]}×${src.size[1]}` : ''}</span>
           <span className="spacer" />
-          <label className="check" title={tx('把上面写的标题字叠在图上看效果（只是预览，不会写进图片文件）')}><input type="checkbox" checked={text} onChange={() => setText(!text)} />{tx('叠标题看看')}</label>
-          <a className="btn secondary small" href={`${base(p, e)}/${k}?download=1`}><i className="codicon codicon-cloud-download" />{tx('下载')}</a>
+          {k === 'fg' && src.src_url && <label className="check"><input type="checkbox" checked={raw} onChange={() => setRaw(!raw)} />{tx('看原图')}</label>}
+          {k === 'fg' && <button className="btn secondary small" disabled={busy} onClick={() => recut(false)} title={tx('按默认方法重新抠：只抠和图片边缘连着的白底')}>{tx('重新抠图')}</button>}
+          {k === 'fg' && <button className="btn secondary small" disabled={busy} onClick={() => recut(true)}
+            title={tx('胳膊和身体之间这类被圈住的白底也抠掉（和背景一样白的地方都会透明，白脸也可能被抠，抠完看一眼）')}>{tx('连圈住的白底一起抠')}</button>}
           <button className="btn secondary small" onClick={del}><i className="codicon codicon-trash" />{tx('删除')}</button>
         </div>
       )}
+    </div>
+  );
+}
+
+// ---------------- drawing (the same code for the editor and the exported JPG) ----------------
+
+const FAMILY = 'StudioCoverTitle';
+let fontUrl = '', fontFace: FontFace | null = null, fontP: Promise<void> = Promise.resolve();
+function loadFont(url: string) {
+  if (url !== fontUrl) {
+    fontUrl = url;
+    fontP = new FontFace(FAMILY, `url(${url})`, {weight: '100 900'}).load().then((f) => {
+      if (fontFace) document.fonts.delete(fontFace);
+      fontFace = f;
+      document.fonts.add(f);
+    }).catch(() => toast(tx('封面字体没读到，先用系统字体显示'), 'error'));
+  }
+  return fontP;
+}
+const font = (size: number, weight = 900) => `${weight} ${size}px ${FAMILY}, "Noto Sans SC", sans-serif`;
+
+function useImage(url: string | null | undefined) {
+  const [img, setImg] = useState<HTMLImageElement | null>(null);
+  useEffect(() => {
+    if (!url) return setImg(null);
+    let live = true;
+    const i = new Image();
+    i.onload = () => live && setImg(i);
+    i.onerror = () => live && setImg(null);
+    i.src = url;
+    return () => void (live = false);
+  }, [url]);
+  return img;
+}
+
+/** The series' standard sizes (docs/封面规格.md): 横版 300 px title, 竖版 230 px; the subtitle a quarter of it. */
+const std = (W: number, H: number) => (W >= H ? {title: 300, sub: 75} : {title: 230, sub: 58});
+/** The platform's crop, centred (抖音: 4:3 of a 横版, 3:4 of a 竖版); null = none. */
+function safeRect(kind: Kind) {
+  const [W, H] = kind.size;
+  if (!kind.crop) return null;
+  const r = kind.crop[0] / kind.crop[1];
+  const w = W / H > r ? H * r : W, h = W / H > r ? H : W / r;
+  return {x: (W - w) / 2, y: (H - h) / 2, w, h};
+}
+const linesOf = (text: string, brk?: string) => (brk && brk.replace(/\//g, '') === text ? brk.split('/').filter(Boolean) : [text]);
+type Box = {x: number; y: number; w: number; h: number};
+type Scene = {kind: Kind; lay: Layout; bg: HTMLImageElement | null; fg: HTMLImageElement | null; fgInk: Box | null;
+  title: string; sub: string};
+
+/** Where each object is, in the cover's pixels (text boxes include outline and shadow). */
+function boxes(ctx: CanvasRenderingContext2D, s: Scene): Partial<Record<Obj, Box>> {
+  const out: Partial<Record<Obj, Box>> = {};
+  for (const o of ['bg', 'fg'] as const) {
+    const im = s[o], l = s.lay[o];
+    if (im && l?.w) out[o] = {x: l.x, y: l.y, w: l.w, h: l.w * im.naturalHeight / im.naturalWidth};
+  }
+  for (const o of ['title', 'sub'] as const) {
+    const t = o === 'title' ? s.title : s.sub, l = s.lay[o];
+    if (!t || !l?.size) continue;
+    const m = textMetrics(ctx, o, t, l);
+    out[o] = {x: l.x, y: l.y, w: m.w, h: m.h};
+  }
+  return out;
+}
+
+function textMetrics(ctx: CanvasRenderingContext2D, o: 'title' | 'sub', text: string, l: L) {
+  const fs = l.size!, ls = linesOf(text, l.brk);
+  ctx.font = font(fs, o === 'title' ? 900 : 800);
+  const lw = ls.map((x) => ctx.measureText(x).width);
+  if (o === 'title') {
+    const pad = fs * 0.1, lh = fs * 1.07;
+    return {ls, lw, fs, lh, pad, padX: pad, w: Math.max(...lw) + pad * 2, h: fs + (ls.length - 1) * lh + pad * 2};
+  }
+  const padX = fs * 0.55, pad = fs * 0.28, lh = fs * 1.3;
+  return {ls, lw, fs, lh, pad, padX, w: Math.max(...lw) + padX * 2, h: fs + (ls.length - 1) * lh + pad * 2};
+}
+
+function drawScene(ctx: CanvasRenderingContext2D, s: Scene) {
+  const [W, H] = s.kind.size;
+  const center = W < H;   // 竖版: lines centred; 横版: left-aligned like the 周朝 cover
+  ctx.fillStyle = '#20242c';
+  ctx.fillRect(0, 0, W, H);
+  for (const o of OBJS) {
+    const l = s.lay[o];
+    if (!l) continue;
+    if (o === 'bg' || o === 'fg') {
+      const im = s[o];
+      if (im && l.w) ctx.drawImage(im, l.x, l.y, l.w, l.w * im.naturalHeight / im.naturalWidth);
+      continue;
+    }
+    const text = o === 'title' ? s.title : s.sub;
+    if (!text || !l.size) continue;
+    const m = textMetrics(ctx, o, text, l);
+    ctx.textBaseline = 'top';
+    ctx.lineJoin = 'round';
+    if (o === 'sub') {
+      ctx.fillStyle = 'rgba(16,16,20,.92)';
+      ctx.beginPath();
+      ctx.roundRect(l.x, l.y, m.w, m.h, Math.min(m.h / 2, m.fs * 0.7));
+      ctx.fill();
+    }
+    m.ls.forEach((line, i) => {
+      const lx = l.x + m.padX + (center || o === 'sub' ? (m.w - m.padX * 2 - m.lw[i]) / 2 : 0), ly = l.y + m.pad + i * m.lh;
+      if (o === 'sub') {
+        ctx.fillStyle = '#fff';
+        ctx.fillText(line, lx, ly);
+        return;
+      }
+      const fs = m.fs;
+      ctx.lineWidth = fs * 0.09;
+      ctx.strokeStyle = ctx.fillStyle = '#7a2e00';   // the shadow: down and right
+      ctx.strokeText(line, lx + fs * 0.045, ly + fs * 0.05);
+      ctx.fillText(line, lx + fs * 0.045, ly + fs * 0.05);
+      ctx.strokeStyle = '#111';
+      ctx.strokeText(line, lx, ly);
+      const g = ctx.createLinearGradient(0, ly, 0, ly + fs);
+      g.addColorStop(0, '#fff7b0');
+      g.addColorStop(0.45, '#ffd83a');
+      g.addColorStop(1, '#ff9d00');
+      ctx.fillStyle = g;
+      ctx.fillText(line, lx, ly);
+    });
+  }
+}
+
+/** The opaque part of the cut 内容图, as shares of its size (the safe-frame check uses it, not the empty margin). */
+function inkBox(im: HTMLImageElement): Box {
+  const n = 256, sc = n / Math.max(im.naturalWidth, im.naturalHeight);
+  const w = Math.max(1, Math.round(im.naturalWidth * sc)), h = Math.max(1, Math.round(im.naturalHeight * sc));
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const x = c.getContext('2d')!;
+  x.drawImage(im, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) if (d[(y * w + i) * 4 + 3] > 40) {
+    x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  }
+  return x1 < 0 ? {x: 0, y: 0, w: 1, h: 1} : {x: x0 / w, y: y0 / h, w: (x1 + 1 - x0) / w, h: (y1 + 1 - y0) / h};
+}
+
+/** Where things go when the cover has no layout of its own yet. */
+function defaults(ctx: CanvasRenderingContext2D, kind: Kind, bg: HTMLImageElement | null, fg: HTMLImageElement | null, title: string, sub: string): Layout {
+  const [W, H] = kind.size, S = std(W, H), safe = safeRect(kind) ?? {x: 0, y: 0, w: W, h: H}, vert = W < H, m = 30;
+  const lay: Layout = {};
+  if (bg) {
+    const sc = Math.max(W / bg.naturalWidth, H / bg.naturalHeight), w = bg.naturalWidth * sc;
+    lay.bg = {x: (W - w) / 2, y: (H - bg.naturalHeight * sc) / 2, w};
+  }
+  const tb: L = {x: 0, y: 0, size: S.title, lock: true, brk: defBreak(title, vert)};
+  const sb: L = {x: 0, y: 0, size: S.sub, lock: true, brk: ''};
+  const tm = title ? textMetrics(ctx, 'title', title, tb) : {w: 0, h: 0};
+  let sm = sub ? textMetrics(ctx, 'sub', sub, sb) : {w: 0, h: 0};
+  // a long subtitle goes on two lines at its comma (it would run under the picture or out of the safe frame)
+  const ci = sub.search(/[，,]/);
+  if (sub && ci > 0 && ci < sub.length - 1 && sm.w > (vert ? safe.w - 2 * m : safe.w * 0.45)) {
+    sb.brk = sub.slice(0, ci + 1) + '/' + sub.slice(ci + 1);
+    sm = textMetrics(ctx, 'sub', sub, sb);
+  }
+  if (vert) {
+    tb.x = (W - tm.w) / 2;
+    tb.y = Math.max(safe.y + m, H * 0.15);
+    sb.x = (W - sm.w) / 2;
+    sb.y = tb.y + tm.h + 24;
+  } else {
+    tb.x = kind.crop ? safe.x + m : W * 0.08;
+    tb.y = H * 0.13;
+    sb.x = tb.x;
+    sb.y = tb.y + tm.h + 24;
+  }
+  lay.title = tb;
+  lay.sub = sb;
+  if (fg) {
+    // fit into the free part of the safe frame: right of the title (横版) or under the subtitle (竖版)
+    const area = vert ? {x: safe.x + m, y: sb.y + sm.h + 30, w: safe.w - 2 * m, h: safe.y + safe.h - m - (sb.y + sm.h + 30)}
+      : {x: Math.max(tb.x + tm.w, sb.x + sm.w) + 20, y: safe.y + m, w: 0, h: safe.h - 2 * m};
+    if (!vert) area.w = safe.x + safe.w - m - area.x;
+    const a = fg.naturalWidth / fg.naturalHeight;
+    let w = Math.max(area.w, 100), h = w / a;
+    if (h > area.h) (h = Math.max(area.h, 100)), (w = h * a);
+    lay.fg = {x: area.x + (area.w - w) / 2, y: area.y + area.h - h, w};
+  }
+  return lay;
+}
+function defBreak(t: string, vert: boolean) {
+  const n = [...t].length;
+  if (!vert && n === 2) return [...t].join('/');   // 「魏/国」 stacked on a 横版
+  if (n === 5) return t.slice(0, 2) + '/' + t.slice(2);   // 周朝/八百年
+  if (n >= 6 || (!vert && n === 4)) return t.slice(0, Math.ceil(n / 2)) + '/' + t.slice(Math.ceil(n / 2));
+  return '';
+}
+
+/** The layout actually used: what was saved over the defaults; a locked text has the standard size. */
+function effective(saved: Layout | undefined, def: Layout, kind: Kind): Layout {
+  const S = std(...kind.size), out: Layout = {};
+  for (const o of OBJS) {
+    const v = saved?.[o] || def[o] ? {...def[o], ...saved?.[o]} as L : undefined;
+    if (!v) continue;
+    if (o === 'title' || o === 'sub') {
+      if (v.lock !== false) v.size = S[o];
+      if (v.brk === undefined) v.brk = def[o]?.brk ?? '';
+    }
+    out[o] = v;
+  }
+  return out;
+}
+
+type Issue = {level: 'err' | 'warn'; text: string; obj?: Obj};
+function check(s: Scene, bx: Partial<Record<Obj, Box>>): Issue[] {
+  const [W, H] = s.kind.size, safe = safeRect(s.kind), out: Issue[] = [];
+  const inside = (b: Box, r: Box) => b.x >= r.x - 0.5 && b.y >= r.y - 0.5 && b.x + b.w <= r.x + r.w + 0.5 && b.y + b.h <= r.y + r.h + 0.5;
+  const overlap = (b: Box, r: Box) => b.x < r.x + r.w && b.x + b.w > r.x && b.y < r.y + r.h && b.y + b.h > r.y;
+  const frame = {x: 0, y: 0, w: W, h: H};
+  if (!s.bg) out.push({level: 'warn', text: '还没有背景图'});
+  else if (bx.bg && !inside(frame, bx.bg)) out.push({level: 'warn', text: '背景没铺满画面，边上会空出来', obj: 'bg'});
+  if (!s.fg) out.push({level: 'warn', text: '还没有内容图'});
+  if (!s.title) out.push({level: 'warn', text: '主标题是空的（在「标题字」里写）'});
+  const fgInk = bx.fg && s.fgInk ? {x: bx.fg.x + s.fgInk.x * bx.fg.w, y: bx.fg.y + s.fgInk.y * bx.fg.h, w: s.fgInk.w * bx.fg.w, h: s.fgInk.h * bx.fg.h} : null;
+  for (const [o, b] of [['title', bx.title], ['sub', bx.sub], ['fg', fgInk]] as [Obj, Box | null | undefined][]) {
+    if (!b) continue;
+    if (o !== 'fg' && !inside(b, frame)) out.push({level: 'err', text: `${ONAME[o]}超出了画面`, obj: o});
+    else if (safe && !inside(b, safe)) out.push({level: 'err', text: `${ONAME[o]}出了安全框，平台会裁掉`, obj: o});
+  }
+  const S = std(W, H);
+  for (const o of ['title', 'sub'] as const) {
+    const l = s.lay[o];
+    if (l?.size && Math.abs(l.size / S[o] - 1) > 0.1) out.push({level: 'warn', text: `${ONAME[o]}字号 ${Math.round(l.size)}，不是全系列统一的 ${S[o]}`, obj: o});
+  }
+  // what the platform puts on top: YouTube's duration badge; 抖音's buttons and caption
+  const zones: [Box, string][] = s.kind.crop === null ? [[{x: W * 0.75, y: H * 0.85, w: W * 0.25, h: H * 0.15}, 'YouTube 时长角标']]
+    : W < H ? [[{x: W * 0.85, y: H * 0.5, w: W * 0.15, h: H * 0.5}, '抖音的点赞评论按钮'], [{x: 0, y: H * 0.8, w: W, h: H * 0.2}, '抖音的标题栏']] : [];
+  for (const o of ['title', 'sub'] as const)
+    for (const [z, n] of zones) if (bx[o] && overlap(bx[o]!, z)) out.push({level: 'warn', text: `${ONAME[o]}压在${n}的位置`, obj: o});
+  return out;
+}
+
+// ---------------- the editor ----------------
+
+function CoverEditor({p, e, c, k0, reload, onClose}: {p: string; e: string; c: Cover; k0: K; reload: () => void; onClose: () => void}) {
+  const [k, setK] = useState<K>(k0);
+  const [sel, setSel] = useState<Obj | null>(null);
+  const [lays, setLays] = useState<Partial<Record<K, Layout>>>(c.layout);
+  const [fontOk, setFontOk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const drag = useRef(false);
+  const bg = useImage(c.sources.bg?.url), fg = useImage(c.sources.fg?.url);
+  const fgInk = useMemo(() => (fg ? inkBox(fg) : null), [fg]);
+  useEffect(() => void loadFont(c.font.url).then(() => setFontOk(true)), [c.font.url]);
+  // the server's layout (after a reload) wins only when none of our own saves is waiting or on its way:
+  // otherwise a reload caused by an earlier save would undo what was just changed
+  const saving = useRef(0), latest = useRef(c.layout);
+  latest.current = c.layout;
+  useEffect(() => void (!drag.current && !saving.current && setLays(c.layout)), [c.layout]);
+  useEffect(() => {
+    const key = (ev: KeyboardEvent) => ev.key === 'Escape' && !drag.current && onClose();
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
+  const kind = c.kinds[k], [W, H] = kind.size, S = std(W, H);
+  const title = c.fields.title, sub = c.fields.subtitle;
+  const mctx = useMemo(() => document.createElement('canvas').getContext('2d')!, []);
+  const def = useMemo(() => defaults(mctx, kind, bg, fg, title, sub), [kind, bg, fg, title, sub, fontOk]);
+  const lay = effective(lays[k], def, kind);
+  const scene: Scene = {kind, lay, bg, fg, fgInk, title, sub};
+  const bx = boxes(mctx, scene);
+  const issues = check(scene, bx);
+
+  const saveT = useRef<number | undefined>(undefined);
+  const persist = (next: Layout) => {
+    if (saveT.current === undefined) saving.current++;
+    window.clearTimeout(saveT.current);
+    saveT.current = window.setTimeout(() => {
+      saveT.current = undefined;
+      api.patch(base(p, e), {layout: {[k]: next}}).then((r: any) => pushUndo(r.undo, r.label)).catch(errToast)
+        .finally(() => window.setTimeout(() => {   // (the file watcher's reload comes a little later)
+          if (--saving.current === 0 && !drag.current) setLays(latest.current);
+        }, 1500));
+    }, 350);
+  };
+  // change one object; `done` = the gesture ended (then it is saved)
+  const setObj = (o: Obj, v: Partial<L>, done = true) => {
+    const cur = effective(lays[k], def, kind);
+    const next: Layout = {...cur, [o]: {...cur[o], ...v}};
+    setLays((x) => ({...x, [k]: next}));
+    if (done) persist(next);
+  };
+  const resetAll = async () => {
+    if (!(await confirmBox(tx('放回默认位置'), tx('{0}的四个对象都放回默认位置和统一字号？', tx(kind.name)), tx('放回')))) return;
+    setLays((x) => ({...x, [k]: def}));
+    persist(def);
+  };
+  const copyFrom = (from: K) => {
+    const src = effective(lays[from], defaults(mctx, c.kinds[from], bg, fg, title, sub), c.kinds[from]);
+    setLays((x) => ({...x, [k]: src}));
+    persist(src);
+    toast(tx('已复制{0}的排版，再按安全框调一调', tx(c.kinds[from].name)));
+  };
+
+  const exportJpg = async () => {
+    const errs = issues.filter((i) => i.level === 'err');
+    if (errs.length && !(await confirmBox(tx('有问题'), tx('{0}\n\n还要导出吗？', errs.map((i) => tx(i.text)).join('\n')), tx('照样导出')))) return;
+    if (c.images[k] && !(await confirmBox(tx('导出{0}', tx(kind.name)), tx('导出的图会替换现在的{0}封面（旧图在「版本」里能找回，提交过的话）。', tx(kind.name)), tx('导出')))) return;
+    setBusy(true);
+    try {
+      await loadFont(c.font.url);
+      const cv = document.createElement('canvas');
+      cv.width = W;
+      cv.height = H;
+      drawScene(cv.getContext('2d')!, scene);
+      let q = 0.9, blob: Blob | null = null;
+      for (;;) {   // YouTube takes 2 MB at most
+        blob = await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/jpeg', q));
+        if (!blob || k !== 'h' || blob.size <= 1.95 * 1024 * 1024 || q <= 0.6) break;
+        q -= 0.05;
+      }
+      if (!blob) throw new Error(tx('浏览器没能生成图片'));
+      await upload(`${base(p, e)}/${k}`, blob, 'image/jpeg');
+      toast(tx('{0}已导出：{1}×{2}，{3} KB', tx(kind.name), W, H, Math.round(blob.size / 1024)));
+      reload();
+    } catch (err) {
+      errToast(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const same = KS.filter((x) => x !== k && (c.kinds[x].size[0] >= c.kinds[x].size[1]) === (W >= H));
+  return (
+    <div className="cv-ed" onClick={(ev) => ev.stopPropagation()}>
+      <div className="cv-top">
+        <b>{tx('封面编辑器')}</b><span className="dim">{e}</span>
+        <div className="cv-tabs">
+          {KS.map((x) => <button key={x} className={`cv-tab ${x === k ? 'on' : ''}`} onClick={() => (setK(x), setSel(null))}>
+            {tx(c.kinds[x].name)} <span className="dim">{c.kinds[x].ratio}</span>{c.images[x] ? <i className="codicon codicon-check" title={tx('已导出过')} /> : null}</button>)}
+        </div>
+        <span className="spacer" />
+        <span className={c.font.ok ? 'dim' : 'warn'} title={c.font.ok ? '' : tx('从阿里巴巴字体官网下载阿里妈妈方圆体（AlimamaFangYuanTiVF-Thin），放进 workspace/media/fonts/')}>
+          {tx('字体')}：{tx(c.font.name)}</span>
+        <button className="btn secondary small" onClick={onClose}><i className="codicon codicon-close" />{tx('关闭')}</button>
+      </div>
+      <div className="cv-body">
+        <Stage scene={scene} bx={bx} issues={issues} sel={sel} setSel={setSel} setObj={setObj} drag={drag} />
+        <div className="cv-side">
+          <div className="cv-sec">{tx('对象')} <span className="dim">{tx('在图上拖动；拉右下角的点缩放；方向键微调（按住 Shift 一次 10 像素）')}</span></div>
+          {[...OBJS].reverse().map((o) => {
+            const l = lay[o], has = o === 'bg' ? !!bg : o === 'fg' ? !!fg : !!(o === 'title' ? title : sub);
+            const text = o === 'title' ? title : sub;
+            return (
+              <div key={o} className={`cv-obj ${sel === o ? 'on' : ''} ${has ? '' : 'none'}`} onClick={() => has && setSel(o)}>
+                <div className="cv-obj-h"><b>{tx(ONAME[o])}</b>
+                  {!has && <span className="dim">{o === 'bg' || o === 'fg' ? tx('还没上传') : tx('还没写')}</span>}
+                  {has && l && (o === 'title' || o === 'sub') && <>
+                    <span className={l.lock !== false ? 'dim' : 'warn'}>{tx('字号')} {Math.round(l.size!)}{l.lock !== false ? tx('（统一）') : ''}</span>
+                    <span className="spacer" />
+                    <button className="icon-btn" title={l.lock !== false ? tx('字号锁在全系列统一的大小；点一下解锁，就能拉角缩放') : tx('点一下锁回统一字号')}
+                      onClick={(ev) => (ev.stopPropagation(), setObj(o, l.lock !== false ? {lock: false, size: S[o]} : {lock: true}))}>
+                      <i className={`codicon codicon-${l.lock !== false ? 'lock' : 'unlock'}`} /></button>
+                  </>}
+                  {has && l && o === 'bg' && <><span className="spacer" />
+                    <button className="btn secondary small" title={tx('等比放大到刚好铺满画面，居中')} onClick={(ev) => (ev.stopPropagation(), setObj('bg', def.bg!))}>{tx('铺满')}</button></>}
+                </div>
+                {has && l && (o === 'title' || o === 'sub') && (
+                  <label className="cv-brk" onClick={(ev) => ev.stopPropagation()}>{tx('分行')}
+                    <input key={`${k}-${o}-${text}-${l.brk}`} defaultValue={l.brk || text} placeholder={text}
+                      title={tx('在要换行的地方打一个 /，比如「周朝/八百年」；只改分行，字要在「标题字」里改')}
+                      onBlur={(ev) => {
+                        const v = ev.target.value.trim();
+                        if (v.replace(/\//g, '') !== text) return (toast(tx('分行只能加 /，字要在「标题字」里改')), (ev.target.value = l.brk || text));
+                        if (v !== (l.brk || text)) setObj(o, {brk: v.includes('/') ? v : ''});
+                      }} onKeyDown={(ev) => ev.key === 'Enter' && (ev.target as HTMLInputElement).blur()} />
+                  </label>
+                )}
+              </div>
+            );
+          })}
+          <div className="cv-row">
+            {same.map((x) => <button key={x} className="btn secondary small" onClick={() => copyFrom(x)}>{tx('复制{0}的排版', tx(c.kinds[x].name))}</button>)}
+            <button className="btn secondary small" onClick={resetAll}>{tx('全部放回默认')}</button>
+          </div>
+          <div className="cv-sec">{tx('检查')}</div>
+          {issues.length ? issues.map((i, n) => (
+            <div key={n} className={`cv-issue ${i.level}`} onClick={() => i.obj && setSel(i.obj)}>
+              <i className={`codicon codicon-${i.level === 'err' ? 'error' : 'warning'}`} /> {tx(i.text)}</div>
+          )) : <div className="cv-issue ok"><i className="codicon codicon-pass" /> {kind.crop ? tx('都在安全框里，字号统一') : tx('都在画面里，字号统一')}</div>}
+          <div className="cv-legend dim">
+            <div><span className="sw frame" /> {tx('外边框：成图的范围（框外变暗，导出时不要）')}</div>
+            {kind.crop && <div><span className="sw safe" /> {tx('安全框：平台裁成 {0} 后剩下的部分，内容和字都要在里面', kind.crop.join(':'))}</div>}
+          </div>
+          <button className="btn cv-export" disabled={busy} onClick={exportJpg}>
+            <i className={`codicon codicon-${busy ? 'loading codicon-modifier-spin' : 'export'}`} />{tx('导出 JPG，存为{0}封面', tx(kind.name))}</button>
+          {c.images[k] && <div className="dim cv-now">{tx('现在的：{0}×{1}，{2} KB', c.images[k]!.size?.[0] ?? '?', c.images[k]!.size?.[1] ?? '?', c.images[k]!.kb)}</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The canvas with the cover and a margin around it (dimmed: outside the picture), plus a handle box per object. */
+function Stage({scene, bx, issues, sel, setSel, setObj, drag}: {scene: Scene; bx: Partial<Record<Obj, Box>>; issues: Issue[]; sel: Obj | null;
+  setSel: (o: Obj | null) => void; setObj: (o: Obj, v: Partial<L>, done?: boolean) => void; drag: React.MutableRefObject<boolean>}) {
+  const wrap = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), stage = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<[number, number]>([800, 600]);
+  const [W, H] = scene.kind.size, M = Math.round(Math.max(W, H) * 0.1), TW = W + 2 * M, TH = H + 2 * M;
+  const k = Math.max(0.05, Math.min(box[0] / TW, box[1] / TH));
+  useLayoutEffect(() => {
+    const el = wrap.current!;
+    const ro = new ResizeObserver(() => setBox([el.clientWidth, el.clientHeight]));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const bad = new Set(issues.filter((i) => i.level === 'err' && i.obj).map((i) => i.obj));
+  useEffect(() => {
+    const c = cv.current!, dpr = window.devicePixelRatio || 1;
+    c.width = Math.round(TW * k * dpr);
+    c.height = Math.round(TH * k * dpr);
+    const ctx = c.getContext('2d')!;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.setTransform(k * dpr, 0, 0, k * dpr, M * k * dpr, M * k * dpr);
+    drawScene(ctx, scene);
+    ctx.setTransform(k * dpr, 0, 0, k * dpr, 0, 0);
+    ctx.fillStyle = 'rgba(12,12,16,.66)';   // outside the picture
+    ctx.beginPath();
+    ctx.rect(0, 0, TW, TH);
+    ctx.rect(M, M, W, H);
+    ctx.fill('evenodd');
+    ctx.lineWidth = 2 / k;
+    ctx.strokeStyle = '#2ec4ff';
+    ctx.strokeRect(M, M, W, H);
+    const safe = safeRect(scene.kind);
+    if (safe) {
+      ctx.setLineDash([14 / k, 9 / k]);
+      ctx.strokeStyle = '#ffd400';
+      ctx.strokeRect(M + safe.x, M + safe.y, safe.w, safe.h);
+      ctx.setLineDash([]);
+    }
+  });
+  const nudge = (ev: React.KeyboardEvent) => {
+    if (!sel || !scene.lay[sel]) return;
+    const d = ev.shiftKey ? 10 : 1, dx = ev.key === 'ArrowLeft' ? -d : ev.key === 'ArrowRight' ? d : 0, dy = ev.key === 'ArrowUp' ? -d : ev.key === 'ArrowDown' ? d : 0;
+    if (!dx && !dy) return;
+    ev.preventDefault();
+    const l = scene.lay[sel]!;
+    setObj(sel, {x: Math.round(l.x + dx), y: Math.round(l.y + dy)});
+  };
+  // drag (move) or the corner handle (resize: pictures keep their shape; a text only when unlocked)
+  const start = (o: Obj, mode: 'move' | 'size') => (ev: React.PointerEvent) => {
+    ev.stopPropagation();
+    ev.preventDefault();
+    setSel(o);
+    stage.current?.focus();
+    const l0 = {...scene.lay[o]!}, b0 = bx[o]!, x0 = ev.clientX, y0 = ev.clientY, el = ev.currentTarget as HTMLElement;
+    try {
+      el.setPointerCapture(ev.pointerId);
+    } catch {
+      /* no live pointer (a synthetic event) */
+    }
+    drag.current = true;
+    let last: Partial<L> = {};
+    const move = (e2: PointerEvent) => {
+      const dx = (e2.clientX - x0) / k, dy = (e2.clientY - y0) / k;
+      if (mode === 'move') last = {x: Math.round(l0.x + dx), y: Math.round(l0.y + dy)};
+      else {
+        const f = Math.max(0.05, ((b0.w + dx) / b0.w + (b0.h + dy) / b0.h) / 2);
+        last = o === 'bg' || o === 'fg' ? {w: Math.round(l0.w! * f)} : {size: Math.max(8, Math.round(l0.size! * f))};
+      }
+      setObj(o, last, false);
+    };
+    const up = () => {
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+      drag.current = false;
+      if (Object.keys(last).length) setObj(o, last, true);
+    };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+  };
+  return (
+    <div className={`cv-stage-wrap ${W >= H ? 'hz' : 'vt'}`} ref={wrap}>
+      <div className="cv-stage" ref={stage} style={{width: TW * k, height: TH * k}} tabIndex={0} onKeyDown={nudge} onPointerDown={() => setSel(null)}>
+        <canvas ref={cv} style={{width: TW * k, height: TH * k}} />
+        {OBJS.map((o) => {
+          const b = bx[o];
+          if (!b) return null;
+          const l = scene.lay[o]!, sizable = o === 'bg' || o === 'fg' || l.lock === false;
+          return (
+            <div key={o} className={`cv-box o-${o} ${sel === o ? 'on' : ''} ${bad.has(o) ? 'bad' : ''}`} title={tx(ONAME[o])}
+              style={{left: (M + b.x) * k, top: (M + b.y) * k, width: b.w * k, height: b.h * k}} onPointerDown={start(o, 'move')}>
+              {sel === o && <span className="cv-tag">{tx(ONAME[o])}{(o === 'title' || o === 'sub') && l.lock !== false ? ' 🔒' : ''}</span>}
+              {sel === o && sizable && <span className="cv-handle" onPointerDown={start(o, 'size')} />}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

@@ -734,3 +734,47 @@
 
 /* 倍速预览 */
 .pv-rate { position: absolute; top: 8px; right: 8px; z-index: 5; background: rgba(20,24,32,0.78); color: #e6edf3; border: 1px solid #3a4250; border-radius: 6px; font-size: 12px; padding: 2px 4px; }
+
+/* 封面: finished covers, sources, and the 封面编辑器 (Cover.tsx) */
+.pw-cover-pic.k-src { flex: 0 1 260px; max-width: 320px; }
+.pw-cover-pic.checker .pw-cover-frame { background: repeating-conic-gradient(#3a3d45 0% 25%, #2a2c33 0% 50%) 0 0 / 16px 16px; }
+.pw-cover-pic.k-src .pw-cover-frame img { object-fit: contain; }
+.pw-cover-old { margin: 4px 0 8px; } .pw-cover-old summary { cursor: pointer; color: var(--fg-muted); font-size: 12px; margin: 4px 0; }
+.cv-ed { position: fixed; inset: 0; z-index: 900; display: flex; flex-direction: column; background: var(--bg, #1e1e1e); color: var(--fg, #ddd); }
+.cv-top { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--border, #333); flex-wrap: wrap; }
+.cv-top .spacer, .cv-obj-h .spacer { flex: 1; }
+.cv-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.cv-tab { background: transparent; color: inherit; border: 1px solid var(--border, #444); border-radius: 4px; padding: 3px 10px; cursor: pointer; font-size: 12px; }
+.cv-tab.on { border-color: var(--link, #3794ff); background: color-mix(in srgb, var(--link, #3794ff) 18%, transparent); }
+.cv-tab .codicon { font-size: 12px; margin-left: 4px; color: var(--ok, #89d185); }
+.cv-top .warn, .cv-obj .warn { color: var(--warn, #cca700); }
+.cv-body { flex: 1; display: flex; min-height: 0; }
+.cv-stage-wrap { flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 10px; overflow: hidden; }
+.cv-stage { position: relative; flex: none; outline: none; touch-action: none; user-select: none; }
+.cv-stage canvas { display: block; }
+.cv-box { position: absolute; cursor: move; box-sizing: border-box; }
+.cv-box:hover { outline: 1px dashed rgba(255,255,255,.55); }
+.cv-box.on { outline: 2px solid #2ec4ff; }
+.cv-box.bad { outline: 2px solid #ff4d4f; }
+.cv-box.on.bad { outline: 2px solid #ff4d4f; box-shadow: 0 0 0 2px #2ec4ff; }
+.cv-tag { position: absolute; left: 0; top: -20px; background: #2ec4ff; color: #000; font-size: 11px; padding: 1px 6px; border-radius: 3px; white-space: nowrap; pointer-events: none; }
+.cv-handle { position: absolute; right: -8px; bottom: -8px; width: 16px; height: 16px; border-radius: 50%; background: #2ec4ff; border: 2px solid #fff; cursor: nwse-resize; }
+.cv-side { width: 320px; flex: none; overflow: auto; border-left: 1px solid var(--border, #333); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.cv-sec { font-weight: 600; margin-top: 6px; } .cv-sec .dim { font-weight: normal; font-size: 12px; }
+.cv-obj { border: 1px solid var(--border, #3a3a3a); border-radius: 5px; padding: 6px 8px; cursor: pointer; }
+.cv-obj.on { border-color: #2ec4ff; } .cv-obj.none { opacity: .6; cursor: default; }
+.cv-obj-h { display: flex; align-items: center; gap: 8px; }
+.cv-brk { display: flex; align-items: center; gap: 6px; margin-top: 5px; font-size: 12px; color: var(--fg-muted); }
+.cv-brk input { flex: 1; min-width: 0; background: var(--input-bg, #2a2a2a); color: inherit; border: 1px solid var(--border, #444); border-radius: 3px; padding: 2px 6px; }
+.cv-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.cv-issue { font-size: 12px; cursor: default; } .cv-issue.err { color: #ff6b6b; cursor: pointer; } .cv-issue.warn { color: var(--warn, #cca700); } .cv-issue.ok { color: var(--ok, #89d185); }
+.cv-legend { font-size: 12px; display: flex; flex-direction: column; gap: 3px; margin-top: 4px; }
+.cv-legend .sw { display: inline-block; width: 18px; height: 0; vertical-align: middle; margin-right: 4px; }
+.cv-legend .sw.frame { border-top: 2px solid #2ec4ff; } .cv-legend .sw.safe { border-top: 2px dashed #ffd400; }
+.cv-export { margin-top: 10px; justify-content: center; }
+.cv-now { font-size: 12px; }
+@media (max-width: 800px) {
+  .cv-body { flex-direction: column; }
+  .cv-stage-wrap { flex: none; height: 58vh; } .cv-stage-wrap.hz { height: calc(100vw / 1.55); }
+  .cv-side { width: auto; border-left: none; border-top: 1px solid var(--border, #333); flex: 1; }
+}
