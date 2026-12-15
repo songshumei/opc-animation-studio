@@ -205,7 +205,7 @@ def export_project(p: str, renders: int = 0):
         z.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=1))
     hb.unlink(missing_ok=True)
     safe = re.sub(r'[\\/:*?"<>|]+', "_", title)
-    name = f"{safe}-{datetime.now():%Y-%m-%d}.zip"
+    name = f"{safe}-{datetime.now():%Y-%m-%d}-{manifest['version']}.zip"   # 版本号 in the name: which copy it is, at a glance
     return FileResponse(out, media_type="application/zip", filename=name, background=BackgroundTask(lambda: out.unlink(missing_ok=True)))
 
 
