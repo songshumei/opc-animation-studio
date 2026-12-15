@@ -21,8 +21,8 @@ export type ShotSpec = {
   freeze?: number;
   grade?: false | {leak?: number};
   size?: [number, number];           // frame size for a 9:16 episode ([1080, 1920]); default 1920x1080   // false: no film grade (paper / flat style packs)
-  subtitle?: {text: string; from: number; to: number; who?: string; ask?: boolean; idiom?: string; idiom_src?: string; say_x?: number; hit?: string}; // shot-local frames; who = speaker if not the narrator
-  subtitles?: {text: string; from: number; to: number; who?: string; ask?: boolean; idiom?: string; idiom_src?: string; say_x?: number; hit?: string}[]; // every line the shot carries (its own + lines without shots after it)
+  subtitle?: {text: string; from: number; to: number; who?: string; ask?: boolean; idiom?: string; idiom_src?: string; say_x?: number; hit?: string; nobar?: boolean}; // shot-local frames; who = speaker if not the narrator
+  subtitles?: {text: string; from: number; to: number; who?: string; ask?: boolean; idiom?: string; idiom_src?: string; say_x?: number; hit?: string; nobar?: boolean}[]; // every line the shot carries (its own + lines without shots after it)
   hud?: HudState;
   draft?: boolean; // 15 fps, 720p, block-out 3D (see build.py --draft)
   beats?: {heavy: number[]; accents: number[]}; // 对拍 (beat sync): shot-local frames of the music's heavy hits and accents (keywords pop on accents)
@@ -142,7 +142,7 @@ export const ShotView: React.FC<{spec: ShotSpec}> = ({spec}) => {
         : x.who ? <SayBubble key={x.from} text={x.text} f={f} from={x.from} to={x.to} x={x.say_x} />
         : <React.Fragment key={x.from}>
             {x.idiom && <IdiomCard idiom={x.idiom} src={x.idiom_src} f={f} from={lines.find((y) => y.to === x.to && y.text === x.text)?.from ?? x.from} to={x.to} hit={x.hit} y={spec.params?.idiom_y} />}
-            <Subtitle text={x.text} f={f} from={x.from} to={x.to} accents={spec.beats?.accents} look={spec.sub} />
+            {!x.nobar && <Subtitle text={x.text} f={f} from={x.from} to={x.to} accents={spec.beats?.accents} look={spec.sub} />}
           </React.Fragment>
       ))}
       {hits.length > 0 && <HitTop f={f} hits={hits} W={width} H={height} />}

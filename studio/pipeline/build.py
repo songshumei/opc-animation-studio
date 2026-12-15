@@ -730,8 +730,11 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
         if not full_fresh and old:
             full_fresh = _adopt(big, bst, fp_full, sha([old(spec), ch(template)]))
         if nosub:
-            keep = lambda x: bool(x and (x.get("who") or x.get("ask")))  # noqa: E731
-            spec = {**spec, "subtitle": spec["subtitle"] if keep(spec["subtitle"]) else None, "subtitles": [x for x in spec["subtitles"] if keep(x)]}
+            # idiom lines stay too: the big 成语 card (and its 重击) is picture; only their subtitle bar goes (nobar) (2026-12-15:
+            # the 无字幕版 had lost every idiom card)
+            keep = lambda x: bool(x and (x.get("who") or x.get("ask") or x.get("idiom")))  # noqa: E731
+            bar = lambda x: x if (x.get("who") or x.get("ask")) else {**x, "nobar": True}  # noqa: E731
+            spec = {**spec, "subtitle": bar(spec["subtitle"]) if keep(spec["subtitle"]) else None, "subtitles": [bar(x) for x in spec["subtitles"] if keep(x)]}
         if draft:
             spec = {**spec, "draft": True}
         fp = sha([spec, ch(template)]) if (draft or nosub) else fp_full
