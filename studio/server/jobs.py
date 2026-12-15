@@ -11,6 +11,7 @@ Kinds, by default priority (lower runs first):
 """
 import json
 import os
+import re
 import threading
 import time
 import traceback
@@ -271,8 +272,9 @@ def _progress(jid, project, episode):
 
     def on_line(line):
         line = line.strip()
-        if line and not line.startswith(("PROGRESS ", "[Tab ")):   # per-frame progress and empty browser console lines stay out
-            job_log(jid, line)
+        bare = re.sub(r"\x1b\[[0-9;]*m", "", line).strip()   # Windows: the renderer colours its lines
+        if bare and not bare.startswith(("PROGRESS ", "[Tab ", "Tab ")):   # per-frame progress and empty browser console lines stay out
+            job_log(jid, bare)
         if line.startswith("渲染："):   # the renderer starts: show how it uses this machine (cores, half / full speed, GPU)
             from paths import render_plan  # studio/pipeline
             state["plan"] = render_plan(getattr(on_line, "speed", None))

@@ -1506,7 +1506,9 @@ export const StickScene: React.FC<SceneProps> = ({f, dur, params}) => {
     }
     return Array.isArray(t) ? LP(t as [number, number]) : t;
   };
-  const actors: Actor[] = (params.actors ?? []).map((a: Actor) => {
+  // an actor standing at a map place is left out until the map has loaded (the first render of each browser tab): without
+  // a position its robe and legs came out as NaN paths, dozens of console errors per shot (2026-12-15)
+  const actors: Actor[] = (params.actors ?? []).filter((a: Actor) => (a as any).place === undefined || PL(a)).map((a: Actor) => {
     const q = PL(a);
     return {...a, ...(q ? {x: q[0], y: q[1]} : {y: L(a.y ?? 900)}), acts: a.acts?.map((ac) => (ac.to !== undefined ? {...ac, to: TO(ac.to)} : ac))};
   });
