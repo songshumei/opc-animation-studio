@@ -4,6 +4,7 @@
 """
 import asyncio
 import json
+import os
 import secrets
 import re
 
@@ -906,8 +907,23 @@ def spa(rest: str):
     return FileResponse(idx)
 
 
+def _console_title():
+    """Windows: the server's console window (python.exe) shows what it is instead of the interpreter's path (2026-12-15)."""
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+        from .config import PORT
+        k = ctypes.windll.kernel32
+        if k.GetConsoleWindow():
+            k.SetConsoleTitleW(f"动画工作室 Animation Studio · http://127.0.0.1:{PORT}")
+    except Exception:  # noqa: BLE001  (only a window title)
+        pass
+
+
 @app.on_event("startup")
 async def _startup():
+    _console_title()
     hub.bind(asyncio.get_running_loop())
     jobs.start()
     watcher.start()
