@@ -17,7 +17,10 @@ instead of silently doing nothing.
 import difflib
 import re
 import sys
-import tomllib
+try:
+    import tomllib
+except ModuleNotFoundError:   # Python 3.10
+    import tomli as tomllib
 from functools import lru_cache
 from pathlib import Path
 

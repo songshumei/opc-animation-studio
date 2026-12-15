@@ -1,6 +1,9 @@
 """特效库 (effects library) for the workbench: the catalogs with previews, and reading / writing a shot's transition, on-screen text,
 looks and (火柴人 shots) the stick vocabulary in [params]: bg, props, fx, actors."""
-import tomllib
+try:
+    import tomllib
+except ModuleNotFoundError:   # Python 3.10
+    import tomli as tomllib
 
 import tomlkit
 from fastapi import APIRouter, Body, Request
