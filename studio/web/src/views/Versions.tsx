@@ -50,18 +50,28 @@ export function Versions() {
   const [fold, setFold] = useState({changes: false, graph: false});
   const [busy, setBusy] = useState(false);
   const curProject = t.active?.startsWith('wb:') ? t.active.slice(3) : null;
+  // 版本 follows the open project (2026-12-15, 用户：看魏国时版本里是周朝的): its changes + shared files (素材库、配乐),
+  // its commits, commit / 回退 only it. 「全部项目」 shows the whole workspace as before.
+  const [all, setAll] = useState(() => localStorage.getItem('vc-all') === '1');
+  const scope = all ? null : curProject;
+  const proj = scope ? s.projects.find((p) => p.id === scope) : null;
+  const q = scope ? `&project=${encodeURIComponent(scope)}` : '';
+  const setScopeAll = (v: boolean) => (localStorage.setItem('vc-all', v ? '1' : '0'), setAll(v));
 
   const load = () => {
     api.get('/api/vc/status').then((x: Status) => (setSt(x), (vc.status = x))).catch(errToast);
-    api.get('/api/vc/log?limit=100').then((g: Commit[]) => (setGraph(g), setMore(g.length === 100))).catch(errToast);
+    api.get(`/api/vc/log?limit=100${q}`).then((g: Commit[]) => (setGraph(g), setMore(g.length === 100), setOpen({}))).catch(errToast);
   };
-  useEffect(load, [s.historyTick, s.fsTick]);
+  useEffect(load, [s.historyTick, s.fsTick, scope]);
+  const mine = (c: Change) => !scope || c.project === scope || !c.project;
+  const shown = (st?.changes ?? []).filter(mine);
+  const others = (st?.changes ?? []).length - shown.length;
 
   const commit = async (project?: string) => {
-    if (!st?.count) return;
+    if (!shown.length) return;
     setBusy(true);
     try {
-      const r = await api.post('/api/vc/commit', {message: msg, project});
+      const r = await api.post('/api/vc/commit', project ? {message: msg, project} : scope ? {message: msg, project: scope, shared: true} : {message: msg});
       setMsg('');
       setOpen({});
       toast(tx('已提交：{0}', r.message));
@@ -82,9 +92,10 @@ export function Versions() {
     }
   };
   const restore = async (c: Commit) => {
-    if (!(await confirmBox(tx('回退到这个版本'), tx('回退到「{0}」（{1}）这个版本？\n\n所有文件会恢复成那时的样子，作为“未提交的改动”出现在上面；看过没问题再提交。\n历史不会被删除，之后还能回到现在的版本。', c.message, when(c.time)), tx('回退')))) return;
+    const who = proj ? tx('「{0}」的', proj.title) : tx('所有');
+    if (!(await confirmBox(tx('回退到这个版本'), tx('回退到「{0}」（{1}）这个版本？\n\n{2}文件会恢复成那时的样子，作为“未提交的改动”出现在上面；看过没问题再提交。\n历史不会被删除，之后还能回到现在的版本。', c.message, when(c.time), who), tx('回退')))) return;
     try {
-      const r = await api.post('/api/vc/restore', {commit: c.id});
+      const r = await api.post('/api/vc/restore', scope ? {commit: c.id, path: `projects/${scope}`} : {commit: c.id});
       setMsg(tx('回退到「{0}」', c.message));
       toast(tx('已恢复 {0} 的样子：{1} 处改动，看过后提交', c.id, r.count));
       load();
@@ -102,7 +113,7 @@ export function Versions() {
       errToast(e);
     }
   };
-  const loadMore = () => api.get(`/api/vc/log?skip=${graph.length}&limit=100`).then((g: Commit[]) => (setGraph([...graph, ...g]), setMore(g.length === 100))).catch(errToast);
+  const loadMore = () => api.get(`/api/vc/log?skip=${graph.length}&limit=100${q}`).then((g: Commit[]) => (setGraph([...graph, ...g]), setMore(g.length === 100))).catch(errToast);
 
   // 改动 / 提交记录 split: the 改动 list has a height the user drags (remembered)
   const [chH, setChH] = useState(() => Number(localStorage.getItem('vc-changes-h')) || 260);
@@ -115,14 +126,16 @@ export function Versions() {
     window.addEventListener('mousemove', move);
     window.addEventListener('mouseup', up);
   };
-  const doneFor = (st?.done ?? []).filter((d) => !d.label.startsWith('撤销') && !d.label.startsWith('重做'));
+  const doneFor = (st?.done ?? []).filter((d) => !d.label.startsWith('撤销') && !d.label.startsWith('重做') && (!scope || !d.project || d.project === scope));
   const ph = doneFor.length ? tx('提交说明（不写就用：{0}…）', [...new Set(doneFor.map((d) => d.label))].slice(0, 3).join('；')) : tx('提交说明（可以不写；Ctrl+Enter 提交）');
   return (
     <section style={{display: 'flex', flexDirection: 'column', height: '100%'}}>
       <div className="view-title">
-        <span>{tx('版本')}</span>
+        <span>{tx('版本')}{proj ? ` · ${proj.title}${proj.vnum ? ` v${proj.vnum}` : ''}` : curProject ? '' : ''}{!scope && curProject ? tx(' · 全部项目') : ''}</span>
         <div className="actions">
-          <button className="icon-btn" title={tx('提交 (Ctrl+Enter)')} disabled={!st?.count || busy} onClick={() => commit()}><i className="codicon codicon-check" /></button>
+          {curProject && <button className="icon-btn" title={all ? tx('只看当前项目') : tx('看全部项目的改动和提交记录')} onClick={() => setScopeAll(!all)}>
+            <i className={`codicon ${all ? 'codicon-filter' : 'codicon-list-tree'}`} /></button>}
+          <button className="icon-btn" title={tx('提交 (Ctrl+Enter)')} disabled={!shown.length || busy} onClick={() => commit()}><i className="codicon codicon-check" /></button>
           <button className="icon-btn" title={tx('刷新')} onClick={load}><i className="codicon codicon-refresh" /></button>
         </div>
       </div>
@@ -130,17 +143,17 @@ export function Versions() {
         <div className="vc-commit">
           <textarea className="text" rows={2} value={msg} placeholder={ph} onChange={(e) => setMsg(e.target.value)}
             onKeyDown={(e) => (e.ctrlKey || e.metaKey) && e.key === 'Enter' && (e.preventDefault(), commit())} />
-          <button className="btn" disabled={!st?.count || busy} onClick={() => commit()} title={st?.count ? tx('把下面所有改动存成一个版本') : tx('没有需要提交的改动')}>
-            <i className="codicon codicon-check" />{tx('提交')}{st?.count ? tx('（{0}）', st.count) : ''}</button>
+          <button className="btn" disabled={!shown.length || busy} onClick={() => commit()} title={shown.length ? (proj ? tx('把「{0}」和公共文件的改动存成一个版本', proj.title) : tx('把下面所有改动存成一个版本')) : tx('没有需要提交的改动')}>
+            <i className="codicon codicon-check" />{tx('提交')}{shown.length ? tx('（{0}）', shown.length) : ''}</button>
         </div>
         <div className="section-header" onClick={() => setFold({...fold, changes: !fold.changes})}>
           <i className={`codicon ${fold.changes ? 'codicon-chevron-right' : 'codicon-chevron-down'}`} /><span className="grow">{tx('改动')}</span>
-          {!!st?.count && <span className="vc-count">{st.count}</span>}
+          {!!shown.length && <span className="vc-count">{shown.length}</span>}
         </div>
         {!fold.changes && (
           <div className="tree vc-changes" style={fold.graph ? {flex: 1} : {height: chH}}>
-            {st && !st.count && <div className="vc-empty">{tx('没有改动。工作台、AI、直接改文件的修改都会出现在这里，提交后才成为一个版本。')}</div>}
-            {st && groups(st.changes).map(([g, cs]) => {
+            {st && !shown.length && <div className="vc-empty">{proj ? tx('「{0}」没有改动。', proj.title) : tx('没有改动。工作台、AI、直接改文件的修改都会出现在这里，提交后才成为一个版本。')}</div>}
+            {st && groups(shown).map(([g, cs]) => {
               const pid = cs[0].project;
               return (
                 <React.Fragment key={g}>
@@ -158,6 +171,7 @@ export function Versions() {
                 </React.Fragment>
               );
             })}
+            {scope && others > 0 && <div className="vc-empty"><a className="link" onClick={() => setScopeAll(true)}>{tx('其他项目还有 {0} 处改动 · 看全部项目', others)}</a></div>}
           </div>
         )}
         {!fold.changes && !fold.graph && <div className="vc-sash" onMouseDown={dragSplit} title={tx('上下拖动：改动 / 提交记录 各占多少')} />}

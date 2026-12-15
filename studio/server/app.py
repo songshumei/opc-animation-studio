@@ -471,13 +471,15 @@ def api_vc_status():
 
 @app.post("/api/vc/commit")
 def api_vc_commit(request: Request, body: dict = Body(...)):
-    r = vc.commit(body.get("message", ""), actor(request), body.get("project"))
+    r = vc.commit(body.get("message", ""), actor(request), body.get("project"), bool(body.get("shared")))
     return _op(request, "commit", body.get("project") or "*", {"message": r["message"]}, r)
 
 
 @app.get("/api/vc/log")
-def api_vc_log(skip: int = 0, limit: int = 100):
-    return vc.log(min(max(limit, 1), 500), max(skip, 0))
+def api_vc_log(skip: int = 0, limit: int = 100, project: str = ""):
+    if project:
+        workspace.check_id(project, "项目编号")
+    return vc.log(min(max(limit, 1), 500), max(skip, 0), project or None)
 
 
 @app.get("/api/vc/commit/{cid}")

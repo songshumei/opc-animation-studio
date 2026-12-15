@@ -102,10 +102,10 @@ def status():
     return {"count": len(items), "changes": items, "done": done[-200:], "head": head[0] if head else None}
 
 
-def commit(message: str, actor: str, project: str | None = None):
-    """Commit every change (or only one project's)."""
+def commit(message: str, actor: str, project: str | None = None, shared: bool = False):
+    """Commit every change (or only one project's; shared: plus the files of no project — 素材库、配乐)."""
     st = status()
-    paths = [c["path"] for c in st["changes"] if not project or c["project"] == project]
+    paths = [c["path"] for c in st["changes"] if not project or c["project"] == project or (shared and not c["project"])]
     if not paths:
         raise workspace.Invalid("没有需要提交的改动")
     msg = (message or "").strip()
@@ -150,8 +150,10 @@ def commit(message: str, actor: str, project: str | None = None):
     return {"commit": _git("rev-parse", "--short", "HEAD").strip(), "message": msg, "versions": bumped}
 
 
-def log(limit=100, skip=0):
-    out = _git("log", f"--max-count={limit}", f"--skip={skip}", "--pretty=format:%h%x1f%an%x1f%at%x1f%s%x1f%p", check=False)
+def log(limit=100, skip=0, project: str | None = None):
+    """Commits, newest first; project: only those that changed that project (版本 view scoped to the open project)."""
+    where = ["--", f"projects/{project}"] if project else []
+    out = _git("log", f"--max-count={limit}", f"--skip={skip}", "--pretty=format:%h%x1f%an%x1f%at%x1f%s%x1f%p", *where, check=False)
     res = []
     for l in out.splitlines():
         h, a, t, s, par = (l.split("\x1f") + [""] * 5)[:5]
