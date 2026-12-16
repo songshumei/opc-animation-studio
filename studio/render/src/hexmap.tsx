@@ -92,7 +92,7 @@ const lonlat = (d: Hex, [lon, lat]: number[]): [number, number] => [(lon - d.bbo
 function frameOf(d: Hex, g: ReturnType<typeof prepare>, params: any, f0: number, dur0: number, VW: number, VH: number) {
   const t0 = (params.at ?? 0) * dur0, t1 = (params.until ?? 1) * dur0;
   const f = Math.max(0, Math.min(f0, t1) - t0), dur = Math.max(1, t1 - t0);
-  const u = Math.max(0.5, VW / 1920);                     // size of the plaque and credit, relative to a full frame
+  const u = Math.max(0.5, VW / 1920);                     // size of the plaque, relative to a full frame
 
   // which snapshots, in order
   const snapAt = (y: number) => {
@@ -241,7 +241,6 @@ export const HexMapView: React.FC<{f: number; dur: number; params: any; x: numbe
   const yr = step > 0 ? Math.round(lerp(y0, y1, ease(kFlip))) : y1;
 
   const right = params.yearSide === 'right';
-  const credit = (d.source.startsWith('Borders: jiangshan') ? '疆域：江山时序 jiangshan-map（GPL-3.0）' : '疆域：Seshat Cliopatria（CC BY 4.0），有修正') + ' · 示意';
   const yearW = (yearText(yr).length * 32 + 80) * u, yearH = 84 * u;
   const pop = 1 + (flipping ? 0.06 * Math.sin(Math.PI * kFlip) : 0);
   return (
@@ -360,7 +359,6 @@ export const HexMapView: React.FC<{f: number; dur: number; params: any; x: numbe
           </text>
         </g>
       )}
-      <text x={right && params.year !== false ? X + 110 * u : X + VW - 110 * u} y={Y + VH - 34 * u} textAnchor={right && params.year !== false ? 'start' : 'end'} fontFamily={FONT} fontSize={Math.max(11, 13 * u)} fill="#2b4a58" opacity={0.7}>{credit}</text>
     </g>
   );
 };
