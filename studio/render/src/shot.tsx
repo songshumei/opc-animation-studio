@@ -141,7 +141,7 @@ export const ShotView: React.FC<{spec: ShotSpec}> = ({spec}) => {
         x.ask ? <AskCard key={x.from} text={x.text} f={f} from={x.from} to={x.to} />
         : x.who ? <SayBubble key={x.from} text={x.text} f={f} from={x.from} to={x.to} x={x.say_x} />
         : <React.Fragment key={x.from}>
-            {x.idiom && <IdiomCard idiom={x.idiom} src={x.idiom_src} f={f} from={lines.find((y) => y.to === x.to && y.text === x.text)?.from ?? x.from} to={x.to} hit={x.hit} y={spec.params?.idiom_y} />}
+            {x.idiom && <IdiomCard idiom={x.idiom} src={x.idiom_src} f={f} from={lines.find((y) => y.to === x.to && y.text === x.text)?.from ?? x.from} to={x.to} hit={x.hit} y={spec.params?.idiom_y} x={spec.params?.idiom_x} />}
             {!x.nobar && <Subtitle text={x.text} f={f} from={x.from} to={x.to} accents={spec.beats?.accents} look={spec.sub} />}
           </React.Fragment>
       ))}

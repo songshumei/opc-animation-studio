@@ -245,9 +245,12 @@ export const bigLines = (text: string, size?: number) => {
  * into place far away, overshooting a little; a long phrase breaks at its commas onto lines. Used for every 成语 line
  * (IdiomCard) and as an overlay for any short phrase that should hit hard.
  */
-export const BigWords: React.FC<{text: string; src?: string; f: number; size?: number; stagger?: number; color?: string; y?: number; hit?: string; gold?: boolean}> = (
-  {text, src, f, size, stagger = 4, color, y = 430, hit, gold}) => {
+export const BigWords: React.FC<{text: string; src?: string; f: number; size?: number; stagger?: number; color?: string; y?: number; x?: number; hit?: string; gold?: boolean}> = (
+  {text, src, f, size, stagger = 4, color, y = 430, x, hit, gold}) => {
   const {lines, px} = bigLines(text, size);
+  // x: the centre of the block (2026-12-16, 用户：位置要有变化); none = across the frame, centred
+  const box: React.CSSProperties = x === undefined ? {left: 0, right: 0} : {left: x, width: 'max-content'};
+  const tx = x === undefined ? '0' : '-50%';
   let i = 0;
   const total = lines.reduce((a, l) => a + [...l].length, 0);
   if (hit && hit !== 'none') {
@@ -256,7 +259,7 @@ export const BigWords: React.FC<{text: string; src?: string; f: number; size?: n
     const look = gold ? goldText(px) : {color: col(color, GOLD), WebkitTextStroke: `${Math.round(px * 0.045)}px ${INK}`, paintOrder: 'stroke fill', textShadow: `0 ${px * 0.05}px 0 rgba(43,43,51,.35)`};
     const fl = [sl.blur > 0.1 ? `blur(${sl.blur.toFixed(1)}px)` : '', (look as any).filter ?? ''].join(' ').trim();
     return (
-      <div style={{position: 'absolute', left: 0, right: 0, top: y, transform: `translateY(-50%) scale(${sl.scale})`, opacity: sl.opacity, textAlign: 'center', fontFamily: SERIF, fontWeight: 900, lineHeight: 1.12}}>
+      <div style={{position: 'absolute', ...box, top: y, transform: `translate(${tx}, -50%) scale(${sl.scale})`, opacity: sl.opacity, textAlign: 'center', fontFamily: SERIF, fontWeight: 900, lineHeight: 1.12}}>
         {lines.map((l, li) => <div key={li} style={{whiteSpace: 'nowrap', fontSize: px, letterSpacing: px * 0.08}}><span style={{...look, filter: fl || undefined} as any}>{l}</span></div>)}
         {src && <div style={{fontSize: 46, fontWeight: 800, color: gold ? '#ffe9b0' : INK, marginTop: 18, letterSpacing: 6, opacity: lin(f, 10, 20),
           textShadow: gold ? '0 0 12px rgba(0,0,0,.9), 0 0 4px rgba(0,0,0,.9)' : '0 0 10px #fff, 0 0 10px #fff, 0 0 4px #fff'}}>{src}</div>}
@@ -264,7 +267,7 @@ export const BigWords: React.FC<{text: string; src?: string; f: number; size?: n
     );
   }
   return (
-    <div style={{position: 'absolute', left: 0, right: 0, top: y, transform: 'translateY(-50%)', textAlign: 'center', fontFamily: SERIF, fontWeight: 900, lineHeight: 1.12}}>
+    <div style={{position: 'absolute', ...box, top: y, transform: `translate(${tx}, -50%)`, textAlign: 'center', fontFamily: SERIF, fontWeight: 900, lineHeight: 1.12}}>
       {lines.map((l, li) => (
         <div key={li} style={{whiteSpace: 'nowrap'}}>
           {[...l].map((ch, j) => {
