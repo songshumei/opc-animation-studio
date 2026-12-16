@@ -1200,8 +1200,9 @@ def assemble(P, seg=None):
         episode_export(P.proj, P.ep).mkdir(parents=True, exist_ok=True)
         ns = (f"-{P.version}" if getattr(P, "version", None) else "") + ("-nosub" if getattr(P, "nosub", False) else "")
         final = episode_export(P.proj, P.ep) / (f"seg-{seg}{ns}.mp4" if seg else f"ep{ns}.mp4")
-    if P.meta.get("progress_bar") and not seg:
-        # 进度条 (系列设置): laid over the whole episode after the cover; the picture is encoded once more for it
+    if P.meta.get("progress_bar") and not seg and not getattr(P, "nosub", False):
+        # 进度条 (系列设置): laid over the whole episode after the cover; the picture is encoded once more for it.
+        # Only the subtitled version: the 无字幕版 (YouTube) never gets it (user 2026-12-16; YouTube has its own bar and chapters)
         w, h = _video_size(video)
         track, fill, labels, bh = progress_layers(P, out, w, h)
         a, dur = pre / FPS, max(1, P.total) / FPS
