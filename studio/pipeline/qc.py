@@ -23,6 +23,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build  # noqa: E402
+import fxlib  # noqa: E402
 from paths import FFMPEG, NODE, PUBLIC, RENDER, ROOT, episode_cache, episode_export, low_priority, node_env  # noqa: E402
 
 FPS = 30
@@ -33,6 +34,10 @@ FONTS = {"whiteboard": PUBLIC / "fonts" / "LXGWWenKaiLite-Regular.ttf",
 SUB_BAND = 0.80      # 画面下方 20% 是字幕带：停滞检查不看它（换字幕不算画面进展）
 STILL_DIFF = 0.5     # 相邻采样帧（0–255 灰度）平均差低于它算“没动”
 SAMPLE_FPS = 6
+BRIGHT_TR = {"flash", "leak", "burst", "blade", "barn-door"}
+# 构图重复的门槛（32×18 归一化缩略图的平均差）。2026-12-16 用 zhou/ep01 草稿实测：同一画面只换字 0.03（02-10a / 02-33q）；
+# 同一张地图、换了人物和位置 0.07–0.09；同一宫殿、不同人物和大字 0.11–0.16。按画风反复用同一背景是正常的，只报几乎同一画面的
+SAME_COMP = 0.05
 
 
 def mmss(t):
@@ -415,7 +420,10 @@ def video_checks(P, cfg, video):
     tail = lum[-SAMPLE_FPS // 2:]
     add("ok" if tail.mean() > 8 else "fail", "黑尾", f"最后 0.5 秒平均亮度 {tail.mean():.0f}" + ("" if tail.mean() > 8 else "，结尾掉黑"))
     flash = [i for i in range(1, len(lum) - 1) if lum[i] - max(lum[i - 1], lum[i + 1]) > 60]
-    flash = [i for i in flash if not (same and (s := shot_of(i / SAMPLE_FPS + 0.2)) and "flash" in str(s.get("transition", "")))]
+    # transitions that light up the whole frame on purpose (library/effects/transitions.toml): 白闪, 光扫, 强光炸开, 刀光, 对开门的光缝
+    # (2026-12-16: burst and leak were reported as 闪白 on zhou/ep01)
+    bright = lambda s: bool(s) and fxlib.kind(s.get("transition", "cut")) in BRIGHT_TR  # noqa: E731
+    flash = [i for i in flash if not (same and (bright(shot_of(i / SAMPLE_FPS + 0.2)) or bright(shot_of(i / SAMPLE_FPS))))]
     for i in flash[:5]:
         add("warn", "闪白", f"{mmss(i / SAMPLE_FPS)} 有一帧突然变亮" + ("（镜头没有设闪白转场）" if same else ""), shot_at(i / SAMPLE_FPS), round(i / SAMPLE_FPS, 2))
 
@@ -431,7 +439,7 @@ def video_checks(P, cfg, video):
     for i in range(len(thumbs)):
         for j in range(i + 3, len(thumbs)):
             d = np.abs(thumbs[i][1] - thumbs[j][1]).mean()
-            if d < 0.12:   # zhou/ep01 校准：< 0.12 的都是同一背景、同一站位只换人换字
+            if d < SAME_COMP:
                 sims.append((d, thumbs[i][0], thumbs[j][0]))
     for d, a, b in sorted(sims)[:8]:
         add("warn", "构图重复", f"{a} 和 {b} 构图几乎一样（差 {d:.2f}），确认不是换字凑时长", a)
