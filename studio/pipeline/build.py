@@ -724,6 +724,7 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
                 sfx_events.append((*HIT_SFX[lv][:1], fr, HIT_SFX[lv][1]))
                 ducks.append((fr, HIT_DUCK[lv]))
         fp_full = sha([spec, ch(template)])
+        fp_spec = sha([spec])   # the shot's content alone: a 确认 survives renderer-code changes (2026-12-16)
         big, bst = out / "shots" / f"{s['id']}.mp4", out / "shots" / f"{s['id']}.fp"
         old = (lambda sp: {**sp, "params": {**sp["params"], "_t0": legacy_t0}}) if legacy_t0 not in (None, params.get("_t0")) else None
         full_fresh = big.exists() and bst.exists() and bst.read_text(encoding="utf-8") == fp_full
@@ -754,7 +755,7 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
                             "-crf", "23", "-preset", "veryfast", "-an", str(clip)], check=True)
             stamp.write_text(fp, encoding="utf-8")
             fresh = True
-        s.update({"_spec": spec, "_full_spec": {k: v for k, v in spec.items() if k != "draft"}, "_fp": fp, "_fp_full": fp_full, "_clip": clip, "_stamp": stamp, "_fresh": fresh, "_full_fresh": full_fresh,
+        s.update({"_spec": spec, "_full_spec": {k: v for k, v in spec.items() if k != "draft"}, "_fp": fp, "_fp_full": fp_full, "_fp_spec": fp_spec, "_clip": clip, "_stamp": stamp, "_fresh": fresh, "_full_fresh": full_fresh,
                   "_notes": notes, "_lint": pl, "_img": img, "_render_template": template,
                   "_todo": (not fresh) and (only is None or s["id"] in only) and not restamp})
     P.script, P.shots, P.timing, P.total, P.sfx_events, P.meta, P.draft = script, shots, timing, total, sfx_events, meta, draft

@@ -110,6 +110,16 @@ def _shot_note(P, sid):
     return "\n".join(out)
 
 
+def _approval_holds(a, s) -> bool:
+    """A shot's 确认 holds while its content is unchanged. The stored fp is "<full>.<spec>": full = content + renderer code,
+    spec = content alone, so a change only to the renderer code (all shots' full fingerprints move) keeps it.
+    Old approvals hold only the full one."""
+    if not a or not a.get("fp"):
+        return False
+    full, _, spec = str(a["fp"]).partition(".")
+    return full == s["_fp_full"] or (bool(spec) and spec == s["_fp_spec"])
+
+
 def _make_status(P, rendering=None):
     appr = workspace.approvals(P.proj, P.ep)
     shots = []
@@ -117,13 +127,14 @@ def _make_status(P, rendering=None):
         full_clip = P.out / "shots" / f"{s['id']}.mp4"
         draft_clip = P.out / "draft" / f"{s['id']}.mp4"
         a = appr.get(s["id"])
+        ok = _approval_holds(a, s)
         shots.append({
             "id": s["id"], "line": s["line"], "template": s["template"], "render_template": s["_render_template"],
             "from": s["_from"], "dur": s["_dur"], "lint": s["_lint"], "notes": s["_notes"], "image": s["_img"],
             "draft": "fresh" if s["_fresh"] else "stale", "full": "fresh" if s["_full_fresh"] else "stale",
-            "approved": bool(a and a["fp"] == s["_fp_full"]), "approved_by": a["by"] if a else None,
-            "approved_stale": bool(a and a["fp"] != s["_fp_full"]),
-            "fp": s["_fp_full"], "spec": s["_full_spec"], "board": s.get("board") or {}, "note": _shot_note(P, s["id"]),
+            "approved": ok, "approved_by": a["by"] if a else None,
+            "approved_stale": bool(a and not ok),
+            "fp": f"{s['_fp_full']}.{s['_fp_spec']}", "spec": s["_full_spec"], "board": s.get("board") or {}, "note": _shot_note(P, s["id"]),
             # as written in the shot file (the spec's overlays may sit on beats): what the timeline edits
             "raw": {"sfx": s.get("sfx", []), "overlays": s.get("overlays", []), "weight": s.get("weight", 1.0)},
             "draft_url": _url(draft_clip) if draft_clip.exists() else None,
