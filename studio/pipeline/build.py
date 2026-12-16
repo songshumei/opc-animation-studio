@@ -269,6 +269,23 @@ def _asset_name(aid):
 # 重击 (render/src/fx/hit.tsx): the sound under each hit, and how deep the music ducks in the beat before it
 HIT_SFX = {"hard": ("slam", 0.9), "soft": ("slam_soft", 0.6)}
 HIT_DUCK = {"hard": 0.75, "soft": 0.4}
+# 震动 on the music's heavy hits (2026-12-16, 用户：震都要在重击节拍上): a camera shake ([camera] shakeAt, shakeLevel = "hard"
+# for the strong one) and every hit (overlay or idiom line with hit) moves to the nearest heavy hit within this many
+# seconds (about half the gap between two hits), else to the nearest one in the shot.
+SHAKE_WINDOW = 0.55
+
+
+def _on_hit(bm, t: float, lo: float, hi: float) -> float | None:
+    """The music's hit nearest t (episode seconds) within SHAKE_WINDOW, else anywhere in [lo, hi]; None when the
+    music has no hit in the shot (a break without drums): there is no beat to shake on. A beat map's "hits" are the
+    song's own 重击 (written beside the track from its score); without them, its analysed heavy beats."""
+    for w in (SHAKE_WINDOW, float("inf")):   # near the word if the music allows, else the nearest hit anywhere in the shot
+        a, b = max(lo, t - w), min(hi, t + w)
+        for kind in ("hits", "heavy"):
+            c = beats._times(bm, kind, a, b + 1e-9) if a <= b else []
+            if c:
+                return min(c, key=lambda x: abs(x - t))
+    return None
 
 
 def hit_offset(o):
@@ -679,6 +696,7 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
         if size != ASPECTS["16:9"] and template not in PORTRAIT_OK:
             raise RuntimeError(f"竖屏（9:16）目前只支持 {' / '.join(sorted(PORTRAIT_OK))} 模板：镜头 {s['id']} 用的是 {template}")
         overlays = s.get("overlays", [])
+        shake_moved = None
         if bm:
             t0s, t1s = s["_from"] / FPS, (s["_from"] + s["_dur"]) / FPS
             # beats in the shot (shot-local frames; the music's frame 0 is the episode's, see assemble):
@@ -688,6 +706,24 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
             overlays = [{**o, "at": round(beats.nearest(bm, "accents", t0s + o.get("at", 0) * s["_dur"] / FPS,
                                                         BEAT_WINDOW, t0s, t1s - 0.5) * FPS - s["_from"]) / s["_dur"]} if s["_dur"] > 30 else o
                         for o in overlays]
+            # shakes land on heavy hits (SHAKE_WINDOW); never inside the transition, not in the last 0.3 s
+            tr0 = min(fxlib.tr_len(s.get("transition", "cut")), max(1, s["_dur"] - 1))
+            def heavy_f(fr, keep=False):   # shot-local frame -> the hit's frame; None (or fr with keep) when there is none
+                h = _on_hit(bm, t0s + fr / FPS, t0s + tr0 / FPS, t1s - 0.3)
+                return fr if h is None and keep else None if h is None else round(h * FPS) - s["_from"]
+            if "shakeAt" in cam:
+                h = heavy_f(round(cam["shakeAt"] * s["_dur"]))
+                if h is None:   # no drums under this shot: no shake (its sound stays)
+                    cam = {k: v for k, v in cam.items() if k not in ("shakeAt", "shakeLevel")}
+                else:
+                    shake_moved = (cam["shakeAt"], round(h / s["_dur"], 4))
+                    cam = {**cam, "shakeAt": shake_moved[1]}
+            # a word that lands as a hit still lands without drums under it, where it was
+            overlays = [{**o, "at": round((heavy_f(round(o.get("at", 0) * s["_dur"]) + hit_offset(o), True) - hit_offset(o)) / s["_dur"], 4)}
+                        if o.get("hit") in HIT_SFX else o for o in overlays]
+            subs = [{**x, "hit_from": max(tr0, min(heavy_f(x["from"], True), x["to"] - 12))} if x.get("idiom") and x.get("hit") in HIT_SFX else x for x in subs]
+            if sub and sub.get("idiom") and sub.get("hit") in HIT_SFX:
+                sub = {**sub, "hit_from": max(tr0, min(heavy_f(sub["from"], True), sub["to"] - 12))}
         spec = {"id": s["id"], "template": template, "dur": s["_dur"], "transition": s.get("transition", "cut"),
                 "camera": cam, "params": params, "overlays": overlays,
                 "subtitle": sub, "subtitles": subs, "hud": hud}
@@ -713,12 +749,17 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
             spec["grade"] = False
         prev_pic = {k: spec[k] for k in ("template", "dur", "camera", "params", "freeze", "grade") if k in spec}
         for e in s.get("sfx", []):
-            sfx_events.append((e["name"], s["_from"] + round(s["_dur"] * e.get("at", 0)), e.get("volume", 0.55)))
+            at = e.get("at", 0)
+            if shake_moved and abs(at - shake_moved[0]) <= 0.02:   # the sound that goes with the shake moves with it
+                at += shake_moved[1] - shake_moved[0]
+            sfx_events.append((e["name"], s["_from"] + round(s["_dur"] * at), e.get("volume", 0.55)))
         # 重击: every hit gets its slam, and the music ducks for a beat before it (assemble / the preview)
         # (a hit inside the transition waits for its end, as shot.tsx draws it)
         tr_end = min(fxlib.tr_len(s.get("transition", "cut")), max(1, s["_dur"] - 1))
         hit_at = {s["_from"] + max(round(s["_dur"] * o.get("at", 0)) + hit_offset(o), tr_end): o["hit"] for o in overlays if o.get("hit") in HIT_SFX}
-        hit_at.update({s["_from"] + max(x["from"], tr_end): x["hit"] for x in (subs or ([sub] if sub else [])) if x.get("idiom") and x.get("hit") in HIT_SFX})
+        hit_at.update({s["_from"] + max(x.get("hit_from", x["from"]), tr_end): x["hit"] for x in (subs or ([sub] if sub else [])) if x.get("idiom") and x.get("hit") in HIT_SFX})
+        if cam.get("shakeLevel") == "hard" and "shakeAt" in cam:   # 无字重震: the slam and the duck, no word
+            hit_at[s["_from"] + max(round(cam["shakeAt"] * s["_dur"]), tr_end)] = "hard"
         for fr, lv in sorted(hit_at.items()):
             if s["_from"] <= fr < s["_from"] + s["_dur"]:
                 sfx_events.append((*HIT_SFX[lv][:1], fr, HIT_SFX[lv][1]))

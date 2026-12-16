@@ -9,7 +9,8 @@ import React from 'react';
 import {AbsoluteFill} from 'remotion';
 import {SERIF} from '../theme';
 
-export type Hit = {at: number; end: number; level: 'soft' | 'hard'; x: number; y: number; dim?: boolean};
+// bare: a 无字重震 ([camera] shakeLevel = "hard"): the flash and the shake only, no word to ring or light
+export type Hit = {at: number; end: number; level: 'soft' | 'hard'; x: number; y: number; dim?: boolean; bare?: boolean};
 
 const cl = (v: number) => Math.max(0, Math.min(1, v));
 const outCubic = (t: number) => 1 - Math.pow(1 - cl(t), 3);
@@ -93,6 +94,7 @@ export const HitTop: React.FC<{f: number; hits: Hit[]; W: number; H: number}> = 
       }).join(' ') : '';
       const st = cl((t - 1) / 4) * cl((26 - t) / 14);
       const hold = h.end - h.at;
+      if (h.bare) return flash > 0 ? <AbsoluteFill key={i} style={{pointerEvents: 'none', background: `rgba(255,250,236,${flash})`}} /> : null;
       return (
         <AbsoluteFill key={i} style={{pointerEvents: 'none'}}>
           {flash > 0 && <AbsoluteFill style={{background: `radial-gradient(ellipse at ${h.x}px ${h.y}px, rgba(255,252,240,${flash}) 0%, rgba(255,246,225,${flash * 0.8}) 100%)`}} />}

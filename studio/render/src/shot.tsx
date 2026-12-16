@@ -41,7 +41,7 @@ const Camera: React.FC<{cam: any; f: number; dur: number; children: React.ReactN
   // zoom origin (960, 918): the picture's top edge needs z·(918+py) ≥ 918, the bottom edge z·(162−py) ≥ 162
   const zc = cover ? Math.max(z, 960 / Math.max(1, 960 - Math.abs(px)), py < 0 ? 918 / Math.max(1, 918 + py) : 1, py > 0 ? 162 / Math.max(1, 162 - py) : 1) : z;
   let sx = 0, sy = 0;
-  if (cam.shakeAt !== undefined) {
+  if (cam.shakeAt !== undefined && cam.shakeLevel !== 'hard') {   // the strong one is a bare hit (shot.tsx hits)
     const t = f - cam.shakeAt * dur;
     if (t >= 0 && t < 14) {
       const a = (14 - t) * 2.2;
@@ -94,13 +94,16 @@ export const ShotView: React.FC<{spec: ShotSpec}> = ({spec}) => {
     const off = hitPoint(o).off, start = Math.round((o.at ?? 0) * spec.dur);
     return start + off < trEnd ? {...o, at: (trEnd - off) / spec.dur} : o;
   });
-  const lines = (spec.subtitles ?? (sub ? [sub] : [])).map((x) => (x.idiom && isHit(x.hit) && x.from < trEnd ? {...x, from: trEnd} : x));
+  // an idiom hit lands on the music's heavy hit (hit_from, pipeline/build.py), never inside the transition
+  const lines = (spec.subtitles ?? (sub ? [sub] : [])).map((x: any) => (x.idiom && isHit(x.hit) ? {...x, from: Math.max(x.hit_from ?? x.from, trEnd)} : x));
   const hits: Hit[] = [
     ...overlays.filter((o: any) => isHit(o.hit)).map((o: any) => {
       const p = hitPoint(o), start = Math.round((o.at ?? 0) * spec.dur);
       return {at: start + p.off, end: o.until !== undefined ? Math.round(o.until * spec.dur) : spec.dur, level: o.hit, x: p.x, y: p.y};
     }),
     ...lines.filter((x) => x.idiom && isHit(x.hit)).map((x) => ({at: x.from, end: x.to, level: x.hit as Hit['level'], x: 960, y: 420, dim: false})),
+    ...(spec.camera?.shakeLevel === 'hard' && spec.camera.shakeAt !== undefined ? [(() => { const at = Math.max(Math.round(spec.camera.shakeAt * spec.dur), trEnd);
+      return {at, end: at + 18, level: 'hard' as const, x: 960, y: 540, bare: true}; })()] : []),
   ];
   const sh = frozen ? {x: 0, y: 0} : shake(f, hits);
   return (
@@ -137,15 +140,17 @@ export const ShotView: React.FC<{spec: ShotSpec}> = ({spec}) => {
         return <AbsoluteFill style={{overflow: 'hidden'}}>{T.draw({t: f, len: trLen, k: Math.min(1, f / trLen), A, B, p: tr.p, W: width, H: height, uid: spec.id})}</AbsoluteFill>;
       })()}
       {/* top HUD (episode / segment / year / open questions) hidden 2026-12-07: user found it repeated what the picture and narration say */}
+      {/* 成语卡 under the hit's flash and rings (they land on its words) */}
+      {(spec.subtitles ?? (sub ? [sub] : [])).filter((x) => f >= x.from && f < x.to).slice(-1).filter((x) => x.idiom && !x.ask && !x.who).map((x) => (
+        <IdiomCard key={x.from} idiom={x.idiom} src={x.idiom_src} f={f} from={lines.find((y) => y.to === x.to && y.text === x.text)?.from ?? x.from} to={x.to} hit={x.hit} y={spec.params?.idiom_y} x={spec.params?.idiom_x} />
+      ))}
+      {hits.length > 0 && <HitTop f={f} hits={hits} W={width} H={height} />}
+      {/* subtitles, questions and speech bubbles always on top: no effect may cover them (2026-12-16, 用户：特效不能覆盖字幕，字幕永远在最上) */}
       {(spec.subtitles ?? (sub ? [sub] : [])).filter((x) => f >= x.from && f < x.to).slice(-1).map((x) => (
         x.ask ? <AskCard key={x.from} text={x.text} f={f} from={x.from} to={x.to} />
         : x.who ? <SayBubble key={x.from} text={x.text} f={f} from={x.from} to={x.to} x={x.say_x} />
-        : <React.Fragment key={x.from}>
-            {x.idiom && <IdiomCard idiom={x.idiom} src={x.idiom_src} f={f} from={lines.find((y) => y.to === x.to && y.text === x.text)?.from ?? x.from} to={x.to} hit={x.hit} y={spec.params?.idiom_y} x={spec.params?.idiom_x} />}
-            {!x.nobar && <Subtitle text={x.text} f={f} from={x.from} to={x.to} accents={spec.beats?.accents} look={spec.sub} />}
-          </React.Fragment>
+        : !x.nobar && <Subtitle key={x.from} text={x.text} f={f} from={x.from} to={x.to} accents={spec.beats?.accents} look={spec.sub} />
       ))}
-      {hits.length > 0 && <HitTop f={f} hits={hits} W={width} H={height} />}
       {spec.wm?.text && <Watermark text={spec.wm.text} a={spec.wm.a ?? 0.03} id={spec.id} f={f} W={width} H={height} />}
     </AbsoluteFill>
     </DraftCtx.Provider>
