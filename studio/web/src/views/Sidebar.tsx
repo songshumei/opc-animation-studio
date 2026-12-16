@@ -48,7 +48,8 @@ export function Projects({onPicked, onFold, folded}: {onPicked: () => void; onFo
     }
     const opts = [{value: '0', label: tx('不带（约 {0} MB；新机器上导出成片前要重新渲染）', Math.max(1, Math.round(sz.base_mb)))}];
     if (sz.renders) opts.push({value: '1', label: tx('带上 {0} 个已渲染的镜头（约 {1} MB；新机器上不用重新渲染）', sz.renders, Math.round(sz.base_mb + sz.renders_mb))});
-    const v = await ask(tx('导出项目「{0}」v{1}{2}', p.title, p.vnum ?? '?', p.dirty ? tx('（有未提交的改动，也会一起导出）') : ''), [{name: 'renders', label: tx('已经渲染好的镜头'), value: '0', options: opts}], tx('导出'),
+    const num = sz.num ?? p.vnum, dirty = sz.dirty ?? p.dirty;   // the server's 版本号 now (the list above may be older)
+    const v = await ask(tx('导出项目「{0}」v{1}{2}', p.title, num ?? '?', dirty ? tx('（有未提交的改动，也会一起导出）') : ''), [{name: 'renders', label: tx('已经渲染好的镜头'), value: '0', options: opts}], tx('导出'),
       tx('得到一个 .zip：项目本身、配音，加上它用到的资产库素材和配乐。在另一台机器的项目列表里点「导入项目」选它，就能接着编辑。'));
     if (!v) return;
     toast(tx('正在打包，打好后浏览器会开始下载'));

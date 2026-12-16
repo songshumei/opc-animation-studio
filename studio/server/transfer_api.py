@@ -171,7 +171,9 @@ def export_size(p: str):
     _check_project(p)
     base = sum(f.stat().st_size for f, _ in _plan(p, False))
     rend = sum(f.stat().st_size for f, _ in _render_files(p))
-    return {"base_mb": round(base / 2**20, 1), "renders_mb": round(rend / 2**20, 1), "renders": sum(1 for f, _ in _render_files(p) if f.suffix == ".mp4")}
+    return {"base_mb": round(base / 2**20, 1), "renders_mb": round(rend / 2**20, 1), "renders": sum(1 for f, _ in _render_files(p) if f.suffix == ".mp4"),
+            # the 版本号 the zip will be named with, as it is now (the page's project list may be older: 2026-12-16 it showed v16 for a v18)
+            "num": workspace.version_num(p), "dirty": workspace.dirty(p)}
 
 
 @router.get("/api/projects/{p}/export")

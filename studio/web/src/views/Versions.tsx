@@ -1,6 +1,6 @@
 // 版本 (like VS Code's Source Control): 提交 box, 改动 (uncommitted), 提交记录 (graph). Undo/redo is separate: it works on operations.
 import React, {useEffect, useState} from 'react';
-import {api} from '../api';
+import {api, loadProjects} from '../api';
 import {DiffView} from '../lazy';
 import {confirmBox, errToast, openTab, toast, useStore, useTabs} from '../ui';
 import {px} from '../scale';
@@ -76,6 +76,7 @@ export function Versions() {
       setOpen({});
       toast(tx('已提交：{0}', r.message));
       load();
+      loadProjects().catch(() => {});   // the project list shows each project's 版本号 and 未提交
     } catch (e) {
       errToast(e);
     } finally {
@@ -87,6 +88,7 @@ export function Versions() {
     try {
       await api.post('/api/vc/discard', {paths});
       load();
+      loadProjects().catch(() => {});
     } catch (e) {
       errToast(e);
     }
@@ -99,6 +101,7 @@ export function Versions() {
       setMsg(tx('回退到「{0}」', c.message));
       toast(tx('已恢复 {0} 的样子：{1} 处改动，看过后提交', c.id, r.count));
       load();
+      loadProjects().catch(() => {});
     } catch (e) {
       errToast(e);
     }
