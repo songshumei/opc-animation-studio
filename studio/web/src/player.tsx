@@ -1,8 +1,9 @@
 // Live preview in the browser: the same React components the server renders, drawn by this computer's GPU.
 import React, {useMemo} from 'react';
 import {Player} from '@remotion/player';
-import {AbsoluteFill, Html5Audio, Img, Sequence} from 'remotion';
+import {AbsoluteFill, Html5Audio, Img, Sequence, useCurrentFrame, useVideoConfig} from 'remotion';
 import {ShotView} from '@render/shot';
+import {ProgressBar, type ProgressSeg} from '@render/progress';
 import type {EpStatus, MusicClip, ShotStatus} from './api';
 import {tx} from './i18n';
 
@@ -73,7 +74,14 @@ const ShotComp: React.FC<{spec: any; clips: Clip[]; blocks: boolean}> = ({spec, 
 /** A three.js shot (template xxx3d), or one whose transition draws a three.js shot before it. */
 const is3d = (spec: any) => /3d$/.test(spec?.template ?? '') || /3d$/.test(spec?.prev?.template ?? '');
 
-const EpisodeComp: React.FC<{shots: ShotStatus[]; clips: Clip[]; blocks: boolean; cover?: {url: string; frames: number} | null}> = ({shots, clips, blocks, cover}) => {
+/** 进度条 over the episode: off = episode frame of the composition's frame 0 (the cover's frames count negative). */
+const Bar: React.FC<{segs: ProgressSeg[]; total: number; off: number; unit: number}> = ({segs, total, off, unit}) => {
+  const fr = useCurrentFrame() * unit + off, {width, height} = useVideoConfig();
+  return fr < 0 ? null : <ProgressBar segs={segs} total={total} f={fr} W={width} H={height} />;
+};
+
+const EpisodeComp: React.FC<{shots: ShotStatus[]; clips: Clip[]; blocks: boolean; cover?: {url: string; frames: number} | null;
+  bar?: {segs: ProgressSeg[]; total: number; off: number} | null}> = ({shots, clips, blocks, cover, bar}) => {
   const K = k(blocks);
   return (
     <AbsoluteFill style={{background: '#000'}}>
@@ -88,6 +96,7 @@ const EpisodeComp: React.FC<{shots: ShotStatus[]; clips: Clip[]; blocks: boolean
           <ShotGuard id={s.id}><ShotView spec={blocks ? {...s.spec, draft: true} : s.spec} /></ShotGuard>
         </Sequence>
       ))}
+      {bar && <Bar segs={bar.segs} total={bar.total} off={bar.off} unit={blocks ? 2 : 1} />}
       <AudioClips clips={clips} blocks={blocks} />
     </AbsoluteFill>
   );
@@ -177,7 +186,8 @@ export const EpisodePlayer: React.FC<{st: EpStatus; blocks: boolean; playerRef?:
     if (pa?.url) return [{url: pa.url, from: 0, len: len + intro, trim: Math.max(0, pa.pre - intro) + from}];   // the export's sound has the cover in front already
     return c.map((x) => ({...x, from: x.from + intro}));
   }, [st, from, len, intro]);
-  const inputProps = useMemo(() => ({shots: shots2, clips, blocks, cover}), [shots2, clips, blocks, cover]);
+  const bar = useMemo(() => (st.progress?.segs?.length ? {segs: st.progress.segs, total: st.total, off: from - intro} : null), [st.progress, st.total, from, intro]);
+  const inputProps = useMemo(() => ({shots: shots2, clips, blocks, cover, bar}), [shots2, clips, blocks, cover, bar]);
   const introK = blocks ? Math.round(intro / 2) : intro;
   const setRef = (r: any) => {
     if (!playerRef) return;

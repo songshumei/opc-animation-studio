@@ -156,6 +156,8 @@ def _make_status(P, rendering=None):
         "beats": _beats(P),
         "beat_sync": bool(P.meta.get("beat_sync")),
         "sub_font": P.meta.get("sub_font", "sans"), "sub_size": int(P.meta.get("sub_size", 44)),
+        # 进度条 (系列设置): the segments along the bottom of the preview (render/src/progress.tsx)
+        "progress": {"segs": build.progress_segments(P)} if P.meta.get("progress_bar") else None,
         "preview_audio": _preview_audio(P),
         # the export opens on the episode cover for INTRO_FRAMES: the preview shows it too (player.tsx)
         "cover": ({"url": f"/api/episodes/{P.proj}/{P.ep}/cover/h?v={ci.stat().st_mtime_ns}", "frames": build.INTRO_FRAMES}

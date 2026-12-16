@@ -157,6 +157,9 @@ export function SeriesSettings({S}: {S: Series}) {
           {[[0.02, '很淡'], [0.03, '淡（推荐）'], [0.05, '稍明显']].map(([v, l]) => <option key={v} value={String(v)}>{tx(l as string)}</option>)}
         </select>
       </Row>
+      <Row label={tx('进度条')} hint={tx('视频底部一条细进度条：大段之间用竖线分开，段名写在中间，随播放从左往右推进。预览马上生效；导出整集（含无字幕版）时叠加上去，导出要把画面重新压缩一遍，会慢一些（26 分钟一集在服务器上约多 20 分钟）。分段导出不加')}>
+        <label style={{display: 'inline-flex', alignItems: 'center', gap: 6}}><input type="checkbox" checked={!!d.progress_bar} onChange={(e) => save('defaults.progress_bar', e.target.checked)} />{tx('显示进度条')}</label>
+      </Row>
       <Row label={tx('统一画风')} hint={tx('资产库里的画风：角色、场景、道具和镜头画面都用它，所以前后一致')}>
         <ArtStyle value={d.art_style ?? ''} onSave={(v) => save('defaults.art_style', v)} />
       </Row>

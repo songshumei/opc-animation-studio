@@ -922,6 +922,59 @@ def seg_shots(P, seg):
     return [s for s in P.shots if segof.get(s["line"]) == seg]
 
 
+def progress_segments(P) -> list[dict]:
+    """进度条: the episode's big segments in order, [{"name", "a", "b"}] in episode frames. The name is the segment title
+    before its colon, without its number ("② 牧野：小邦周的逆袭" -> "牧野")."""
+    titles, segof = P.script.get("segments", {}), {l["id"]: l.get("seg") for l in P.script.get("line", [])}
+    starts = {}
+    for s in P.shots:
+        starts.setdefault(segof.get(s["line"]), s["_from"])
+    segs = sorted(((k, f) for k, f in starts.items() if k is not None), key=lambda kv: kv[1])
+    name = lambda t: re.split(r"[：:]", re.sub(r"^[\u2460-\u2473\d\s.、]+", "", str(t)))[0].strip()  # noqa: E731
+    return [{"name": name(titles.get(k, k)), "a": 0 if i == 0 else f, "b": segs[i + 1][1] if i + 1 < len(segs) else P.total}
+            for i, (k, f) in enumerate(segs)]
+
+
+# the bar's look: the numbers of render/src/progress.tsx PB (keep both in step)
+PB = {"h": 34, "font": 20, "line": 2, "track": (0, 0, 0, 51), "fill": (226, 170, 60, 217), "sep": (255, 255, 255, 191)}
+
+
+def progress_layers(P, d, w, h):
+    """The export's 进度条 as three pictures the width of the frame: the track, the fill (slid in from the left by ffmpeg)
+    and the lines and names on top. Returns (track, fill, labels, bar height)."""
+    from PIL import Image, ImageDraw, ImageFilter, ImageFont
+    u = min(w, h) / 1080
+    bh, fs, lw = round(PB["h"] * u), PB["font"] * u, max(1, round(PB["line"] * u))
+    segs, total = progress_segments(P), max(1, P.total)
+    d.mkdir(parents=True, exist_ok=True)
+    out = [d / "_pb-track.png", d / "_pb-fill.png", d / "_pb-labels.png"]
+    Image.new("RGBA", (w, bh), PB["track"]).save(out[0])
+    Image.new("RGBA", (w, bh), PB["fill"]).save(out[1])
+    lab = Image.new("RGBA", (w, bh), (0, 0, 0, 0))
+    font = ImageFont.truetype(str(PUBLIC / "fonts" / "NotoSansSC.ttf"), round(fs))
+    try:
+        font.set_variation_by_axes([600])
+    except (OSError, AttributeError):
+        pass
+    glow, top = Image.new("RGBA", (w, bh), (0, 0, 0, 0)), Image.new("RGBA", (w, bh), (0, 0, 0, 0))
+    dg, dt = ImageDraw.Draw(glow), ImageDraw.Draw(top)
+    for i, s in enumerate(segs):
+        x0, x1 = s["a"] / total * w, s["b"] / total * w
+        if i > 0:
+            dt.rectangle([round(x0 - lw / 2), 0, round(x0 - lw / 2) + lw - 1, bh], fill=PB["sep"])
+        if len(s["name"]) * fs * 1.05 + 12 * u <= x1 - x0:
+            dg.text(((x0 + x1) / 2, bh / 2), s["name"], font=font, anchor="mm", fill=(0, 0, 0, 180))
+            dt.text(((x0 + x1) / 2, bh / 2), s["name"], font=font, anchor="mm", fill=(255, 255, 255, 255))
+    lab = Image.alpha_composite(glow.filter(ImageFilter.GaussianBlur(3 * u)), top)
+    lab.save(out[2])
+    return (*out, bh)
+
+
+def _video_size(f):
+    m = re.search(r"Video:.*?(\d{2,5})x(\d{2,5})", subprocess.run([FFMPEG, "-i", str(f)], capture_output=True, text=True).stderr)
+    return (int(m.group(1)), int(m.group(2))) if m else (1920, 1080)
+
+
 INTRO_FRAMES = 15   # the episode cover (cover/h.*) is held this long at the start of every export (episode or segment)
 
 
@@ -1147,7 +1200,22 @@ def assemble(P, seg=None):
         episode_export(P.proj, P.ep).mkdir(parents=True, exist_ok=True)
         ns = (f"-{P.version}" if getattr(P, "version", None) else "") + ("-nosub" if getattr(P, "nosub", False) else "")
         final = episode_export(P.proj, P.ep) / (f"seg-{seg}{ns}.mp4" if seg else f"ep{ns}.mp4")
-    subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", str(video), "-i", str(audio), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "copy", "-shortest", str(final)], check=True)
+    if P.meta.get("progress_bar") and not seg:
+        # 进度条 (系列设置): laid over the whole episode after the cover; the picture is encoded once more for it
+        w, h = _video_size(video)
+        track, fill, labels, bh = progress_layers(P, out, w, h)
+        a, dur = pre / FPS, max(1, P.total) / FPS
+        en = f"enable='gte(t,{a:.4f})'"
+        fc = (f"[0:v][2:v]overlay=0:{h - bh}:shortest=1:{en}[a];"
+              f"[a][3:v]overlay=x='-{w}+{w}*min(1,max(0,(t-{a:.4f})/{dur:.4f}))':y={h - bh}:eval=frame:shortest=1:{en}[b];"
+              f"[b][4:v]overlay=0:{h - bh}:shortest=1:{en},format=yuv420p[v]")
+        pics = [x for p in (track, fill, labels) for x in ("-loop", "1", "-framerate", str(FPS), "-i", str(p))]
+        subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", str(video), "-i", str(audio), *pics, "-filter_complex", fc,
+                        "-map", "[v]", "-map", "1:a", "-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-crf", "18",
+                        "-color_primaries", "bt709", "-colorspace", "bt709", "-color_trc", "iec61966-2-1", "-r", str(FPS),
+                        "-c:a", "copy", "-shortest", str(final)], check=True)
+    else:
+        subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", str(video), "-i", str(audio), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "copy", "-shortest", str(final)], check=True)
     if not P.draft:   # how many cover frames this file starts with: the .srt files shift by it
         final.with_suffix(".intro").write_text(str(pre), encoding="utf-8")
     return final

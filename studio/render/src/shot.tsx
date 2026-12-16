@@ -142,7 +142,7 @@ export const ShotView: React.FC<{spec: ShotSpec}> = ({spec}) => {
       {/* top HUD (episode / segment / year / open questions) hidden 2026-12-07: user found it repeated what the picture and narration say */}
       {/* 成语卡 under the hit's flash and rings (they land on its words) */}
       {(spec.subtitles ?? (sub ? [sub] : [])).filter((x) => f >= x.from && f < x.to).slice(-1).filter((x) => x.idiom && !x.ask && !x.who).map((x) => (
-        <IdiomCard key={x.from} idiom={x.idiom} src={x.idiom_src} f={f} from={lines.find((y) => y.to === x.to && y.text === x.text)?.from ?? x.from} to={x.to} hit={x.hit} y={spec.params?.idiom_y} x={spec.params?.idiom_x} />
+        <IdiomCard key={x.from} idiom={x.idiom!} src={x.idiom_src} f={f} from={lines.find((y) => y.to === x.to && y.text === x.text)?.from ?? x.from} to={x.to} hit={x.hit} y={spec.params?.idiom_y} x={spec.params?.idiom_x} />
       ))}
       {hits.length > 0 && <HitTop f={f} hits={hits} W={width} H={height} />}
       {/* subtitles, questions and speech bubbles always on top: no effect may cover them (2026-12-16, 用户：特效不能覆盖字幕，字幕永远在最上) */}

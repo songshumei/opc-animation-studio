@@ -130,7 +130,7 @@ SETTING_NAMES = {"title": "名称", "pitch": "一句话目标", "audience": "目
                  "generate.notes": "其他要求", "generate.gates": "人工把关", "defaults.voice": "配音", "defaults.rate": "语速",
                  "defaults.bgm": "背景音乐", "defaults.bgm_volume": "配乐音量", "defaults.beat_sync": "对拍", "defaults.style": "统一画风",
                  "defaults.sub_font": "字幕字体", "defaults.sub_size": "字幕字号",
-                 "defaults.watermark": "隐藏水印", "defaults.watermark_alpha": "水印强度"}
+                 "defaults.watermark": "隐藏水印", "defaults.watermark_alpha": "水印强度", "defaults.progress_bar": "进度条"}
 
 
 SUB_FONTS = ("sans", "serif", "kai")   # 字幕字体（render/src/theme.ts SUB_FONTS）
@@ -141,7 +141,7 @@ def _setting(k, v):
         return max(1, round(float(v or 1)))
     if k == "minutes":
         return max(0.5, float(v or 1))
-    if k == "defaults.beat_sync":
+    if k in ("defaults.beat_sync", "defaults.progress_bar"):
         return bool(v)
     if k == "defaults.sub_font":
         return v if v in SUB_FONTS else "sans"
