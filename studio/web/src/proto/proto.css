@@ -526,6 +526,8 @@
 .pw-cover-frame { container-type: inline-size; }
 .pw-cover-meta { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 4px; font-size: 12px; } .pw-cover-meta .spacer { flex: 1; }
 .pw-cover-meta .warn { color: var(--warn); }
+.pw-cover-seg { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 10px; background: #c8281e; color: #fff; font-weight: 700; font-size: 11px; text-decoration: none; }
+.pw-cover-seg.none { background: transparent; color: var(--muted, #888); border: 1px dashed var(--border, #555); }
 .pw-cover-prompt { display: flex; gap: 8px; align-items: flex-start; } .pw-cover-prompt > :first-child { flex: 1; }
 
 /* English translation under a line (YouTube CC) */
@@ -744,6 +746,7 @@
 .cv-top { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--border, #333); flex-wrap: wrap; }
 .cv-top .spacer, .cv-obj-h .spacer { flex: 1; }
 .cv-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.cv-pv { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; margin-left: 8px; } .cv-pv select { font-size: 12px; }
 .cv-tab { background: transparent; color: inherit; border: 1px solid var(--border, #444); border-radius: 4px; padding: 3px 10px; cursor: pointer; font-size: 12px; }
 .cv-tab.on { border-color: var(--link, #3794ff); background: color-mix(in srgb, var(--link, #3794ff) 18%, transparent); }
 .cv-tab .codicon { font-size: 12px; margin-left: 4px; color: var(--ok, #89d185); }

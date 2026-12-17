@@ -984,6 +984,14 @@ def cover_image(P):
     return next(iter(sorted((P.dir / "cover").glob(f"h-{v}.*" if v else "h.*"))), None)
 
 
+def seg_cover_image(P, seg):
+    """A segment export opens on its own 抖音 cover (the big one with the segment's number: cover/seg/<seg>-dh.jpg, made by
+    the cover editor; user 2026-12-17). None for a language version or when it was not made: the episode's cover then."""
+    if getattr(P, "version", None):
+        return None
+    return next(iter(sorted((P.dir / "cover" / "seg").glob(f"{seg}-dh.*"))), None)
+
+
 def make_intro(img, out, w=1920, h=1080):
     """A 15-frame clip of the cover, encoded like the Remotion clips (h264 High, yuv420p, 30 fps, bt709) so it can be
     stream-copied in front of them."""
@@ -1184,7 +1192,7 @@ def assemble(P, seg=None):
         return None
     t0, t1 = (shots[0]["_from"], shots[-1]["_from"] + shots[-1]["_dur"]) if seg else (0, P.total)
     tag = ("-draft" if P.draft else "-nosub" if getattr(P, "nosub", False) else "") + (f"-seg{seg}" if seg else "")
-    cov = cover_image(P) if not P.draft else None
+    cov = ((seg and seg_cover_image(P, seg)) or cover_image(P)) if not P.draft else None
     intro = make_intro(cov, out / "_intro.mp4", *getattr(P, "size", (1920, 1080))) if cov else None
     pre = INTRO_FRAMES if intro else 0          # narration and sfx start after the cover; the music starts under it
     lst = out / f"_concat{tag}.txt"

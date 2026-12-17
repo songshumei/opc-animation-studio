@@ -3,6 +3,9 @@
 // series' one title style: docs/封面规格.md). The 封面编辑器 places them on each finished cover - YouTube 横版 (cover/h, the
 // export opens on it), 抖音横版 (dh) and 抖音竖版 (v), whose platforms crop to 4:3 / 3:4 - and exports each as a JPG.
 // Stored in episodes/<e>/cover.toml (texts, prompts, [layout.<kind>]) and episodes/<e>/cover/.
+// 编号印章 (user 2026-12-17): 抖音 gets one cover per segment, the same cover with the segment's number in a red seal
+// (Arabic, counted on through the series: cover/seg/<段>-dh.jpg / -v.jpg, made with the big one); the big cover carries
+// the episode's number in Chinese (一、二) only when the series has more than one episode.
 import React, {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {api} from '../api';
@@ -11,18 +14,21 @@ import {EText, pushUndo} from './edit';
 import {tx} from '../i18n';
 
 type K = 'h' | 'dh' | 'v';
-type Obj = 'bg' | 'fg' | 'title' | 'sub';
+type Obj = 'bg' | 'fg' | 'title' | 'sub' | 'no';
 type Img = {url: string; file: string; size: [number, number] | null; kb: number; warn: string | null} | null;
 type Src = {url: string; size: [number, number] | null; src_url: string | null} | null;
 type Kind = {name: string; ratio: string; size: [number, number]; crop: [number, number] | null};
 type L = {x: number; y: number; w?: number; size?: number; brk?: string; lock?: boolean};
 type Layout = Partial<Record<Obj, L>>;
+type Seg = {id: string; n: number; title: string};
 type Cover = {fields: Record<string, string>; images: Record<K, Img>; sources: Record<'bg' | 'fg', Src>; layout: Partial<Record<K, Layout>>;
-  kinds: Record<K, Kind>; font: {url: string; name: string; ok: boolean}};
+  kinds: Record<K, Kind>; font: {url: string; name: string; ok: boolean};
+  numbers: {ep: string | null; segs: Seg[]}; seg_images: Record<string, Partial<Record<K, string | null>>>};
 
 const KS: K[] = ['h', 'dh', 'v'];
-const OBJS: Obj[] = ['bg', 'fg', 'sub', 'title'];   // drawing order, bottom to top
-const ONAME: Record<Obj, string> = {bg: '背景图', fg: '内容图', title: '主标题', sub: '副标题'};
+const OBJS: Obj[] = ['bg', 'fg', 'sub', 'title', 'no'];   // drawing order, bottom to top
+const ONAME: Record<Obj, string> = {bg: '背景图', fg: '内容图', title: '主标题', sub: '副标题', no: '编号印章'};
+const SEG_KS: K[] = ['dh', 'v'];   // the kinds that get per-segment covers (抖音)
 const base = (p: string, e: string) => `/api/episodes/${encodeURIComponent(p)}/${encodeURIComponent(e)}/cover`;
 
 export function CoverSettings({p, e}: {p: string; e: string}) {
@@ -63,7 +69,8 @@ export function CoverSettings({p, e}: {p: string; e: string}) {
         <button className="btn small" style={{marginLeft: 10}} onClick={() => setEd('h')}><i className="codicon codicon-edit" />{tx('打开封面编辑器')}</button>
       </div>
       <div className="pw-cover-pics">
-        {KS.map((k) => <Pic key={k} p={p} e={e} k={k} img={c.images[k]} kind={c.kinds[k]} reload={load} onEdit={() => setEd(k)} />)}
+        {KS.map((k) => <Pic key={k} p={p} e={e} k={k} img={c.images[k]} kind={c.kinds[k]} reload={load} onEdit={() => setEd(k)}
+          segs={SEG_KS.includes(k) ? c.numbers.segs.map((g) => ({...g, url: c.seg_images[g.id]?.[k] ?? null})) : null} />)}
       </div>
 
       <div className="pw-set-sec">{tx('素材')} <span className="dim">{tx('拿下面的提示词去外面出图再传上来；内容图用纯白背景出，传上来会自动抠掉白底')}</span></div>
@@ -126,7 +133,8 @@ function Drop({busy, has, ratio, onFile, children, title}: {busy: boolean; has: 
   );
 }
 
-function Pic({p, e, k, img, kind, reload, onEdit}: {p: string; e: string; k: K; img: Img; kind: Kind; reload: () => void; onEdit: () => void}) {
+function Pic({p, e, k, img, kind, reload, onEdit, segs}: {p: string; e: string; k: K; img: Img; kind: Kind; reload: () => void; onEdit: () => void;
+  segs: (Seg & {url: string | null})[] | null}) {
   const [busy, setBusy] = useState(false);
   const send = async (f: File) => {
     if (!/^image\/(png|jpeg|webp)$/.test(f.type)) return toast(tx('只收 PNG、JPG、WebP 图片'));
@@ -162,6 +170,15 @@ function Pic({p, e, k, img, kind, reload, onEdit}: {p: string; e: string; k: K; 
         {img && <a className="btn secondary small" href={`${base(p, e)}/${k}?download=1`}><i className="codicon codicon-cloud-download" />{tx('下载')}</a>}
         {img && <button className="btn secondary small" onClick={del}><i className="codicon codicon-trash" />{tx('删除')}</button>}
       </div>
+      {segs && segs.length > 0 && (
+        <div className="pw-cover-meta">
+          <span className="dim" title={tx('在封面编辑器里导出这张封面时一起生成：同一张图，印章里写段号（全系列接着编号）。分段视频开头用它的抖音横版')}>
+            {tx('分段封面')}：</span>
+          {segs.map((g) => g.url
+            ? <a key={g.id} className="pw-cover-seg" href={g.url.replace(/\?.*$/, '') + '?download=1'} title={tx('下载第 {0} 段「{1}」的{2}封面', g.n, g.title, tx(kind.name))}>{g.n}</a>
+            : <span key={g.id} className="pw-cover-seg none" title={tx('第 {0} 段还没生成：在封面编辑器里导出一次', g.n)}>{g.n}</span>)}
+        </div>
+      )}
     </div>
   );
 }
@@ -267,7 +284,7 @@ function safeRect(kind: Kind) {
 const linesOf = (text: string, brk?: string) => (brk && brk.replace(/\//g, '') === text ? brk.split('/').filter(Boolean) : [text]);
 type Box = {x: number; y: number; w: number; h: number};
 type Scene = {kind: Kind; lay: Layout; bg: HTMLImageElement | null; fg: HTMLImageElement | null; fgInk: Box | null;
-  title: string; sub: string};
+  title: string; sub: string; no: string | null};   // no = the number in the seal (null: none on this cover)
 
 /** Where each object is, in the cover's pixels (text boxes include outline and shadow). */
 function boxes(ctx: CanvasRenderingContext2D, s: Scene): Partial<Record<Obj, Box>> {
@@ -282,7 +299,68 @@ function boxes(ctx: CanvasRenderingContext2D, s: Scene): Partial<Record<Obj, Box
     const m = textMetrics(ctx, o, t, l);
     out[o] = {x: l.x, y: l.y, w: m.w, h: m.h};
   }
+  const l = s.lay.no;
+  if (s.no && l?.size) out.no = {x: l.x, y: l.y, w: l.size, h: l.size};
   return out;
+}
+
+/** The numeral as its ink only (the font's box is no use for centring: it put 一 well above the middle), cached. */
+const inkCache = new Map<string, HTMLCanvasElement>();
+function numeralInk(text: string, px: number): HTMLCanvasElement {
+  const key = `${text}|${Math.round(px)}|${fontFace ? fontUrl : ''}`;
+  let c = inkCache.get(key);
+  if (c) return c;
+  const W = Math.ceil(px * (text.length + 1)), H = Math.ceil(px * 2);
+  const t = document.createElement('canvas');
+  t.width = W;
+  t.height = H;
+  const x = t.getContext('2d')!;
+  x.font = font(px, 900);
+  x.fillStyle = '#fff';
+  x.textBaseline = 'middle';
+  x.fillText(text, px * 0.5, H / 2);
+  const d = x.getImageData(0, 0, W, H).data;
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let y = 0; y < H; y++) for (let i = 0; i < W; i++) if (d[(y * W + i) * 4 + 3] > 8) {
+    x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  }
+  c = document.createElement('canvas');
+  c.width = Math.max(1, x1 - x0 + 1);
+  c.height = Math.max(1, y1 - y0 + 1);
+  if (x1 >= 0) c.getContext('2d')!.drawImage(t, x0, y0, c.width, c.height, 0, 0, c.width, c.height);
+  if (inkCache.size > 200) inkCache.clear();
+  inkCache.set(key, c);
+  return c;
+}
+
+/** The 编号印章: a vermilion round seal (dark rim, light inner ring), the number in white, its ink centred both ways. */
+function drawSeal(ctx: CanvasRenderingContext2D, x: number, y: number, d: number, text: string) {
+  const r = d / 2, cx = x + r, cy = y + r, sc = ctx.getTransform().a;   // shadows are not scaled by the transform
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,.45)';
+  ctx.shadowBlur = d * 0.06 * sc;
+  ctx.shadowOffsetX = d * 0.025 * sc;
+  ctx.shadowOffsetY = d * 0.045 * sc;
+  ctx.fillStyle = '#c8281e';
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  ctx.lineWidth = Math.max(2, d * 0.025);
+  ctx.strokeStyle = '#1a0a08';
+  ctx.beginPath();
+  ctx.arc(cx, cy, r - ctx.lineWidth / 2, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.lineWidth = Math.max(1.5, d * 0.02);
+  ctx.strokeStyle = 'rgba(255,235,220,.95)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 0.82, 0, Math.PI * 2);
+  ctx.stroke();
+  // fit the ink into a square of 56% of the seal: 一 by its width, 1 by its height, 12 by its width
+  const probe = numeralInk(text, d);
+  const px = d * Math.min((d * 0.56) / probe.width, (d * 0.56) / probe.height);
+  const ink = numeralInk(text, px);
+  ctx.drawImage(ink, cx - ink.width / 2, cy - ink.height / 2);
 }
 
 function textMetrics(ctx: CanvasRenderingContext2D, o: 'title' | 'sub', text: string, l: L) {
@@ -308,6 +386,10 @@ function drawScene(ctx: CanvasRenderingContext2D, s: Scene) {
     if (o === 'bg' || o === 'fg') {
       const im = s[o];
       if (im && l.w) ctx.drawImage(im, l.x, l.y, l.w, l.w * im.naturalHeight / im.naturalWidth);
+      continue;
+    }
+    if (o === 'no') {
+      if (s.no && l.size) drawSeal(ctx, l.x, l.y, l.size, s.no);
       continue;
     }
     const text = o === 'title' ? s.title : s.sub;
@@ -393,6 +475,14 @@ function defaults(ctx: CanvasRenderingContext2D, kind: Kind, bg: HTMLImageElemen
   }
   lay.title = tb;
   lay.sub = sb;
+  {  // 编号印章: just right of the title's first line, centred on it
+    const d = Math.round(S.title * 0.9);
+    if (title) {
+      const m2 = textMetrics(ctx, 'title', title, tb), first = m2.lw[0];
+      const lx = tb.x + m2.padX + (vert ? (m2.w - m2.padX * 2 - first) / 2 : 0);
+      lay.no = {x: Math.round(lx + first + m2.fs * 0.1), y: Math.round(tb.y + m2.pad + m2.fs / 2 - d / 2), size: d};
+    } else lay.no = {x: Math.round(safe.x + m), y: Math.round(safe.y + m), size: d};
+  }
   if (fg) {
     // fit into the free part of the safe frame: right of the title (横版) or under the subtitle (竖版)
     const area = vert ? {x: safe.x + m, y: sb.y + sm.h + 30, w: safe.w - 2 * m, h: safe.y + safe.h - m - (sb.y + sm.h + 30)}
@@ -439,7 +529,7 @@ function check(s: Scene, bx: Partial<Record<Obj, Box>>): Issue[] {
   if (!s.fg) out.push({level: 'warn', text: '还没有内容图'});
   if (!s.title) out.push({level: 'warn', text: '主标题是空的（在「标题字」里写）'});
   const fgInk = bx.fg && s.fgInk ? {x: bx.fg.x + s.fgInk.x * bx.fg.w, y: bx.fg.y + s.fgInk.y * bx.fg.h, w: s.fgInk.w * bx.fg.w, h: s.fgInk.h * bx.fg.h} : null;
-  for (const [o, b] of [['title', bx.title], ['sub', bx.sub], ['fg', fgInk]] as [Obj, Box | null | undefined][]) {
+  for (const [o, b] of [['title', bx.title], ['sub', bx.sub], ['no', bx.no], ['fg', fgInk]] as [Obj, Box | null | undefined][]) {
     if (!b) continue;
     if (o !== 'fg' && !inside(b, frame)) out.push({level: 'err', text: `${ONAME[o]}超出了画面`, obj: o});
     else if (safe && !inside(b, safe)) out.push({level: 'err', text: `${ONAME[o]}出了安全框，平台会裁掉`, obj: o});
@@ -452,7 +542,7 @@ function check(s: Scene, bx: Partial<Record<Obj, Box>>): Issue[] {
   // what the platform puts on top: YouTube's duration badge; 抖音's buttons and caption
   const zones: [Box, string][] = s.kind.crop === null ? [[{x: W * 0.75, y: H * 0.85, w: W * 0.25, h: H * 0.15}, 'YouTube 时长角标']]
     : W < H ? [[{x: W * 0.85, y: H * 0.5, w: W * 0.15, h: H * 0.5}, '抖音的点赞评论按钮'], [{x: 0, y: H * 0.8, w: W, h: H * 0.2}, '抖音的标题栏']] : [];
-  for (const o of ['title', 'sub'] as const)
+  for (const o of ['title', 'sub', 'no'] as const)
     for (const [z, n] of zones) if (bx[o] && overlap(bx[o]!, z)) out.push({level: 'warn', text: `${ONAME[o]}压在${n}的位置`, obj: o});
   return out;
 }
@@ -481,10 +571,15 @@ function CoverEditor({p, e, c, k0, reload, onClose}: {p: string; e: string; c: C
   }, []);
   const kind = c.kinds[k], [W, H] = kind.size, S = std(kind);
   const title = c.fields.title, sub = c.fields.subtitle;
+  // what the editor shows: the big cover, or one segment's (抖音 only); the number in the seal follows
+  const segs = SEG_KS.includes(k) ? c.numbers.segs : [];
+  const [pv, setPv] = useState<string>('big');
+  const pvSeg = segs.find((g) => g.id === pv) ?? null;
+  const no = pvSeg ? String(pvSeg.n) : c.numbers.ep;
   const mctx = useMemo(() => document.createElement('canvas').getContext('2d')!, []);
   const def = useMemo(() => defaults(mctx, kind, bg, fg, title, sub), [kind, bg, fg, title, sub, fontOk]);
   const lay = effective(lays[k], def, kind);
-  const scene: Scene = {kind, lay, bg, fg, fgInk, title, sub};
+  const scene: Scene = {kind, lay, bg, fg, fgInk, title, sub, no};
   const bx = boxes(mctx, scene);
   const issues = check(scene, bx);
 
@@ -508,7 +603,7 @@ function CoverEditor({p, e, c, k0, reload, onClose}: {p: string; e: string; c: C
     if (done) persist(next);
   };
   const resetAll = async () => {
-    if (!(await confirmBox(tx('放回默认位置'), tx('{0}的四个对象都放回默认位置和统一字号？', tx(kind.name)), tx('放回')))) return;
+    if (!(await confirmBox(tx('放回默认位置'), tx('{0}的所有对象都放回默认位置和统一字号？', tx(kind.name)), tx('放回')))) return;
     setLays((x) => ({...x, [k]: def}));
     persist(def);
   };
@@ -522,23 +617,41 @@ function CoverEditor({p, e, c, k0, reload, onClose}: {p: string; e: string; c: C
   const exportJpg = async () => {
     const errs = issues.filter((i) => i.level === 'err');
     if (errs.length && !(await confirmBox(tx('有问题'), tx('{0}\n\n还要导出吗？', errs.map((i) => tx(i.text)).join('\n')), tx('照样导出')))) return;
-    if (c.images[k] && !(await confirmBox(tx('导出{0}', tx(kind.name)), tx('导出的图会替换现在的{0}封面（旧图在「版本」里能找回，提交过的话）。', tx(kind.name)), tx('导出')))) return;
+    const segNote = segs.length ? tx('\n同时生成 {0} 张分段封面（印章 {1}–{2}），替换现在的。', segs.length, segs[0].n, segs[segs.length - 1].n) : '';
+    if ((c.images[k] || segs.length) && !(await confirmBox(tx('导出{0}', tx(kind.name)), tx('导出的图会替换现在的{0}封面（旧图在「版本」里能找回，提交过的话）。', tx(kind.name)) + segNote, tx('导出')))) return;
     setBusy(true);
     try {
       await loadFont(c.font.url);
       const cv = document.createElement('canvas');
       cv.width = W;
       cv.height = H;
-      drawScene(cv.getContext('2d')!, scene);
-      let q = 0.9, blob: Blob | null = null;
-      for (;;) {   // YouTube takes 2 MB at most
-        blob = await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/jpeg', q));
-        if (!blob || k !== 'h' || blob.size <= 1.95 * 1024 * 1024 || q <= 0.6) break;
-        q -= 0.05;
-      }
-      if (!blob) throw new Error(tx('浏览器没能生成图片'));
+      const jpg = async (n: string | null) => {
+        drawScene(cv.getContext('2d')!, {...scene, no: n});
+        let q = 0.9, blob: Blob | null = null;
+        for (;;) {   // YouTube takes 2 MB at most
+          blob = await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/jpeg', q));
+          if (!blob || k !== 'h' || blob.size <= 1.95 * 1024 * 1024 || q <= 0.6) break;
+          q -= 0.05;
+        }
+        if (!blob) throw new Error(tx('浏览器没能生成图片'));
+        return blob;
+      };
+      const blob = await jpg(c.numbers.ep);   // the big cover: the episode's number only (none in a one-episode series)
       await upload(`${base(p, e)}/${k}`, blob, 'image/jpeg');
-      toast(tx('{0}已导出：{1}×{2}，{3} KB', tx(kind.name), W, H, Math.round(blob.size / 1024)));
+      if (segs.length) {
+        const images: Record<string, string> = {};
+        for (const g of segs) {
+          const b = await jpg(String(g.n));
+          images[g.id] = await new Promise<string>((r, j) => {
+            const fr = new FileReader();
+            fr.onload = () => r(String(fr.result));
+            fr.onerror = () => j(fr.error);
+            fr.readAsDataURL(b);
+          });
+        }
+        await api.post(`${base(p, e)}/${k}/segs`, {images});
+      }
+      toast(tx('{0}已导出：{1}×{2}，{3} KB', tx(kind.name), W, H, Math.round(blob.size / 1024)) + (segs.length ? tx('；分段封面 {0} 张', segs.length) : ''));
       reload();
     } catch (err) {
       errToast(err);
@@ -556,6 +669,15 @@ function CoverEditor({p, e, c, k0, reload, onClose}: {p: string; e: string; c: C
           {KS.map((x) => <button key={x} className={`cv-tab ${x === k ? 'on' : ''}`} onClick={() => (setK(x), setSel(null))}>
             {tx(c.kinds[x].name)} <span className="dim">{c.kinds[x].ratio}</span>{c.images[x] ? <i className="codicon codicon-check" title={tx('已导出过')} /> : null}</button>)}
         </div>
+        {segs.length > 0 && (
+          <label className="cv-pv" title={tx('抖音每段一个视频，封面同一张图，印章里写段号（全系列接着编号）；大集{0}', c.numbers.ep ? tx('印章写集号「{0}」', c.numbers.ep) : tx('不加编号'))}>
+            {tx('看')}
+            <select value={pvSeg ? pv : 'big'} onChange={(ev) => (setPv(ev.target.value), setSel(null))}>
+              <option value="big">{tx('大集')}{c.numbers.ep ? `（${c.numbers.ep}）` : tx('（无编号）')}</option>
+              {segs.map((g) => <option key={g.id} value={g.id}>{tx('第 {0} 段', g.n)} · {g.title.replace(/^[\u2460-\u2473\d\s.、]+/, '').split(/[：:]/)[0]}</option>)}
+            </select>
+          </label>
+        )}
         <span className="spacer" />
         <span className={c.font.ok ? 'dim' : 'warn'} title={c.font.ok ? '' : tx('从阿里巴巴字体官网下载阿里妈妈方圆体（AlimamaFangYuanTiVF-Thin），放进 workspace/media/fonts/')}>
           {tx('字体')}：{tx(c.font.name)}</span>
@@ -566,12 +688,13 @@ function CoverEditor({p, e, c, k0, reload, onClose}: {p: string; e: string; c: C
         <div className="cv-side">
           <div className="cv-sec">{tx('对象')} <span className="dim">{tx('在图上拖动；拉右下角的点缩放；方向键微调（按住 Shift 一次 10 像素）')}</span></div>
           {[...OBJS].reverse().map((o) => {
-            const l = lay[o], has = o === 'bg' ? !!bg : o === 'fg' ? !!fg : !!(o === 'title' ? title : sub);
+            const l = lay[o], has = o === 'bg' ? !!bg : o === 'fg' ? !!fg : o === 'no' ? !!no : !!(o === 'title' ? title : sub);
             const text = o === 'title' ? title : sub;
             return (
               <div key={o} className={`cv-obj ${sel === o ? 'on' : ''} ${has ? '' : 'none'}`} onClick={() => has && setSel(o)}>
                 <div className="cv-obj-h"><b>{tx(ONAME[o])}</b>
-                  {!has && <span className="dim">{o === 'bg' || o === 'fg' ? tx('还没上传') : tx('还没写')}</span>}
+                  {!has && <span className="dim">{o === 'bg' || o === 'fg' ? tx('还没上传') : o === 'no' ? (segs.length ? tx('大集不加；上面切到某一段看') : tx('这张不加编号')) : tx('还没写')}</span>}
+                  {has && l && o === 'no' && <span className="dim">{pvSeg ? tx('第 {0} 段', pvSeg.n) : tx('集号 {0}', no!)} · {tx('直径')} {Math.round(l.size!)}</span>}
                   {has && l && (o === 'title' || o === 'sub') && <>
                     <span className={l.lock !== false ? 'dim' : 'warn'}>{tx('字号')} {Math.round(l.size!)}{l.lock !== false ? tx('（统一）') : ''}</span>
                     <span className="spacer" />
@@ -610,7 +733,7 @@ function CoverEditor({p, e, c, k0, reload, onClose}: {p: string; e: string; c: C
             {kind.crop && <div><span className="sw safe" /> {tx('安全框：平台裁成 {0} 后剩下的部分，内容和字都要在里面', kind.crop.join(':'))}</div>}
           </div>
           <button className="btn cv-export" disabled={busy} onClick={exportJpg}>
-            <i className={`codicon codicon-${busy ? 'loading codicon-modifier-spin' : 'export'}`} />{tx('导出 JPG，存为{0}封面', tx(kind.name))}</button>
+            <i className={`codicon codicon-${busy ? 'loading codicon-modifier-spin' : 'export'}`} />{tx('导出 JPG，存为{0}封面', tx(kind.name))}{segs.length ? tx('（连 {0} 张分段封面）', segs.length) : ''}</button>
           {c.images[k] && <div className="dim cv-now">{tx('现在的：{0}×{1}，{2} KB', c.images[k]!.size?.[0] ?? '?', c.images[k]!.size?.[1] ?? '?', c.images[k]!.kb)}</div>}
         </div>
       </div>
@@ -707,7 +830,7 @@ function Stage({scene, bx, issues, sel, setSel, setObj, drag}: {scene: Scene; bx
         {OBJS.map((o) => {
           const b = bx[o];
           if (!b) return null;
-          const l = scene.lay[o]!, sizable = o === 'bg' || o === 'fg' || l.lock === false;
+          const l = scene.lay[o]!, sizable = o === 'bg' || o === 'fg' || o === 'no' || l.lock === false;
           return (
             <div key={o} className={`cv-box o-${o} ${sel === o ? 'on' : ''} ${bad.has(o) ? 'bad' : ''}`} title={tx(ONAME[o])}
               style={{left: (M + b.x) * k, top: (M + b.y) * k, width: b.w * k, height: b.h * k}} onPointerDown={start(o, 'move')}>

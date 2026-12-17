@@ -515,19 +515,31 @@ async function exportSeg(p: string, e: Episode, g: Segment) {
   const shots = (e.st?.shots ?? []).filter((s) => lineSeg.get(s.line) === g.id);
   const todo = shots.filter((s) => s.full !== 'fresh').length;
   let files: Record<string, {url: string; time: string; mb: number}> = {};
-  try { files = (await api.get(`${base}/exports`)).files; } catch (err) { return errToast(err); }
+  let cov: any = null;
+  try {
+    [files, cov] = await Promise.all([api.get(`${base}/exports`).then((r: any) => r.files), api.get(`${base}/cover`).catch(() => null)]);
+  } catch (err) { return errToast(err); }
   const a = files[`seg-${g.id}.mp4`], b = files[`seg-${g.id}-nosub.mp4`];
+  // the 抖音 segment covers (made by the cover editor; the export opens on the 横版 one)
+  const num = cov?.numbers?.segs?.find((x: any) => x.id === g.id)?.n;
+  const ci = cov?.seg_images?.[g.id] ?? {}, ch: string | null = ci.dh ?? null, cvv: string | null = ci.v ?? null;
+  const dl = (u: string) => u.replace(/\?.*$/, '') + '?download=1';
   const secs = Math.round((g.to - g.from) / 30);
   const v = await choose(tx('导出第 {0} 段', g.id), tx('「{0}」：{1} 个镜头，约 {2} 分 {3} 秒。\n', g.title, shots.length, Math.floor(secs / 60), secs % 60) +
     tx('· 正式版（带中文字幕）：{0}{1}\n', todo ? `要渲染 ${todo} 个镜头` : '镜头都是最新的，只需拼接', a ? `；上次导出 ${a.time}（${a.mb} MB）` : '') +
     tx('· YouTube 版（不带字幕）：镜头要另外渲染一遍{0}\n', b ? `；上次导出 ${b.time}（${b.mb} MB）` : '') +
+    (num ? tx('· 抖音封面（印章 {0}）：{1}\n', num, ch || cvv ? [ch && tx('横版'), cvv && tx('竖版')].filter(Boolean).join(tx('、')) + tx(' 已生成；视频开头用横版') : tx('还没生成，在封面编辑器里导出抖音横版、竖版时一起生成')) : '') +
     tx('只渲染这一段的镜头，CPU 上每段也要一段时间，进度在右下角状态栏和左边的任务队列。导出的文件在 exports 文件夹：seg-{0}.mp4 / seg-{1}-nosub.mp4。', g.id, g.id),
     [{label: tx('关闭'), value: '', kind: 'secondary'},
+     ...(ch ? [{label: tx('下载封面（横）'), value: 'dl-ch', kind: 'secondary' as const}] : []),
+     ...(cvv ? [{label: tx('下载封面（竖）'), value: 'dl-cv', kind: 'secondary' as const}] : []),
      ...(a ? [{label: tx('下载正式版'), value: 'dl-a', kind: 'secondary' as const}] : []),
      ...(b ? [{label: tx('下载无字幕版'), value: 'dl-b', kind: 'secondary' as const}] : []),
      {label: tx('导出无字幕版'), value: 'nosub', kind: 'secondary'},
      {label: tx('导出正式版'), value: 'full'}]);
-  if (v === 'dl-a') location.href = a.url;
+  if (v === 'dl-ch' && ch) location.href = dl(ch);
+  else if (v === 'dl-cv' && cvv) location.href = dl(cvv);
+  else if (v === 'dl-a') location.href = a.url;
   else if (v === 'dl-b') location.href = b.url;
   else if (v === 'full' || v === 'nosub') {
     const speed = await renderSpeed(tx('导出第 {0} 段', g.id));

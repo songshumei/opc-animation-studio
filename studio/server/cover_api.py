@@ -3,11 +3,14 @@
   episodes/<e>/cover.toml     title / subtitle / badge (text on the picture), prompt_bg / prompt_fg / negative (image prompts),
                               notes, [layout.<kind>] (the cover editor's placement of each object, per finished cover)
   episodes/<e>/cover/h.<ext>  YouTube 横版 16:9 (the export opens on it); dh = 抖音横版 16:9; v = 抖音竖版 9:16
+  episodes/<e>/cover/seg/<段>-<dh|v>.jpg  抖音 per-segment covers: the 抖音 cover with the segment's number in a red seal
+                              (made by the editor with the big one; a segment export opens on its -dh one)
   episodes/<e>/cover/bg.<ext> the editor's 背景图; fg-src.<ext> its 内容图 as uploaded, fg.png the same with the white
                               background cleared (tools/clear_bg.py)
 The finished covers are composed in the browser (封面编辑器: the same drawing for preview and export) and uploaded.
 Edits go through wb._write_all (undo + 版本 like every other edit). No image API is called here: pictures are uploaded.
 """
+import base64
 import importlib.util
 import math
 import time
@@ -36,7 +39,8 @@ SOURCES = {"bg": "背景图", "fg": "内容图"}           # the editor's pictur
 # x, y = top-left in the cover's pixels; w = picture width; size = font size; lock = the series' standard size;
 # brk = the text with "/" where a line breaks (ignored once the text no longer matches)
 LAYOUT_OBJS = {"bg": ("x", "y", "w"), "fg": ("x", "y", "w"), "title": ("x", "y", "size", "brk", "lock"),
-               "sub": ("x", "y", "size", "brk", "lock")}
+               "sub": ("x", "y", "size", "brk", "lock"), "no": ("x", "y", "size")}   # no = the 编号印章 (size = its diameter)
+SEG_KINDS = ("dh", "v")   # the per-segment covers are for 抖音 only (user 2026-12-17)
 # the title font for every dynasty's cover (docs/封面规格.md): 阿里妈妈方圆体 when it is in media/fonts, else 思源黑体
 FONT_NAMES = ("AlimamaFangYuanTiVF-Thin", "AlimamaFangYuanTiVF", "AlimamaFangYuanTi")
 EXTS = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}
@@ -78,6 +82,44 @@ def _as_jpg(f, limit=None) -> bytes:
 
 def _img(d, k):
     return next((f for f in sorted((d / "cover").glob(f"{k}.*")) if f.suffix[1:] in EXTS.values()), None)
+
+
+_CN = "零一二三四五六七八九"
+
+
+def cn_num(n: int) -> str:
+    """1 -> 一, 10 -> 十, 12 -> 十二, 20 -> 二十, 21 -> 二十一 (up to 99)."""
+    if n < 10:
+        return _CN[n]
+    t, u = divmod(n, 10)
+    return ("" if t == 1 else _CN[t]) + "十" + (_CN[u] if u else "")
+
+
+def _segs_of(p, e) -> list[tuple[str, str]]:
+    """(id, title) of the episode's segments that have lines, in the script's order."""
+    raw = tomllib.loads((episode_dir(p, e) / "script.toml").read_text(encoding="utf-8"))
+    used = {str(l.get("seg")) for l in raw.get("line", []) if l.get("seg") is not None}
+    return [(str(k), str(t)) for k, t in (raw.get("segments") or {}).items() if str(k) in used]
+
+
+def numbering(p, e) -> dict:
+    """The numbers on the covers (user 2026-12-17): an episode is numbered in Chinese (一、二 …) only when the series has
+    more than one; segments in Arabic numbers, counted on through the whole series (ep02's first follows ep01's last)."""
+    eps = wb._episodes(p)
+    n0 = 0
+    for x in eps:
+        if x == e:
+            break
+        try:
+            n0 += len(_segs_of(p, x))
+        except (OSError, ValueError):
+            pass
+    return {"ep": cn_num(eps.index(e) + 1) if len(eps) > 1 and e in eps else None,
+            "segs": [{"id": k, "n": n0 + i + 1, "title": t} for i, (k, t) in enumerate(_segs_of(p, e))]}
+
+
+def seg_image(d, sid, k):
+    return next((f for f in sorted((d / "cover" / "seg").glob(f"{sid}-{k}.*")) if f.suffix[1:] in EXTS.values()), None)
 
 
 def _font():
@@ -163,7 +205,13 @@ def get_cover(p: str, e: str):
         src[k] = {"url": f"/api/episodes/{p}/{e}/cover/{k}?v={g.stat().st_mtime_ns}", "size": _info(g),
                   "src_url": f"/api/episodes/{p}/{e}/cover/fg-src?v={raw.stat().st_mtime_ns}" if raw else None} if g else None
     ff, fname, fok = _font()
-    return {"fields": {k: data.get(k, "") for k in FIELDS}, "images": imgs, "sources": src,
+    num = numbering(p, e)
+    seg_imgs = {}
+    for g in num["segs"]:
+        for k in SEG_KINDS:
+            f2 = seg_image(d, g["id"], k)
+            seg_imgs.setdefault(g["id"], {})[k] = f"/api/episodes/{p}/{e}/cover/seg/{g['id']}/{k}?v={f2.stat().st_mtime_ns}" if f2 else None
+    return {"numbers": num, "seg_images": seg_imgs, "fields": {k: data.get(k, "") for k in FIELDS}, "images": imgs, "sources": src,
             "layout": {k: v for k, v in (data.get("layout") or {}).items() if k in KINDS},
             "kinds": {k: {"name": v[0], "ratio": v[1], "size": v[2], "crop": v[3]} for k, v in KINDS.items()},
             "font": {"url": f"/api/cover-font?v={ff.stat().st_mtime_ns}", "name": fname, "ok": fok}}
@@ -259,6 +307,49 @@ async def upload_cover(p: str, e: str, k: str, request: Request):
     workspace.commit([out] + ([old] if old and old != out else []), f"{e} 封面：换{name}", who)
     hub.publish({"type": "cover", "project": p, "episode": e})
     return {"ok": True, "size": _info(out)}
+
+
+@router.post("/api/episodes/{p}/{e}/cover/{k}/segs")
+def upload_seg_covers(p: str, e: str, k: str, request: Request, body: dict = Body(...)):
+    """The 抖音 per-segment covers of one kind, all at once: body {images: {<段 id>: <JPG as base64>}}. Covers of
+    segments not in the set (deleted or emptied since) are removed."""
+    who = _actor(request)
+    if k not in SEG_KINDS:
+        raise HTTPException(400, "分段封面只有 dh（抖音横版）和 v（抖音竖版）")
+    d = _dir(p, e)
+    imgs = body.get("images") or {}
+    ids = {g["id"] for g in numbering(p, e)["segs"]}
+    if not isinstance(imgs, dict) or not imgs or set(imgs) - ids:
+        raise HTTPException(400, f"分段不对：{'、'.join(sorted(set(imgs) - ids)) if isinstance(imgs, dict) else imgs}")
+    out = d / "cover" / "seg"
+    out.mkdir(parents=True, exist_ok=True)
+    touched = []
+    for sid, b64 in imgs.items():
+        data = base64.b64decode(str(b64).split(",", 1)[-1], validate=False)
+        if data[:2] != b"\xff\xd8" or len(data) > MAX:
+            raise HTTPException(400, f"第 {sid} 段的封面不是 JPG 或太大")
+        f = out / f"{sid}-{k}.jpg"
+        f.write_bytes(data)
+        touched.append(f)
+    for f in out.glob(f"*-{k}.*"):
+        if f.name.split("-", 1)[0] not in imgs:
+            f.unlink()
+            touched.append(f)
+    workspace.commit(touched, f"{e} 封面：{KINDS[k][0]}分段封面 {len(imgs)} 张", who)
+    hub.publish({"type": "cover", "project": p, "episode": e})
+    return {"ok": True, "count": len(imgs)}
+
+
+@router.get("/api/episodes/{p}/{e}/cover/seg/{sid}/{k}")
+def seg_cover_file(p: str, e: str, sid: str, k: str, download: int = 0):
+    d = _dir(p, e)
+    g = seg_image(d, sid, k) if k in SEG_KINDS and sid.isalnum() else None
+    if not g:
+        raise HTTPException(404, "没有这张分段封面")
+    n = next((x["n"] for x in numbering(p, e)["segs"] if x["id"] == sid), sid)
+    name = f"{p}-{e}-第{n}段封面-{KINDS[k][0]}{g.suffix}"
+    return FileResponse(g, headers={"Cache-Control": "no-cache"}, filename=name if download else None,
+                        content_disposition_type="attachment" if download else "inline")
 
 
 @router.post("/api/episodes/{p}/{e}/cover/fg/cut")
