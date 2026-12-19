@@ -284,7 +284,8 @@ function safeRect(kind: Kind) {
 const linesOf = (text: string, brk?: string) => (brk && brk.replace(/\//g, '') === text ? brk.split('/').filter(Boolean) : [text]);
 type Box = {x: number; y: number; w: number; h: number};
 type Scene = {kind: Kind; lay: Layout; bg: HTMLImageElement | null; fg: HTMLImageElement | null; fgInk: Box | null;
-  title: string; sub: string; no: string | null};   // no = the number in the seal (null: none on this cover)
+  title: string; sub: string; no: string | null;   // no = the number in the seal (null: none on this cover)
+  ghost?: string | null};   // the editor only: where the segment covers' seal goes, shown faint on a big cover without one (never exported)
 
 /** Where each object is, in the cover's pixels (text boxes include outline and shadow). */
 function boxes(ctx: CanvasRenderingContext2D, s: Scene): Partial<Record<Obj, Box>> {
@@ -300,7 +301,7 @@ function boxes(ctx: CanvasRenderingContext2D, s: Scene): Partial<Record<Obj, Box
     out[o] = {x: l.x, y: l.y, w: m.w, h: m.h};
   }
   const l = s.lay.no;
-  if (s.no && l?.size) out.no = {x: l.x, y: l.y, w: l.size, h: l.size};
+  if ((s.no || s.ghost) && l?.size) out.no = {x: l.x, y: l.y, w: l.size, h: l.size};
   return out;
 }
 
@@ -444,6 +445,14 @@ function inkBox(im: HTMLImageElement): Box {
   return x1 < 0 ? {x: 0, y: 0, w: 1, h: 1} : {x: x0 / w, y: y0 / h, w: (x1 + 1 - x0) / w, h: (y1 + 1 - y0) / h};
 }
 
+/** 编号印章 where it goes by default: just right of the title's first line, centred on it. */
+function sealAt(ctx: CanvasRenderingContext2D, kind: Kind, title: string, tb: L): L {
+  const d = Math.round(std(kind).title * 0.9), vert = kind.size[0] < kind.size[1];
+  const m2 = textMetrics(ctx, 'title', title, tb), first = m2.lw[0];
+  const lx = tb.x + m2.padX + (vert ? (m2.w - m2.padX * 2 - first) / 2 : 0);
+  return {x: Math.round(lx + first + m2.fs * 0.1), y: Math.round(tb.y + m2.pad + m2.fs / 2 - d / 2), size: d};
+}
+
 /** Where things go when the cover has no layout of its own yet. */
 function defaults(ctx: CanvasRenderingContext2D, kind: Kind, bg: HTMLImageElement | null, fg: HTMLImageElement | null, title: string, sub: string): Layout {
   const [W, H] = kind.size, S = std(kind), safe = safeRect(kind) ?? {x: 0, y: 0, w: W, h: H}, vert = W < H, m = 30;
@@ -475,14 +484,7 @@ function defaults(ctx: CanvasRenderingContext2D, kind: Kind, bg: HTMLImageElemen
   }
   lay.title = tb;
   lay.sub = sb;
-  {  // 编号印章: just right of the title's first line, centred on it
-    const d = Math.round(S.title * 0.9);
-    if (title) {
-      const m2 = textMetrics(ctx, 'title', title, tb), first = m2.lw[0];
-      const lx = tb.x + m2.padX + (vert ? (m2.w - m2.padX * 2 - first) / 2 : 0);
-      lay.no = {x: Math.round(lx + first + m2.fs * 0.1), y: Math.round(tb.y + m2.pad + m2.fs / 2 - d / 2), size: d};
-    } else lay.no = {x: Math.round(safe.x + m), y: Math.round(safe.y + m), size: d};
-  }
+  lay.no = title ? sealAt(ctx, kind, title, tb) : {x: Math.round(safe.x + m), y: Math.round(safe.y + m), size: Math.round(S.title * 0.9)};
   if (fg) {
     // fit into the free part of the safe frame: right of the title (横版) or under the subtitle (竖版)
     const area = vert ? {x: safe.x + m, y: sb.y + sm.h + 30, w: safe.w - 2 * m, h: safe.y + safe.h - m - (sb.y + sm.h + 30)}
@@ -578,8 +580,16 @@ function CoverEditor({p, e, c, k0, reload, onClose}: {p: string; e: string; c: C
   const no = pvSeg ? String(pvSeg.n) : c.numbers.ep;
   const mctx = useMemo(() => document.createElement('canvas').getContext('2d')!, []);
   const def = useMemo(() => defaults(mctx, kind, bg, fg, title, sub), [kind, bg, fg, title, sub, fontOk]);
-  const lay = effective(lays[k], def, kind);
-  const scene: Scene = {kind, lay, bg, fg, fgInk, title, sub, no};
+  // a seal never placed by hand stays beside the title where the title is now (not where the title would be by default)
+  const eff = (saved: Layout | undefined, d: Layout, kd: Kind) => {
+    const out = effective(saved, d, kd);
+    if (!saved?.no && out.title && title) out.no = sealAt(mctx, kd, title, out.title);
+    return out;
+  };
+  const lay = eff(lays[k], def, kind);
+  // the big cover of a one-episode series has no seal, but its 抖音 segment covers do: show where (faint) so it can be dragged here too
+  const ghost = !pvSeg && !no && segs.length ? String(segs[0].n) : null;
+  const scene: Scene = {kind, lay, bg, fg, fgInk, title, sub, no, ghost};
   const bx = boxes(mctx, scene);
   const issues = check(scene, bx);
 
@@ -597,7 +607,7 @@ function CoverEditor({p, e, c, k0, reload, onClose}: {p: string; e: string; c: C
   };
   // change one object; `done` = the gesture ended (then it is saved)
   const setObj = (o: Obj, v: Partial<L>, done = true) => {
-    const cur = effective(lays[k], def, kind);
+    const cur = eff(lays[k], def, kind);
     const next: Layout = {...cur, [o]: {...cur[o], ...v}};
     setLays((x) => ({...x, [k]: next}));
     if (done) persist(next);
@@ -608,7 +618,7 @@ function CoverEditor({p, e, c, k0, reload, onClose}: {p: string; e: string; c: C
     persist(def);
   };
   const copyFrom = (from: K) => {
-    const src = effective(lays[from], defaults(mctx, c.kinds[from], bg, fg, title, sub), c.kinds[from]);
+    const src = eff(lays[from], defaults(mctx, c.kinds[from], bg, fg, title, sub), c.kinds[from]);
     setLays((x) => ({...x, [k]: src}));
     persist(src);
     toast(tx('已复制{0}的排版，再按安全框调一调', tx(c.kinds[from].name)));
@@ -688,13 +698,13 @@ function CoverEditor({p, e, c, k0, reload, onClose}: {p: string; e: string; c: C
         <div className="cv-side">
           <div className="cv-sec">{tx('对象')} <span className="dim">{tx('在图上拖动；拉右下角的点缩放；方向键微调（按住 Shift 一次 10 像素）')}</span></div>
           {[...OBJS].reverse().map((o) => {
-            const l = lay[o], has = o === 'bg' ? !!bg : o === 'fg' ? !!fg : o === 'no' ? !!no : !!(o === 'title' ? title : sub);
+            const l = lay[o], has = o === 'bg' ? !!bg : o === 'fg' ? !!fg : o === 'no' ? !!(no || ghost) : !!(o === 'title' ? title : sub);
             const text = o === 'title' ? title : sub;
             return (
               <div key={o} className={`cv-obj ${sel === o ? 'on' : ''} ${has ? '' : 'none'}`} onClick={() => has && setSel(o)}>
                 <div className="cv-obj-h"><b>{tx(ONAME[o])}</b>
                   {!has && <span className="dim">{o === 'bg' || o === 'fg' ? tx('还没上传') : o === 'no' ? (segs.length ? tx('大集不加；上面切到某一段看') : tx('这张不加编号')) : tx('还没写')}</span>}
-                  {has && l && o === 'no' && <span className="dim">{pvSeg ? tx('第 {0} 段', pvSeg.n) : tx('集号 {0}', no!)} · {tx('直径')} {Math.round(l.size!)}</span>}
+                  {has && l && o === 'no' && <span className="dim">{pvSeg ? tx('第 {0} 段', pvSeg.n) : no ? tx('集号 {0}', no) : tx('分段封面用，大集不加')} · {tx('直径')} {Math.round(l.size!)}</span>}
                   {has && l && (o === 'title' || o === 'sub') && <>
                     <span className={l.lock !== false ? 'dim' : 'warn'}>{tx('字号')} {Math.round(l.size!)}{l.lock !== false ? tx('（统一）') : ''}</span>
                     <span className="spacer" />
@@ -764,6 +774,13 @@ function Stage({scene, bx, issues, sel, setSel, setObj, drag}: {scene: Scene; bx
     ctx.clearRect(0, 0, c.width, c.height);
     ctx.setTransform(k * dpr, 0, 0, k * dpr, M * k * dpr, M * k * dpr);
     drawScene(ctx, scene);
+    if (scene.ghost && scene.lay.no?.size) {   // (the editor only: drawScene, which also makes the JPG, never draws it)
+      const l = scene.lay.no;
+      ctx.save();
+      ctx.globalAlpha = 0.45;
+      drawSeal(ctx, l.x, l.y, l.size!, scene.ghost);
+      ctx.restore();
+    }
     ctx.setTransform(k * dpr, 0, 0, k * dpr, 0, 0);
     ctx.fillStyle = 'rgba(12,12,16,.66)';   // outside the picture
     ctx.beginPath();
@@ -832,9 +849,10 @@ function Stage({scene, bx, issues, sel, setSel, setObj, drag}: {scene: Scene; bx
           if (!b) return null;
           const l = scene.lay[o]!, sizable = o === 'bg' || o === 'fg' || o === 'no' || l.lock === false;
           return (
-            <div key={o} className={`cv-box o-${o} ${sel === o ? 'on' : ''} ${bad.has(o) ? 'bad' : ''}`} title={tx(ONAME[o])}
+            <div key={o} className={`cv-box o-${o} ${sel === o ? 'on' : ''} ${bad.has(o) ? 'bad' : ''} ${o === 'no' && scene.ghost ? 'ghost' : ''}`}
+              title={o === 'no' && scene.ghost ? tx('分段封面的段号：大集不加，抖音每段的封面印在这里；拖它就是调分段封面') : tx(ONAME[o])}
               style={{left: (M + b.x) * k, top: (M + b.y) * k, width: b.w * k, height: b.h * k}} onPointerDown={start(o, 'move')}>
-              {sel === o && <span className="cv-tag">{tx(ONAME[o])}{(o === 'title' || o === 'sub') && l.lock !== false ? ' 🔒' : ''}</span>}
+              {(sel === o || (o === 'no' && scene.ghost)) && <span className="cv-tag">{o === 'no' && scene.ghost ? tx('分段封面的段号') : tx(ONAME[o])}{(o === 'title' || o === 'sub') && l.lock !== false ? ' 🔒' : ''}</span>}
               {sel === o && sizable && <span className="cv-handle" onPointerDown={start(o, 'size')} />}
             </div>
           );

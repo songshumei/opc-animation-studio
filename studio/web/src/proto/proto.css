@@ -761,6 +761,8 @@
 .cv-box.bad { outline: 2px solid #ff4d4f; }
 .cv-box.on.bad { outline: 2px solid #ff4d4f; box-shadow: 0 0 0 2px #2ec4ff; }
 .cv-tag { position: absolute; left: 0; top: -20px; background: #2ec4ff; color: #000; font-size: 11px; padding: 1px 6px; border-radius: 3px; white-space: nowrap; pointer-events: none; }
+.cv-box.o-no.ghost { border-radius: 50%; outline: 1px dashed rgba(255,255,255,.8); }   /* 大集上分段封面印章的位置（只在编辑器里，导出不画） */
+.cv-box.o-no.ghost .cv-tag { background: rgba(46,196,255,.8); }
 .cv-handle { position: absolute; right: -8px; bottom: -8px; width: 16px; height: 16px; border-radius: 50%; background: #2ec4ff; border: 2px solid #fff; cursor: nwse-resize; }
 .cv-side { width: 320px; flex: none; overflow: auto; border-left: 1px solid var(--border, #333); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 .cv-sec { font-weight: 600; margin-top: 6px; } .cv-sec .dim { font-weight: normal; font-size: 12px; }
