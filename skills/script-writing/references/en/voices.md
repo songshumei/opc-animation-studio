@@ -31,7 +31,8 @@ Correct facts only pass. Viewers remember pictures and people.
 - **Say how people are related the first time they meet**: "Sun Bin, his old classmate; they learned war from the same teacher". Only then does the betrayal hurt.
 - **After a shocking act, say what it meant**: "They cut off his feet and tattooed his face. The message: you're finished, and no one will ever see you again."
 - **Close each scene with one short line** the viewer can take away, ideally a picture: "Wei's best general, driven out by one dinner party." Judgments across a segment stay at one or two.
-- **Match the approved segments**: within an episode, keep sentence length, word choice and joke density in line with what the user approved. If a project rule disagrees with an approved segment, follow the segment and tell the user.
+- **Match the approved segments**: within an episode, keep sentence length and rhythm in line with what the user approved.
+- **Humorous framing is not a fact problem**: a project's comic framing (a king as "the boss", changing states as "switching jobs") is voice, not a claim; use it, even if earlier segments did not. Two limits: the fact under the joke must hold ("switching jobs" means he really changed states), and no jokes around deaths or betrayals (memes.md).
 
 ## Both: no filler, but explain
 
