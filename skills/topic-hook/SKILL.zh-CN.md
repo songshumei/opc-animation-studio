@@ -26,7 +26,7 @@
 
 1. **主线问题**：一句话，观众能听懂、正文能回答、事实能查到。例：「魏国人才最多，为什么最先被打残？」
 2. **事实池**：先把这一集要用的核心事实查好，写进稿子目录的 `facts.md`（用户给的目录，否则 `episodes/<集>/drafts/`；格式见 script-writing 的 [事实核查](../script-writing/references/zh-CN/fact-check.md)）。**钩子只能从已核的事实里挑**。
-3. **分段**：按 script-writing 的 [长度](../script-writing/references/zh-CN/length.md) 分段（每段约 2 分钟，8 分钟一集约 4 段），每段一个小问题；写清每段的段首钩子和段尾悬念（见 [钩子](references/zh-CN/hooks.md) 第三节）。**核对各段的时间先后**：要倒叙，在分段表里标明；段尾悬念里的「这时」「后来」要和史实先后对得上。
+3. **分段**：按 script-writing 的 [长度](../script-writing/references/zh-CN/length.md) 分段（每段约 2 分钟，8 分钟一集约 4 段），每段一个小问题，写上秒数上限（字数按 [长度](../script-writing/references/zh-CN/length.md) 的 90% 定）；**每段**都写段首钩子和段尾悬念（见 [钩子](references/zh-CN/hooks.md) 第三节）。**核对各段的时间先后**：要倒叙，在分段表里标明；段尾悬念里的「这时」「后来」要和史实先后对得上。
 4. **开头钩子**：出 3–5 版，换的是入口和机制，不是换同义词；每版标类型、实际字数、估算秒数、正文怎么兑现。
 5. **打分推荐**：按 [打分](references/zh-CN/scoring.md) 给每版打分，推荐一版，说清理由。写进稿子目录的 `hooks.md`。
 6. **交给用户挑**；选定后进 script-writing。

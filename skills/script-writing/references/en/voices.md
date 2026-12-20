@@ -32,7 +32,7 @@ Correct facts only pass. Viewers remember pictures and people.
 - **After a shocking act, say what it meant**: "They cut off his feet and tattooed his face. The message: you're finished, and no one will ever see you again."
 - **Close each scene with one short line** the viewer can take away, ideally a picture: "Wei's best general, driven out by one dinner party." Judgments across a segment stay at one or two.
 - **Match the approved segments**: within an episode, keep sentence length and rhythm in line with what the user approved.
-- **Humorous framing is not a fact problem**: a project's comic framing (a king as "the boss", changing states as "switching jobs") is voice, not a claim; use it, even if earlier segments did not. Two limits: the fact under the joke must hold ("switching jobs" means he really changed states), and no jokes around deaths or betrayals (memes.md).
+- **Humorous framing is not a fact problem**: a project's comic framing (a king as "the boss", changing states as "switching jobs") is voice, not a claim; use it, even if earlier segments did not. Two limits: the fact under the joke must hold ("switching jobs" means he really changed states), and no jokes around deaths or betrayals (memes.md). Irony that is in the source (Qin's envoys mockingly asking "Is he king yet?") is a fact, not a joke.
 
 ## Both: no filler, but explain
 
