@@ -1,6 +1,6 @@
 # 转场库目录 · Transition catalog
 #
-# The one list of transitions a shot may use. Any writer — a person, Claude, DeepSeek or another model — picks a
+# The one list of transitions a shot may use. Any writer — a person or any AI model — picks a
 # name from here and writes it in the shot file:
 #
 #   transition = "iris"                                    # defaults

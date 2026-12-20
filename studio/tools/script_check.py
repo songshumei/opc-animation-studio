@@ -1,0 +1,229 @@
+#!/usr/bin/env python3
+"""Voice-over script checker: subtitle length, end punctuation, hedge words, AI-flavoured phrases and sentence
+patterns.  Works on a draft (one sentence per line; '#', '##', '>' and blank lines skipped; 'who：line' is a
+character line) or on an episode script.toml ([[line]] text / who).  Standard library only (Python 3.9+).
+
+    python3 studio/tools/script_check.py drafts/seg1-v1.md [--voice animation|talk] [--json]
+
+Exit code: 0 clean, 1 something to fix, 2 bad arguments or file.
+The word lists below are the source of truth for skills/script-writing/references/anti-ai.md; add to them freely.
+"""
+import argparse
+import json
+import re
+import sys
+
+MAX_CHARS = 22        # one subtitle row (render/src/subsplit.ts SUB_MAX): a longer line is cut at punctuation
+MAX_LINE = 40         # one breath: longer sentences are hard to follow by ear
+MAX_WORDS_EN = 16
+MAX_ROLE = 10         # a character's line
+FLAT_RUN = 6          # this many sentences in a row with nearly the same length
+FLAT_DIFF = 3
+
+CLICHES = ["在历史的长河中", "历史长河", "命运的齿轮", "拉开了序幕", "拉开序幕", "书写了", "传奇的一生", "浓墨重彩",
+           "不禁让人", "令人唏嘘", "值得一提的是", "不难看出", "由此可见", "总而言之", "综上所述", "毋庸置疑",
+           "毫无疑问", "某种程度上", "可以说是", "众所周知", "殊不知", "正所谓", "彰显", "诠释", "见证了", "赋能",
+           "底层逻辑", "深刻地", "不可磨灭", "意义深远", "深远的影响", "举足轻重", "不容小觑", "可谓是",
+           "宛如一颗", "璀璨", "熠熠生辉", "波澜壮阔", "风云变幻"]
+HEDGES = ["据说", "相传", "可能", "或许", "也许", "大概", "一般认为", "有人说", "似乎", "好像是", "据传"]
+SERMONS = ["这告诉我们", "这启示我们", "值得我们深思", "历史告诉我们", "让我们铭记", "引人深思", "发人深省"]
+ENGAGE = ["点赞", "关注我", "评论区", "下期", "下一期", "下集再见", "一键三连", "左下角"]
+OPENERS = ["你知道吗", "今天我们来聊", "今天来聊聊", "大家都不陌生", "说到这里"]
+WOW = ["震惊", "绝了", "太离谱", "离谱", "炸裂", "逆天"]
+ABSTRACT = ["意义", "格局", "本质", "深远", "影响力", "重要作用", "深刻"]
+END_PUNCT = "。，；、,.;"
+QUESTION = re.compile(r"[？?]\s*$")
+
+ROLE = re.compile(r"^\s*([^\s：:，,]{1,5})[：:]\s*(.+)$")   # who：line (names up to 5 chars)
+
+
+def count_chars(s):
+    """Han characters, letters and digits; punctuation and spaces do not count."""
+    return sum(1 for ch in s if ch.isalnum())
+
+
+def strip_marks(s):
+    return s.replace("【", "").replace("】", "")
+
+
+def read_draft(path):
+    out = []
+    with open(path, encoding="utf-8") as f:
+        for n, raw in enumerate(f, 1):
+            s = raw.rstrip("\n").strip()
+            if not s or s.startswith("#") or s.startswith(">") or s.startswith("```") or s.startswith("|"):
+                continue
+            s = re.sub(r"^[-*]\s+", "", s)
+            who, text = None, s
+            m = ROLE.match(s)
+            if m and not re.match(r"^\d", m.group(1)):
+                who, text = m.group(1), m.group(2)
+            out.append({"n": n, "who": who, "text": strip_marks(text)})
+    return out
+
+
+def read_toml(path):
+    try:
+        import tomllib
+    except ModuleNotFoundError:
+        try:
+            import tomli as tomllib
+        except ModuleNotFoundError:
+            tomllib = None
+    if tomllib:
+        with open(path, "rb") as f:
+            data = tomllib.load(f)
+        return [{"n": i + 1, "id": ln.get("id"), "who": ln.get("who"), "text": strip_marks(str(ln.get("text", "")))}
+                for i, ln in enumerate(data.get("line", []))]
+    # fallback: [[line]] blocks with text = "..." and optional who = "..."
+    out, cur = [], None
+    with open(path, encoding="utf-8") as f:
+        for n, raw in enumerate(f, 1):
+            s = raw.strip()
+            if s == "[[line]]":
+                cur = {"n": n, "who": None, "text": ""}
+                out.append(cur)
+            elif cur is not None:
+                m = re.match(r'^(text|who|id)\s*=\s*"(.*)"\s*(#.*)?$', s)
+                if m:
+                    cur[m.group(1)] = strip_marks(m.group(2)) if m.group(1) == "text" else m.group(2)
+    return out
+
+
+def check(lines, voice):
+    fix, look = [], []
+
+    def add(level, ln, kind, msg):
+        (fix if level == "fix" else look).append(
+            {"line": ln["n"], "id": ln.get("id"), "kind": kind, "msg": msg, "text": ln["text"]})
+
+    is_en = sum(count_chars(l["text"]) for l in lines) and \
+        sum(1 for l in lines for ch in l["text"] if "a" <= ch.lower() <= "z") > \
+        sum(1 for l in lines for ch in l["text"] if "一" <= ch <= "鿿")
+    lens = []
+    for ln in lines:
+        t = ln["text"].strip()
+        c = len(t.split()) if is_en else count_chars(t)
+        lens.append(c)
+        if ln["who"] and ln["who"] != "旁白":
+            if not is_en and c > MAX_ROLE:
+                add("look", ln, "台词长", f"角色台词 {c} 字（建议 ≤{MAX_ROLE}）")
+        elif is_en and c > MAX_WORDS_EN:
+            add("fix", ln, "句子长", f"{c} 词（字幕 ≤{MAX_WORDS_EN}），拆开")
+        elif not is_en:
+            longest = max((count_chars(x) for x in re.split(r"[，,；;：:。！？!?、]", t)), default=0)
+            if longest > MAX_CHARS:
+                add("fix", ln, "分句长", f"两个标点之间 {longest} 字：字幕会从中间硬切（每截 ≤{MAX_CHARS}），加逗号或拆句")
+            elif c > MAX_LINE:
+                add("look", ln, "句子长", f"{c} 字：一口气读不完（建议 ≤{MAX_LINE}），拆成两句")
+        if t and t[-1] in END_PUNCT:
+            add("fix", ln, "句尾标点", f"句尾的「{t[-1]}」去掉")
+        for w in CLICHES:
+            if w in t:
+                add("fix", ln, "套话", f"「{w}」：换成具体的人、动作或数字")
+        for w in HEDGES:
+            if re.search(r"(?<![不])" + w, t):
+                add("fix", ln, "含糊词", f"「{w}」：核心事实查清后直接讲；演绎的部分直接演，不用含糊词")
+        for w in SERMONS:
+            if w in t:
+                add("fix", ln, "空升华", f"「{w}」：结尾回答开头的问题，不另起说教")
+        for w in ENGAGE:
+            if w in t:
+                add("fix", ln, "催互动", f"「{w}」：默认不要（每集单独能看懂，不预告）")
+        for w in ABSTRACT:
+            if w in t:
+                add("look", ln, "抽象词", f"「{w}」：具体是什么？写出来")
+        if voice == "animation" and "您" in t:
+            add("look", ln, "称呼", "动画讲故事口吻不用「您」")
+    if lines:
+        for w in OPENERS:
+            for ln in lines[:3]:
+                if w in ln["text"]:
+                    add("fix", ln, "万能开头", f"「{w}」：第一句直接给具体信息")
+
+    # three in a row opening with the same two characters
+    i = 0
+    while i + 2 < len(lines):
+        heads = [l["text"].strip()[:2] for l in lines[i:i + 3]]
+        if heads[0] and len(set(heads)) == 1 and count_chars(heads[0]) == 2:
+            j = i + 3
+            while j < len(lines) and lines[j]["text"].strip()[:2] == heads[0]:
+                j += 1
+            add("look", lines[i], "排比", f"连续 {j - i} 句以「{heads[0]}」开头（偶尔可以，多了是套路）")
+            i = j
+        else:
+            i += 1
+    # questions in a row with no answer between
+    run = []
+    for ln in lines + [{"text": ""}]:
+        if QUESTION.search(ln["text"]):
+            run.append(ln)
+            continue
+        if len(run) >= 2:
+            add("fix", run[0], "连环反问", f"连续 {len(run)} 个问句：一次问一个，下一句就推进")
+        run = []
+    # 不是…而是 overuse (count per 30 lines)
+    hits = [ln for ln in lines if "不是" in ln["text"] and "而是" in ln["text"]]
+    if len(hits) > max(2, len(lines) // 15):
+        add("look", hits[0], "句式重复", f"「不是…而是…」用了 {len(hits)} 次")
+    wows = [ln for ln in lines if any(w in ln["text"] for w in WOW)]
+    if len(wows) >= 2:
+        add("look", wows[1], "惊叹", f"「震惊/离谱」类惊叹 {len(wows)} 次")
+    # flat rhythm
+    k = 0
+    while k + FLAT_RUN <= len(lens):
+        win = lens[k:k + FLAT_RUN]
+        if max(win) - min(win) <= FLAT_DIFF and min(win) > 6:
+            add("look", lines[k], "节奏平", f"连续 {FLAT_RUN} 句长度都在 {min(win)}–{max(win)}：长短交替，关键句短")
+            k += FLAT_RUN
+        else:
+            k += 1
+    # repeated sentences
+    seen = {}
+    for ln in lines:
+        key = re.sub(r"\W", "", ln["text"])
+        if len(key) >= 6:
+            if key in seen:
+                add("look", ln, "重复", f"和第 {seen[key]} 行一样")
+            else:
+                seen[key] = ln["n"]
+    stats = {"sentences": len(lines), "chars": sum(lens), "avg": round(sum(lens) / len(lens), 1) if lens else 0,
+             "est_secs": round(sum(lens) / (2.5 if is_en else 3.9)), "lang": "en" if is_en else "zh"}
+    return fix, look, stats
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("file")
+    ap.add_argument("--voice", choices=["animation", "talk"], default="animation")
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args()
+    try:
+        lines = read_toml(a.file) if a.file.endswith(".toml") else read_draft(a.file)
+    except (OSError, ValueError) as e:
+        print(f"读不了 {a.file}: {e}", file=sys.stderr)
+        return 2
+    if not lines:
+        print("没有找到句子（草稿一行一句；script.toml 要有 [[line]]）", file=sys.stderr)
+        return 2
+    fix, look, stats = check(lines, a.voice)
+    fix.sort(key=lambda x: x["line"])
+    look.sort(key=lambda x: x["line"])
+    if a.json:
+        print(json.dumps({"stats": stats, "fix": fix, "look": look}, ensure_ascii=False, indent=1))
+    else:
+        unit = "词" if stats["lang"] == "en" else "字"
+        print(f"{stats['sentences']} 句，{stats['chars']} {unit}，平均 {stats['avg']} {unit}/句，约 {stats['est_secs']} 秒")
+        for title, items in (("要改", fix), ("建议看看", look)):
+            if items:
+                print(f"\n{title}（{len(items)}）")
+                for it in items:
+                    where = it["id"] or f"第 {it['line']} 行"
+                    print(f"  {where} [{it['kind']}] {it['msg']}\n      {it['text']}")
+        if not fix and not look:
+            print("没有发现问题（脚本查不到的，按 anti-ai.md 第四节自己读一遍）")
+    return 1 if fix else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
