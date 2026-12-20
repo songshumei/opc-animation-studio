@@ -445,6 +445,10 @@ function inkBox(im: HTMLImageElement): Box {
   return x1 < 0 ? {x: 0, y: 0, w: 1, h: 1} : {x: x0 / w, y: y0 / h, w: (x1 + 1 - x0) / w, h: (y1 + 1 - y0) / h};
 }
 
+/** What you see of an object: the content picture's ink (not its transparent margin), else its box. */
+const visBox = (o: Obj, b: Box | undefined, ink: Box | null): Box | undefined =>
+  b && o === 'fg' && ink ? {x: b.x + ink.x * b.w, y: b.y + ink.y * b.h, w: ink.w * b.w, h: ink.h * b.h} : b;
+
 /** 编号印章 where it goes by default: just right of the title's first line, centred on it. */
 function sealAt(ctx: CanvasRenderingContext2D, kind: Kind, title: string, tb: L): L {
   const d = Math.round(std(kind).title * 0.9), vert = kind.size[0] < kind.size[1];
@@ -586,6 +590,12 @@ function CoverEditor({p, e, c, k0, reload, onClose}: {p: string; e: string; c: C
     if (!saved?.no && out.title && title) out.no = sealAt(mctx, kd, title, out.title);
     return out;
   };
+  // what gets saved: a seal never placed by hand is left out, so it keeps following the title
+  const toSave = (out: Layout, saved: Layout | undefined, o?: Obj): Layout => {
+    if (o === 'no' || saved?.no) return out;
+    const {no: _no, ...rest} = out;
+    return rest;
+  };
   const lay = eff(lays[k], def, kind);
   // the big cover of a one-episode series has no seal, but its 抖音 segment covers do: show where (faint) so it can be dragged here too
   const ghost = !pvSeg && !no && segs.length ? String(segs[0].n) : null;
@@ -600,25 +610,37 @@ function CoverEditor({p, e, c, k0, reload, onClose}: {p: string; e: string; c: C
     saveT.current = window.setTimeout(() => {
       saveT.current = undefined;
       api.patch(base(p, e), {layout: {[k]: next}}).then((r: any) => pushUndo(r.undo, r.label)).catch(errToast)
-        .finally(() => window.setTimeout(() => {   // (the file watcher's reload comes a little later)
-          if (--saving.current === 0 && !drag.current) setLays(latest.current);
-        }, 1500));
+        .finally(() => {
+          const seen = latest.current;   // the server's layout as this save landed
+          window.setTimeout(() => {   // (the file watcher's reload comes a little later, sometimes later than this)
+            // take the server's layout only if a reload has come since: an older one would put moved objects back
+            if (--saving.current === 0 && !drag.current && latest.current !== seen) setLays(latest.current);
+          }, 1500);
+        });
     }, 350);
   };
   // change one object; `done` = the gesture ended (then it is saved)
   const setObj = (o: Obj, v: Partial<L>, done = true) => {
     const cur = eff(lays[k], def, kind);
-    const next: Layout = {...cur, [o]: {...cur[o], ...v}};
+    const next = toSave({...cur, [o]: {...cur[o], ...v}}, lays[k], o);
     setLays((x) => ({...x, [k]: next}));
     if (done) persist(next);
   };
+  // put an object in the middle of the picture, across or up and down (the content picture by what you see of it)
+  const center = (o: Obj, ax: 'x' | 'y') => {
+    const b = visBox(o, bx[o], fgInk), l = lay[o];
+    if (!b || !l) return;
+    const d = ax === 'x' ? W / 2 - (b.x + b.w / 2) : H / 2 - (b.y + b.h / 2);
+    setObj(o, {[ax]: Math.round(l[ax] + d)});
+  };
   const resetAll = async () => {
     if (!(await confirmBox(tx('放回默认位置'), tx('{0}的所有对象都放回默认位置和统一字号？', tx(kind.name)), tx('放回')))) return;
-    setLays((x) => ({...x, [k]: def}));
-    persist(def);
+    const d0 = toSave(def, undefined);
+    setLays((x) => ({...x, [k]: d0}));
+    persist(d0);
   };
   const copyFrom = (from: K) => {
-    const src = eff(lays[from], defaults(mctx, c.kinds[from], bg, fg, title, sub), c.kinds[from]);
+    const src = toSave(eff(lays[from], defaults(mctx, c.kinds[from], bg, fg, title, sub), c.kinds[from]), lays[from]);
     setLays((x) => ({...x, [k]: src}));
     persist(src);
     toast(tx('已复制{0}的排版，再按安全框调一调', tx(c.kinds[from].name)));
@@ -696,7 +718,7 @@ function CoverEditor({p, e, c, k0, reload, onClose}: {p: string; e: string; c: C
       <div className="cv-body">
         <Stage scene={scene} bx={bx} issues={issues} sel={sel} setSel={setSel} setObj={setObj} drag={drag} />
         <div className="cv-side">
-          <div className="cv-sec">{tx('对象')} <span className="dim">{tx('在图上拖动；拉右下角的点缩放；方向键微调（按住 Shift 一次 10 像素）')}</span></div>
+          <div className="cv-sec">{tx('对象')} <span className="dim">{tx('在图上拖动；拉右下角的点缩放；方向键微调（按住 Shift 一次 10 像素）；拖到画面中线或别的对象的中线、左边会自动吸住（按住 Alt 不吸）')}</span></div>
           {[...OBJS].reverse().map((o) => {
             const l = lay[o], has = o === 'bg' ? !!bg : o === 'fg' ? !!fg : o === 'no' ? !!(no || ghost) : !!(o === 'title' ? title : sub);
             const text = o === 'title' ? title : sub;
@@ -715,6 +737,14 @@ function CoverEditor({p, e, c, k0, reload, onClose}: {p: string; e: string; c: C
                   {has && l && o === 'bg' && <><span className="spacer" />
                     <button className="btn secondary small" title={tx('等比放大到刚好铺满画面，居中')} onClick={(ev) => (ev.stopPropagation(), setObj('bg', def.bg!))}>{tx('铺满')}</button></>}
                 </div>
+                {has && l && sel === o && (
+                  <div className="cv-align" onClick={(ev) => ev.stopPropagation()}>
+                    <button className="btn secondary small" title={tx('放到画面左右的正中间（内容图按看得见的部分算）')} onClick={() => center(o, 'x')}>
+                      <i className="codicon codicon-arrow-both" />{tx('左右居中')}</button>
+                    <button className="btn secondary small" title={tx('放到画面上下的正中间（内容图按看得见的部分算）')} onClick={() => center(o, 'y')}>
+                      <i className="codicon codicon-arrow-both" style={{transform: 'rotate(90deg)'}} />{tx('上下居中')}</button>
+                  </div>
+                )}
                 {has && l && (o === 'title' || o === 'sub') && (
                   <label className="cv-brk" onClick={(ev) => ev.stopPropagation()}>{tx('分行')}
                     <input key={`${k}-${o}-${text}-${l.brk}`} defaultValue={l.brk || text} placeholder={text}
@@ -756,6 +786,7 @@ function Stage({scene, bx, issues, sel, setSel, setObj, drag}: {scene: Scene; bx
   setSel: (o: Obj | null) => void; setObj: (o: Obj, v: Partial<L>, done?: boolean) => void; drag: React.MutableRefObject<boolean>}) {
   const wrap = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), stage = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<[number, number]>([800, 600]);
+  const [guides, setGuides] = useState<{x?: number; y?: number}>({});   // the snap lines shown while dragging
   const [W, H] = scene.kind.size, M = Math.round(Math.max(W, H) * 0.1), TW = W + 2 * M, TH = H + 2 * M;
   const k = Math.max(0.05, Math.min(box[0] / TW, box[1] / TH));
   useLayoutEffect(() => {
@@ -820,10 +851,28 @@ function Stage({scene, bx, issues, sel, setSel, setObj, drag}: {scene: Scene; bx
     }
     drag.current = true;
     let last: Partial<L> = {};
+    // snapping: this object's centre to the picture's centre lines (= the safe frame's) and to the other objects' centres;
+    // its left edge to theirs (横版 titles are left-aligned). Within 8 screen pixels; Alt held = no snapping.
+    const me0 = visBox(o, b0, scene.fgInk)!, thr = 8 / k;
+    const others = OBJS.filter((x) => x !== o && x !== 'bg').map((x) => visBox(x, bx[x], scene.fgInk)).filter((b): b is Box => !!b);
     const move = (e2: PointerEvent) => {
       const dx = (e2.clientX - x0) / k, dy = (e2.clientY - y0) / k;
-      if (mode === 'move') last = {x: Math.round(l0.x + dx), y: Math.round(l0.y + dy)};
-      else {
+      if (mode === 'move') {
+        let sx = dx, sy = dy, gx: number | undefined, gy: number | undefined;
+        if (!e2.altKey) {
+          const cx = me0.x + me0.w / 2 + dx, cy = me0.y + me0.h / 2 + dy, lx = me0.x + dx;
+          let best = thr;
+          const tryX = (at: number, to: number) => { if (Math.abs(to - at) < best) (best = Math.abs(to - at)), (sx = dx + to - at), (gx = to); };
+          tryX(cx, W / 2);
+          for (const b of others) (tryX(cx, b.x + b.w / 2), tryX(lx, b.x));
+          best = thr;
+          const tryY = (at: number, to: number) => { if (Math.abs(to - at) < best) (best = Math.abs(to - at)), (sy = dy + to - at), (gy = to); };
+          tryY(cy, H / 2);
+          for (const b of others) tryY(cy, b.y + b.h / 2);
+        }
+        setGuides({x: gx, y: gy});
+        last = {x: Math.round(l0.x + sx), y: Math.round(l0.y + sy)};
+      } else {
         const f = Math.max(0.05, ((b0.w + dx) / b0.w + (b0.h + dy) / b0.h) / 2);
         last = o === 'bg' || o === 'fg' ? {w: Math.round(l0.w! * f)} : {size: Math.max(8, Math.round(l0.size! * f))};
       }
@@ -834,6 +883,7 @@ function Stage({scene, bx, issues, sel, setSel, setObj, drag}: {scene: Scene; bx
       el.removeEventListener('pointerup', up);
       el.removeEventListener('pointercancel', up);
       drag.current = false;
+      setGuides({});
       if (Object.keys(last).length) setObj(o, last, true);
     };
     el.addEventListener('pointermove', move);
@@ -857,6 +907,8 @@ function Stage({scene, bx, issues, sel, setSel, setObj, drag}: {scene: Scene; bx
             </div>
           );
         })}
+        {guides.x !== undefined && <div className="cv-guide v" style={{left: (M + guides.x) * k, top: 0, height: TH * k}} />}
+        {guides.y !== undefined && <div className="cv-guide h" style={{top: (M + guides.y) * k, left: 0, width: TW * k}} />}
       </div>
     </div>
   );

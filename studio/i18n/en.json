@@ -1819,7 +1819,6 @@
  "删掉{0}？": "Delete {0}?",
  "发到 AI 对话：通读这一集，写标题字、背景和内容提示词，填进这里（不调用出图接口，不花钱）": "Send to the AI chat: it reads the episode and writes the title text and the background and content prompts here (no image API is called, nothing is paid)",
  "只有场景，不画人和字；建议 2048×2048": "The scene only, no people or text; 2048×2048 recommended",
- "在图上拖动；拉右下角的点缩放；方向键微调（按住 Shift 一次 10 像素）": "Drag on the picture; drag the bottom-right dot to resize; arrow keys nudge (Shift: 10 px)",
  "在要换行的地方打一个 /，比如「周朝/八百年」；只改分行，字要在「标题字」里改": "Type a / where a line should break, e.g. \"周朝/八百年\"; only the breaks change here, the words are edited under Title text",
  "复制{0}的排版": "Copy the {0} layout",
  "外边框：成图的范围（框外变暗，导出时不要）": "Outer frame: the finished picture (outside is dimmed and not exported)",
@@ -1875,5 +1874,13 @@
  "铺满": "Fill",
  "阿里妈妈方圆体": "Alimama FangYuanTi",
  "（统一）": " (standard)",
- "，平台裁成 {0}": ", cropped to {0} by the platform"
+ "，平台裁成 {0}": ", cropped to {0} by the platform",
+ "在图上拖动；拉右下角的点缩放；方向键微调（按住 Shift 一次 10 像素）；拖到画面中线或别的对象的中线、左边会自动吸住（按住 Alt 不吸）": "Drag on the picture; drag the bottom-right dot to resize; arrow keys nudge (Shift: 10 px); dragging snaps to the picture's centre lines and to other objects' centres and left edges (hold Alt not to snap)",
+ "左右居中": "Centre across",
+ "上下居中": "Centre up–down",
+ "放到画面左右的正中间（内容图按看得见的部分算）": "Put it in the middle of the picture, left to right (the content picture by its visible part)",
+ "放到画面上下的正中间（内容图按看得见的部分算）": "Put it in the middle of the picture, top to bottom (the content picture by its visible part)",
+ "分段封面用，大集不加": "For the segment covers; not on the full episode",
+ "分段封面的段号": "Segment number",
+ "分段封面的段号：大集不加，抖音每段的封面印在这里；拖它就是调分段封面": "The segment number: not on the full episode; each Douyin segment cover has it here. Drag it to place it on the segment covers"
 }
