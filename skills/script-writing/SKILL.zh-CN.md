@@ -6,9 +6,13 @@
 
 ## 先读
 
-1. `workspace/docs/我的规矩.md`、`workspace/projects/<项目>/项目规矩.md`：优先于本技能。
-2. `project.toml` 的 `[generate]`：`tone`、`humor`、`memes`、`writing_voice`（口吻）、`fact_mode`（史实模式），`minutes`（时长）、`lang`。
-3. 资料按项目语言读：`lang = "zh"` 读 `references/zh-CN/`，`lang = "en"` 读 `references/en/`（那里没有的，按 zh-CN 的方法做，例子换成英文），另读 `../animation-studio/references/zh-CN/english.md`。
+1. **找到项目和稿子目录**：用户给了目录，草稿、`facts.md`、`hooks.md` 都在那个目录里读写；没给，就在 `workspace/projects/*/project.toml` 里按 `title` 找到项目，稿子放 `episodes/<集>/drafts/`。还没有项目见 [写进剧本](references/zh-CN/output.md) 末节。
+2. **同一集已有的稿子**：`hooks.md`（主线、分段、段尾悬念）、`facts.md`、已写好的段落。用户认可过的段落是口吻、句长、梗密度的样板，新段跟着它写。
+3. `workspace/docs/我的规矩.md`、`workspace/projects/<项目>/项目规矩.md`：优先于本技能。
+4. `project.toml` 的 `[generate]`：`tone`、`humor`、`memes`、`writing_voice`（口吻）、`fact_mode`（史实模式），`minutes`（时长）、`lang`。
+5. 资料按项目语言读：`lang = "zh"` 读 `references/zh-CN/`，`lang = "en"` 读 `references/en/`（那里没有的，按 zh-CN 的方法做，例子换成英文），另读 `../animation-studio/references/zh-CN/english.md`。
+
+**冲突时听谁的**：用户这一轮的话 > 用户认可过的稿子和决定（分段、口吻、长度）> 我的规矩、项目规矩 > `project.toml` > 本技能默认。照高的做；交付时把对不上的旧规矩列出来，请用户更新。
 
 ## 按请求进入
 
@@ -23,21 +27,22 @@
 ## 完整流程
 
 1. **定三件事**：这段要回答的**一个核心问题**；长度（秒数或字数，按 [长度](references/zh-CN/length.md) 换算信息量）；史实模式和口吻（项目没写就用默认：核实骨架+演绎、动画讲故事）。
-2. **建事实表**：列出这段的核心事实（人物、年代、结局、关键事件、数字、引语），逐条查到出处，写进草稿旁边的 `facts.md`（格式见 [事实核查](references/zh-CN/fact-check.md)）。查不到的核心事实不写，换一个查得到的切口。**演绎的部分（场景、对话、动作）不进事实表，但不能和核心事实冲突。**
+2. **建事实表**：列出这段的核心事实（人物、年代、结局、关键事件、数字、引语），逐条查到出处，写进草稿旁边的 `facts.md`（格式见 [事实核查](references/zh-CN/fact-check.md)；编号接着表里最大的号往下编）。查不到的核心事实不写，换一个查得到的切口。**演绎的部分（场景、对话、动作）不进事实表，但不能和核心事实冲突。**
 3. **选结构**：从 [历史叙事](references/zh-CN/history-narrative.md) 的六种结构里选一种，先列提纲：问题 → 证据事件 → 转折 → 回答问题。真实人物题材读 `references/real-person.md`（未写好前按历史叙事，在世人物不演绎言行）。
-4. **写草稿**：按 [口吻](references/zh-CN/voices.md) 写。开头用 topic-hook 选定的钩子。抽象词落到具体（见 [绝 AI 味](references/zh-CN/anti-ai.md) 第一节）。写进 `episodes/<集>/drafts/<段>-v<N>.md`。
-5. **自查**：跑检查脚本，逐条处理：
+4. **写草稿**：按 [口吻](references/zh-CN/voices.md) 写，照它的「演出来」一节：每场一个能画的场面，原文翻成口语，人物关系和反常的狠事讲透。开头用 topic-hook 选定的钩子。抽象词落到具体（见 [绝 AI 味](references/zh-CN/anti-ai.md) 第一节）。写进第 1 步的稿子目录：`<段>-v<N>.md`。
+5. **自查**：跑检查脚本，逐条处理。在 animation-studio 仓库根目录运行，稿子写全路径：
    ```bash
-   python3 studio/tools/script_check.py drafts/seg1-v1.md --secs 100   # 草稿（一行一句），100 秒预算
-   python3 studio/tools/script_check.py episodes/ep01/script.toml   # 定稿
+   python3 studio/tools/script_check.py <稿子目录>/seg1-v1.md --secs 100   # 草稿（一行一句），100 秒预算
+   python3 studio/tools/script_check.py <项目目录>/episodes/ep01/script.toml   # 定稿
    ```
-   检查脚本按文字的语言读 `references/<语言>/checklist.toml` 里的词表（`--lang zh|en` 可指定）。再从最终稿反查事实表：标题、钩子、每个数字和年代都对得上。
-6. **交付**：给用户看草稿 + 事实表摘要 + 检查结果。用户点头后，按 [写进剧本](references/zh-CN/output.md) 进 `script.toml`。
+   检查脚本按文字的语言读 `references/<语言>/checklist.toml` 里的词表（`--lang zh|en` 可指定）。再从最终稿反查事实表：标题、钩子、每个数字和年代都对得上；「这时」「后来」「十三年后」这类时间说法和史实先后一致。
+6. **交付**：给用户看草稿 + 事实表摘要 + 检查结果 + 发现的规矩冲突。用户点头后，按 [写进剧本](references/zh-CN/output.md) 进 `script.toml`。
 
 ## 硬规矩
 
 - **核心事实不编**：人物、年代、结局、关键事件、数字、直接引语都要有出处。为了钩子更猛去改核心事实 = 错。
 - **演绎可以，含糊不行**：场景、对话、表情、心理可以演绎，直接讲，不加「据说」「可能」「或许」「相传」。真有史料分歧且影响结论时，明说「《史记》说…《竹书纪年》说…」，这是信息，不是含糊。
+- **有原话的台词**：史书里有原话的（「遂成豎子之名」→「倒成全了这小子的名声」），事实表抄原文，备注「原话的白话译法」。没有原话的台词是演绎，不进表，也不能说成是原话。
 - **在世人物**：言行只写有公开可查报道的，不演绎对话和心理。
 - **字幕**：一句一行，句尾不加 。，；、。字幕永远一行：渲染时在标点处把长句切成几截，**两个标点之间不超过 22 字**（英文一句 ≤16 词）；一句最好不超过 40 字（一口气）。角色台词 ≤10 字（英文 ≤8 词）。
 - **不废话，但说透**：观众默认不懂历史。删掉只表态度、渲染气氛、复述的句子；但每个事实背后的「这是什么 / 为什么 / 所以呢」要讲出来。**控制字数**：每段先定秒数预算，省字不省事实，一段一般 1.5–2 分钟、350–460 字（见 [口吻](references/zh-CN/voices.md) 末节）。

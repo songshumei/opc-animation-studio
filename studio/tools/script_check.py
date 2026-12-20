@@ -56,10 +56,10 @@ def finder(lang, words, start_only=False, not_after=""):
     for w in words:
         if lang == "en":
             core = r"\b" + re.escape(w) + r"\b"
-            pats.append((w, re.compile((r"(?:^|,\s*)" if start_only else "") + core, re.I)))
+            pats.append((w, re.compile((r"(?:^|[,:]\s*)" if start_only else "") + core, re.I)))
         else:
             core = (f"(?<![{not_after}])" if not_after else "") + re.escape(w)
-            pats.append((w, re.compile(r"(?:^|，)" + core if start_only else core)))
+            pats.append((w, re.compile(r"(?:^|[，：:])" + core if start_only else core)))
 
     def find(t):
         hits = [w for w, p in pats if p.search(t)]

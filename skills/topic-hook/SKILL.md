@@ -30,8 +30,8 @@ If the user says "just write it all", take the top-scored version and go on with
 ## Flow (one episode)
 
 1. **Main question**: one sentence the viewer understands, the body can answer and the sources can back. Example: "Wei had the most talent of any state; why was it the first to be broken?"
-2. **Fact pool**: verify the episode's core facts first and write them into `drafts/facts.md` (format: script-writing's fact-check.md). **Hooks are picked only from verified facts.**
-3. **Segments**: split by script-writing's length.md: about 2 minutes a segment (an 8-minute episode ≈ 4 segments), one small question each; write each segment's opener and closing cliffhanger (hooks.md, section 3).
+2. **Fact pool**: verify the episode's core facts first and write them into `facts.md` in the draft folder (the folder the user names, else `episodes/<ep>/drafts/`; format: script-writing's fact-check.md). **Hooks are picked only from verified facts.**
+3. **Segments**: split by script-writing's length.md: about 2 minutes a segment (an 8-minute episode ≈ 4 segments), one small question each; write each segment's opener and closing cliffhanger (hooks.md, section 3). **Check the time order across segments**: mark any flashback in the segment table, and make time words in cliffhangers ("by then", "later") match the real order.
 4. **Opening hook**: 3–5 versions that differ in entry point and mechanism, not in synonyms; label each with its type, actual length, estimated seconds and where the body pays it off.
 5. **Score and recommend**: score each version with scoring.md, recommend one and say why. Write it into `drafts/hooks.md`.
 6. **Hand to the user**; after the pick, go to script-writing.

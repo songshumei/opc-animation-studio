@@ -21,6 +21,18 @@ A calm, clear narrator; suspense from facts, not jokes.
 > In 403 BCE the Zhou king made three ministers' families lords.
 > In effect he ruled that taking your master's land was legal.
 
+## Both: show it
+
+Correct facts only pass. Viewers remember pictures and people.
+
+- **One scene you can draw in every part**: pick an act from the source and stage it so the viewer sees it; staged details must agree with the source.
+  Source: *she was rude to her husband in front of Wu Qi* → "At dinner, the princess snapped at her husband right in front of Wu Qi"
+- **Spoken language, not a word-for-word rendering**: no "in the capacity of", "whereupon", "by law he was punished".
+- **Say how people are related the first time they meet**: "Sun Bin, his old classmate; they learned war from the same teacher". Only then does the betrayal hurt.
+- **After a shocking act, say what it meant**: "They cut off his feet and tattooed his face. The message: you're finished, and no one will ever see you again."
+- **Close each scene with one short line** the viewer can take away, ideally a picture: "Wei's best general, driven out by one dinner party." Judgments across a segment stay at one or two.
+- **Match the approved segments**: within an episode, keep sentence length, word choice and joke density in line with what the user approved. If a project rule disagrees with an approved segment, follow the segment and tell the user.
+
 ## Both: no filler, but explain
 
 - Cut lines that only set a mood, state an attitude or repeat.
