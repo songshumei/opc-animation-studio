@@ -50,6 +50,7 @@ description: "动画系列的导演流程（剧情、科普、历史讲解等题
 
 ## 流程
 
+1. **选题与钩子**：用 **topic-hook** 技能（`skills/topic-hook/`：选题卡、一集的主线和分段、开头钩子出几版并打分）。
 1. **剧本**：用 **script-writing** 技能（`skills/script-writing/`：史实模式、口吻、绝 AI 味、事实核查表、`studio/tools/script_check.py` 检查）。用户给段落或想法 → 先拿一段做样板，用户点头再铺开。写进 `drafts/` 草稿，用户确认后再进 `script.toml`。
 2. **卡片**：每个反复出现的角色、场景、关键道具，在资产库里有一张卡。外观锚点用角色工坊点选生成，定稿后**冻结**。见 [镜头提示词](references/shot-prompts.md#角色卡)。
 3. **分镜**：按 [分镜](references/storyboard.md) 拆镜头：每镜一个叙事任务、一个看得懂的动作、一个交接点。换地点、换时间、换段落的接缝，从特效库选一个转场（看 `library/effects/README.md` 的「何时用」），写进镜头的 `transition`。

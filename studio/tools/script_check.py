@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Voice-over script checker: subtitle length, end punctuation, hedge words, AI-flavoured phrases and sentence
 patterns.  Works on a draft (one sentence per line; '#', '##', '>' and blank lines skipped; 'who：line' is a
-character line) or on an episode script.toml ([[line]] text / who).  Standard library only (Python 3.9+).
+character line; '- ' bullets and '**' lines are notes) or on an episode script.toml ([[line]] text / who).  Standard library only (Python 3.9+).
 
     python3 studio/tools/script_check.py drafts/seg1-v1.md [--voice animation|talk] [--json]
 
@@ -53,9 +53,8 @@ def read_draft(path):
     with open(path, encoding="utf-8") as f:
         for n, raw in enumerate(f, 1):
             s = raw.rstrip("\n").strip()
-            if not s or s.startswith("#") or s.startswith(">") or s.startswith("```") or s.startswith("|"):
-                continue
-            s = re.sub(r"^[-*]\s+", "", s)
+            if not s or s.startswith(("#", ">", "```", "|", "- ", "* ", "**")):
+                continue   # headings, notes, tables and bullet lines are not script
             who, text = None, s
             m = ROLE.match(s)
             if m and not re.match(r"^\d", m.group(1)) and not set(m.group(1)) & NOT_NAME:
