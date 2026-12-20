@@ -35,6 +35,7 @@ ABSTRACT = ["意义", "格局", "本质", "深远", "影响力", "重要作用",
 END_PUNCT = "。，；、,.;"
 QUESTION = re.compile(r"[？?]\s*$")
 
+NOT_NAME = set("说评认问喊道于是了对着把被给让称讲答叹骂")   # "李克评他：" / "等于承认：" are narration, not a name
 ROLE = re.compile(r"^\s*([^\s：:，,]{1,5})[：:]\s*(.+)$")   # who：line (names up to 5 chars)
 
 
@@ -57,7 +58,7 @@ def read_draft(path):
             s = re.sub(r"^[-*]\s+", "", s)
             who, text = None, s
             m = ROLE.match(s)
-            if m and not re.match(r"^\d", m.group(1)):
+            if m and not re.match(r"^\d", m.group(1)) and not set(m.group(1)) & NOT_NAME:
                 who, text = m.group(1), m.group(2)
             out.append({"n": n, "who": who, "text": strip_marks(text)})
     return out
@@ -202,6 +203,7 @@ def main():
     ap.add_argument("file")
     ap.add_argument("--voice", choices=["animation", "talk"], default="animation")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--secs", type=float, help="time budget for this text in seconds: over budget is something to fix")
     a = ap.parse_args()
     try:
         lines = read_toml(a.file) if a.file.endswith(".toml") else read_draft(a.file)
@@ -212,6 +214,10 @@ def main():
         print("没有找到句子（草稿一行一句；script.toml 要有 [[line]]）", file=sys.stderr)
         return 2
     fix, look, stats = check(lines, a.voice)
+    if a.secs and stats["est_secs"] > a.secs * 1.1:
+        over = stats["est_secs"] - a.secs
+        fix.append({"line": 0, "id": "全文", "kind": "超时长", "text": "",
+                    "msg": f"约 {stats['est_secs']} 秒，预算 {a.secs:g} 秒，多了约 {over:g} 秒（约 {round(over * 3.9)} 字）：先删氛围和评论，再省字"})
     fix.sort(key=lambda x: x["line"])
     look.sort(key=lambda x: x["line"])
     if a.json:
