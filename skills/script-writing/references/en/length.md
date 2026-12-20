@@ -1,6 +1,6 @@
 # Length (English)
 
-English narration runs at about 150 words a minute (2.5 a second); the checker estimates seconds with that.
+English narration runs at about 150 words a minute (2.5 a second); the checker estimates seconds with that and reports "over budget" only when the estimate is **more than 10% over** `--secs`; anything under that may be delivered, with a note.
 
 ## Time → words
 

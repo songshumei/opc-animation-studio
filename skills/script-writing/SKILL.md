@@ -11,7 +11,7 @@ Turn a chosen topic into narration that is **easy to listen to, trustworthy and 
 
 ## Read first
 
-1. **Find the project and the draft folder**: if the user names a folder, read and write the drafts, `facts.md` and `hooks.md` there; otherwise find the project by `title` in `workspace/projects/*/project.toml` and keep drafts in `episodes/<ep>/drafts/`. No project yet: see the last section of output.md.
+1. **Find the project and the draft folder**: if the user names a folder, read and write the drafts, `facts.md` and `hooks.md` there; otherwise find the project by `title` in `workspace/projects/*/project.toml` and keep drafts in `episodes/<ep>/drafts/`. Even with a folder given, find the matching project for its voice settings; if it does not match what the user said (title, length, segment count), use the closest one and say so when delivering. No project yet: see the last section of output.md.
 2. **What the episode already has**: `hooks.md` (main question, segments, cliffhangers), `facts.md` and the segments already written. A segment the user approved is the model for voice, sentence length and joke density: new segments follow it.
 3. `workspace/docs/我的规矩.md` and `workspace/projects/<project>/项目规矩.md`: they override this skill.
 4. `project.toml` `[generate]`: `tone`, `humor`, `memes`, `writing_voice`, `fact_mode`; plus `minutes` and `lang`.
@@ -32,7 +32,7 @@ Turn a chosen topic into narration that is **easy to listen to, trustworthy and 
 ## Full flow
 
 1. **Settle three things**: the **one question** this segment answers; the length (seconds or characters/words; length.md converts it into how much content); the fact mode and voice (default if the project is silent: verified skeleton + dramatization, animated storytelling).
-2. **Fact table**: list the core facts (people, dates, outcomes, key events, numbers, quotes), find a source for each, and write them into `facts.md` next to the draft (fact-check.md; number on from the highest ID in the table). A core fact with no source is not used: pick another angle that can be sourced. **Dramatized parts (scenes, dialogue, gestures) do not go into the table, but must not contradict a core fact.**
+2. **Fact table**: list the core facts (people, dates, outcomes, key events, numbers, quotes), find a source for each, and write them into `facts.md` next to the draft (fact-check.md; number on from the highest ID in the table). A core fact with no source is not used: pick another angle that can be sourced. **Check the segment table's and the hook's claims for this segment too** (relationships, roles, order, places); fix what does not hold and tell the user. **Dramatized parts (scenes, dialogue, gestures) do not go into the table, but must not contradict a core fact.**
 3. **Structure**: pick one of the six in history-narrative.md and outline: question → evidence events → turn → answer. Real-person topics: `references/<lang>/real-person.md` (until it exists, follow history-narrative; living people are never dramatized).
 4. **Draft**: write in the voice from voices.md and follow its "show it" section: one scene you can draw in every part, sources put into spoken language, relationships and shocking acts explained. Open with the hook picked in topic-hook, make every abstract word concrete (anti-ai.md, section 1). Save as `<seg>-v<N>.md` in the draft folder from step 1.
 5. **Self-check**: run the checker and handle every item. Run it from the animation-studio repo root with full paths to the drafts:

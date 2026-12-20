@@ -38,7 +38,7 @@ If the user says "just write it all", take the top-scored version and go on with
 
 ## Hard rules
 
-- **Facts in a hook are checked too**: the hook is the line people believe most. Changing a number, adding a conspiracy or inventing dialogue to make it punchier is wrong. A question must not imply something unsupported ("Was he poisoned?").
+- **Facts in a hook are checked too**: the hook is the line people believe most. Changing a number, adding a conspiracy or inventing dialogue to make it punchier is wrong. A question must not imply something unsupported ("Was he poisoned?"). Call people by what they were called then: a title earned later is "the man later known as Lord Shang".
 - **A hook must pay off**: what the opening asks, the body answers; what it promises, the body shows.
 - **Each episode stands alone**: no "last episode" or "next episode"; an event may recur across episodes from different angles.
 - **First 3 seconds ≈ 12 Chinese characters / 7 English words; first 10 seconds ≈ 40 characters / 25 words** (see hooks.md). The first line gives a concrete fact: no greeting, no résumé, no "did you know".
