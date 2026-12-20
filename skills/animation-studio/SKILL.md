@@ -1,88 +1,90 @@
 ---
 name: animation-studio
-description: "动画系列的导演流程（剧情、科普、历史讲解等题材都适用，一集一集做）：剧本留存结构 → 角色/场景卡（外观锚点）→ 分镜 → 每镜 Seedance/LibTV 提示词 → 本地火柴人/方块人示意动画 → 声音设计 → 检查。用于：写或改剧本段落、拆分镜、写镜头/视频提示词、做火柴人示意、配音效音乐、出片前检查。数据都在本项目的工作台（workspace/）里。"
+description: "Director's workflow for an animated series (drama, explainer, history; one episode at a time): retention-shaped script → character / scene cards (look anchors) → storyboard → per-shot Seedance / LibTV prompts → local stick-figure / block-figure preview animation → sound design → review. Use when: writing or revising script segments, breaking into shots, writing shot / video prompts, making a stick-figure preview, adding sound and music, checking before export (拆分镜、写镜头提示词、火柴人示意、配音效音乐、出片前检查). All data lives in this project's workbench (workspace/)."
 ---
 
-# 动画导演
+# Animation director
 
-## 先读用户和项目的规矩
+[中文](SKILL.zh-CN.md)
 
-开工前先读这两份（有的话），它们**优先于**本技能的默认做法：
+## Read the user's and the project's rules first
 
-- `workspace/docs/我的规矩.md`：用户自己的规矩，所有项目通用（语言、哪些事要先问、哪些不能做）。
-- `workspace/projects/<项目>/项目规矩.md`：这个项目的标杆、设定、禁用词、时代包、示例镜头。
+Before starting, read these two (if they exist); they **override** this skill's defaults:
 
+- `workspace/docs/我的规矩.md`: the user's own rules for every project (language, what to ask first, what never to do).
+- `workspace/projects/<project>/项目规矩.md`: this project's benchmarks, setting, banned words, era pack, sample shots.
 
-## 分工（先记住这个）
+## Who does what (remember this first)
 
-- **用户写剧本**。工具是「剧本 + 提示词仓库」：剧本、角色、场景、道具、镜头提示词都是带版本的数据。
-- **这里做示意**：本地用火柴人/方块人动画（Remotion `stick` 模板）验证节奏和画面，不追求成片质量。
-- **成片去 Seedance / LibTV**：我们交付能直接粘贴的镜头提示词，不在这里操作外部视频平台。
+- **The user writes the script.** The tool is a "script + prompt repository": script, characters, scenes, props and shot prompts are versioned data.
+- **Here we make previews**: local stick-figure / block-figure animation (Remotion `stick` template) to check pacing and pictures, not final quality.
+- **Final footage is made on Seedance / LibTV**: we deliver shot prompts ready to paste; we do not operate external video platforms from here.
 
-## 数据在哪
+## Where things are
 
-| 东西 | 位置 |
+| What | Where |
 |---|---|
-| 剧本 | `workspace/projects/<项目>/episodes/<集>/script.toml`（`[[line]]` 句，`[[scene]]` 场；系列→集→段→场→句） |
-| 镜头 | 同目录 `shots/<id>.toml`（`line =` 指向起始句；没有镜头的句子延续上一个镜头）。`<id>` 只是内部 ID（文件名，永远不变，不表示顺序；新镜头用 `s` + 4 位随机字母数字，如 `s7k2q`）；同一句里多个镜头的先后用 `order = 1, 2…`。**跟人说话一律用编号**：镜头和句子都是段号-段内序号，按讲述顺序现算，工作台和 CSV 里显示的就是它；两者长得一样，所以前面要写「镜头 2-05」「句 2-05」。句子的 `id`（script.toml 里的 02-23）同样只是内部 ID |
-| 角色/场景/道具卡 | `workspace/library/assets/assets.json`：`prompt`（外观锚点，中文）、`prompt_en`、`dims`、`tags` |
-| 维度词库、原型卡片、三视图模板 | `workspace/library/prompts/vocab.toml` |
-| 画风包（画风锚点、适合题材、引擎参数） | `styles/<id>/` |
-| 写作指南：钩子、梗、结构模板、画面密度、画面提示词标准 | `workspace/library/writing/` |
-| 音效/音乐素材库 | `workspace/library/sound/`（全部 CC0，`catalog.json` 可搜） |
-| 字体 | `workspace/library/fonts/`（OFL 开源） |
-| **特效库** | `library/effects/README.md`（中英双语：转场、画面文字、背景氛围、火柴人词汇（背景/道具/姿势/表情/服饰/配饰/小特效），每条有画面、何时用、别用于、参数、例子、预览图）；源文件 `library/effects/transitions.toml`、`overlays.toml`、`looks.toml`、`stick.toml` |
-| 用户的规矩、方案文档 | `workspace/docs/` |
-| 英文版：画面文字对照表、英文发音表 | `workspace/projects/<项目>/screen.en.toml`（镜头里的中文画面文字 → 英文，整句完全一样才替换）、`pronounce.en.toml`；旁白译文在每句的 `en`。还缺什么：`GET /api/episodes/<项目>/<集>/version/en` |
-| 项目的规矩（设定、时代包、禁用词） | `workspace/projects/<项目>/项目规矩.md` |
+| Script | `workspace/projects/<project>/episodes/<ep>/script.toml` (`[[line]]` sentences, `[[scene]]` scenes; series → episode → segment → scene → line) |
+| Shots | `shots/<id>.toml` in the same folder (`line =` points to the first line; a line with no shot continues the previous shot). `<id>` is only an internal id (the file name; never changes, says nothing about order; new shots use `s` + 4 random letters/digits, e.g. `s7k2q`); several shots on one line are ordered with `order = 1, 2…`. **When talking to people, always use numbers**: shots and lines are both segment-number-index-in-segment, computed in telling order, as the workbench and CSV show; they look alike, so say "shot 2-05" or "line 2-05". A line's `id` (02-23 in script.toml) is also internal only |
+| Character / scene / prop cards | `workspace/library/assets/assets.json`: `prompt` (look anchor, Chinese), `prompt_en`, `dims`, `tags` |
+| Dimension vocabulary, archetype cards, three-view template | `workspace/library/prompts/vocab.toml` |
+| Style packs (style anchor, suitable subjects, engine settings) | `styles/<id>/` |
+| Writing guides: hooks, memes, structure templates, visual density, image-prompt standard | In the skills: `skills/topic-hook/references/<lang>/hook-toolbox.md`, `skills/script-writing/references/<lang>/` (structures, memes), this skill's `references/<lang>/` (visual-density, prompt-standard) |
+| Sound effects / music library | `workspace/library/sound/` (all CC0; search `catalog.json`) |
+| Fonts | `workspace/library/fonts/` (OFL) |
+| **Effects library** | `library/effects/README.md` (bilingual: transitions, on-screen text, background looks, stick-figure vocabulary (backgrounds / props / poses / expressions / clothing / accessories / small effects); each entry has picture, when to use, not for, parameters, example, preview); sources `library/effects/transitions.toml`, `overlays.toml`, `looks.toml`, `stick.toml` |
+| The user's rules, plans | `workspace/docs/` |
+| English version: on-screen text table, English pronunciation table | `workspace/projects/<project>/screen.en.toml` (Chinese on-screen text in shots → English; replaced only on an exact whole-text match), `pronounce.en.toml`; narration translations in each line's `en`. What's missing: `GET /api/episodes/<project>/<ep>/version/en` |
+| Project rules (setting, era pack, banned words) | `workspace/projects/<project>/项目规矩.md` |
 
-## 硬规矩（违反就是错）
+References are per language: `references/zh-CN/` now; `references/en/` is still to be written, so English projects use the zh-CN guides plus `references/zh-CN/english.md`.
 
-- **先看项目语言**：`project.toml` 里 `lang = "en"` 的是英文项目，旁白、台词、上屏文字全用英文，先读 [英文项目怎么写](references/english.md)；下面按字数的规则换成那里按词数的规则。
-- 旁白句尾不加 。，；、 ；字幕一行不换行，长句拆成 ≤22 字的分段（英文：每句 ≤16 词）。
-- **留存率第一**：反差、人设、现代场景、三连反转、短台词。见 [留存结构](references/retention.md)。
-- 每个事实都要讲清「发生了什么 + 意味着什么 + 为什么」，前后有因果。
-- 画面文字卡不重复字幕；不要顶部 HUD；不重复同一个场景。
-- **转场、画面文字、背景氛围、火柴人的背景/道具/姿势/表情/服饰/配饰/小特效，都只用特效库里有的名字**（写错构建会停下并提示近似名）：`transition = "iris"`、`[[overlays]] type = "quote"`、`look = ["paper"]`，参数照 `library/effects/README.md`。不要在镜头里临时写代码做效果；库里没有的，先加进库（引擎 `studio/render/src/fx/` + 目录 `library/effects/*.toml` + `python3 studio/pipeline/fxlib.py --check --doc` + `fx_preview.py`），再在镜头里用。
-- **凡是花钱的生成（生图、AI 润色、TTS 付费、视频平台）都要先在页面弹窗确认**，服务器没有 `confirm_cost` 会拒绝。
-- 不删「AI 生成」标识。不绕过任何平台的反爬/风控。
-- 工作区文件默认由用户在网页上「提交」，不要替用户提交。用户让你提交时，**只 `git add` 你自己改的路径**（如 `projects/zhou/episodes/ep01/`），绝不 `git add -A` / `git commit -a`：工作区里可能有别人（别的会话）没提交的改动。
+## Hard rules (breaking one is a mistake)
 
-## 流程
+- **Check the project language first**: `lang = "en"` in `project.toml` is an English project: narration, character lines and on-screen text all in English; read [writing English projects](references/zh-CN/english.md) first, and swap the character-count rules below for its word-count rules.
+- No trailing 。，；、 on narration; a subtitle never wraps: split long sentences into pieces ≤22 characters (English: ≤16 words a sentence).
+- **Retention first**: contrast, personas, modern scenes, triple reversals, short lines. See [retention](references/zh-CN/retention.md).
+- Every fact says "what happened + what it means + why", linked by cause.
+- On-screen cards never repeat the subtitle; no top HUD; never repeat the same scene.
+- **Transitions, on-screen text, background looks and stick-figure backgrounds / props / poses / expressions / clothing / accessories / small effects use only names from the effects library** (a wrong name stops the build and suggests close names): `transition = "iris"`, `[[overlays]] type = "quote"`, `look = ["paper"]`, parameters per `library/effects/README.md`. Do not write ad-hoc effect code in a shot; if the library lacks it, add it to the library first (engine `studio/render/src/fx/` + catalog `library/effects/*.toml` + `python3 studio/pipeline/fxlib.py --check --doc` + `fx_preview.py`), then use it in the shot.
+- **Every paid generation (images, AI polish, paid TTS, video platforms) is confirmed in a page dialog first**; the server refuses a call without `confirm_cost`.
+- Never remove "AI generated" labels. Never get around any platform's anti-scraping / risk controls.
+- Workspace files are committed by the user on the web page; do not commit for them. When the user asks you to commit, **`git add` only the paths you changed** (e.g. `projects/zhou/episodes/ep01/`), never `git add -A` / `git commit -a`: the workspace may hold others' (other sessions') uncommitted changes.
 
-1. **选题与钩子**：用 **topic-hook** 技能（`skills/topic-hook/`：选题卡、一集的主线和分段、开头钩子出几版并打分）。
-1. **剧本**：用 **script-writing** 技能（`skills/script-writing/`：史实模式、口吻、绝 AI 味、事实核查表、`studio/tools/script_check.py` 检查）。用户给段落或想法 → 先拿一段做样板，用户点头再铺开。写进 `drafts/` 草稿，用户确认后再进 `script.toml`。
-2. **卡片**：每个反复出现的角色、场景、关键道具，在资产库里有一张卡。外观锚点用角色工坊点选生成，定稿后**冻结**。见 [镜头提示词](references/shot-prompts.md#角色卡)。
-3. **分镜**：按 [分镜](references/storyboard.md) 拆镜头：每镜一个叙事任务、一个看得懂的动作、一个交接点。换地点、换时间、换段落的接缝，从特效库选一个转场（看 `library/effects/README.md` 的「何时用」），写进镜头的 `transition`。
-4. **镜头提示词**：按 [镜头提示词](references/shot-prompts.md) 的固定顺序写 Seedance/LibTV 提示词，角色和画风段**原样复制**卡片内容，末尾加负面词。
-5. **火柴人示意**：用 `stick` 模板（`studio/render/src/stick.tsx`）出示意，先出静帧给用户看，再出动画。
-   配色按集设：`script.toml` 的 `[style] palette = "vivid"`（鲜明配色）和 `[style.tones]`（每段一个主色调），见 `library/effects/stick.toml` 开头；镜头里不用写。
-   **本地代码引擎画风（B1–B9）**：项目 `[defaults]` 写了 `style_pack`（或用户说「这个项目用 B9 白板」，就替他写上），分镜改用 `layers` / `whiteboard` / `pixel` 模板，先读 [本地画风怎么写镜头](references/code-styles.md) 和 `styles/<style_pack>/zh-CN/` 的制作规范（production-spec.md）、验收标准（acceptance.md）。
-6. **声音**：按 [声音设计](references/sound.md) 给每场定环境底、动作音效、情绪点，从素材库挑，记下署名。
-7. **检查**：交付前过一遍 [检查清单](references/review.md)。整集导出后会自动跑「成片质检」（`studio/pipeline/qc.py`，结果在 `cache/projects/<项目>/<集>/qc.md`），⚠️ 的项逐个看过再交付。
+## Flow
 
-## 工具命令
+1. **Topic and hook**: use the **topic-hook** skill (`skills/topic-hook/`: topic cards, an episode's through-line and segments, several scored opening hooks).
+1. **Script**: use the **script-writing** skill (`skills/script-writing/`: fact modes, voice, anti-AI flavour, fact table, the `studio/tools/script_check.py` checker). If the user gives a paragraph or an idea, make one segment as a sample first and spread it only after a yes. Write drafts into `drafts/`; into `script.toml` only after the user confirms.
+2. **Cards**: every recurring character, scene and key prop has a card in the asset library. Look anchors are generated by picking in the character workshop and **frozen** once final. See [shot prompts](references/zh-CN/shot-prompts.md#角色卡).
+3. **Storyboard**: split into shots per [storyboard](references/zh-CN/storyboard.md): one story job, one readable action and one hand-off per shot. At seams (new place, new time, new segment) pick a transition from the effects library ("when to use" in `library/effects/README.md`) and write it into the shot's `transition`.
+4. **Shot prompts**: write Seedance / LibTV prompts in the fixed order of [shot prompts](references/zh-CN/shot-prompts.md); **copy** the character and style paragraphs from the cards verbatim; end with negative words.
+5. **Stick-figure preview**: use the `stick` template (`studio/render/src/stick.tsx`); show stills to the user first, then animate.
+   Colours are set per episode: `[style] palette = "vivid"` and `[style.tones]` (one main tone per segment) in `script.toml`, see the top of `library/effects/stick.toml`; nothing to write in shots.
+   **Local code-engine styles (B1–B9)**: if the project's `[defaults]` has `style_pack` (or the user says "use B9 whiteboard for this project", then write it for them), shots use the `layers` / `whiteboard` / `pixel` templates; read [writing shots for local styles](references/zh-CN/code-styles.md) and the production spec (production-spec.md) and acceptance criteria (acceptance.md) in `styles/<style_pack>/en/` or `zh-CN/` first.
+6. **Sound**: per [sound design](references/zh-CN/sound.md), give each scene an ambience bed, action effects and emotional hits from the library; note the credits.
+7. **Review**: go through the [checklist](references/zh-CN/review.md) before delivery. A full export runs the automatic QC (`studio/pipeline/qc.py`, result in `cache/projects/<project>/<ep>/qc.md`); look at each ⚠️ before delivering.
 
-- 改了 `studio/pipeline` 或 `studio/server` → `studio/tools/start.sh`；改了网页/渲染 → `studio/tools/build-web.sh` 再 `start.sh`。
-- 本机设置在 `local.env`（不进版本库）；命令行先 `source studio/tools/env.sh`，之后 `$PY` 是项目的 Python，`$WS` 是工作区。
-- 网页聊天回复：`$PY studio/tools/chat-reply.py --to <id>`。
+## Commands
 
-## 网页对话值班（用户说「上线」「接网页对话」「值班」时）
+- Changed `studio/pipeline` or `studio/server` → `studio/tools/start.sh`; changed the web page / rendering → `studio/tools/build-web.sh`, then `start.sh`.
+- This machine's settings are in `local.env` (not in version control); on the command line run `source studio/tools/env.sh` first, then `$PY` is the project's Python and `$WS` the workspace.
+- Web chat reply: `$PY studio/tools/chat-reply.py --to <id>`.
 
-网页右上的「AI 对话」靠你回复。用户让你上线时：
+## Web chat duty (when the user says "go online", "take the web chat", "on duty")
 
-1. `source studio/tools/env.sh`，然后用 Monitor（或后台常驻）运行 `$PY studio/tools/chat-watch.py`。它每来一条网页消息就输出一行：
-   `CHAT #<id> <谁> @<当前位置 [project=… episode=… shot=…]>: <内容>`；网页上会显示「AI 在线」。
-2. 收到一条就处理一条：先 `$PY studio/tools/chat-reply.py --to <id> --thinking`（网页显示「处理中」），做完把回复从标准输入交给
-   `$PY studio/tools/chat-reply.py --to <id>`。回复用用户的语言，短，说清改了哪里。
-3. 「@位置」就是用户正在看的项目 / 集 / 场 / 句 / 镜头，「这句」「这一镜」指的就是它。
-4. 按上面的流程和硬规矩做；花钱的事、大改动先在对话里问，用户回复确认再动手。
-5. 用户说「下线」就停掉 chat-watch。
+The "AI chat" at the top right of the web page relies on you. When the user puts you online:
 
-## 并行开发（多个 agent 同时改代码）
+1. `source studio/tools/env.sh`, then run `$PY studio/tools/chat-watch.py` with Monitor (or in the background). It prints one line per web message:
+   `CHAT #<id> <who> @<current place [project=… episode=… shot=…]>: <text>`; the page shows "AI online".
+2. Handle one message at a time: first `$PY studio/tools/chat-reply.py --to <id> --thinking` (the page shows "working"), and when done pipe the reply on stdin to
+   `$PY studio/tools/chat-reply.py --to <id>`. Reply in the user's language, briefly, saying what changed where.
+3. "@place" is the project / episode / scene / line / shot the user is looking at; "this line" or "this shot" means it.
+4. Follow the flow and hard rules above; ask in the chat before anything paid or any big change, and act only after the user confirms.
+5. When the user says "go offline", stop chat-watch.
 
-- **每个 agent 一个代码工作区**，不要几个 agent 在同一个代码目录里改：`studio/tools/worktree.sh new <名字>` 建 git worktree（分支 `wt/<名字>`，在代码目录旁边的 `wt/<名字>/`），自带测试端口；`worktree.sh list` 看全部；`worktree.sh rm <名字>` 删。
-- 在工作区里照常 `build-web.sh` / `start.sh` / `stop.sh`，只动它自己的测试服务器（端口和 pid 文件分开），**不要重启正式服务器**。
-- 工作区和主目录共用内容 `workspace/` 和本机数据（缓存、数据库）：内容改动照样即时生效，所以两个 agent 不要同时改同一集。
-- 做完在分支上提交，由负责合并的人在主目录 `git merge wt/<名字>`，跑 `fxlib.py --check` 和静帧检查，再 `build-web.sh` + `start.sh` 重启正式服务器。热点文件（`stick.tsx`、`shot.tsx`、`build.py`、`library/effects/*.toml`）冲突最多，开工前说好谁改哪块。
+## Parallel development (several agents changing code)
 
+- **One code worktree per agent**; never let several agents change the same code folder: `studio/tools/worktree.sh new <name>` makes a git worktree (branch `wt/<name>`, in `wt/<name>/` next to the code folder) with its own test ports; `worktree.sh list` shows all; `worktree.sh rm <name>` deletes.
+- In a worktree run `build-web.sh` / `start.sh` / `stop.sh` as usual; they only touch its own test server (separate ports and pid files); **never restart the main server**.
+- Worktrees share the content `workspace/` and this machine's data (cache, database) with the main folder: content changes apply immediately, so two agents must not edit the same episode at once.
+- When done, commit on the branch; whoever merges runs `git merge wt/<name>` in the main folder, `fxlib.py --check` and the still checks, then `build-web.sh` + `start.sh` to restart the main server. Hot files (`stick.tsx`, `shot.tsx`, `build.py`, `library/effects/*.toml`) conflict most: agree who changes which part before starting.

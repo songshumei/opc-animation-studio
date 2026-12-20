@@ -39,4 +39,4 @@
 ## 参考写法从哪找
 
 - 本机私有语料（有的话）：`local/writing-corpus/history/`，57 篇高赞历史口播的结构和开头标注。用 `history_tool.py search --template` / `hooks --type` 找同类，**只学结构和推进方式，不用里面的事实，不改写原句**。
-- 公开：`library/writing/structures.md`、`library/writing/hooks.md`。
+- 公开：[结构模板](structures.md)、`../../../topic-hook/references/zh-CN/hook-toolbox.md`。

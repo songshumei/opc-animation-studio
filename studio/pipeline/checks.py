@@ -3,7 +3,7 @@ timing estimate -> timeline -> hook-toolbox rule checks -> ECG data + Markdown.
 """
 import re
 
-# Expected tension curves, x = progress 0..1. Names match library/writing/structures.md.
+# Expected tension curves, x = progress 0..1. Names match skills/script-writing/references/zh-CN/structures.md.
 TEMPLATES = {
     "onion": [[0, 7], [.08, 5], [.3, 6], [.33, 5], [.6, 8], [.63, 6], [.8, 8], [.88, 10], [.94, 7], [1, 6]],
     "escalation": [[0, 7], [.06, 4], [.2, 5], [.4, 7], [.6, 8], [.8, 10], [.92, 7], [1, 6]],

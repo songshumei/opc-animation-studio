@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Copy the public parts of your workspace library into this repository's library/ (the defaults a new
-workspace starts from). Run it when the vocab, writing guides, sound list etc. changed and should be published;
+workspace starts from). Run it when the vocab, sound list etc. changed and should be published;
 then review `git diff library/` and commit.
 
   .venv/bin/python studio/tools/publish-library.py        # (or: python3 …)
 
-Copied: prompts/ writing/ geo/ fonts/, the sound library's lists (not the audio), assets/README.md and the
+Copied: prompts/ geo/ fonts/, the sound library's lists (not the audio), assets/README.md and the
 image styles of assets/assets.json. Not copied: your asset cards and images, projects, media, docs.
+Writing guides are not in the library: they live in skills/<skill>/references/<lang>/ and are edited there.
 """
 import json
 import shutil
@@ -16,7 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pipeline"))
 from paths import LIBRARY, PUBLIC_LIBRARY  # noqa: E402
 
-DIRS = ["prompts", "writing", "geo", "fonts"]
+DIRS = ["prompts", "geo", "fonts"]
 SOUND = ["README.md", "sources.toml", "verified.json", "CREDITS.md", "catalog.json"]
 
 

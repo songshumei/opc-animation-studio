@@ -53,7 +53,7 @@ AI 味不是某几个词，是**没有信息的句子**：说了一句话，观�
 ## 检查脚本
 
 ```bash
-python3 studio/tools/script_check.py <草稿.md | 草稿.txt | script.toml> [--secs 预算秒数] [--voice animation|talk] [--json]
+python3 studio/tools/script_check.py <草稿.md | 草稿.txt | script.toml> [--secs 预算秒数] [--voice animation|talk] [--lang zh|en] [--json]
 ```
 
-草稿格式：一行一句；`#` 开头的行、空行、`>` 引用行不算；`角色：台词` 按台词查（≤10 字）。退出码：0 没有问题，1 有要改的，2 参数或文件错。报告按「要改 / 建议看看」分两级，每条带行号和原句。词表在脚本开头，可以加。
+草稿格式：一行一句；`#` 开头的行、空行、`>` 引用行不算；`角色：台词` 按台词查（≤10 字）。退出码：0 没有问题，1 有要改的，2 参数或文件错。报告按「要改 / 建议看看」分两级，每条带行号和原句。词表在 [checklist.toml](checklist.toml)（英文项目用 `../en/checklist.toml`），可以随时加词。

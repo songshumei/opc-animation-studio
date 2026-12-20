@@ -1,0 +1,36 @@
+# Word lists for English voice-over scripts, read by studio/tools/script_check.py (anti-ai.md explains why).
+# Add freely: one phrase per string, double quotes. Matching ignores case and respects word boundaries.
+
+# Cliches (fix): replace with a concrete person, action or number
+cliches = ["in the annals of history", "sands of time", "the wheels of fate", "stood the test of time", "testament to",
+  "tapestry", "delve", "a pivotal moment", "shaped the course of history", "changed the course of history",
+  "little did they know", "it's worth noting", "it is worth noting", "in conclusion", "needless to say",
+  "rich history", "plays a crucial role", "played a crucial role", "embark on a journey", "navigate the complexities",
+  "a force to be reckoned with", "the rest is history", "left an indelible mark", "indelible", "unparalleled",
+  "in a world where", "at the end of the day", "game-changer"]
+
+# Hedges (fix): verify core facts and state them; tell dramatized parts straight
+hedges = ["reportedly", "allegedly", "it is said", "it's said", "legend has it", "some say", "some believe",
+  "it is believed", "it's believed", "perhaps", "arguably", "probably", "may have", "might have"]
+
+# Sermons (fix): the ending answers the opening question; no moral lesson
+sermons = ["teaches us", "reminds us", "we must remember", "a lesson for us all", "food for thought",
+  "history tells us", "let us never forget"]
+
+# Engagement bait (fix): each episode stands alone, no trailers
+engage = ["like and subscribe", "subscribe", "comment below", "let me know in the comments", "smash that",
+  "next episode", "next time on", "see you next time", "hit the bell"]
+
+# Generic openers (fix if in the first 3 lines)
+openers = ["have you ever wondered", "did you know", "today we're going to", "today we are going to",
+  "let's dive in", "welcome back", "in this video"]
+
+# Commentary lines (look): at the start of a sentence or after a comma
+filler = ["basically", "in other words", "simply put", "you see", "as we know", "of course", "essentially",
+  "interestingly", "that is to say"]
+
+# Wow words (look if used twice or more)
+wow = ["shocking", "insane", "mind-blowing", "unbelievable", "jaw-dropping", "crazy"]
+
+# Abstract words (look): what exactly? say it
+abstract = ["significance", "legacy", "profound", "impact", "crucial", "landscape", "paradigm", "pivotal"]

@@ -61,9 +61,11 @@ curl -fsSL https://raw.githubusercontent.com/songshumei/opc-animation-studio/mai
 docs/        使用手册（en/ 英文、zh-CN/ 中文；网页里的「帮助」就是它）和截图（img/en/、img/zh-CN/）
 demo/        示例项目（第一次安装时复制进工作区）
 studio/      平台：server（FastAPI）、web（React）、pipeline（配音、渲染、质检）、render（Remotion）、tools（安装、启动、停止、更新：install.sh / install.ps1、start.sh、*-studio.bat 等）
-skills/      AI 助手技能：剧本结构、分镜、画风、声音设计、检查清单（AI 编程助手读这里）
+skills/      AI 助手技能，每个都有 SKILL.md（英文）+ SKILL.zh-CN.md，资料分 references/en/、references/zh-CN/：
+             topic-hook（选题、开头钩子）、script-writing（口播稿、事实表、去 AI 味检查）、
+             animation-studio（分镜、镜头提示词、示意动画、声音）。这里的写作指南平台剧本引擎也读
 styles/      画风包：一个画风一个文件夹（画风锚点、引擎参数；en/、zh-CN/ 下是制作规范和验收标准）
-library/     公共数据（新工作区从这里复制一份）：词库、写作指南、地名、字体、音效目录
+library/     公共数据（新工作区从这里复制一份）：词库、地名、字体、音效目录、特效
 workspace/   你自己的内容（安装时创建，独立 git 仓库，不在本仓库里）
 ```
 

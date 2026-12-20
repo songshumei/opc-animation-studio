@@ -1,61 +1,65 @@
 ---
 name: script-writing
-description: "口播文案定稿：把选好的题目写成能直接配音、上字幕、拆分镜的口播稿（历史叙事、真实人物故事）。包括史实模式（核实骨架+合理演绎）、口吻（动画讲故事 / 讲史谈话）、绝 AI 味规则和检查脚本、事实核查表、按字数和时长配信息量、写进 script.toml。用于：写一段或一集旁白、改稿、缩写扩写、去 AI 味、核对史实、检查字幕长度。选题和开头钩子先用 topic-hook。"
+description: "Final voice-over scripts (口播文案定稿) for history and real-person story videos: turn a chosen topic into narration ready for voicing, subtitles and storyboards. Covers fact modes (verified skeleton + dramatized details), voice (animated storytelling / history talk), anti-AI-flavour rules with a checker, a fact table, matching information to length, and writing into script.toml. Use when: writing a segment or episode, revising, shortening or expanding, removing AI flavour, checking facts or subtitle length (写稿、改稿、缩写扩写、去 AI 味、核史实). For topic and opening hook use topic-hook first."
 ---
 
-# 口播文案定稿
+# Final voice-over scripts
 
-把一个已经定下的题目，写成**听得下去、信得过、没有 AI 味**的口播稿，并且直接能进时间轴：一句一行，字幕不换行。
+[中文](SKILL.zh-CN.md)
 
-## 先读
+Turn a chosen topic into narration that is **easy to listen to, trustworthy and free of AI flavour**, and that drops straight onto the timeline: one sentence a line, every subtitle on one row.
 
-1. `workspace/docs/我的规矩.md`、`workspace/projects/<项目>/项目规矩.md`：优先于本技能。
-2. `project.toml` 的 `[generate]`：`tone`、`humor`、`memes`、`writing_voice`（口吻）、`fact_mode`（史实模式），`minutes`（时长）、`lang`。
-3. 英文项目（`lang = "en"`）另读 `../animation-studio/references/english.md`。
+## Read first
 
-## 按请求进入
+1. `workspace/docs/我的规矩.md` and `workspace/projects/<project>/项目规矩.md`: they override this skill.
+2. `project.toml` `[generate]`: `tone`, `humor`, `memes`, `writing_voice`, `fact_mode`; plus `minutes` and `lang`.
+3. **References by language**: `lang = "zh"` → `references/zh-CN/`; `lang = "en"` → `references/en/`. A file missing from `en/` means: use the method in `zh-CN/`, with English examples and English length units. English projects also read `../animation-studio/references/zh-CN/english.md` (names, pronunciation, on-screen text).
 
-| 用户要的 | 做什么 | 停在哪 |
+## Entry points
+
+| The user wants | Do | Stop at |
 |---|---|---|
-| 还没定题 / 要开头 | 先用 topic-hook 技能 | 钩子候选，等用户挑 |
-| 写一段 / 一集 | 下面的完整流程 | 草稿 + 事实表，等用户点头再进 script.toml |
-| 改稿、缩写、扩写、换角度 | 保留用户意图和已核内容；按新长度重选事件，不填句凑字 | 改好的草稿 + 改动说明 |
-| 去 AI 味 | 只做 [绝 AI 味](references/anti-ai.md) 的清理，跑检查脚本 | 不加新事实 |
-| 核史、查错 | 只做 [事实核查](references/fact-check.md) | 事实表：错误 / 争议 / 未核，分开列 |
+| No topic yet / an opening | Use the topic-hook skill first | Hook options; wait for the pick |
+| A segment / an episode | The full flow below | Draft + fact table; write into script.toml only after a yes |
+| Revise, shorten, expand, new angle | Keep the user's intent and checked content; for a new length, re-pick events instead of padding | Revised draft + what changed |
+| Remove AI flavour | Only the anti-ai.md clean-up, then run the checker | No new facts |
+| Check facts | Only fact-check.md | Fact table: wrong / disputed / unchecked, listed apart |
 
-## 完整流程
+## Full flow
 
-1. **定三件事**：这段要回答的**一个核心问题**；长度（秒数或字数，按 [长度](references/length.md) 换算信息量）；史实模式和口吻（项目没写就用默认：核实骨架+演绎、动画讲故事）。
-2. **建事实表**：列出这段的核心事实（人物、年代、结局、关键事件、数字、引语），逐条查到出处，写进草稿旁边的 `facts.md`（格式见 [事实核查](references/fact-check.md)）。查不到的核心事实不写，换一个查得到的切口。**演绎的部分（场景、对话、动作）不进事实表，但不能和核心事实冲突。**
-3. **选结构**：从 [历史叙事](references/history-narrative.md) 的六种结构里选一种，先列提纲：问题 → 证据事件 → 转折 → 回答问题。真实人物题材读 `references/real-person.md`（未写好前按历史叙事，在世人物不演绎言行）。
-4. **写草稿**：按 [口吻](references/voices.md) 写。开头用 topic-hook 选定的钩子。抽象词落到具体（见 [绝 AI 味](references/anti-ai.md) 第一节）。写进 `episodes/<集>/drafts/<段>-v<N>.md`。
-5. **自查**：跑检查脚本，逐条处理：
+1. **Settle three things**: the **one question** this segment answers; the length (seconds or characters/words; length.md converts it into how much content); the fact mode and voice (default if the project is silent: verified skeleton + dramatization, animated storytelling).
+2. **Fact table**: list the core facts (people, dates, outcomes, key events, numbers, quotes), find a source for each, and write them into `facts.md` next to the draft (fact-check.md). A core fact with no source is not used: pick another angle that can be sourced. **Dramatized parts (scenes, dialogue, gestures) do not go into the table, but must not contradict a core fact.**
+3. **Structure**: pick one of the six in history-narrative.md and outline: question → evidence events → turn → answer. Real-person topics: `references/<lang>/real-person.md` (until it exists, follow history-narrative; living people are never dramatized).
+4. **Draft**: write in the voice from voices.md, open with the hook picked in topic-hook, make every abstract word concrete (anti-ai.md, section 1). Save as `episodes/<ep>/drafts/<seg>-v<N>.md`.
+5. **Self-check**: run the checker and handle every item:
    ```bash
-   python3 studio/tools/script_check.py drafts/seg1-v1.md --secs 100   # 草稿（一行一句），100 秒预算
-   python3 studio/tools/script_check.py episodes/ep01/script.toml   # 定稿
+   python3 studio/tools/script_check.py drafts/seg1-v1.md --secs 100   # draft (one sentence a line), 100-second budget
+   python3 studio/tools/script_check.py episodes/ep01/script.toml   # final script
    ```
-   再从最终稿反查事实表：标题、钩子、每个数字和年代都对得上。
-6. **交付**：给用户看草稿 + 事实表摘要 + 检查结果。用户点头后，按 [写进剧本](references/output.md) 进 `script.toml`。
+   It picks `references/<lang>/checklist.toml` by the text's language (`--lang zh|en` to force). Then check the final text back against the fact table: title, hook, every number and date.
+6. **Deliver**: show the draft, a fact-table summary and the checker result. After a yes, write into `script.toml` as output.md says.
 
-## 硬规矩
+## Hard rules
 
-- **核心事实不编**：人物、年代、结局、关键事件、数字、直接引语都要有出处。为了钩子更猛去改核心事实 = 错。
-- **演绎可以，含糊不行**：场景、对话、表情、心理可以演绎，直接讲，不加「据说」「可能」「或许」「相传」。真有史料分歧且影响结论时，明说「《史记》说…《竹书纪年》说…」，这是信息，不是含糊。
-- **在世人物**：言行只写有公开可查报道的，不演绎对话和心理。
-- **字幕**：一句一行，句尾不加 。，；、。字幕永远一行：渲染时在标点处把长句切成几截，**两个标点之间不超过 22 字**（英文一句 ≤16 词）；一句最好不超过 40 字（一口气）。角色台词 ≤10 字。
-- **不废话，但说透**：观众默认不懂历史。删掉只表态度、渲染气氛、复述的句子；但每个事实背后的「这是什么 / 为什么 / 所以呢」要讲出来。**控制字数**：每段先定秒数预算，省字不省事实，一段一般 1.5–2 分钟、350–460 字（见 [口吻](references/voices.md) 末节）。
-- **一个事实三件事**：发生了什么 + 意味着什么 + 为什么，前后有因果。
-- **不抄**：参考稿只学方法，不改写成自己的句子。私有语料（`local/writing-corpus/`）只在本机用，不进公开仓库。
+- **Core facts are never invented**: people, dates, outcomes, key events, numbers and direct quotes need a source. Changing a core fact for a stronger hook is wrong.
+- **Dramatize, never hedge**: scenes, dialogue, expressions and thoughts may be dramatized; tell them straight, without "reportedly", "perhaps", "legend has it" (据说、可能、相传). When sources truly disagree and it changes the conclusion, say so ("The Shiji says… the Bamboo Annals say…"): that is information, not hedging.
+- **Living people**: only publicly reported words and deeds; no invented dialogue or thoughts.
+- **Subtitles**: one sentence a line, no trailing 。，；、 or period/comma. A subtitle is always one row: long sentences are cut at punctuation, so **no more than 22 Chinese characters between two punctuation marks** (English: ≤16 words a sentence); a sentence is best ≤40 characters (one breath). Character lines ≤10 characters (English ≤8 words).
+- **No filler, but explain**: the viewer knows no history. Cut lines that only state an attitude, set a mood or repeat; but say "what is it / why / so what" behind every fact. **Budget the length**: set a seconds budget per segment and save words, not facts; a segment is usually 1.5–2 minutes, 350–460 Chinese characters (voices.md, last section).
+- **One fact, three parts**: what happened + what it means + why, linked by cause.
+- **No copying**: reference scripts teach method only; do not paraphrase them into your own sentences. The private corpus (`local/writing-corpus/`) stays on this machine and never goes into the public repo.
 
-## 资料
+## References
 
-- [史实模式](references/modes.md)：三种模式，什么时候用哪种
-- [口吻](references/voices.md)：动画讲故事 / 讲史谈话
-- [绝 AI 味](references/anti-ai.md)：具体化、禁用词、句式、节奏；检查脚本查得到的和查不到的
-- [历史叙事](references/history-narrative.md)：六种结构、五个看问题的角度、写法
-- [事实核查](references/fact-check.md)：事实表格式、材料分层、反查
-- [长度](references/length.md)：秒数、字数、信息量
-- [写进剧本](references/output.md)：草稿格式 → script.toml
-- 留存加速器（反差、人设、现代场景、三连反转）：`../animation-studio/references/retention.md`
-- 梗库、钩子库：`library/writing/`
-- 本机私有语料（有的话）：`local/writing-corpus/history/`，`python3 local/writing-corpus/history/scripts/history_tool.py search|hooks|read` 找同类写法参考
+- modes.md: three fact modes and when to use which
+- voices.md: animated storytelling / history talk; no filler but explained; budgeting length
+- anti-ai.md: concreteness, banned words, sentence patterns, rhythm; what the checker finds and what it cannot
+- history-narrative.md: six structures, five angles, craft
+- fact-check.md: fact table, layers of sources, the final back-check
+- length.md: seconds, characters/words, amount of content
+- output.md: draft format → script.toml
+- structures.md: structure templates (the platform's script engine reads `zh-CN/structures.md` too); memes.md: how and how often to use memes
+- checklist.toml: the checker's word lists (clichés, hedges, sermons…), one per language
+- Retention boosters (contrast, personas, modern scenes, triple reversals): `../animation-studio/references/zh-CN/retention.md`
+- Hook toolbox: `../topic-hook/references/<lang>/hook-toolbox.md`
+- Private corpus on this machine (if present): `local/writing-corpus/history/`; `python3 local/writing-corpus/history/scripts/history_tool.py search|hooks|read` finds comparable writing

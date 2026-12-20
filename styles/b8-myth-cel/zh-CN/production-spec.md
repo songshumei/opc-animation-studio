@@ -47,7 +47,7 @@
 - 有不对称特征（佩剑、发髻偏向）的素材不能直接镜像。
 
 ## 在工作室里怎么做
-- 图放在项目的 `art/` 里，清单写在 `art.toml`；`studio/tools/drawing_jobs.py` 给每张图拼好提示词和要附的参考图，`post` 清理假透明背景、找出脸的位置；`studio/tools/cast_board.py` 拼全角色同板对比图。详见 `skills/animation-studio/references/code-styles.md` 的 layers 一节。
+- 图放在项目的 `art/` 里，清单写在 `art.toml`；`studio/tools/drawing_jobs.py` 给每张图拼好提示词和要附的参考图，`post` 清理假透明背景、找出脸的位置；`studio/tools/cast_board.py` 拼全角色同板对比图。详见 `skills/animation-studio/references/zh-CN/code-styles.md` 的 layers 一节。
 - 角色静着也要活：`idle = true`（呼吸 + 眨眼），`face` 做眨眼 / 看 / 说话，`moves` 做点头、跳、发抖、一缩。
 - 竖屏：`aspect = "9:16"`。背景另出竖的；从构图开始按竖屏设计，全身镜头头到脚，近景半身图底边在画外，字幕在下方三成以上的位置。
 - 模板 `layers`：场景前 / 中 / 后景 `image`（`depth` 0.2 / 0.6 / 1 / 1.3），人物整姿势 `image` + `states` 换姿势（交叉 4 帧，不留残影）。

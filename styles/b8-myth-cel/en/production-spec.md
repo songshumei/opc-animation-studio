@@ -47,7 +47,7 @@ Full-body standing shots should stay under 60%. QC works out these shares from t
 - Assets with asymmetric features (a sword, a hair bun on one side) must not simply be mirrored.
 
 ## In the studio
-- Pictures live in the project's `art/` folder, listed in `art.toml`; `studio/tools/drawing_jobs.py` builds each picture's prompt and the reference images to attach, `post` fixes fake transparent backgrounds and finds the faces; `studio/tools/cast_board.py` puts the whole cast side by side. See the layers section of `skills/animation-studio/references/code-styles.md`.
+- Pictures live in the project's `art/` folder, listed in `art.toml`; `studio/tools/drawing_jobs.py` builds each picture's prompt and the reference images to attach, `post` fixes fake transparent backgrounds and finds the faces; `studio/tools/cast_board.py` puts the whole cast side by side. See the layers section of `skills/animation-studio/references/zh-CN/code-styles.md`.
 - Characters stay alive when still: `idle = true` (breathing + blinking), `face` for blinking / glancing / talking, `moves` for nodding, hopping, trembling, flinching.
 - Vertical video: `aspect = "9:16"`. Draw tall backgrounds; design for the tall frame from the start: full-body shots head to feet, busts with their bottom edge below the frame, captions sit above the bottom 30%.
 - Template `layers`: scene foreground / middle / background as `image`s (`depth` 0.2 / 0.6 / 1 / 1.3), characters as full-pose `image` + `states` to change pose (4-frame cross-fade, no ghosting).

@@ -1,6 +1,6 @@
 """Every location the studio uses, in one place. Nothing else hard-codes directories.
 
-<repo>/              this repository (code only): studio/, skills/, styles/, library/ (public defaults)
+<repo>/              this repository (code only): studio/, skills/ (agent skills + writing guides), styles/, library/ (public defaults: data)
   studio/            server/, web/, pipeline/ (this), render/ (Remotion), tools/
 $STUDIO_WORKSPACE    your content, its own git repo: projects/<p>/episodes/<e>/, library/, media/  (default <repo>/workspace)
 $STUDIO_LOCAL        this machine's data, never in git (default <repo>):
@@ -50,6 +50,7 @@ STUDIO = ROOT / "studio"
 RENDER = STUDIO / "render"          # Remotion project
 PUBLIC = RENDER / "public"          # staging area Remotion serves (fonts, sfx, chars, gen images, bgm)
 PUBLIC_LIBRARY = ROOT / "library"   # public defaults a new workspace starts from (setup copies them)
+SKILLS = ROOT / "skills"           # agent skills; their references/<lang>/ also feed the script engine
 WS = _place("STUDIO_WORKSPACE", ROOT / "workspace")
 PROJECTS = WS / "projects"
 LIBRARY = WS / "library"

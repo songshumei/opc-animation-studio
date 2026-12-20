@@ -72,6 +72,17 @@ jobs:
           "$PY" studio/tools/studio.py start
           "$PY" studio/tools/smoke.py $SMOKE_ARGS
 
+      - name: 技能检查（中英两份一致、链接有效、检查脚本能读词表）
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+        working-directory: ${{ runner.temp }}/css
+        run: |
+          PY=.venv/bin/python; [ -x .venv/Scripts/python.exe ] && PY=.venv/Scripts/python.exe
+          "$PY" studio/tools/check_skills.py
+          printf "Wei took five cities from Qin\n" > "$RUNNER_TEMP/en.md"
+          "$PY" studio/tools/script_check.py "$RUNNER_TEMP/en.md"
+
       - name: 再装一次 = 更新（不能动工作区）
         if: runner.os != 'Windows'
         run: |

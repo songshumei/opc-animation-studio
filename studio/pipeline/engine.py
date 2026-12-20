@@ -23,7 +23,7 @@ import checks  # noqa: E402
 import llm  # noqa: E402
 import schemas  # noqa: E402
 
-from paths import LIBRARY, PROJECTS, ROOT as ANIM  # noqa: E402  (ANIM = project root, used for relative printing)
+from paths import PROJECTS, SKILLS, ROOT as ANIM  # noqa: E402  (ANIM = project root, used for relative printing)
 import project  # noqa: E402
 PROMPTS = Path(__file__).parent / "prompts"
 SERIES = PROJECTS
@@ -40,15 +40,16 @@ STEPS = [
 NAMES = [s[0] for s in STEPS]
 
 
-def lib(path):
-    return (LIBRARY / path).read_text(encoding="utf-8")
+def guide(path):
+    """A writing guide from the skills (the same files agents read): skills/<skill>/references/<lang>/<file>."""
+    return (SKILLS / path).read_text(encoding="utf-8")
 
 
 def system_prompt():
     # Kept byte-identical across steps and series so the API can cache it.
     return (PROMPTS / "system.md").read_text(encoding="utf-8") \
-        .replace("{{hook_toolbox}}", lib("writing/hooks.md")) \
-        .replace("{{templates}}", lib("writing/structures.md"))
+        .replace("{{hook_toolbox}}", guide("topic-hook/references/zh-CN/hook-toolbox.md")) \
+        .replace("{{templates}}", guide("script-writing/references/zh-CN/structures.md"))
 
 
 def fill(name, **vals):

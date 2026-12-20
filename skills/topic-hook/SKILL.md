@@ -1,51 +1,54 @@
 ---
 name: topic-hook
-description: "选题与黄金钩子：找选题、定一集的主线问题和分段、写开头钩子（前 3 秒 / 前 10 秒）、段首钩子和段尾悬念、出几版候选并打分让用户挑。用于：不知道做什么、排一个系列、给一集定主线、写或改开头、要几版钩子选。钩子定了以后写全稿用 script-writing。"
+description: "Topics and opening hooks (选题与黄金钩子) for short history and real-person story videos: find topics, set an episode's main question and segments, write the opening hook (first 3 / 10 seconds), segment openers and cliffhangers, give several scored versions for the user to pick. Use when: no topic yet, planning a series, setting an episode's through-line, writing or changing an opening, asking for hook options (要选题、排系列、定主线、写开头、要几版钩子). Once a hook is picked, write the full script with script-writing."
 ---
 
-# 选题与黄金钩子
+# Topics and opening hooks
 
-观众划走只要一秒。这一步决定两件事：**这一集值不值得点开**（选题），**前几秒能不能留住人**（钩子）。
+[中文](SKILL.zh-CN.md)
 
-## 先读
+A viewer decides in one second. This step decides two things: **is this episode worth opening** (the topic) and **do the first seconds hold them** (the hook).
 
-1. `workspace/docs/我的规矩.md`、`workspace/projects/<项目>/项目规矩.md`。
-2. `project.toml`：`pitch`（系列要让观众得到什么）、`audience`、`minutes`；`[generate]` 的 `hook_secs`（钩子要在几秒内出现）、`hook_kinds`、`writing_voice`、`fact_mode`。
-3. 有系列大纲就读（如 `workspace/docs/系列大纲-*.md`）；项目的知识地图 `knowledge.md`；已做过的题（见 [选题](references/topics.md) 的「已用题记录」）。
+## Read first
 
-## 按请求进入
+1. `workspace/docs/我的规矩.md` (the user's rules) and `workspace/projects/<project>/项目规矩.md` (the project's rules). They override this skill.
+2. `project.toml`: `pitch` (what the series gives the viewer), `audience`, `minutes`, `lang`; under `[generate]`: `hook_secs` (the hook must land within this many seconds), `hook_kinds`, `writing_voice`, `fact_mode`.
+3. The series outline if there is one (e.g. `workspace/docs/系列大纲-*.md`), the project's knowledge map `knowledge.md`, and topics already done (the used-topic record in topics.md).
+4. **References by language**: `lang = "zh"` → `references/zh-CN/`; `lang = "en"` → `references/en/`. A file missing from `en/` means: use the method in `zh-CN/`, with English examples and English length units.
 
-| 用户要的 | 做什么 | 停在哪 |
+## Entry points
+
+| The user wants | Do | Stop at |
 |---|---|---|
-| 不知道做什么 / 排系列 | [选题](references/topics.md)：出 3–5 张选题卡 | 等用户挑 |
-| 给一集定主线和分段 | 主线问题 + 分段表（每段一个问题、段尾悬念） | 等用户点头 |
-| 写开头 / 要几版钩子 | [钩子](references/hooks.md)：同一个事实池出 3–5 版，按 [打分](references/scoring.md) 排序，推荐一版 | **只给钩子，不写全稿**，等用户挑 |
-| 改开头 | 保留已认可的正文，只换开头，检查和正文还接得上 | 改好的开头 |
+| No topic yet / plan a series | topics.md: 3–5 topic cards | Wait for the user to pick |
+| An episode's through-line and segments | Main question + segment table (one question per segment, a cliffhanger at each end) | Wait for a yes |
+| An opening / hook options | hooks.md: 3–5 versions from one fact pool, ranked with scoring.md, one recommended | **Hooks only, no full script**; wait for the pick |
+| Change the opening | Keep the approved body, swap only the opening, check that it still connects | The new opening |
 
-用户明确说「直接写完」时，挑分最高的一版接着用 script-writing 写全稿。
+If the user says "just write it all", take the top-scored version and go on with script-writing.
 
-## 流程（一集）
+## Flow (one episode)
 
-1. **主线问题**：一句话，观众能听懂、正文能回答、事实能查到。例：「魏国人才最多，为什么最先被打残？」
-2. **事实池**：先把这一集要用的核心事实查好，写进 `drafts/facts.md`（格式见 script-writing 的 [事实核查](../script-writing/references/fact-check.md)）。**钩子只能从已核的事实里挑**。
-3. **分段**：按 script-writing 的 [长度](../script-writing/references/length.md) 分 5–8 段，每段一个小问题；写清每段的段首钩子和段尾悬念（见 [钩子](references/hooks.md) 第三节）。
-4. **开头钩子**：出 3–5 版，换的是入口和机制，不是换同义词；每版标类型、实际字数、估算秒数、正文怎么兑现。
-5. **打分推荐**：按 [打分](references/scoring.md) 给每版打分，推荐一版，说清理由。写进 `drafts/hooks.md`。
-6. **交给用户挑**；选定后进 script-writing。
+1. **Main question**: one sentence the viewer understands, the body can answer and the sources can back. Example: "Wei had the most talent of any state; why was it the first to be broken?"
+2. **Fact pool**: verify the episode's core facts first and write them into `drafts/facts.md` (format: script-writing's fact-check.md). **Hooks are picked only from verified facts.**
+3. **Segments**: split by script-writing's length.md: about 2 minutes a segment (an 8-minute episode ≈ 4 segments), one small question each; write each segment's opener and closing cliffhanger (hooks.md, section 3).
+4. **Opening hook**: 3–5 versions that differ in entry point and mechanism, not in synonyms; label each with its type, actual length, estimated seconds and where the body pays it off.
+5. **Score and recommend**: score each version with scoring.md, recommend one and say why. Write it into `drafts/hooks.md`.
+6. **Hand to the user**; after the pick, go to script-writing.
 
-## 硬规矩
+## Hard rules
 
-- **钩子里的事实也要核**：钩子是全片最被当真的一句。为了更猛去改数字、加阴谋、编对话 = 错。问句也不能暗示没证据的事（「他是不是被毒死的？」）。
-- **钩子要兑现**：开头问的，正文必须回答；开头承诺的看点，正文必须出现。
-- **每集单独能看懂**：不写「上一期」「下一期」；系列里同一件事可以在几集里出现，换角度讲。
-- **前 3 秒约 12 字，前 10 秒约 40 字**（中文旁白，见 [钩子](references/hooks.md)）。第一句给具体信息，不寒暄、不报履历、不说「你知道吗」。
-- **口吻跟项目走**：钩子的写法也分 `animation`（反差、现代梗）和 `talk`（平实、悬念），见 script-writing 的 [口吻](../script-writing/references/voices.md)。
+- **Facts in a hook are checked too**: the hook is the line people believe most. Changing a number, adding a conspiracy or inventing dialogue to make it punchier is wrong. A question must not imply something unsupported ("Was he poisoned?").
+- **A hook must pay off**: what the opening asks, the body answers; what it promises, the body shows.
+- **Each episode stands alone**: no "last episode" or "next episode"; an event may recur across episodes from different angles.
+- **First 3 seconds ≈ 12 Chinese characters / 7 English words; first 10 seconds ≈ 40 characters / 25 words** (see hooks.md). The first line gives a concrete fact: no greeting, no résumé, no "did you know".
+- **The voice follows the project**: hooks differ between `animation` (contrast, modern jokes) and `talk` (plain, suspense); see script-writing's voices.md.
 
-## 资料
+## References
 
-- [选题](references/topics.md)：好选题的四个条件、选题卡、多维标签去重、系列排法、已用题记录
-- [钩子](references/hooks.md)：开头的九种机制、前 3 秒写法、段首钩子和段尾悬念、多版怎么出
-- [打分](references/scoring.md)：七项打分表、怎么推荐
-- 钩子类型和整集悬念规则：`library/writing/hooks.md`（冷开场、悖论、神秘物件、史料分歧…；前 15 秒、段尾、并行悬念、延迟揭示）
-- 结构模板：`library/writing/structures.md`；写作结构：script-writing 的 [历史叙事](../script-writing/references/history-narrative.md)
-- 本机私有语料（有的话）：`python3 local/writing-corpus/history/scripts/history_tool.py hooks --type K1` 查同类开头的真实写法（只学机制，不抄句子、不用里面的事实）
+- topics.md: four conditions of a good topic, topic card, tags against repeats, series order, used-topic record
+- hooks.md: nine opening mechanisms, writing the first 3 seconds, segment openers and cliffhangers, giving several versions
+- scoring.md: seven-item score table, how to recommend
+- hook-toolbox.md: the hook toolbox (cold open, paradox, mystery object, conflicting sources…; first 15 seconds, segment ends, parallel suspense, delayed reveal). The platform's script engine reads `zh-CN/hook-toolbox.md` too.
+- Structures: script-writing's structures.md; narrative craft: script-writing's history-narrative.md
+- Private corpus on this machine (if present): `python3 local/writing-corpus/history/scripts/history_tool.py hooks --type K1` shows real openings of one type (learn the mechanism only; never copy sentences or take facts from it)

@@ -51,7 +51,7 @@ python3 pipeline/engine.py status zhou
 
 ## 依赖的库文件
 
-- `library/writing/hooks.md`：钩子工具箱
-- `library/writing/structures.md`：结构模板
+- `skills/topic-hook/references/zh-CN/hook-toolbox.md`：钩子工具箱
+- `skills/script-writing/references/zh-CN/structures.md`：结构模板
 
 两份都拼进 system 提示词，改了就对所有系列生效。
