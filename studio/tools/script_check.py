@@ -239,7 +239,7 @@ def main():
         print("没有找到句子（草稿一行一句；script.toml 要有 [[line]]）", file=sys.stderr)
         return 2
     fix, look, stats = check(lines, a.voice, a.lang)
-    if a.secs and stats["est_secs"] > a.secs * 1.1:
+    if a.secs and stats["est_secs"] > a.secs:
         over = stats["est_secs"] - a.secs
         amount = f"约 {round(over * 2.5)} 词" if stats["lang"] == "en" else f"约 {round(over * 3.9)} 字"
         fix.append({"line": 0, "id": "全文", "kind": "超时长", "text": "",

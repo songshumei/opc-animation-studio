@@ -1,6 +1,8 @@
 # Length (English)
 
-English narration runs at about 150 words a minute (2.5 a second); the checker estimates seconds with that and reports "over budget" only when the estimate is **more than 10% over** `--secs`; anything under that may be delivered, with a note.
+English narration runs at about 150 words a minute (2.5 a second); the checker estimates seconds with that.
+
+**The budget is a ceiling, not a target**: aim at 90% of it when drafting (120 s → about 270 words), leaving room for explanations added in revision. Any estimate over `--secs` is reported as over budget and must be cut before delivery.
 
 ## Time → words
 
