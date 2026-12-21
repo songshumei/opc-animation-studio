@@ -29,6 +29,8 @@ QUESTION = re.compile(r"[？?]\s*$")
 
 NOT_NAME = set("说评认问喊道于是了对着把被给让称讲答叹骂")   # "李克评他：" / "等于承认：" are narration, not a name
 ROLE = re.compile(r"^\s*([^\s：:，,]{1,5})[：:]\s*(.+)$")   # who：line (names up to 5 chars)
+# end-of-line markers for draft_to_toml.py: 〔开 q-x〕〔收 q-x〕〔年 -403〕〔旁白〕 (English: opens / closes / year / narration)
+MARK = re.compile(r"〔\s*(开|收|年|旁白|opens|closes|year|narration)\s*([^〕]*)〕", re.I)
 
 
 def count_chars(s):
@@ -74,8 +76,10 @@ def read_draft(path):
             s = raw.rstrip("\n").strip()
             if not s or s.startswith(("#", ">", "```", "|", "- ", "* ", "**")):
                 continue   # headings, notes, tables and bullet lines are not script
+            narration = any(k.lower() in ("旁白", "narration") for k, _ in MARK.findall(s))
+            s = MARK.sub("", s).strip()
             who, text = None, s
-            m = ROLE.match(s)
+            m = None if narration else ROLE.match(s)
             if m and not re.match(r"^\d", m.group(1)) and not set(m.group(1)) & NOT_NAME:
                 who, text = m.group(1), m.group(2)
             out.append({"n": n, "who": who, "text": strip_marks(text)})

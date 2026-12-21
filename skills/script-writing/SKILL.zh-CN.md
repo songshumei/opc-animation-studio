@@ -29,14 +29,14 @@
 1. **定三件事**：这段要回答的**一个核心问题**；长度（秒数或字数，按 [长度](references/zh-CN/length.md) 换算信息量；**预算是上限，按 90% 定目标字数**，120 秒 → 约 420 字）；史实模式和口吻（项目没写就用默认：核实骨架+演绎、动画讲故事）。
 2. **建事实表**：列出这段的核心事实（人物、年代、结局、关键事件、数字、引语），逐条查到出处，写进草稿旁边的 `facts.md`（格式见 [事实核查](references/zh-CN/fact-check.md)；编号接着表里最大的号往下编；后来补上的信息回填到原条目）。查不到的核心事实不写，换一个查得到的切口。**分段表和钩子里写给这一段的说法也要逐条核**（人物关系、身份、先后、地名），对不上的稿里改正，交付时告诉用户。查原文时发现分段表以外的好事实，核过就可以用，交付时说明。**演绎的部分（场景、对话、动作）不进事实表，但不能和核心事实冲突。**
 3. **选结构**：从 [历史叙事](references/zh-CN/history-narrative.md) 的六种结构里选一种，先列提纲：问题 → 证据事件 → 转折 → 回答问题。**提纲里给每场分好秒数**：一段最多三场、两三个证据事件；放不下的事实写进事实表「没用上的」，交付时告诉用户，不硬塞。真实人物题材（近现代人物，尤其是在世的）读 `references/<语言>/real-person.md`（未写好前按历史叙事，在世人物不演绎言行）；古代人物都按历史叙事。
-4. **写草稿**：按 [口吻](references/zh-CN/voices.md) 写，照它的「演出来」一节：每场一个能画的场面，原文翻成口语，人物关系和反常的狠事讲透。**段首**：第一段用 topic-hook 选定的开头钩子；其他段用分段表里的段首钩子，没有就按 [钩子](../topic-hook/references/zh-CN/hooks.md) 第三节自己写一句，交付时标出来。**最后一段**：回扣开头，回答主线问题，不预告下一集（[钩子工具箱](../topic-hook/references/zh-CN/hook-toolbox.md) 里「同时是下集钩子」的写法，在每集独立的项目里不用）。抽象词落到具体（见 [绝 AI 味](references/zh-CN/anti-ai.md) 第一节）。写进第 1 步的稿子目录：`<段>-v<N>.md`。
+4. **写草稿**：按 [口吻](references/zh-CN/voices.md) 写，照它的「演出来」一节：每场一个能画的场面，原文翻成口语，人物关系和反常的狠事讲透。**段首**：第一段用 topic-hook 选定的开头钩子；其他段用分段表里的段首钩子，没有就按 [钩子](../topic-hook/references/zh-CN/hooks.md) 第三节自己写一句，交付时标出来。**最后一段**：回扣开头，回答主线问题，不预告下一集（[钩子工具箱](../topic-hook/references/zh-CN/hook-toolbox.md) 里「同时是下集钩子」的写法，在每集独立的项目里不用）。抽象词落到具体（见 [绝 AI 味](references/zh-CN/anti-ai.md) 第一节）。写进第 1 步的稿子目录：`<段>-v<N>.md`，按 [写进剧本](references/zh-CN/output.md) 的草稿格式：标题下用 `>` 行写段的规划，每个场标题下写作用、要点和**画面**（分镜照它画）。
 5. **自查**：跑检查脚本，逐条处理。在 animation-studio 仓库根目录运行，稿子写全路径：
    ```bash
    python3 studio/tools/script_check.py <稿子目录>/seg1-v1.md --secs 100   # 草稿（一行一句），100 秒预算
    python3 studio/tools/script_check.py <项目目录>/episodes/ep01/script.toml   # 定稿
    ```
    检查脚本按文字的语言读 `references/<语言>/checklist.toml` 里的词表（`--lang zh|en` 可指定）。再从最终稿反查事实表：标题、钩子、每个数字和年代都对得上；「这时」「后来」「十三年后」这类时间说法和史实先后一致；**第一段的第一句就是选定的开头钩子**（正文先写、钩子后定的，要补进第一段，再跑一次脚本）。
-6. **交付**：给用户看草稿 + 事实表摘要 + 检查结果 + 发现的规矩冲突。用户点头后，按 [写进剧本](references/zh-CN/output.md) 进 `script.toml`。
+6. **交付**：给用户看草稿 + 事实表摘要 + 检查结果 + 发现的规矩冲突。用户点头后，用 `studio/tools/draft_to_toml.py` 写进 `script.toml`（先预览，再加 `--write`）；它报了孤儿分镜，先告诉用户再移走（见 [写进剧本](references/zh-CN/output.md) 倒数第二节）。
 
 ## 硬规矩
 
@@ -57,7 +57,7 @@
 - [历史叙事](references/zh-CN/history-narrative.md)：六种结构、五个看问题的角度、写法
 - [事实核查](references/zh-CN/fact-check.md)：事实表格式、材料分层、反查
 - [长度](references/zh-CN/length.md)：秒数、字数、信息量
-- [写进剧本](references/zh-CN/output.md)：草稿格式 → script.toml
+- [写进剧本](references/zh-CN/output.md)：草稿格式、段和场的字段、`draft_to_toml.py` → script.toml、旧分镜怎么办
 - 留存加速器（反差、人设、现代场景、三连反转）：`../animation-studio/references/zh-CN/retention.md`
 - [结构模板](references/zh-CN/structures.md)、[梗](references/zh-CN/memes.md)（平台剧本引擎也读结构模板）
 - 检查脚本的词表（套话、含糊词、空升华…）：`references/<语言>/checklist.toml`，每种语言一份
