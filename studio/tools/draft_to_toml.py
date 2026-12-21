@@ -31,7 +31,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from script_check import NOT_NAME, ROLE, count_chars  # noqa: E402
+from script_check import EN_RATE, NOT_NAME, ROLE, ZH_RATE, count_chars  # noqa: E402
 
 try:
     import tomllib
@@ -178,8 +178,8 @@ def est_secs(lines):
     words = sum(len(l["text"].split()) for l in lines)
     han = sum(1 for l in lines for ch in l["text"] if "一" <= ch <= "鿿")
     if han * 2 < words:
-        return round(words / 2.5)
-    return round(sum(count_chars(l["text"].replace("【", "").replace("】", "")) for l in lines) / 3.9)
+        return round(words / EN_RATE)
+    return round(sum(count_chars(l["text"].replace("【", "").replace("】", "")) for l in lines) / ZH_RATE)
 
 
 def default_role(heading):

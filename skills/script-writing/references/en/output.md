@@ -41,7 +41,7 @@ News: Qin would attack whoever helped〔narration〕  ← looks like a character
 | IDs | `ids` | fact-table IDs used |
 | Visuals | `memes` | the segment's look and jokes |
 | Cliffhanger | `cliffhanger` | the hook at its end; none in the last segment |
-| Secs | `secs` | estimated from the length if left out (2.5 words / 3.9 Chinese characters a second) |
+| Secs | `secs` | estimated from the length if left out (2.5 words / 3.3 Chinese characters a second) |
 
 The title goes into `[segments]`: `"01" = "① The Partition of Jin"` (version tags like "(v3)" are dropped).
 

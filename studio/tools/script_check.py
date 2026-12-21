@@ -20,6 +20,10 @@ MAX_LINE = 40         # one breath: longer sentences are hard to follow by ear
 MAX_WORDS_EN = 16
 MAX_ROLE = 10         # a character's line
 MAX_ROLE_EN = 8
+# seconds per unit, pauses between lines included: measured on the workbench timeline (Edge voices, default rate);
+# re-measure if the voice or rate changes (skills/script-writing/references/zh-CN/length.md)
+ZH_RATE = 3.3        # Chinese characters a second
+EN_RATE = 2.5        # English words a second
 FLAT_RUN = 6          # this many sentences in a row with nearly the same length
 FLAT_DIFF = 3
 CHECKLISTS = Path(__file__).resolve().parents[2] / "skills" / "script-writing" / "references"
@@ -222,7 +226,7 @@ def check(lines, voice, lang=None):
             else:
                 seen[key] = ln["n"]
     stats = {"sentences": len(lines), "chars": sum(lens), "avg": round(sum(lens) / len(lens), 1) if lens else 0,
-             "est_secs": round(sum(lens) / (2.5 if is_en else 3.9)), "lang": "en" if is_en else "zh"}
+             "est_secs": round(sum(lens) / (EN_RATE if is_en else ZH_RATE)), "lang": "en" if is_en else "zh"}
     return fix, look, stats
 
 
@@ -245,7 +249,7 @@ def main():
     fix, look, stats = check(lines, a.voice, a.lang)
     if a.secs and stats["est_secs"] > a.secs:
         over = stats["est_secs"] - a.secs
-        amount = f"约 {round(over * 2.5)} 词" if stats["lang"] == "en" else f"约 {round(over * 3.9)} 字"
+        amount = f"约 {round(over * EN_RATE)} 词" if stats["lang"] == "en" else f"约 {round(over * ZH_RATE)} 字"
         fix.append({"line": 0, "id": "全文", "kind": "超时长", "text": "",
                     "msg": f"约 {stats['est_secs']} 秒，预算 {a.secs:g} 秒，多了约 {over:g} 秒（{amount}）：先删氛围和评论，再省字"})
     fix.sort(key=lambda x: x["line"])
