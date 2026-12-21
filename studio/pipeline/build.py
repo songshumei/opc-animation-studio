@@ -647,6 +647,14 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
                     if c and "x" in c:
                         x["say_x"] = c["x"]
         cam = dict(s.get("camera", {}))
+        if cam.get("moves"):   # 运镜 by name (library/camera.toml) -> keyframes
+            if template.endswith("3d"):
+                notes.append("3D 场景的运镜还没接上（第二批），先用场景自己的镜头")
+                cam.pop("moves")
+            else:
+                import camera_moves
+                cam, cn = camera_moves.expand(cam, params)
+                notes += cn
         if template == "stick" and any(x.get("asset") for x in params.get("actors", [])):
             import stick_cast  # actors pointing at a library character take its look from there
             lib = use_.A.load()["assets"]
@@ -665,6 +673,8 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
                 params["figure"] = FIG
             bg = params.get("bg", "sky")
             cont = bool(prev_stick and prev_stick[0] == bg and fxlib.kind(s.get("transition")) == "cut" and not cam.get("cut"))
+            if cont and (cam.get("keys") or prev_stick[1].get("keys")):
+                cont = False   # 运镜关键帧自己定景别：不接上一镜的推拉
             if cont:
                 cam = _continue_camera(prev_stick[1], cam)
                 params["_cont"] = True  # same place, straight cut: name tags stay up (stick.tsx)

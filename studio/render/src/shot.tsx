@@ -1,5 +1,5 @@
 import React from 'react';
-import {AbsoluteFill, Freeze, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Easing, Freeze, useCurrentFrame, useVideoConfig} from 'remotion';
 import {AskCard, bump, Grade, HudState, IdiomCard, keywordHits, Overlay, SayBubble, Subtitle} from './overlays';
 import {SCENES} from './scenes';
 import {C, DraftCtx, prog, rnd} from './theme';
@@ -30,7 +30,72 @@ export type ShotSpec = {
   wm?: {text: string; a?: number};              // 隐藏水印 (系列设置 defaults.watermark)
 };
 
+/* 运镜关键帧（2026-12-21）：camera.keys = [{at, z, x, y, r?, ease?}]，由 pipeline/camera_moves.py 从运镜名展开
+ * （library/camera.toml）。at = 镜头的几分之几；z = 缩放（2D 不小于 1）；(x, y) = 画面正中对准的点（1920×1080 坐标）；
+ * 倾斜单独一条轨道 camera.rkeys = [{at, r, ease?}]（r = 角度），可以和推拉同时进行；ease = 从上一个关键帧到这一个怎么走：smooth（默认）linear in out snap（快推快拉：猛冲后刹住）whip（甩：带运动模糊）。
+ * cover（火柴人）时画面边缘永远不露出来：缩放、对准点都会被收回到画面里。 */
+const EASES: Record<string, (t: number) => number> = {
+  smooth: Easing.inOut(Easing.cubic), linear: (t) => t, in: Easing.in(Easing.cubic), out: Easing.out(Easing.cubic),
+  snap: Easing.out(Easing.exp), whip: Easing.inOut(Easing.exp),
+};
+type CamKey2 = {at: number; z: number; x: number; y: number; r?: number; ease?: string};
+const camKeyAt = (keys: CamKey2[], t: number) => {
+  let i = 0;
+  while (i < keys.length - 2 && t > keys[i + 1].at) i++;
+  const a = keys[i], b = keys[Math.min(i + 1, keys.length - 1)];
+  const raw = b === a ? 1 : Math.min(1, Math.max(0, (t - a.at) / Math.max(1e-6, b.at - a.at)));
+  const k = (EASES[b.ease ?? 'smooth'] ?? EASES.smooth)(raw);
+  const L = (u: number, v: number) => u + (v - u) * k;
+  return {z: L(a.z, b.z), x: L(a.x, b.x), y: L(a.y, b.y), r: L(a.r ?? 0, b.r ?? 0), whip: b.ease === 'whip' && raw > 0 && raw < 1};
+};
+const KeyCamera: React.FC<{cam: any; f: number; dur: number; children: React.ReactNode; cover?: boolean}> = ({cam, f, dur, children, cover}) => {
+  const keys: CamKey2[] = cam.keys;
+  const t = Math.min(1, Math.max(0, f / Math.max(1, dur - 1)));
+  const fit = (c: {z: number; x: number; y: number; r: number}) => {
+    let z = c.z, x = c.x, y = c.y;
+    if (cover) {
+      // 倾斜时看到的是一个转过的矩形：按它的外接框收回到画面里
+      const rr = Math.abs(c.r) * Math.PI / 180, co = Math.cos(rr), si = Math.sin(rr);
+      z = Math.max(z, co + (16 / 9) * si, 1);
+      const hw = (960 * co + 540 * si) / z, hh = (960 * si + 540 * co) / z;
+      x = Math.min(1920 - hw, Math.max(hw, x));
+      y = Math.min(1080 - hh, Math.max(hh, y));
+    }
+    return {z, x, y, r: c.r};
+  };
+  const tilt = (u: number) => {
+    const rk: {at: number; r: number; ease?: string}[] = cam.rkeys ?? [];
+    if (!rk.length) return 0;
+    let i = 0;
+    while (i < rk.length - 2 && u > rk[i + 1].at) i++;
+    const a = rk[i], b = rk[Math.min(i + 1, rk.length - 1)];
+    const raw = b === a ? 1 : Math.min(1, Math.max(0, (u - a.at) / Math.max(1e-6, b.at - a.at)));
+    return a.r + (b.r - a.r) * (EASES[b.ease ?? 'smooth'] ?? EASES.smooth)(raw);
+  };
+  const t0 = Math.max(0, (f - 1) / Math.max(1, dur - 1));
+  const c = {...camKeyAt(keys, t), r: tilt(t)}, c0 = fit({...camKeyAt(keys, t0), r: tilt(t0)}), v = fit(c);
+  let sx = 0, sy = 0;
+  if (cam.shakeAt !== undefined && cam.shakeLevel !== 'hard') {
+    const u = f - cam.shakeAt * dur;
+    if (u >= 0 && u < 14) {
+      const a = (14 - u) * 2.2;
+      sx = (rnd(f) - 0.5) * a;
+      sy = (rnd(f + 99) - 0.5) * a;
+    }
+  }
+  // 甩镜的运动模糊：按这一帧画面移动了多少像素
+  const speed = Math.hypot((v.x - c0.x) * v.z, (v.y - c0.y) * v.z);
+  const blur = c.whip ? Math.min(18, speed / 9) : 0;
+  return (
+    <AbsoluteFill style={{transformOrigin: '0 0', filter: blur > 0.5 ? `blur(${blur.toFixed(1)}px)` : undefined,
+      transform: `translate(${960 + sx}px, ${540 + sy}px) rotate(${v.r}deg) scale(${v.z}) translate(${-v.x}px, ${-v.y}px)`}}>
+      {children}
+    </AbsoluteFill>
+  );
+};
+
 const Camera: React.FC<{cam: any; f: number; dur: number; children: React.ReactNode; cover?: boolean}> = ({cam, f, dur, children, cover}) => {
+  if (Array.isArray(cam.keys) && cam.keys.length) return <KeyCamera cam={cam} f={f} dur={dur} cover={cover}>{children}</KeyCamera>;
   const k = prog(f, 0, dur);
   const [z0, z1] = cam.zoom ?? [1, 1];
   const [[px0, py0], [px1, py1]] = cam.pan ?? [[0, 0], [0, 0]];
