@@ -65,8 +65,198 @@ export function camAt(keys: CamKey[], t: number) {
   };
 }
 
-export const Rig: React.FC<{keys: CamKey[]; t: number; shake?: number; f?: number}> = ({keys, t, shake = 0, f = 0}) => {
+/* ---------------- 运镜 by name (2026-12-21) ----------------
+ * A shot's [camera] moves = ["全景", "环绕→中@0.2", ...] reach a 3D scene as params._cam (written by
+ * pipeline/camera_moves.py from library/camera.toml: combos expanded, defaults filled in):
+ *   {steps: [{move, kind, to?, size?, at, end, ease?, r?}], anchors?: {name: [x, y, z, h?]}, shakeAt?}
+ * The camera is held as  subject S (the point looked at), distance d, azimuth az, elevation el, fov and roll.
+ * It starts from the scene's own camera at the start of the shot, so every 3D scene takes named moves without
+ * changes; a scene (or the shot: [camera] anchors) can name points to aim at (a person: [x, y, z, height]).
+ * Without anchors the targets are 中 (where the scene's camera looks) and 左 右 上 下 around it.
+ * Steps on the framing track run one after another; 倾斜 / 回正 are on their own track; 震 shakes at shakeAt. */
+export type CamStep = {move: string; kind?: string; to?: string | number[]; size?: string; at: number; end: number; ease?: string; r?: number};
+export type CamPlan = {steps: CamStep[]; anchors?: Record<string, number[]>; shakeAt?: number; ground?: number; box?: number[]};
+type CamState = {S: number[]; d: number; az: number; el: number; fov: number; roll: number};
+
+const EASE3: Record<string, (t: number) => number> = {
+  smooth: ease, linear: (t) => t, in: Easing.in(Easing.cubic), out: Easing.out(Easing.cubic),
+  snap: Easing.out(Easing.exp), whip: Easing.inOut(Easing.exp),
+};
+// distance for a size, as a share of the scene's own opening distance (when the target has no height)
+const SIZE_REL: Record<string, number> = {大远景: 3.2, 远景: 1.8, 全景: 1, 中景: 0.55, 近景: 0.33, 特写: 0.18, 微距: 0.08};
+// picture height / figure height (when the target is a person with a height), and how far up the figure to aim
+const SIZE_H: Record<string, number> = {大远景: 14, 远景: 5, 全景: 1.5, 中景: 2.4, 近景: 1.3, 特写: 0.7, 微距: 0.35};
+const FOCUS_H: Record<string, number> = {全景: 0.5, 中景: 0.55, 近景: 0.72, 特写: 0.85, 微距: 0.85};
+const TIGHTER3 = ['大远景', '远景', '全景', '中景', '近景', '特写'];
+const rad = (deg: number) => (deg * Math.PI) / 180;
+
+const camPos = (c: CamState) => [
+  c.S[0] + c.d * Math.cos(c.el) * Math.sin(c.az),
+  c.S[1] + c.d * Math.sin(c.el),
+  c.S[2] + c.d * Math.cos(c.el) * Math.cos(c.az),
+];
+const fromPos = (pos: number[], S: number[], fov: number, roll: number): CamState => {
+  const v = [pos[0] - S[0], pos[1] - S[1], pos[2] - S[2]];
+  const d = Math.max(1e-3, Math.hypot(v[0], v[1], v[2]));
+  return {S, d, az: Math.atan2(v[0], v[2]), el: Math.asin(Math.max(-1, Math.min(1, v[1] / d))), fov, roll};
+};
+const lerpState = (a: CamState, b: CamState, k: number): CamState => {
+  let daz = b.az - a.az;   // the short way round, except an orbit that asks for more
+  if (Math.abs(daz) > Math.PI && !(b as any)._long) daz -= Math.sign(daz) * 2 * Math.PI;
+  return {S: lerp3(a.S, b.S, k), d: a.d * Math.pow(b.d / a.d, k), az: a.az + daz * k, el: a.el + (b.el - a.el) * k,
+    fov: a.fov + (b.fov - a.fov) * k, roll: a.roll + (b.roll - a.roll) * k};
+};
+
+function planner(plan: CamPlan, base: CamKey[]) {
+  const b0 = camAt(base, 0);
+  const s0 = fromPos(b0.pos, b0.look, b0.fov, 0);
+  const D0 = s0.d;
+  const anchors = plan.anchors ?? {};
+  const right = [Math.cos(s0.az), 0, -Math.sin(s0.az)];
+  const spot = (name: string): number[] | undefined => {
+    if (anchors[name]) return anchors[name];
+    const o = D0 * 0.35, L = b0.look;
+    if (name === '中') return L;
+    if (name === '左') return [L[0] - right[0] * o, L[1], L[2] - right[2] * o];
+    if (name === '右') return [L[0] + right[0] * o, L[1], L[2] + right[2] * o];
+    if (name === '上') return [L[0], L[1] + o * 0.6, L[2]];
+    if (name === '下') return [L[0], L[1] - o * 0.6, L[2]];
+    return undefined;
+  };
+  const target = (to: CamStep['to']) => (Array.isArray(to) ? to : to ? spot(to) : undefined);
+  const ground = plan.ground ?? anchors.ground?.[1];
+  // a framing: how far, and where to aim, for a size on a target
+  const frame = (c: CamState, size: string, tg?: number[]): CamState => {
+    let S = c.S, d = c.d;
+    if (tg && tg.length > 3 && SIZE_H[size]) {
+      const h = tg[3];
+      S = [tg[0], tg[1] + h * (FOCUS_H[size] ?? 0.5), tg[2]];
+      d = (h * SIZE_H[size]) / (2 * Math.tan(rad(c.fov) / 2));
+    } else {
+      if (tg) S = tg.slice(0, 3);
+      if (SIZE_REL[size]) d = D0 * SIZE_REL[size];
+    }
+    return {...c, S, d};
+  };
+  const sizeOf = (d: number) => TIGHTER3.reduce((best, n) => (Math.abs(Math.log(d / (D0 * SIZE_REL[n]))) < Math.abs(Math.log(d / (D0 * SIZE_REL[best]))) ? n : best), '全景');
+  const keepUp = (c: CamState): CamState => {   // never below the ground (when the scene / shot says where it is)
+    if (ground === undefined) return c;
+    const minY = ground + D0 * 0.02;
+    const y = c.S[1] + c.d * Math.sin(c.el);
+    return y >= minY ? c : {...c, el: Math.asin(Math.max(-1, Math.min(1, (minY - c.S[1]) / c.d)))};
+  };
+
+  // what a step does to the camera (its end state); null = nothing on this track
+  const apply = (c: CamState, s: CamStep): CamState | null => {
+    const tg = target(s.to);
+    const m = s.move;
+    if (s.kind === 'framing') return frame(c, m, tg);
+    switch (m) {
+      case '平视': return keepUp({...c, el: 0.04});
+      case '仰拍': return keepUp({...c, S: [c.S[0], c.S[1] + c.d * 0.06, c.S[2]], el: -0.12});   // camera low, the subject stays in the picture
+      case '俯拍': return {...c, el: 0.75};
+      case '顶拍': return {...c, el: 1.45};
+      case '推': case '快推': return frame(c, s.size ?? TIGHTER3[Math.min(TIGHTER3.length - 1, TIGHTER3.indexOf(sizeOf(c.d)) + 1)], tg);
+      case '拉': case '快拉': return frame(c, s.size ?? '全景', tg);
+      case '移': case '跟': {   // truck: the camera and what it looks at slide together
+        if (!tg) return c;
+        const S = tg.length > 3 ? [tg[0], tg[1] + tg[3] * 0.5, tg[2]] : tg.slice(0, 3);
+        return {...c, S};
+      }
+      case '摇': case '甩': {   // pan: the camera stays, it turns to the target
+        if (!tg) return c;
+        const S = tg.length > 3 ? [tg[0], tg[1] + tg[3] * 0.5, tg[2]] : tg.slice(0, 3);
+        return fromPos(camPos(c), S, c.fov, c.roll);
+      }
+      case '升': return {...c, el: Math.min(1.3, c.el + 0.45), S: [c.S[0], c.S[1] + c.d * 0.1, c.S[2]]};
+      case '降': return keepUp({...c, el: Math.max(0.02, c.el - 0.45)});
+      case '呼吸': return {...c, d: c.d * 0.96, az: c.az + 0.035};
+      case '定': return c;
+      case '环绕': {
+        const r = {...c, az: c.az + rad(s.r ?? 120)};
+        (r as any)._long = true;
+        return r;
+      }
+      case '摇臂': return {...c, el: Math.min(1.2, c.el + 0.6), az: c.az + 0.5, d: c.d * 1.5};
+      case '航拍': {   // fly forward, high, over the subject and beyond
+        const f = [-Math.sin(c.az), 0, -Math.cos(c.az)];
+        return {...c, S: [c.S[0] + f[0] * c.d, c.S[1], c.S[2] + f[2] * c.d], el: Math.max(c.el, 0.55)};
+      }
+      case '第一人称': {   // the camera where the target's eyes are, looking on along the view
+        const p = tg ? (tg.length > 3 ? [tg[0], tg[1] + tg[3] * 0.92, tg[2]] : tg) : c.S;
+        const f = [-Math.sin(c.az), 0, -Math.cos(c.az)];
+        return {...c, S: [p[0] + f[0] * D0, p[1], p[2] + f[2] * D0], d: D0, el: 0};
+      }
+      case '希区柯克': {   // dolly out while zooming in: the subject keeps its size, the world stretches
+        const d = c.d * 2.2;
+        return {...c, d, fov: (2 * Math.atan((Math.tan(rad(c.fov) / 2) * c.d) / d) * 180) / Math.PI};
+      }
+      default: return null;
+    }
+  };
+
+  const steps = [...(plan.steps ?? [])].sort((a, b) => a.at - b.at);
+  const tilt = steps.filter((s) => s.move === '倾斜' || s.move === '回正');
+  const main = steps.filter((s) => !tilt.includes(s));
+  // the framing track, laid end to end: [from, to, state before, state after, ease]
+  const segs: {a: number; b: number; s0: CamState; s1: CamState; e: string; m: string}[] = [];
+  let cur = s0, tEnd = 0;
+  for (const st of main) {
+    const nx = apply(cur, st);
+    if (!nx) continue;
+    const a = Math.max(tEnd, st.at), b = st.kind === 'framing' || ['平视', '仰拍', '俯拍', '顶拍'].includes(st.move) && st.end <= st.at
+      ? a : Math.max(a, st.end);
+    segs.push({a, b, s0: cur, s1: nx, e: st.ease ?? 'smooth', m: st.move});
+    cur = nx;
+    tEnd = b;
+  }
+  return (t: number) => {
+    let c = s0;
+    for (const g of segs) {
+      if (t < g.a) break;
+      if (t >= g.b) { c = g.s1; continue; }
+      c = lerpState(g.s0, g.s1, (EASE3[g.e] ?? ease)((t - g.a) / Math.max(1e-6, g.b - g.a)));
+      if (g.m === '第一人称') c = {...c, el: c.el + Math.sin(t * 40) * 0.004};   // handheld
+      break;
+    }
+    let roll = 0;
+    for (const s of tilt) {
+      const to = s.move === '倾斜' ? -rad(s.r ?? 8) : 0;
+      if (t < s.at) break;
+      const k = t >= s.end ? 1 : (EASE3[s.ease ?? 'smooth'] ?? ease)((t - s.at) / Math.max(1e-6, s.end - s.at));
+      roll = roll + (to - roll) * k;
+    }
+    return {...c, roll, D0};
+  };
+}
+
+/** The camera. keys = the scene's own flight; cam = named moves from the shot (params._cam), timed by the shot's own
+ * frame sf of sd (not the scene's timeline, which params.range may stretch). */
+/** bounds = [minX, minY, minZ, maxX, maxY, maxZ]: where a named move may take the camera (inside a hall: not through
+ * the walls or the roof). The shot can override it with [camera] box. */
+export const Rig: React.FC<{keys: CamKey[]; t: number; shake?: number; f?: number; cam?: CamPlan; sf?: number; sd?: number; bounds?: number[]}> = ({keys, t, shake = 0, f = 0, cam, sf, sd, bounds}) => {
   const {camera} = useThree();
+  const {fps} = useVideoConfig();
+  const plan = useMemo(() => (cam?.steps?.length ? planner(cam, keys) : null), [cam, keys]);
+  if (plan) {
+    const fr = sf ?? f, du = Math.max(2, sd ?? 300);
+    const st = plan(Math.min(1, Math.max(0, fr / (du - 1))));
+    const box = cam!.box ?? bounds;
+    const pos = box ? camPos(st).map((v, i) => Math.min(box[i + 3], Math.max(box[i], v))) : camPos(st);
+    let j = 0;
+    if (cam!.shakeAt !== undefined) {
+      const u = fr - cam!.shakeAt * (du - 1);
+      if (u >= 0 && u < fps * 0.5) j = st.D0 * 0.012 * (1 - u / (fps * 0.5));
+    }
+    camera.position.set(pos[0] + Math.sin(fr * 1.7) * j, pos[1] + Math.sin(fr * 2.3 + 1) * j, pos[2] + Math.sin(fr * 1.3 + 2) * j);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(st.S[0], st.S[1], st.S[2]);
+    if (st.roll) camera.rotateZ(st.roll);
+    const pc = camera as THREE.PerspectiveCamera;
+    pc.fov = st.fov;
+    pc.updateProjectionMatrix();
+    return null;
+  }
   const c = camAt(keys, t);
   const j = shake ? [Math.sin(f * 1.7) * shake, Math.sin(f * 2.3 + 1) * shake, Math.sin(f * 1.3 + 2) * shake] : [0, 0, 0];
   camera.position.set(c.pos[0] + j[0], c.pos[1] + j[1], c.pos[2] + j[2]);

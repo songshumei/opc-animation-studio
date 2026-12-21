@@ -108,7 +108,7 @@ export const Jinteng: React.FC<SceneProps> = ({f: f0, dur: d0, params}) => {
     <AbsoluteFill style={{background: '#0a0c14'}}>
       <ThreeCanvas dpr={dpr()} width={width} height={height} camera={{fov: 44, near: 0.05, far: 600}} gl={{antialias: true}}>
         <fog attach="fog" args={[mode === 'storm' ? '#3a3e4e' : mode === 'rise' ? '#c8b090' : '#4a3a40', mode === 'storm' ? 14 : 30, mode === 'storm' ? 90 : 180]} />
-        <Rig keys={CAMS[mode] ?? CAMS.altar} t={t} f={f} shake={mode === 'storm' ? 0.06 : 0} />
+        <Rig cam={params?._cam} sf={f0} sd={d0} keys={CAMS[mode] ?? CAMS.altar} t={t} f={f} shake={mode === 'storm' ? 0.06 : 0} />
         <SkyDome top={sky.top} horizon={sky.horizon} warm={mode === 'storm' ? undefined : '#ffb070'} warmDir={[-1, 0.1, -0.5]} />
         <hemisphereLight args={[mode === 'storm' ? '#7a84a8' : '#b0a8d0', '#3a2a18', mode === 'storm' ? 0.9 + flash * 2.5 : 0.7]} />
         <directionalLight position={[-40, 30, -20]} color={mode === 'rise' ? '#ffe0a0' : '#ffb47a'} intensity={mode === 'storm' ? 0.6 : mode === 'rise' ? 1.2 + lift * 1.6 : 1.4} />

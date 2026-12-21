@@ -228,7 +228,7 @@ export const MuyeStick: React.FC<SceneProps> = ({f: f0, dur: d0, params}) => {
     <AbsoluteFill style={{background: 'linear-gradient(#9fd3f5 0%, #cfe3ea 42%, #e3cf9e 52%, #d8c08a 100%)'}}>{/* sky over sand: what shows until the 3D canvas draws */}
       <ThreeCanvas dpr={dpr()} width={width} height={height} camera={{fov: 46, near: 0.1, far: 900}} gl={{antialias: true}}>
         <fog attach="fog" args={['#d6edf9', 160, 520]} />
-        <Rig keys={keys} t={t} f={f} shake={t > turnAt + 0.05 && t < turnAt + 0.2 ? 0.05 : 0} />
+        <Rig cam={params?._cam} sf={f0} sd={d0} keys={keys} t={t} f={f} shake={t > turnAt + 0.05 && t < turnAt + 0.2 ? 0.05 : 0} />
         <SkyDome top="#5fb4ec" horizon="#cfeaf8" />
         <Glow pos={[300, 160, -120]} size={70} color="#ffe27a" opacity={0.9} />
         <mesh position={[300, 160, -120]}>

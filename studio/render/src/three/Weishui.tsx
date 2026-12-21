@@ -69,7 +69,7 @@ export const Weishui: React.FC<SceneProps> = ({f: f0, dur: d0, params}) => {
     <AbsoluteFill style={{background: '#20243c'}}>
       <ThreeCanvas dpr={dpr()} width={width} height={height} camera={{fov: 44, near: 0.05, far: 600}} gl={{antialias: true}}>
         <fog attach="fog" args={['#6a5a6a', 30, 160]} />
-        <Rig keys={CAMS[mode] ?? CAMS.fish} t={t} f={f} />
+        <Rig cam={params?._cam} sf={f0} sd={d0} keys={CAMS[mode] ?? CAMS.fish} t={t} f={f} />
         <SkyDome top="#1c2a5a" horizon="#c88a6a" warm="#ffb070" warmDir={[-1, 0.05, -0.6]} />
         <Glow pos={[-140, 12, -120]} size={90} color="#ffb070" opacity={0.9 * dusk} />
         <Glow pos={[-140, 12, -120]} size={26} color="#fff0d0" opacity={0.9} />

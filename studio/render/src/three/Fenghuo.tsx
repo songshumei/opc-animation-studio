@@ -49,7 +49,7 @@ export const Fenghuo: React.FC<SceneProps> = ({f: f0, dur: d0, params}) => {
     <AbsoluteFill style={{background: '#04040a'}}>
       <ThreeCanvas dpr={dpr()} width={width} height={height} camera={{fov: 46, near: 0.1, far: 700}} gl={{antialias: true}}>
         <fog attach="fog" args={['#0a0a14', 30, 200]} />
-        <Rig keys={KEYS} t={t} f={f} />
+        <Rig cam={params?._cam} sf={f0} sd={d0} keys={KEYS} t={t} f={f} />
         <SkyDome top="#03030a" horizon="#16162a" />
         <StaticPoints positions={stars} color="#ffffff" size={1} opacity={0.75} fog={false} />
         <hemisphereLight args={['#3a3a6a', '#0a0806', 0.35]} />

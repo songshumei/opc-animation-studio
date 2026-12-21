@@ -165,15 +165,18 @@ def _size_of(z):
     return best
 
 
-def expand(cam, params):
-    """[camera] with moves -> keys (+ shakeAt). Returns (camera, notes)."""
+def expand(cam, params, start=None):
+    """[camera] with moves -> keys (+ shakeAt). Returns (camera, notes).
+    start = (z, x, y) where the shot before ended, for a straight cut inside the same place: the shot picks up the
+    framing there (a size given at the start of the shot overrides it). This is how a scene gets back to a wide
+    shot by pulling out (拉) instead of jumping back with a cut."""
     notes = []
     cat = catalog().get("move", {})
     moves = flatten(cam.get("moves") or [], notes)
     out = {k: v for k, v in cam.items() if k not in ("moves", "zoom", "pan")}
-    z, x, y, r = 1.0, 960.0, 540.0, 0.0
-    size, target = "全景", None
-    keys = [{"at": 0.0, "z": z, "x": x, "y": y}]
+    z, x, y, r = (float(start[0]), float(start[1]), float(start[2]), 0.0) if start else (1.0, 960.0, 540.0, 0.0)
+    size, target = _size_of(z), None
+    keys = [{"at": 0.0, "z": round(z, 4), "x": round(x, 1), "y": round(y, 1)}]
     cur = 0.0
     first = True
 
@@ -307,6 +310,55 @@ def expand(cam, params):
     if len(rkeys) > 1:
         out["rkeys"] = rkeys
     return out, notes
+
+
+NO_3D = {"拉焦"}   # no depth of field in the 3D scenes yet
+
+
+def plan3d(cam):
+    """[camera] moves -> the plan a 3D scene's camera runs (render/src/three/kit.tsx planner): combos expanded,
+    every step timed. Returns (plan, notes). Targets: [camera] anchors = {name = [x, y, z, height]} name points;
+    中 左 右 上 下 are around where the scene's own camera looks; [x, y, z] is a point."""
+    notes = []
+    cat = catalog().get("move", {})
+    steps, cur = [], 0.0
+    plan = {}
+    for e in flatten(cam.get("moves") or [], notes):
+        name = e["move"]
+        spec = cat.get(name)
+        if spec is None:
+            notes.append(f"运镜库里没有「{name}」（library/camera.toml）")
+            continue
+        if name in NO_3D:
+            notes.append(f"「{name}」3D 场景还做不了")
+            continue
+        at = float(e.get("at", cur))
+        if name == "震":
+            plan["shakeAt"] = round(at, 3)
+            continue
+        kind = spec.get("kind")
+        if kind == "framing" or (kind == "angle" and "len" not in e and "end" not in e):
+            end = at   # a size or an angle given on its own is where the camera is, not a move
+        else:
+            ln = float(e.get("len", spec.get("len", 1.0 - at)))
+            end = float(e.get("end", min(1.0, at + ln)))
+        st = {"move": name, "kind": kind, "at": round(at, 4), "end": round(max(at, end), 4)}
+        for k in ("to", "size", "r"):
+            if k in e:
+                st[k] = e[k]
+        ease = e.get("ease", spec.get("ease"))
+        if ease:
+            st["ease"] = ease
+        if name == "倾斜" and "r" not in st and "r" in spec:
+            st["r"] = spec["r"]
+        steps.append(st)
+        if name not in ("倾斜", "回正"):
+            cur = st["end"]
+    plan["steps"] = steps
+    for k in ("anchors", "ground", "box"):
+        if k in cam:
+            plan[k] = cam[k]
+    return plan, notes
 
 
 def check():

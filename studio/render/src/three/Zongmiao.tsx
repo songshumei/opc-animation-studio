@@ -64,7 +64,7 @@ export const Zongmiao: React.FC<SceneProps> = ({f: f0, dur: d0, params}) => {
     <AbsoluteFill style={{background: '#0c0a10'}}>
       <ThreeCanvas dpr={dpr()} width={width} height={height} camera={{fov: 46, near: 0.05, far: 300}} gl={{antialias: true}}>
         <fog attach="fog" args={['#120e14', 12, 60]} />
-        <Rig keys={KEYS} t={t} f={f} />
+        <Rig cam={params?._cam} sf={f0} sd={d0} bounds={[-6.3, 0.4, -22, 6.3, 9.4, 34]} keys={KEYS} t={t} f={f} />
         <ambientLight intensity={0.35} />
         <hemisphereLight args={['#8a7a9a', '#3a2a18', 0.6]} />
         {/* a shaft of light from the roof onto the throne */}

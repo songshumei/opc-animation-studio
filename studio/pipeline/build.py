@@ -648,13 +648,19 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
                         x["say_x"] = c["x"]
         cam = dict(s.get("camera", {}))
         if cam.get("moves"):   # 运镜 by name (library/camera.toml) -> keyframes
-            if template.endswith("3d"):
-                notes.append("3D 场景的运镜还没接上（第二批），先用场景自己的镜头")
-                cam.pop("moves")
+            import camera_moves
+            if template.endswith("3d"):   # the scene's own camera runs the plan (render/src/three/kit.tsx Rig)
+                params["_cam"], cn = camera_moves.plan3d(cam)
+                cam = {k: v for k, v in cam.items() if k not in ("moves", "anchors", "ground", "box")}
             else:
-                import camera_moves
-                cam, cn = camera_moves.expand(cam, params)
-                notes += cn
+                # a straight cut in the same place picks up where the last shot's camera ended (运镜接续)
+                start = None
+                if (template == "stick" and prev_stick and prev_stick[0] == params.get("bg", "sky")
+                        and fxlib.kind(s.get("transition")) == "cut" and prev_stick[1].get("keys")):
+                    k = prev_stick[1]["keys"][-1]
+                    start = (k["z"], k["x"], k["y"])
+                cam, cn = camera_moves.expand(cam, params, start)
+            notes += cn
         if template == "stick" and any(x.get("asset") for x in params.get("actors", [])):
             import stick_cast  # actors pointing at a library character take its look from there
             lib = use_.A.load()["assets"]

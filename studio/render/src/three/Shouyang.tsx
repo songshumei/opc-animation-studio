@@ -69,7 +69,7 @@ export const Shouyang: React.FC<SceneProps> = ({f: f0, dur: d0, params}) => {
       <AbsoluteFill style={{background: '#0a0c18'}}>
         <ThreeCanvas dpr={dpr()} width={width} height={height} camera={{fov: 40, near: 0.1, far: 900}} gl={{antialias: true}}>
           <fog attach="fog" args={[dusk > 0.5 ? '#141830' : '#8a6a6a', 40, 260]} />
-          <Rig keys={CAMS.mountain} t={t} f={f} />
+          <Rig cam={params?._cam} sf={f0} sd={d0} keys={CAMS.mountain} t={t} f={f} />
           <SkyDome top={dusk > 0.5 ? '#05070f' : '#24305a'} horizon={dusk > 0.6 ? '#2a2236' : '#d88a5a'} warm="#ff9a5a" warmDir={[1, 0, 0.2]} />
           <Glow pos={[300, 20 - dusk * 30, 60]} size={140} color="#ff9a5a" opacity={0.8 * (1 - dusk)} />
           <hemisphereLight args={['#8a90c0', '#2a2018', 0.9 - dusk * 0.45]} />
@@ -103,7 +103,7 @@ export const Shouyang: React.FC<SceneProps> = ({f: f0, dur: d0, params}) => {
     <AbsoluteFill style={{background: '#9ab0c8'}}>
       <ThreeCanvas dpr={dpr()} width={width} height={height} camera={{fov: 44, near: 0.05, far: 600}} gl={{antialias: true}}>
         <fog attach="fog" args={['#c8b8a0', 20, 140]} />
-        <Rig keys={CAMS.block} t={t} f={f} />
+        <Rig cam={params?._cam} sf={f0} sd={d0} keys={CAMS.block} t={t} f={f} />
         <SkyDome top="#5a7ab0" horizon="#e8d0a8" warm="#ffd0a0" warmDir={[-1, 0.1, 0]} />
         <hemisphereLight args={['#d0d8f0', '#6a5030', 0.85]} />
         <directionalLight position={[-30, 25, 10]} intensity={1.8} color="#fff0d8" />

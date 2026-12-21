@@ -135,7 +135,7 @@ export const MuyeBattle: React.FC<SceneProps> = ({f: f0, dur: d0, params}) => {
     <AbsoluteFill style={{background: '#1a1a30'}}>
       <ThreeCanvas dpr={dpr()} width={width} height={height} camera={{fov: 46, near: 0.1, far: 900}} gl={{antialias: true}}>
         <fog attach="fog" args={['#5a4650', 80, 360]} />
-        <Rig keys={KEYS} t={t} f={f} shake={t > turnAt + 0.05 && t < turnAt + 0.2 ? 0.05 : 0} />
+        <Rig cam={params?._cam} sf={f0} sd={d0} keys={KEYS} t={t} f={f} shake={t > turnAt + 0.05 && t < turnAt + 0.2 ? 0.05 : 0} />
         <SkyDome top="#0f1c4a" horizon="#4a3a5a" warm="#ff8a46" warmDir={[1, 0.02, 0.1]} />
         <Glow pos={[420, 14, 40]} size={260} color="#ff8a40" opacity={0.85} />
         <Glow pos={[420, 10, 40]} size={70} color="#ffd6a0" opacity={0.9} />

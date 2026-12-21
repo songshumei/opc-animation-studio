@@ -232,7 +232,7 @@ export const WangduNight: React.FC<SceneProps> = ({f: f0, dur: d0, params}) => {
     <AbsoluteFill style={{background: '#070a18'}}>
       <ThreeCanvas dpr={dpr()} width={width} height={height} camera={{fov: 45, near: 0.1, far: 900}} gl={{antialias: true}}>
         <fog attach="fog" args={['#0c1028', 140, 620]} />
-        <Rig keys={keys} t={t} f={f} />
+        <Rig cam={params?._cam} sf={f0} sd={d0} keys={keys} t={t} f={f} />
         <SkyDome top="#060a22" horizon="#26305e" warm="#4a3a6a" warmDir={[0.3, 0, -1]} />
         <StaticPoints positions={stars} color="#dfe6ff" size={1.6} opacity={0.85} fog={false} />
         <group position={[60, 120, -220]}>

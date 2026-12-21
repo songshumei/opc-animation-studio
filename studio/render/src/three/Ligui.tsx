@@ -217,7 +217,7 @@ export const Ligui: React.FC<SceneProps> = ({f: f0, dur: d0, params}) => {
       <AbsoluteFill style={{background: '#000'}}>
         <ThreeCanvas dpr={dpr()} width={width} height={height} camera={{fov: 46, near: 0.05, far: 600}} gl={{antialias: true}}>
           <fog attach="fog" args={[t < 0.35 ? '#c8b090' : '#0a0806', t < 0.35 ? 20 : 2, t < 0.35 ? 120 : 14]} />
-          <Rig keys={CAMS.buried} t={t} f={f} />
+          <Rig cam={params?._cam} sf={f0} sd={d0} keys={CAMS.buried} t={t} f={f} />
           <SkyDome top="#5a7ab0" horizon="#e8d0a0" />
           <hemisphereLight args={['#d0d8f0', '#5a4028', 0.9]} />
           <directionalLight position={[20, 30, 10]} intensity={1.6} color="#fff0d0" />
@@ -252,7 +252,7 @@ export const Ligui: React.FC<SceneProps> = ({f: f0, dur: d0, params}) => {
       <AbsoluteFill style={{background: '#8ab0d8'}}>
         <ThreeCanvas dpr={dpr()} width={width} height={height} camera={{fov: 46, near: 0.05, far: 600}} gl={{antialias: true}}>
           <fog attach="fog" args={['#c8d0d8', 30, 160]} />
-          <Rig keys={CAMS.dig} t={t} f={f} shake={t > hitAt && t < hitAt + 0.04 ? 0.04 : 0} />
+          <Rig cam={params?._cam} sf={f0} sd={d0} keys={CAMS.dig} t={t} f={f} shake={t > hitAt && t < hitAt + 0.04 ? 0.04 : 0} />
           <SkyDome top="#4a7ac0" horizon="#d8e0e8" />
           <hemisphereLight args={['#e0e8ff', '#6a5030', 0.9]} />
           <directionalLight position={[20, 30, 15]} intensity={2} color="#fff4e0" />
@@ -306,7 +306,7 @@ export const Ligui: React.FC<SceneProps> = ({f: f0, dur: d0, params}) => {
   return (
     <AbsoluteFill style={{background: '#06060a'}}>
       <ThreeCanvas dpr={dpr()} width={width} height={height} camera={{fov: 40, near: 0.05, far: 900}} gl={{antialias: true}}>
-        <Rig keys={CAMS[mode] ?? CAMS.vessel} t={t} f={f} />
+        <Rig cam={params?._cam} sf={f0} sd={d0} keys={CAMS[mode] ?? CAMS.vessel} t={t} f={f} />
         {mode === 'sky' ? (
           <>
             <SkyDome top="#02030a" horizon="#101a34" />

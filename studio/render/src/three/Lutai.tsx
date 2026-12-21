@@ -56,7 +56,7 @@ export const Lutai: React.FC<SceneProps> = ({f: f0, dur: d0, params}) => {
     <AbsoluteFill style={{background: '#05040a'}}>
       <ThreeCanvas dpr={dpr()} width={width} height={height} camera={{fov: 48, near: 0.1, far: 700}} gl={{antialias: true}}>
         <fog attach="fog" args={['#0c0810', 40, 200]} />
-        <Rig keys={KEYS} t={t} f={f} shake={fire > 0.6 ? 0.03 : 0} />
+        <Rig cam={params?._cam} sf={f0} sd={d0} keys={KEYS} t={t} f={f} shake={fire > 0.6 ? 0.03 : 0} />
         <SkyDome top="#03030a" horizon={fire > 0.3 ? '#3a1a14' : '#141428'} />
         <StaticPoints positions={stars} color="#ffffff" size={1} opacity={0.7 * (1 - fire * 0.6)} fog={false} />
         <ambientLight intensity={0.08} />

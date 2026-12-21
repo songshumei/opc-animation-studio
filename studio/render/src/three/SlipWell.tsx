@@ -11,7 +11,7 @@ import {AbsoluteFill, Easing, interpolate, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
 import {useThree} from '@react-three/fiber';
 import {SceneProps, useDraft} from '../theme';
-import {Figure, useRange, dpr, Glow, useBronzeTex, useEarthTex, useSlipTex} from './kit';
+import {Figure, useRange, dpr, Glow, useBronzeTex, useEarthTex, useSlipTex, Rig as KitRig} from './kit';
 
 const R = 5.2; // inner radius of the well
 const H = 42; // well height
@@ -413,7 +413,7 @@ export const SlipWell: React.FC<SceneProps> = ({f: f0, dur: d0, params}) => {
       <ThreeCanvas dpr={dpr()} width={width} height={height} camera={{fov: 45, near: 0.05, far: 200}} gl={{antialias: true}}>
         <color attach="background" args={['#07050b']} />
         <fog attach="fog" args={['#0d0912', 12, 62]} />
-        <Rig t={t} />
+        {params?._cam ? <KitRig cam={params._cam} sf={f0} sd={d0} t={t} keys={KEYS.map(([kt, pos, look, , fov]) => ({t: kt, pos, look, fov}))} /> : <Rig t={t} />}
         <ambientLight color="#4a4a7a" intensity={0.7} />
         <hemisphereLight args={['#5a63c0', '#1a0f14', 0.5]} />
         {[9, 17, 25, 33].map((y, i) => {

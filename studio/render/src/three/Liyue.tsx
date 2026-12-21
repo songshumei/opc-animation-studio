@@ -82,7 +82,7 @@ export const Liyue: React.FC<SceneProps> = ({f: f0, dur: d0, params}) => {
     <AbsoluteFill style={{background: night ? '#05040a' : '#1a1410'}}>
       <ThreeCanvas dpr={dpr()} width={width} height={height} camera={{fov: 46, near: 0.1, far: 400}} gl={{antialias: true}}>
         <fog attach="fog" args={[night ? '#08060c' : '#2a2018', night ? 12 : 26, night ? 60 : 90]} />
-        <Rig keys={CAMS[mode] ?? CAMS.ding} t={t} f={f} />
+        <Rig cam={params?._cam} sf={f0} sd={d0} keys={CAMS[mode] ?? CAMS.ding} t={t} f={f} />
         <hemisphereLight args={['#d8c8a8', '#2a1a10', night ? 0.5 : 0.7]} />
         <directionalLight position={[10, 20, 14]} color="#ffd8a0" intensity={night ? 0.4 : 1.6} />
         <ambientLight intensity={night ? 0.15 : 0.3} />

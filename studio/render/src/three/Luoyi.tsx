@@ -84,7 +84,7 @@ export const Luoyi: React.FC<SceneProps> = ({f: f0, dur: d0, params}) => {
     <AbsoluteFill style={{background: '#7a90b0'}}>
       <ThreeCanvas dpr={dpr()} width={width} height={height} camera={{fov: 46, near: 0.1, far: 900}} gl={{antialias: true}}>
         <fog attach="fog" args={['#c0b8a8', 80, 380]} />
-        <Rig keys={CAMS[mode] ?? CAMS.build} t={t} f={f} />
+        <Rig cam={params?._cam} sf={f0} sd={d0} keys={CAMS[mode] ?? CAMS.build} t={t} f={f} />
         <SkyDome top="#4a6aa0" horizon="#e8d8b8" warm="#ffd8a0" warmDir={[1, 0.2, -0.4]} />
         <hemisphereLight args={['#c8d0f0', '#5a4a30', 0.8]} />
         <directionalLight position={[60, 80, 30]} color="#ffe8c0" intensity={2.2} />

@@ -100,7 +100,7 @@ export const Shapan: React.FC<SceneProps> = ({f: f0, dur: d0, params}) => {
     <AbsoluteFill style={{background: '#0e0c10'}}>
       <ThreeCanvas dpr={dpr()} width={width} height={height} camera={{fov: 46, near: 0.1, far: 500}} gl={{antialias: true}}>
         <fog attach="fog" args={['#1a1418', 60, 160]} />
-        <Rig keys={CAMS[mode] ?? CAMS.contrast} t={t} f={f} />
+        <Rig cam={params?._cam} sf={f0} sd={d0} keys={CAMS[mode] ?? CAMS.contrast} t={t} f={f} />
         <ambientLight intensity={0.25} />
         <hemisphereLight args={['#d0c8e0', '#3a2a20', 0.5]} />
         <spotLight position={[-10, 60, 30]} angle={0.7} penumbra={0.7} intensity={900} distance={140} color="#ffe8c8" />

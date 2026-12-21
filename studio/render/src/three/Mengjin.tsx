@@ -129,7 +129,7 @@ export const Mengjin: React.FC<SceneProps> = ({f: f0, dur: d0, params}) => {
     <AbsoluteFill style={{background: '#101420'}}>
       <ThreeCanvas dpr={dpr()} width={width} height={height} camera={{fov: 48, near: 0.1, far: 900}} gl={{antialias: true}}>
         <fog attach="fog" args={[night ? '#0a0c18' : dawn ? '#a08080' : '#b8a890', night ? 30 : 60, night ? 160 : 420]} />
-        <Rig keys={CAMS[mode] ?? CAMS.gather} t={t} f={f} />
+        <Rig cam={params?._cam} sf={f0} sd={d0} keys={CAMS[mode] ?? CAMS.gather} t={t} f={f} />
         <SkyDome top={sky.top} horizon={sky.horizon} warm={sky.warm} warmDir={[1, 0.05, -0.3]} />
         <hemisphereLight args={[night ? '#2a3060' : '#c0c8f0', '#4a3a28', night ? 0.25 : 0.8]} />
         <directionalLight position={[80, dawn ? 12 : 60, -40]} color={dawn ? '#ffb070' : '#fff0d8'} intensity={night ? 0.05 : 1.8} />
