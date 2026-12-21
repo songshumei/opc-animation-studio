@@ -34,7 +34,7 @@ If the user says "just write it all", take the top-scored version and go on with
 3. **Segments**: split by script-writing's length.md: about 2 minutes a segment (an 8-minute episode ≈ 4 segments), one small question each, with a seconds ceiling (words at 90% of it, per length.md); write an opener and a closing cliffhanger for **every** segment (hooks.md, section 3). **Check the time order across segments**: mark any flashback in the segment table, and make time words in cliffhangers ("by then", "later") match the real order.
 4. **Opening hook**: 3–5 versions that differ in entry point and mechanism, not in synonyms; label each with its type, actual length, estimated seconds and where the body pays it off.
 5. **Score and recommend**: score each version with scoring.md, recommend one and say why. Write it into `drafts/hooks.md`.
-6. **Hand to the user**; after the pick, go to script-writing.
+6. **Hand to the user**; after the pick, go to script-writing. If segment one is already written, put the chosen hook at its start.
 
 ## Hard rules
 

@@ -40,7 +40,7 @@ Turn a chosen topic into narration that is **easy to listen to, trustworthy and 
    python3 studio/tools/script_check.py <draft-folder>/seg1-v1.md --secs 100   # draft (one sentence a line), 100-second budget
    python3 studio/tools/script_check.py <project>/episodes/ep01/script.toml   # final script
    ```
-   It picks `references/<lang>/checklist.toml` by the text's language (`--lang zh|en` to force). Then check the final text back against the fact table: title, hook, every number and date; time words ("by then", "later", "thirteen years on") match the real order of events.
+   It picks `references/<lang>/checklist.toml` by the text's language (`--lang zh|en` to force). Then check the final text back against the fact table: title, hook, every number and date; time words ("by then", "later", "thirteen years on") match the real order of events; **the first line of segment one is the chosen opening hook** (if the body was written before the hook was picked, add the hook to segment one and run the checker again).
 6. **Deliver**: show the draft, a fact-table summary, the checker result and any rule conflicts you found. After a yes, write into `script.toml` as output.md says.
 
 ## Hard rules

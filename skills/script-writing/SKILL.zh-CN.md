@@ -35,7 +35,7 @@
    python3 studio/tools/script_check.py <稿子目录>/seg1-v1.md --secs 100   # 草稿（一行一句），100 秒预算
    python3 studio/tools/script_check.py <项目目录>/episodes/ep01/script.toml   # 定稿
    ```
-   检查脚本按文字的语言读 `references/<语言>/checklist.toml` 里的词表（`--lang zh|en` 可指定）。再从最终稿反查事实表：标题、钩子、每个数字和年代都对得上；「这时」「后来」「十三年后」这类时间说法和史实先后一致。
+   检查脚本按文字的语言读 `references/<语言>/checklist.toml` 里的词表（`--lang zh|en` 可指定）。再从最终稿反查事实表：标题、钩子、每个数字和年代都对得上；「这时」「后来」「十三年后」这类时间说法和史实先后一致；**第一段的第一句就是选定的开头钩子**（正文先写、钩子后定的，要补进第一段，再跑一次脚本）。
 6. **交付**：给用户看草稿 + 事实表摘要 + 检查结果 + 发现的规矩冲突。用户点头后，按 [写进剧本](references/zh-CN/output.md) 进 `script.toml`。
 
 ## 硬规矩
