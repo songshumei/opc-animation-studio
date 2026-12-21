@@ -52,7 +52,7 @@
 1. **选题与钩子**：用 **topic-hook** 技能（`skills/topic-hook/`：选题卡、一集的主线和分段、开头钩子出几版并打分）。
 1. **剧本**：用 **script-writing** 技能（`skills/script-writing/`：史实模式、口吻、绝 AI 味、事实核查表、`studio/tools/script_check.py` 检查）。用户给段落或想法 → 先拿一段做样板，用户点头再铺开。写进 `drafts/` 草稿，用户确认后再进 `script.toml`。
 2. **卡片**：每个反复出现的角色、场景、关键道具，在资产库里有一张卡。外观锚点用角色工坊点选生成，定稿后**冻结**。见 [镜头提示词](references/zh-CN/shot-prompts.md#角色卡)。
-3. **分镜**：按 [分镜](references/zh-CN/storyboard.md) 拆镜头：每镜一个叙事任务、一个看得懂的动作、一个交接点。换地点、换时间、换段落的接缝，从特效库选一个转场（看 `library/effects/README.md` 的「何时用」），写进镜头的 `transition`。
+3. **分镜**：先按 [导演思路](references/zh-CN/directing.md) 写一页导演阐述（画面上讲什么、镜头站在哪儿、每段的镜头态度、母题镜头、节奏），用户点头后，再按 [分镜](references/zh-CN/storyboard.md) 拆镜头，运镜用 `library/camera.toml` 里的名字，每一镜都要能追回到阐述：每镜一个叙事任务、一个看得懂的动作、一个交接点。换地点、换时间、换段落的接缝，从特效库选一个转场（看 `library/effects/README.md` 的「何时用」），写进镜头的 `transition`。
 4. **镜头提示词**：按 [镜头提示词](references/zh-CN/shot-prompts.md) 的固定顺序写 Seedance/LibTV 提示词，角色和画风段**原样复制**卡片内容，末尾加负面词。
 5. **火柴人示意**：用 `stick` 模板（`studio/render/src/stick.tsx`）出示意，先出静帧给用户看，再出动画。
    配色按集设：`script.toml` 的 `[style] palette = "vivid"`（鲜明配色）和 `[style.tones]`（每段一个主色调），见 `library/effects/stick.toml` 开头；镜头里不用写。
