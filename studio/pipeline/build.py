@@ -530,20 +530,30 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
         tm = timing[lid]
         ws = [g.get("weight", 1.0) for g in group]
         cur = tm["from"]
+        # carry = 0.5 on a line's first shot: the first half of the line still runs on the shot before (one long take can end
+        # in the middle of a line); this line's own shots share the rest (2026-12-22)
+        c = group[0].get("carry")
+        g0c = isinstance(c, (int, float)) and 0 < c < 1
+        if g0c:
+            cur = group[0]["_c0"] = tm["from"] + round((tm["to"] - tm["from"]) * c)
         for k, (g, w) in enumerate(zip(group, ws)):
-            end = tm["to"] if k == len(group) - 1 else cur + round((tm["to"] - tm["from"]) * w / sum(ws))
+            end = tm["to"] if k == len(group) - 1 else cur + round((tm["to"] - group[0].get("_c0", tm["from"])) * w / sum(ws))
             if bm and k < len(group) - 1:  # a cut inside a line moves to the nearest beat (no shot shorter than BEAT_MIN_SHOT)
                 lo, hi = (cur + BEAT_MIN_SHOT) / FPS, (tm["to"] - BEAT_MIN_SHOT * (len(group) - 1 - k)) / FPS
                 end = round(beats.snap(bm, end / FPS, BEAT_WINDOW, lo, hi) * FPS)
             g["_from"], g["_dur"] = cur, end - cur
             cur = end
-    P.missing_lines = [l["id"] for l in lines if l["id"] not in by_line]
+    # a line without shots of its own continues the shot before it (below): only lines before the first shot have no picture
+    first = next((k for k, l in enumerate(lines) if l["id"] in by_line), len(lines))
+    P.missing_lines = [l["id"] for l in lines[:first]]
     carried = _earlier_questions(proj, epname)
     # a line without shots of its own continues the shot before it (one shot may carry several lines;
     # 2026-12-07: before this, those lines were black in the preview)
     last = None
     for l in lines:
         if l["id"] in by_line:
+            if last is not None and "_c0" in by_line[l["id"]][0]:   # carry: the shot before runs on to where this line's own shots start
+                last["_dur"] = by_line[l["id"]][0]["_from"] - last["_from"]
             last = by_line[l["id"]][-1]
         elif last is not None:
             last["_dur"] = timing[l["id"]]["to"] - last["_from"]

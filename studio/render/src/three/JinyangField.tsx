@@ -22,6 +22,7 @@
  *   broken = false     开镜时堤已经掘开、智营已经泡在水里（9a）
  *   charge = 0         韩、魏杀进智营：0 还在原地，1 已经冲到；chargeAt / chargeLen
  *   diggers = false    大堤上的赵兵（砍倒守堤的人，挖开口子；配合 breakAt）
+ *   dayAt / dayLen     天色在镜头里慢慢变到 weatherTo（默认 clear）：黄昏变白天，表示时间过去了（「围了一年多」）
  */
 import React, {useMemo} from 'react';
 import {ThreeCanvas} from '@remotion/three';
@@ -170,7 +171,14 @@ export const JinyangField: React.FC<SceneProps> = ({f: f0, dur: d0, params}) => 
   const {width, height, fps} = useVideoConfig();
   const t = Math.min(1, f / Math.max(1, dur - 1));
   const draft = useDraft();
-  const W = WEATHER[params?.weather ?? 'dusk'] ?? WEATHER.dusk;
+  const W0 = WEATHER[params?.weather ?? 'dusk'] ?? WEATHER.dusk;
+  // the light can change inside the shot (time passing): blend toward weatherTo
+  const W1 = params?.dayAt !== undefined ? WEATHER[params?.weatherTo ?? 'clear'] ?? WEATHER.clear : null;
+  const kd = W1 ? ease(clamp01((t - params.dayAt) / Math.max(0.01, params?.dayLen ?? 0.2))) : 0;
+  const mixC = (a: string, b: string | undefined) => (b && kd > 0 ? '#' + new THREE.Color(a).lerp(new THREE.Color(b), kd).getHexString() : a);
+  const W = W1 && kd > 0 ? {...W0, top: mixC(W0.top, W1.top), horizon: mixC(W0.horizon, W1.horizon), water: mixC(W0.water, W1.water),
+    warm: W0.warm ? mixC(W0.warm, W1.horizon) : undefined, fog: [mixC(W0.fog[0], W1.fog[0]), W0.fog[1], W0.fog[2]] as [string, number, number],
+    light: W0.light + (W1.light - W0.light) * kd} : W0;
   const night = params?.weather === 'night';
   const keys = VIEWS[params?.view ?? 'plain'] ?? VIEWS.plain;
   const prog = (v: number | undefined, from: number | undefined, at: number | undefined, len: number | undefined, def: number) => {
@@ -200,7 +208,7 @@ export const JinyangField: React.FC<SceneProps> = ({f: f0, dur: d0, params}) => 
     大堤: [GULLY_X, PL + 1, -81], 缺口: [GULLY_X, PL - 1, -74], 渠: [CANAL_X, 5, -64], 智伯: [HOLLOW[0] + 2, HOLLOW_Y, HOLLOW[1] - 6, 3.6], 赵兵: [GULLY_X, PL + 1.4, -79, 1.9],
   };
 
-  const terrain = useTerrain(W);
+  const terrain = useTerrain(W0);
   const tree = useTreeGeo('tree', 4);
   const trees = useMemo(() => {
     const r = rng(9);

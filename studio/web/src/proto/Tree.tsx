@@ -735,7 +735,7 @@ function SceneNode({e, sc, first, kmap, isOpen, toggle, sel, pickScene, pickLine
 
 /** A shot that carries on over the next `run` lines (they have no shot of their own): a frame from its chip down to the
  *  bottom of the last of those lines, in the same column, so one shot reads as one tall box over all its lines. */
-function SpanTail({chip, run}: {chip: string; run: number}) {
+function SpanTail({chip, run, into}: {chip: string; run: number; into?: boolean}) {
   const ref = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<React.CSSProperties | null>(null);
   useLayoutEffect(() => {
@@ -746,7 +746,11 @@ function SpanTail({chip, run}: {chip: string; run: number}) {
       let last: Element | null = tr;
       for (let k = 0; k < run && last?.nextElementSibling; k++) last = last.nextElementSibling;
       if (!el || !last) return;
-      const tb = td.getBoundingClientRect(), cb = el.getBoundingClientRect(), lb = last.getBoundingClientRect();
+      // into: the next line's first part still plays this shot (its first shot has carry): reach down to just above that shot
+      const nx = into ? last.nextElementSibling : null;
+      const stop = nx?.querySelector<HTMLElement>('[data-chip]');
+      const tb = td.getBoundingClientRect(), cb = el.getBoundingClientRect();
+      const lb = stop ? {bottom: stop.getBoundingClientRect().top - 4} : last.getBoundingClientRect();
       const z = td.offsetWidth ? tb.width / td.offsetWidth : 1;   // the interface size zooms the page: back to layout px
       setBox({left: (cb.left - tb.left) / z - 3, top: (cb.top - tb.top) / z - 3, width: cb.width / z + 6, height: (lb.bottom - cb.top) / z - 2});
     };
@@ -754,8 +758,8 @@ function SpanTail({chip, run}: {chip: string; run: number}) {
     const ro = new ResizeObserver(place);
     ro.observe(tr.parentElement ?? tr);
     return () => ro.disconnect();
-  }, [chip, run]);
-  return <div ref={ref} className="pw-span-tail" style={box ?? {display: 'none'}} title={tx('这 {0} 句共用一个镜头', run + 1)} />;
+  }, [chip, run, into]);
+  return <div ref={ref} className="pw-span-tail" style={box ?? {display: 'none'}} title={into ? tx('这个镜头一直用到下一句的前半句') : tx('这 {0} 句共用一个镜头', run + 1)} />;
 }
 
 function LineRow({e, sc, l, i, kmap, isOpen, sel, pickLine, pickShot, ops, act, board}: any) {
@@ -815,7 +819,7 @@ function LineRow({e, sc, l, i, kmap, isOpen, sel, pickLine, pickShot, ops, act, 
             );
           })}
           {!l.shots.length && !board?.carried && <span className="pw-noshot">{tx('缺镜头')}</span>}
-          {l.shots.length > 0 && (board?.n ?? 1) > 1 && <SpanTail chip={l.shots[l.shots.length - 1]} run={board.n - 1} />}
+          {l.shots.length > 0 && ((board?.n ?? 1) > 1 || board?.into) && <SpanTail chip={l.shots[l.shots.length - 1]} run={board.n - 1} into={board.into} />}
         </div>
       </td>
       {board?.cell}
@@ -1048,7 +1052,7 @@ function BoardTable({e, sc, kmap, isOpen, sel, pickLine, pickShot, ops, act}: an
               )}
             </td>
           ) : null;
-          return <LineRow key={l.id} {...{e, sc, l, i, kmap, isOpen, sel, pickLine, pickShot, ops, act}} board={{cell, carried, n: sp?.n ?? 1}} />;
+          return <LineRow key={l.id} {...{e, sc, l, i, kmap, isOpen, sel, pickLine, pickShot, ops, act}} board={{cell, carried, n: sp?.n ?? 1, into: !!sp && !!sc.lines[sp.start + sp.n]?.carryIn}} />;
         })}
       </tbody>
     </table>

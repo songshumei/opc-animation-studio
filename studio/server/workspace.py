@@ -172,7 +172,7 @@ def episode(proj: str, ep: str):
     for f in sorted((d / "shots").glob("*.toml")):
         s = tomllib.loads(f.read_text(encoding="utf-8"))
         shots.append({"id": f.stem, "line": s.get("line"), "template": s.get("template"), "version": version_of(f),
-                      "path": rel(f), "prompt": (s.get("image") or {}).get("prompt", "")})
+                      "path": rel(f), "prompt": (s.get("image") or {}).get("prompt", ""), "carry": s.get("carry")})
     return {"project": proj, "episode": ep, "meta": script.get("episode", {}), "segments": script.get("segments", {}),
             "questions": script.get("questions", {}), "lines": script.get("line", []), "shots": shots,
             "script_version": version_of(sp), "script_path": rel(sp)}
