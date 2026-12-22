@@ -53,6 +53,9 @@ export function Workbench({project}: {project: string}) {
   const [rate, setRate] = useState(() => Number(localStorage.getItem('pv-rate')) || 1);   // 倍速预览
   (window as any).__pv = playerRef; // for debugging the preview from the console
   const loop = useRef<{from: number; to: number} | null>(null);
+  // what the preview is limited to, for the line under it (a looped line; else the range: a scene, a segment)
+  const [loopLbl, setLoopLbl] = useState<string | null>(null);
+  const setLoop = (v: {from: number; to: number} | null, label = '') => ((loop.current = v), setLoopLbl(v ? label : null));
   // what the preview is limited to: a scene, a whole segment, or (null) the whole episode
   const [range, setRange] = useState<{from: number; to: number; label: string; play?: boolean} | null>(null);
   const rangeRef = useRef<{from: number; to?: number} | null>(null);
@@ -174,9 +177,13 @@ export function Workbench({project}: {project: string}) {
   const isPlaying = useRef(() => !!playerRef.current?.isPlaying?.()).current;
   const seek = (f: number) => {
     want.current = {f, t: Date.now()};
+    // a jump out of the looped line (picking another shot, clicking the timeline) ends that loop; before, the loop
+    // pulled the playhead straight back, so the click seemed to do nothing
+    const lp = loop.current;
+    if (lp && (f < lp.from || f >= lp.to)) setLoop(null);
     const r = rangeRef.current as any;
     if (r && (f < r.from || f >= (r.to ?? Infinity))) {
-      loop.current = null;
+      setLoop(null);
       setRange(null);
       rangeRef.current = null;
       setTimeout(() => playerRef.current?.seekTo(Math.max(0, Math.round(f / 2))), 120);
@@ -260,7 +267,7 @@ export function Workbench({project}: {project: string}) {
     return true;
   };
   const play = (e: Episode, from: number, to: number, label = '') => {
-    loop.current = null; // the player itself loops over the range
+    setLoop(null); // the player itself loops over the range
     // the player is remounted for the new range and starts by itself (autoPlay); if it was already showing this range, restart it
     const same = rangeRef.current && rangeRef.current.from === from && range?.to === to;
     setRange({from, to, label, play: true});
@@ -270,7 +277,7 @@ export function Workbench({project}: {project: string}) {
     setSel({ep: e.id, scene: sc.id});
     setOpen((o) => new Set([...o, 'series', `ep:${e.id}`, `seg:${e.id}:${sc.seg}`, `sc:${sc.id}`]));
     // only select: load the scene into the preview, paused at its start; the ▶ on the row plays it
-    loop.current = null;
+    setLoop(null);
     setRange({from: sc.from, to: sc.to, label: tx('第 {0} 场', sc.no)});
   };
   const playScene = (e: Episode, sc: Scene) => {
@@ -280,7 +287,7 @@ export function Workbench({project}: {project: string}) {
   /** Play the whole episode from the start (and stop limiting the preview to a scene or segment). */
   const playEp = (e: Episode) => {
     setSel({ep: e.id});
-    loop.current = null;
+    setLoop(null);
     setRange(null);
     setTimeout(() => (playerRef.current?.seekTo(0), playerRef.current?.play()), 300);
   };
@@ -296,7 +303,7 @@ export function Workbench({project}: {project: string}) {
   const pickLine = (e: Episode, sc: Scene, lineId: string) => {
     setSel({ep: e.id, scene: sc.id, line: lineId});
     const l = sc.lines.find((x) => x.id === lineId)!;
-    loop.current = {from: l.from, to: l.to};
+    setLoop({from: l.from, to: l.to}, tx('句 {0}', lineNo(e, l.id)));
     setRange({from: sc.from, to: sc.to, label: tx('第 {0} 场', sc.no)});
     rangeRef.current = {from: sc.from};
     setTimeout(() => playerRef.current?.seekTo(pf(l.from)), 150);
@@ -336,6 +343,13 @@ export function Workbench({project}: {project: string}) {
              <div className="dim">{tx('打开左边的「任务队列」能看到完整的出错信息；把它发到 AI 对话里，或者截图给维护的人。')}</div></div> :
            !st ? <div className="card dim pw-novid"><i className="codicon codicon-loading codicon-modifier-spin" /> {tx('正在计算这一集的状态（配音、时间轴）。第一次打开、刚导入的项目要等一会儿，算完分镜和预览就出来了')}</div> :
            <div className="card dim pw-novid">{ep.id ? tx('这一集还没有旁白，写了旁白就能在这里预览') : tx('还没有剧集')}</div>}
+          {quiet && quiet.lines.length > 0 && (loopLbl || range) && (
+            <div className="pv-loopbar">
+              <i className="codicon codicon-sync" /> {tx('正在循环：{0}', loopLbl ?? range?.label ?? '')}
+              <span className="spacer" />
+              <button className="btn secondary" onClick={() => playEp(ep)} title={tx('从头播放整集（也取消只播某一句、某一场、某一段）')}><i className="codicon codicon-close" /> {tx('播整集')}</button>
+            </div>
+          )}
         </>
       )}
     </div>

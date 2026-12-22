@@ -733,6 +733,31 @@ function SceneNode({e, sc, first, kmap, isOpen, toggle, sel, pickScene, pickLine
   );
 }
 
+/** A shot that carries on over the next `run` lines (they have no shot of their own): a frame from its chip down to the
+ *  bottom of the last of those lines, in the same column, so one shot reads as one tall box over all its lines. */
+function SpanTail({chip, run}: {chip: string; run: number}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<React.CSSProperties | null>(null);
+  useLayoutEffect(() => {
+    const me = ref.current, td = me?.closest('td') as HTMLElement | null, tr = me?.closest('tr');
+    if (!me || !td || !tr) return;
+    const place = () => {
+      const el = td.querySelector<HTMLElement>(`[data-chip="${CSS.escape(chip)}"]`);
+      let last: Element | null = tr;
+      for (let k = 0; k < run && last?.nextElementSibling; k++) last = last.nextElementSibling;
+      if (!el || !last) return;
+      const tb = td.getBoundingClientRect(), cb = el.getBoundingClientRect(), lb = last.getBoundingClientRect();
+      const z = td.offsetWidth ? tb.width / td.offsetWidth : 1;   // the interface size zooms the page: back to layout px
+      setBox({left: (cb.left - tb.left) / z - 3, top: (cb.top - tb.top) / z - 3, width: cb.width / z + 6, height: (lb.bottom - cb.top) / z - 2});
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(tr.parentElement ?? tr);
+    return () => ro.disconnect();
+  }, [chip, run]);
+  return <div ref={ref} className="pw-span-tail" style={box ?? {display: 'none'}} title={tx('这 {0} 句共用一个镜头', run + 1)} />;
+}
+
 function LineRow({e, sc, l, i, kmap, isOpen, sel, pickLine, pickShot, ops, act, board}: any) {
   const set = (fields: any, what: string) => ops(e, [{op: 'set', kind: 'line', id: l.id, fields}], tx('句 {0} {1}', lineNo(e, l.id), what));
   return (
@@ -775,20 +800,22 @@ function LineRow({e, sc, l, i, kmap, isOpen, sel, pickLine, pickShot, ops, act, 
           {l.quote && <EText className="pw-quote-src" value={l.quote[1] ?? ''} placeholder={tx('出处')} onSave={(v) => set({quote_src: v}, '原文出处')} />}
         </div>
         <div className="pw-shotchips">
-          {l.shots.map((id: string) => {
+          {l.shots.map((id: string, k: number) => {
+            const run = k === l.shots.length - 1 ? (board?.n ?? 1) - 1 : 0;   // lines after this one that this shot carries on over
             const ss = e.st?.shots.find((x: any) => x.id === id);
             return isOpen(`shots:${sc.id}`) ? (
-              <div key={id} className={`pw-thumb ${ss && unagreed(ss) ? 'pend' : ''}`} onClick={(ev) => (ev.stopPropagation(), pickShot(e, sc, id))} title={tx('点击：打开这个镜头的设置，预览跳到这里') + ` · ${id}`}>
+              <div key={id} data-chip={id} className={`pw-thumb ${ss && unagreed(ss) ? 'pend' : ''} ${run ? 'spans' : ''}`} onClick={(ev) => (ev.stopPropagation(), pickShot(e, sc, id))} title={tx('点击：打开这个镜头的设置，预览跳到这里') + ` · ${id}`}>
                 <span><i className={`dot ${ss && !ss.notes?.length ? 'ok' : 'stale'}`} title={ss?.notes?.join(tx('；')) || tx('没有要处理的问题')} />{shotNo(e, id)} · {ss ? fmt(ss.dur) : ''}
                   {ss && unagreed(ss) && <span className="pw-pend-tag">{tx('待审')}</span>}</span>
                 {ss?.approved && <span className="pw-ok-tag" title={tx('{0} 已确认', ss.approved_by ?? '')}><i className="codicon codicon-pass" /></span>}
               </div>
             ) : (
-              <span key={id} className={`pw-shotchip ${ss && unagreed(ss) ? 'pend' : ''}`} onClick={(ev) => (ev.stopPropagation(), pickShot(e, sc, id))}
+              <span key={id} data-chip={id} className={`pw-shotchip ${ss && unagreed(ss) ? 'pend' : ''} ${run ? 'spans' : ''}`} onClick={(ev) => (ev.stopPropagation(), pickShot(e, sc, id))}
                 title={(ss && unagreed(ss) ? tx('待审：分镜还没同意') + ' · ' : '') + id}><i className="codicon codicon-device-camera" /> {shotNo(e, id)}{ss && unagreed(ss) && <span className="pw-pend-tag">{tx('待审')}</span>}</span>
             );
           })}
           {!l.shots.length && !board?.carried && <span className="pw-noshot">{tx('缺镜头')}</span>}
+          {l.shots.length > 0 && (board?.n ?? 1) > 1 && <SpanTail chip={l.shots[l.shots.length - 1]} run={board.n - 1} />}
         </div>
       </td>
       {board?.cell}
@@ -1005,11 +1032,12 @@ function BoardTable({e, sc, kmap, isOpen, sel, pickLine, pickShot, ops, act}: an
           const sp = startOf.get(i);
           const carried = !l.shots.length && spans.some((x) => x.shots.length && i > x.start && i < x.start + x.n);
           const cell = sp ? (
-            <td className={`pw-board ${col.open ? '' : 'closed'}`} rowSpan={sp.n} onClick={(ev) => ev.stopPropagation()}>
+            <td className={`pw-board ${col.open ? '' : 'closed'} ${sp.n > 1 && sp.shots.length ? 'spans' : ''}`} rowSpan={sp.n} onClick={(ev) => ev.stopPropagation()}>
               {col.open ? (
                 <>
                   <div className="pw-board-grip" onPointerDown={drag} title={tx('左右拖动，调整分镜栏宽度')} />
                   <button className="icon-btn pw-board-fold" title={tx('把分镜栏收到右边')} onClick={() => setCol({...col, open: false})}><i className="codicon codicon-chevron-right" /></button>
+                  {sp.n > 1 && sp.shots.length > 0 && <SpanFrame n={sp.n} onPick={() => pickShot(e, sc, sp.shots[sp.shots.length - 1])} />}
                   {sp.shots.length ? sp.shots.map((id) => <BoardBox key={id} {...{e, sc, id, pickShot}} lines={sc.lines.slice(sp.start, sp.start + sp.n)} />)
                     : <div className="pw-bbox gap"><b>{tx('缺分镜')}</b><div className="dim">{tx('这')} {sp.n} {tx('句还没有镜头')}</div></div>}
                 </>
@@ -1020,7 +1048,7 @@ function BoardTable({e, sc, kmap, isOpen, sel, pickLine, pickShot, ops, act}: an
               )}
             </td>
           ) : null;
-          return <LineRow key={l.id} {...{e, sc, l, i, kmap, isOpen, sel, pickLine, pickShot, ops, act}} board={{cell, carried}} />;
+          return <LineRow key={l.id} {...{e, sc, l, i, kmap, isOpen, sel, pickLine, pickShot, ops, act}} board={{cell, carried, n: sp?.n ?? 1}} />;
         })}
       </tbody>
     </table>
@@ -1031,6 +1059,31 @@ const boardOf = (e: any, id: string) => e.st?.shots.find((x: any) => x.id === id
 function boardDot(e: any, id: string) {
   const b = boardOf(e, id)?.board ?? {};
   return b.comment_state === '待处理' ? 'stale' : b.agreed ? 'ok' : '';
+}
+
+/** One shot over several lines: a frame from that shot's card down to the last line it covers. Only the line's last shot
+ *  runs on (the shots before it on the same line stay outside the frame), so the frame starts at the last card. */
+function SpanFrame({n, onPick}: {n: number; onPick: () => void}) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const [top, setTop] = React.useState(3);
+  React.useLayoutEffect(() => {
+    const td = ref.current?.parentElement;
+    if (!td) return;
+    const place = () => {
+      const cards = td.querySelectorAll<HTMLElement>(':scope > .pw-bbox');
+      const last = cards[cards.length - 1];
+      if (last) setTop(Math.max(3, last.offsetTop - 4));
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(td);
+    return () => ro.disconnect();
+  }, [n]);
+  return (
+    <div ref={ref} className="pw-span-frame" style={{top}} title={tx('这 {0} 句共用一个镜头', n)} onClick={onPick}>
+      <span className="pw-span-n">{tx('{0} 句', n)}</span>
+    </div>
+  );
 }
 
 export function BoardBox({e, sc, id, pickShot, lines}: any) {

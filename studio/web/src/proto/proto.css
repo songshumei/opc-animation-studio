@@ -73,9 +73,12 @@
 .pw-yr { color: var(--fg-muted); }
 .pw-quote { font-family: "Noto Serif SC", serif; color: #e0b862; font-size: 13px; line-height: 1.5; }
 .pw-quote span { color: var(--fg-muted); font-size: 11px; margin-left: 6px; font-family: inherit; }
-.pw-shotchips { display: flex; flex-wrap: wrap; gap: 4px; }
+.pw-shotchips { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }   /* a line's shots one under another: they play in that order */
 .pw-shotchip { font-size: 11px; padding: 0 6px; border: 1px solid var(--border); border-radius: 3px; cursor: pointer; } .pw-shotchip:hover { border-color: var(--focus); }
 .pw-noshot { font-size: 11px; color: var(--err); }
+/* a shot that carries on over the next lines: one tall frame from its chip down to the last of them */
+.pw-lines td.pw-see { position: relative; }
+.pw-span-tail { position: absolute; z-index: 1; pointer-events: none; border: 1.5px solid #e8a23f; border-radius: 6px; background: color-mix(in srgb, #e8a23f 7%, transparent); }
 .pw-thumbs { display: flex; flex-wrap: wrap; gap: 6px; }
 .pw-thumb { width: 120px; cursor: pointer; font-size: 10.5px; color: var(--fg-muted); }
 .pw-thumb-img { aspect-ratio: 16/9; background: linear-gradient(135deg, #1b2440, #0b1020); border: 1px solid var(--border); border-radius: 3px; display: flex; align-items: center; justify-content: center; color: #8d93a6; font-size: 11px; }
@@ -439,6 +442,12 @@
 .pw-board-strip .dot { background: color-mix(in srgb, var(--fg-muted) 50%, transparent); }
 .pw-board-strip .dot.ok { background: var(--ok); } .pw-board-strip .dot.stale { background: var(--warn); } .pw-board-strip .dot.missing { background: var(--err); }
 .pw-lines td.pw-board > .pw-bbox:first-of-type { position: sticky; top: 4px; }
+/* one shot over several lines: a frame from the first line down to the last, the shot card inside it at the top */
+.pw-span-frame { position: absolute; left: 6px; right: 3px; top: 3px; bottom: 4px; border: 1.5px solid color-mix(in srgb, var(--link) 55%, var(--border)); border-radius: 8px; background: color-mix(in srgb, var(--link) 6%, transparent); cursor: pointer; z-index: 0; }
+.pw-span-frame:hover { border-color: var(--link); }
+.pw-span-n { position: absolute; right: 6px; bottom: 3px; font-size: 11px; color: var(--fg-muted); }
+.pw-lines td.pw-board.spans > .pw-bbox { position: relative; z-index: 1; margin: 4px 4px 6px; }
+.pw-lines td.pw-board.spans > .pw-bbox:first-of-type { position: relative; top: auto; }
 
 /* navigation panel: 项目 above 资产 */
 .nav-split { display: flex; flex-direction: column; height: 100%; }
@@ -619,6 +628,8 @@
 
 /* editing objects on the preview */
 .pv-wrap { position: relative; }
+.pv-loopbar { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--fg-muted); padding: 2px 2px 0; }
+.pv-loopbar .btn { padding: 1px 8px; font-size: 12px; }
 /* the export's sound is still being mixed (player.tsx clipsFor) */
 .pv-sound-note { position: absolute; top: 8px; right: 8px; z-index: 5; padding: 3px 10px; border-radius: 4px; font-size: 12px;
   background: rgba(40, 30, 0, .82); color: #ffd479; pointer-events: auto; }
