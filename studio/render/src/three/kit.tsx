@@ -69,6 +69,7 @@ export function camAt(keys: CamKey[], t: number) {
  * A shot's [camera] moves = ["全景", "环绕→中@0.2", ...] reach a 3D scene as params._cam (written by
  * pipeline/camera_moves.py from library/camera.toml: combos expanded, defaults filled in):
  *   {steps: [{move, kind, to?, size?, at, end, ease?, r?}], anchors?: {name: [x, y, z, h?]}, shakeAt?}
+ * A scene passes its own anchors / ground / bounds to Rig; the shot's [camera] anchors add to them.
  * The camera is held as  subject S (the point looked at), distance d, azimuth az, elevation el, fov and roll.
  * It starts from the scene's own camera at the start of the shot, so every 3D scene takes named moves without
  * changes; a scene (or the shot: [camera] anchors) can name points to aim at (a person: [x, y, z, height]).
@@ -168,8 +169,9 @@ function planner(plan: CamPlan, base: CamKey[]) {
         const S = tg.length > 3 ? [tg[0], tg[1] + tg[3] * 0.5, tg[2]] : tg.slice(0, 3);
         return fromPos(camPos(c), S, c.fov, c.roll);
       }
-      case '升': return {...c, el: Math.min(1.3, c.el + 0.45), S: [c.S[0], c.S[1] + c.d * 0.1, c.S[2]]};
-      case '降': return keepUp({...c, el: Math.max(0.02, c.el - 0.45)});
+      // 升 / 降 = the camera and what it looks at rise (sink) together, tilting a little: a crane, not a tilt
+      case '升': return {...c, el: Math.min(1.3, c.el + 0.12), S: [c.S[0], c.S[1] + Math.max(c.d * 0.35, D0 * 0.2), c.S[2]]};
+      case '降': return keepUp({...c, el: Math.max(0.02, c.el - 0.12), S: [c.S[0], ground === undefined ? c.S[1] - Math.max(c.d * 0.35, D0 * 0.2) : Math.max(ground + D0 * 0.02, c.S[1] - Math.max(c.d * 0.35, D0 * 0.2)), c.S[2]]});
       case '呼吸': return {...c, d: c.d * 0.96, az: c.az + 0.035};
       case '定': return c;
       case '环绕': {
@@ -234,10 +236,12 @@ function planner(plan: CamPlan, base: CamKey[]) {
  * frame sf of sd (not the scene's timeline, which params.range may stretch). */
 /** bounds = [minX, minY, minZ, maxX, maxY, maxZ]: where a named move may take the camera (inside a hall: not through
  * the walls or the roof). The shot can override it with [camera] box. */
-export const Rig: React.FC<{keys: CamKey[]; t: number; shake?: number; f?: number; cam?: CamPlan; sf?: number; sd?: number; bounds?: number[]}> = ({keys, t, shake = 0, f = 0, cam, sf, sd, bounds}) => {
+export const Rig: React.FC<{keys: CamKey[]; t: number; shake?: number; f?: number; cam?: CamPlan; sf?: number; sd?: number; bounds?: number[]; anchors?: Record<string, number[]>; ground?: number}> = ({keys, t, shake = 0, f = 0, cam, sf, sd, bounds, anchors, ground}) => {
   const {camera} = useThree();
   const {fps} = useVideoConfig();
-  const plan = useMemo(() => (cam?.steps?.length ? planner(cam, keys) : null), [cam, keys]);
+  // the scene names its own points (anchors) and ground; the shot can add or override them
+  const plan = useMemo(() => (cam?.steps?.length ? planner({...cam, anchors: {...anchors, ...cam.anchors}, ground: cam.ground ?? ground}, keys) : null),
+    [cam, keys, JSON.stringify(anchors), ground]);
   if (plan) {
     const fr = sf ?? f, du = Math.max(2, sd ?? 300);
     const st = plan(Math.min(1, Math.max(0, fr / (du - 1))));

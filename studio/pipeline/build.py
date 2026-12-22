@@ -98,7 +98,7 @@ def code_hashes():
     scenes = (src / "scenes.tsx").read_text(encoding="utf-8")
     comp_file = {m[0]: three / f"{m[1]}.tsx" for m in re.findall(r"import \{(\w+)\} from '\./three/(\w+)'", scenes)}
     per = {}
-    for tpl, comp in re.findall(r"^\s*(\w+): (\w+),?\s*$", scenes, re.M):
+    for tpl, comp in re.findall(r"^\s*(\w+): (\w+),?\s*(?://.*)?$", scenes, re.M):   # a line may end in a // comment
         if comp in comp_file:
             per[tpl] = base + _hash_files([three / "kit.tsx", comp_file[comp]])
     return lambda template: per.get(template, base)
