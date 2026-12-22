@@ -53,6 +53,7 @@ export function Workbench({project}: {project: string}) {
   const [rate, setRate] = useState(() => Number(localStorage.getItem('pv-rate')) || 1);   // 倍速预览
   (window as any).__pv = playerRef; // for debugging the preview from the console
   const loop = useRef<{from: number; to: number} | null>(null);
+  const once = useRef<number | null>(null);   // a picked shot plays once: pause at this frame (its end)
   // what the preview is limited to, for the line under it (a looped line; else the range: a scene, a segment)
   const [loopLbl, setLoopLbl] = useState<string | null>(null);
   const setLoop = (v: {from: number; to: number} | null, label = '') => ((loop.current = v), setLoopLbl(v ? label : null));
@@ -155,9 +156,10 @@ export function Workbench({project}: {project: string}) {
   useEffect(() => {
     const t = setInterval(() => {
       const p = playerRef.current, l = loop.current;
-      if (!p || !l || !p.isPlaying?.()) return;
+      if (!p || !p.isPlaying?.()) return;
       const f = p.getCurrentFrame() * 2 + (rangeRef.current?.from ?? 0); // blocks preview runs at 15 fps
-      if (f >= l.to) p.seekTo(pf(l.from));
+      if (once.current !== null && f >= once.current - 1) { once.current = null; p.pause(); return; }
+      if (l && f >= l.to) p.seekTo(pf(l.from));
     }, 150);
     return () => clearInterval(t);
   }, []);
@@ -181,6 +183,7 @@ export function Workbench({project}: {project: string}) {
     // pulled the playhead straight back, so the click seemed to do nothing
     const lp = loop.current;
     if (lp && (f < lp.from || f >= lp.to)) setLoop(null);
+    once.current = null;
     const r = rangeRef.current as any;
     if (r && (f < r.from || f >= (r.to ?? Infinity))) {
       setLoop(null);
@@ -312,7 +315,13 @@ export function Workbench({project}: {project: string}) {
     setSel({ep: e.id, scene: sc.id, shot});
     setPpClosed(false);
     const s = e.st?.shots.find((x) => x.id === shot);
-    if (s && e.id === ep.id) seek(s.from);
+    if (s && e.id === ep.id) {
+      // play this shot once from its start, then stop (no looping: that is for a picked line)
+      setLoop(null);
+      seek(s.from);
+      once.current = s.from + s.dur;
+      setTimeout(() => playerRef.current?.play(), 200);
+    }
   };
   const dragSplit = (ev: React.MouseEvent) => {
     ev.preventDefault();

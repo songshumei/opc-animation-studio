@@ -1659,6 +1659,8 @@
  "镜头 {0} 转场": "Shot {0} transition",
  "镜头刚被别处改过": "The shot was just changed elsewhere",
  "镜头属性": "Shot properties",
+ "点击：从头播放这个镜头一次": "Click: play this shot once from its start",
+ "点击：打开这个镜头的设置，从头播放这个镜头一次": "Click: open this shot's settings and play it once from its start",
  "这个镜头一直用到下一句的前半句": "This shot runs on into the first part of the next line",
  "正在循环：{0}": "Looping: {0}",
  "播整集": "Play the whole episode",

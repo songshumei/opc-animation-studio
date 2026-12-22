@@ -808,7 +808,7 @@ function LineRow({e, sc, l, i, kmap, isOpen, sel, pickLine, pickShot, ops, act, 
             const run = k === l.shots.length - 1 ? (board?.n ?? 1) - 1 : 0;   // lines after this one that this shot carries on over
             const ss = e.st?.shots.find((x: any) => x.id === id);
             return isOpen(`shots:${sc.id}`) ? (
-              <div key={id} data-chip={id} className={`pw-thumb ${ss && unagreed(ss) ? 'pend' : ''} ${run ? 'spans' : ''}`} onClick={(ev) => (ev.stopPropagation(), pickShot(e, sc, id))} title={tx('点击：打开这个镜头的设置，预览跳到这里') + ` · ${id}`}>
+              <div key={id} data-chip={id} className={`pw-thumb ${ss && unagreed(ss) ? 'pend' : ''} ${run ? 'spans' : ''}`} onClick={(ev) => (ev.stopPropagation(), pickShot(e, sc, id))} title={tx('点击：打开这个镜头的设置，从头播放这个镜头一次') + ` · ${id}`}>
                 <span><i className={`dot ${ss && !ss.notes?.length ? 'ok' : 'stale'}`} title={ss?.notes?.join(tx('；')) || tx('没有要处理的问题')} />{shotNo(e, id)} · {ss ? fmt(ss.dur) : ''}
                   {ss && unagreed(ss) && <span className="pw-pend-tag">{tx('待审')}</span>}</span>
                 {ss?.approved && <span className="pw-ok-tag" title={tx('{0} 已确认', ss.approved_by ?? '')}><i className="codicon codicon-pass" /></span>}
@@ -1096,7 +1096,7 @@ export function BoardBox({e, sc, id, pickShot, lines}: any) {
   // and a second click on the old state would undo the first. The server's board wins once it has changed.
   const [opt, setOpt] = useState<any>(null);
   const srvKey = JSON.stringify(ss?.board ?? {});
-  useEffect(() => setOpt(null), [srvKey]);
+  useEffect(() => setOpt(null), [srvKey, id]);   // (another shot in the same box: never show the last one's 同意)
   const b = opt ?? ss?.board ?? {};
   const tpl = TEMPLATE_CN[ss?.template] ?? ss?.template ?? '';
   const picture = b.picture || ss?.note || '';
@@ -1115,7 +1115,7 @@ export function BoardBox({e, sc, id, pickShot, lines}: any) {
   };
   const row = (k: string, v?: string) => (v ? <div className="pw-brow"><span className="pw-bk">{k}</span><span>{v}</span></div> : null);
   return (
-    <div className={`pw-bbox ${b.agreed ? 'agreed' : ''}`} onClick={() => pickShot(e, sc, id)} title={tx('点击：预览跳到这个镜头')}>
+    <div className={`pw-bbox ${b.agreed ? 'agreed' : ''}`} onClick={(ev) => (ev.stopPropagation(), pickShot(e, sc, id))} title={tx('点击：从头播放这个镜头一次')}>
       <div className="pw-bhead">
         <b title={tx('镜头编号：段号-段内第几个（插入镜头后会变）')}>{shotNo(e, id)}</b><span className="dim pw-sid" title={tx('内部 ID（文件名，不变）')}>{id}</span><span className="dim">{tpl}</span>
         {(b.size || b.move) && <span className="dim">· {[b.size, b.move].filter(Boolean).join(' · ')}</span>}

@@ -36,7 +36,7 @@ export function Props({S, ep, sel, setHost, onClose}: {
       {shot && sc && (
         <div className="pp-shot">
           {carriedBy && <div className="pp-note dim">{tx('这一句没有自己的镜头，接着用上一个镜头 {0}', shotNo(ep, carriedBy))}</div>}
-          <BoardBox e={ep} sc={sc} id={shot} pickShot={() => {}} lines={sc.lines.filter((l) => l.shots.includes(shot))} />
+          <BoardBox key={shot} e={ep} sc={sc} id={shot} pickShot={() => {}} lines={sc.lines.filter((l) => l.shots.includes(shot))} />
           <div className="pp-editor"><ShotEditor key={shot} project={S.id} episode={ep.id} shot={shot} no={shotNo(ep, shot)} lineNo={lineNo(ep, ep.st?.shots.find((s) => s.id === shot)?.line ?? '')} tabKey={`wb-shot:${S.id}/${ep.id}/${shot}`} compact /></div>
         </div>
       )}
