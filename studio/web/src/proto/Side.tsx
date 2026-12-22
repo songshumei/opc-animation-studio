@@ -13,8 +13,21 @@ type Sel = {ep: string; scene?: string; line?: string; shot?: string} | null;
 export function Props({S, ep, sel, setHost, onClose}: {
   S: Series; ep: Episode; sel: Sel; setHost: (el: HTMLDivElement | null) => void; onClose: () => void;
 }) {
-  const sc = sel?.scene ? ep.scenes.find((x) => x.id === sel.scene) : undefined;
-  const shot = sel?.shot && ep.st?.shots.some((s) => s.id === sel.shot) ? sel.shot : null;
+  let sc = sel?.scene ? ep.scenes.find((x) => x.id === sel.scene) : undefined;
+  let shot = sel?.shot && ep.st?.shots.some((s) => s.id === sel.shot) ? sel.shot : null;
+  // a line picked in the tree: show its shot; a line with no shot of its own is carried by the shot before it
+  // (one shot may span several lines), so show that one, and say so
+  let carriedBy: string | null = null;
+  if (!shot && sel?.line) {
+    const all = ep.scenes.flatMap((s) => s.lines.map((l) => ({l, s})));
+    const i = all.findIndex((x) => x.l.id === sel.line);
+    if (i >= 0 && all[i].l.shots.length) [shot, sc] = [all[i].l.shots[0], all[i].s];
+    else for (let k = i - 1; k >= 0; k--) {
+      if (all[k].l.seg !== all[i].l.seg) break;
+      if (all[k].l.shots.length) { [shot, sc] = [all[k].l.shots[all[k].l.shots.length - 1], all[k].s]; carriedBy = shot; break; }
+    }
+    if (shot && !ep.st?.shots.some((s) => s.id === shot)) shot = null;
+  }
   return (
     <div className="pp">
       <div className="pp-top"><b>{shot ? tx('镜头属性') : tx('属性')}</b><span className="spacer" />
@@ -22,6 +35,7 @@ export function Props({S, ep, sel, setHost, onClose}: {
       <div ref={setHost} className="pp-host" />
       {shot && sc && (
         <div className="pp-shot">
+          {carriedBy && <div className="pp-note dim">{tx('这一句没有自己的镜头，接着用上一个镜头 {0}', shotNo(ep, carriedBy))}</div>}
           <BoardBox e={ep} sc={sc} id={shot} pickShot={() => {}} lines={sc.lines.filter((l) => l.shots.includes(shot))} />
           <div className="pp-editor"><ShotEditor key={shot} project={S.id} episode={ep.id} shot={shot} no={shotNo(ep, shot)} lineNo={lineNo(ep, ep.st?.shots.find((s) => s.id === shot)?.line ?? '')} tabKey={`wb-shot:${S.id}/${ep.id}/${shot}`} compact /></div>
         </div>

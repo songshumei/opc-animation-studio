@@ -1659,6 +1659,7 @@
  "镜头 {0} 转场": "Shot {0} transition",
  "镜头刚被别处改过": "The shot was just changed elsewhere",
  "镜头属性": "Shot properties",
+ "这一句没有自己的镜头，接着用上一个镜头 {0}": "This line has no shot of its own; it continues shot {0}",
  "镜头设置：模板、参数、画面提示词、草稿和确认（会保存）": "Shot settings: template, parameters, image prompt, draft and approval (saved)",
  "镜头都是最新的，只需拼接": "All shots are up to date; only joining is needed",
  "镜待处理 ▾": "shots to fix ▾",
