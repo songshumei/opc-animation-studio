@@ -1,6 +1,6 @@
 // 重特效（2026-12-14）。每个都有自己的起手、主色、主动作、收尾，和 1-33 的刀光（slash）不重复：
 //   stampword 红字砸下（暗红）· candle 烛火熄灭（黑白）· lightning 闪电（蓝紫）· arrow 一箭破空（金）
-//   blaze 爆燃（橙红）· doorburst 破门（土黄）· wallfall 城墙崩塌（黑红）· tear 地图撕裂（地图本色，见 TearMap）
+//   blaze 爆燃（橙红）· doorburst 破门（土黄）· wallfall 城墙崩塌（黑红）· flood 大水（浑黄）· tear 地图撕裂（地图本色，见 TearMap）
 // 时间都按秒算（预览草稿 15 fps、成片 30 fps 一样快）。doorburst / wallfall 分两层：门、墙画在人物后面，
 // 碎片、烟画在最前面。
 import React from 'react';
@@ -10,8 +10,9 @@ export type BigFx = {
   at: number; kind: string; x: number; y: number; s?: number; len?: number;
   text?: string; color?: string; from?: [number, number]; crown?: [number, number];
   blow?: number; strike?: number; flight?: number; hit1?: number; hit2?: number; crack?: number; r?: number; ground?: number;
+  side?: 'bottom' | 'left' | 'right'; y0?: number; rise?: number;
 };
-export const BIG_FX = ['stampword', 'candle', 'lightning', 'arrow', 'blaze', 'doorburst', 'wallfall'];
+export const BIG_FX = ['stampword', 'candle', 'lightning', 'arrow', 'blaze', 'doorburst', 'wallfall', 'flood'];
 export const UNDER_FX = ['doorburst', 'wallfall'];
 
 const INK = '#2b2b33';
@@ -327,6 +328,55 @@ const Wall: React.FC<P> = ({fx, T, L, pass}) => {
   </g>;
 };
 
+// ---- 大水（2026-12-21）：浑黄的水从下面涨上来（side = "bottom"），或从一边冲进来（"left" / "right"：一道浪头横扫过去，
+// 后面的水位跟上）。y = 最后的水面高度，y0 = 开始时的水面（接上一镜的水位用），rise = 涨到位要几秒。水面一直起伏，
+// 漂着木板和碎片；画在人物前面（人被淹到哪儿就看不见哪儿）。灌城、决堤、水淹大梁都用它；配 rumble、whoosh
+const Flood: React.FC<P> = ({fx, T, L}) => {
+  const side = fx.side ?? 'bottom';
+  const y1 = fx.y, y0 = fx.y0 ?? 1120;
+  const rise = fx.rise ?? Math.max(0.6, L * 0.7);
+  const k = eOut(cl(T / rise));
+  const level = side === 'bottom' ? y0 + (y1 - y0) * k : y0 + (y1 - y0) * eIO(cl(T / (rise * 1.2)));
+  // the front of a side surge: x where the water ends, and a crest just behind it
+  const front = side === 'left' ? -260 + 2500 * k : side === 'right' ? 2180 - 2500 * k : null;
+  const crest = (x: number) => {
+    if (front === null) return 0;
+    const d = side === 'left' ? front - x : x - front;
+    if (d < 0) return 0;
+    return 150 * (1 - 0.6 * cl((T - rise) / 0.6)) * Math.exp(-((d - 90) ** 2) / (2 * 120 ** 2));
+  };
+  const inWater = (x: number) => front === null || (side === 'left' ? x <= front : x >= front);
+  const surf = (yl: number, ph: number, amp: number) => {
+    const pts: number[][] = [];
+    for (let x = -40; x <= 2000; x += 24) {
+      if (!inWater(x)) continue;
+      pts.push([x, yl - crest(x) + amp * Math.sin(x / 110 + T * 2.6 + ph) + amp * 0.45 * Math.sin(x / 41 - T * 4.2 + ph * 2)]);
+    }
+    return pts;
+  };
+  const body = (pts: number[][]) => pts.length < 2 ? '' : poly([...pts, [pts[pts.length - 1][0], 1160], [pts[0][0], 1160]]);
+  const back = surf(level - 18, 1.7, 10), mid = surf(level, 0, 14), fore = surf(level + 34, 3.1, 9);
+  const foam = (pts: number[][]) => pts.length < 2 ? '' : line(pts);
+  return <g>
+    <path d={body(back)} fill="#7c6a4a" opacity={0.85} />
+    <path d={body(mid)} fill="#a08656" opacity={0.92} />
+    <path d={foam(mid)} fill="none" stroke="#efe6cf" strokeWidth={6} strokeLinecap="round" opacity={0.9} />
+    {Array.from({length: 7}, (_, i) => {   // floating planks and bits
+      const bx = 120 + i * 270 + Math.sin(T * 0.8 + i) * 30;
+      if (!inWater(bx)) return null;
+      const by = level - crest(bx) + 14 * Math.sin(bx / 110 + T * 2.6) + 6;
+      return <rect key={i} x={bx - 34} y={by - 7} width={68 - (i % 3) * 16} height={14} rx={4} fill="#6b4f2e" stroke={INK} strokeWidth={4}
+        transform={`rotate(${Math.sin(T * 1.6 + i * 2) * 12} ${bx} ${by})`} />;
+    })}
+    <path d={body(fore)} fill="#8a714a" opacity={0.95} />
+    <path d={foam(fore)} fill="none" stroke="#f4ecd8" strokeWidth={5} strokeLinecap="round" opacity={0.7} strokeDasharray="40 26" />
+    {front !== null && k < 1 && Array.from({length: 18}, (_, i) => {   // spray at the wave front
+      const sx = front + (side === 'left' ? -1 : 1) * (rnd(i) * 160), sy = level - 120 - rnd(i + 9) * 160 + ((T * 3 + rnd(i)) % 1) * 140;
+      return <circle key={i} cx={sx} cy={sy} r={8 + rnd(i + 2) * 12} fill="#f4ecd8" opacity={0.75} />;
+    })}
+  </g>;
+};
+
 export const BigFxView: React.FC<{fx: BigFx; fr: number; lenF: number; pass: 'under' | 'over'}> = ({fx, fr, lenF, pass}) => {
   const {fps} = useVideoConfig();
   const p = {fx, T: fr / fps, L: lenF / fps, pass};
@@ -339,6 +389,7 @@ export const BigFxView: React.FC<{fx: BigFx; fr: number; lenF: number; pass: 'un
     case 'blaze': return <Blaze {...p} />;
     case 'doorburst': return <Door {...p} />;
     case 'wallfall': return <Wall {...p} />;
+    case 'flood': return <Flood {...p} />;
     default: return null;
   }
 };

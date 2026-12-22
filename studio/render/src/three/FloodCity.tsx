@@ -35,7 +35,7 @@ const CITY = 5.5;      // the town inside stands higher than the plain outside, 
 const roof = (w: number, d: number, h: number) => new THREE.ConeGeometry(Math.SQRT1_2, h, 4).rotateY(Math.PI / 4).scale(w, 1, d);
 
 const WEATHER: Record<string, {top: string; horizon: string; water: string; fog: [string, number, number]; light: number; sun?: boolean; moon?: boolean}> = {
-  clear: {top: '#6fa9de', horizon: '#e6eef2', water: '#a07e4e', fog: ['#dfe6ea', 80, 320], light: 1.25, sun: true},
+  clear: {top: '#6fa9de', horizon: '#e6eef2', water: '#7896a0', fog: ['#dfe6ea', 80, 320], light: 1.25, sun: true},
   rain: {top: '#5d636c', horizon: '#9aa0a6', water: '#6e5d46', fog: ['#8c9298', 30, 170], light: 0.8},
   night: {top: '#0a0c1a', horizon: '#232846', water: '#2e2c34', fog: ['#151828', 40, 200], light: 0.35, moon: true},
 };

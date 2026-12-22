@@ -21,6 +21,7 @@ import {Luoyi} from './three/Luoyi';
 import {Liyue} from './three/Liyue';
 import {Fenghuo} from './three/Fenghuo';
 import {FloodCity} from './three/FloodCity';
+import {JinyangField} from './three/JinyangField';
 import {Chat, Timeline, Zongfa} from './diagrams';
 import {StickScene} from './stick';
 import {C, FONT, SERIF, SceneProps, lerp, prog, rnd, FPS} from './theme';
@@ -612,6 +613,7 @@ export const SCENES: Record<string, React.FC<SceneProps>> = {
   luoyi3d: Luoyi,
   liyue3d: Liyue,
   fenghuo3d: Fenghuo,
+  jinyang3d: JinyangField,   // 晋阳战场：围城、引水灌城、掘堤反灌、韩魏夹击（从高处看全局）
   floodcity3d: FloodCity,   // 大水里的城：晋阳 / 大梁共用（水位、天色、旗号、城墙塌）
   timeline: Timeline,
   chat: Chat,

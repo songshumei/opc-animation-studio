@@ -43,7 +43,7 @@ export const STICK_POSES = ['stand', 'point', 'hold', 'throwback', 'throw', 'che
 export const STICK_FACES = ['plain', 'happy', 'smug', 'angry', 'sad', 'shock', 'talk', 'dead', 'cry'];
 export const STICK_LOOKS = ['stick', 'bun', 'boss', 'king', 'woman', 'suit', 'tianzi', 'zhuhou', 'general', 'farmer', 'scholar'];
 export const STICK_ACC = ['shades', 'chain', 'beard', 'old', 'headband', 'cape', 'jade'];
-export const STICK_FX = ['puff', 'bang', 'lines', 'cloud', '!', '?', 'sweat', 'whisper', 'slash', 'tear', 'stampword', 'candle', 'lightning', 'arrow', 'blaze', 'doorburst', 'wallfall'];  // 后 7 个在 bigfx.tsx
+export const STICK_FX = ['puff', 'bang', 'lines', 'cloud', '!', '?', 'sweat', 'whisper', 'slash', 'tear', 'stampword', 'candle', 'lightning', 'arrow', 'blaze', 'doorburst', 'wallfall', 'flood'];  // 后 8 个在 bigfx.tsx
 
 const INK = '#2b2b33';
 const GROUND = 860; // 地面线（各背景的地平线都在这里）
