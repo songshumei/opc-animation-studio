@@ -20,7 +20,7 @@
 //                   gong (作揖) pray (跪拜) run (跑, cycles) think (托腮) facepalm shoot (拉弓, holds a bow)
 //             hold: "baby" or a prop kind (bow axe flag slips box board ding fire star wheat) carried in the front hand
 //             look: bun boss king woman stick suit | tianzi (冕旒) zhuhou (诸侯冠) general (头盔) farmer (斗笠) scholar (儒巾)
-//             acc:  ["shades" 墨镜, "chain" 金链子, "beard" 胡子, "old" 白长须（老人）, "headband" 红头巾, "cape" 红披风, "jade" 玉佩]     face: plain happy smug angry sad shock talk dead cry
+//             acc:  ["shades" 墨镜, "chain" 金链子, "beard" 胡子（男）, "old" 老人（男：白长须；woman：白发）, "headband" 红头巾, "cape" 红披风, "jade" 玉佩]     face: plain happy smug angry sad shock talk dead cry
 //   fx      = [{at, kind: "puff" | "bang" | "lines" | "cloud" | "!" | "?" | "sweat" | "whisper", x, y, s?}]
 //   flyers  = [{kind: "baby" | any prop kind (star bird box …), from: [x,y], to: [x,y], at, len, arc?, s?, color?}]  gone after len unless stay = true; dir = -1 faces left
 // times (at, len, move) are fractions of the shot (0..1).
@@ -42,6 +42,7 @@ export const STICK_PROPS = ['tree', 'house', 'hill', 'table', 'throne', 'chair',
 export const STICK_POSES = ['stand', 'point', 'hold', 'throwback', 'throw', 'cheer', 'shrug', 'bow', 'kneel', 'sit', 'sad', 'angry', 'fist', 'dust', 'fall', 'headhold', 'gong', 'pray', 'run', 'think', 'facepalm', 'shoot'];
 export const STICK_FACES = ['plain', 'happy', 'smug', 'angry', 'sad', 'shock', 'talk', 'dead', 'cry'];
 export const STICK_LOOKS = ['stick', 'bun', 'boss', 'king', 'woman', 'suit', 'tianzi', 'zhuhou', 'general', 'farmer', 'scholar'];
+const OLD_HAIR = '#d8d8d8';
 export const STICK_ACC = ['shades', 'chain', 'beard', 'old', 'headband', 'cape', 'jade'];
 export const STICK_FX = ['puff', 'bang', 'lines', 'cloud', '!', '?', 'sweat', 'whisper', 'slash', 'tear', 'stampword', 'candle', 'lightning', 'arrow', 'blaze', 'doorburst', 'wallfall', 'flood'];  // 后 8 个在 bigfx.tsx
 
@@ -239,7 +240,7 @@ const Face: React.FC<{face: string; f: number; q?: boolean}> = ({face, f, q}) =>
 const HAIR = <path d="M-40,-6 Q-38,-44 0,-44 Q38,-44 40,-6 Q20,-26 -40,-6z" fill={INK} />;
 /** Hair / hat by look: "bun" (发髻), "boss" (发髻 + 金冠), "king" (商王冠), "woman" (long hair + bun), "baby",
  *  "tianzi" (天子冕旒), "zhuhou" (诸侯冠), "general" (头盔 + 红缨), "farmer" (斗笠), "scholar" (儒巾). Drawn for a head of radius 42. */
-const Head: React.FC<{look: string; f?: number; sway?: number}> = ({look, f = 0, sway = 0}) => (
+const Head: React.FC<{look: string; f?: number; sway?: number; hair?: string}> = ({look, f = 0, sway = 0, hair = INK}) => (
   <g>
     {look === 'tianzi' && <>
       {HAIR}
@@ -267,11 +268,11 @@ const Head: React.FC<{look: string; f?: number; sway?: number}> = ({look, f = 0,
       <path d="M30,-40 Q52,-30 46,0" stroke="#3c4a5c" strokeWidth={6} fill="none" strokeLinecap="round" />
     </>}
     {(look === 'bun' || look === 'boss' || look === 'woman') && <>
-      <path d="M-40,-6 Q-38,-44 0,-44 Q38,-44 40,-6 Q20,-26 -40,-6z" fill={INK} />
-      <circle cx={0} cy={-52} r={15} fill={INK} />
+      <path d="M-40,-6 Q-38,-44 0,-44 Q38,-44 40,-6 Q20,-26 -40,-6z" fill={hair} stroke={INK} strokeWidth={hair === INK ? 0 : 2} />
+      <circle cx={0} cy={-52} r={15} fill={hair} stroke={INK} strokeWidth={hair === INK ? 0 : 2} />
       <path d="M-22,-56 L22,-50" stroke="#d9a63a" strokeWidth={4} strokeLinecap="round" />
     </>}
-    {look === 'woman' && <path d="M-40,-8 Q-50,40 -36,70 L-28,20z" fill={INK} />}
+    {look === 'woman' && <path d="M-40,-8 Q-50,40 -36,70 L-28,20z" fill={hair} stroke={INK} strokeWidth={hair === INK ? 0 : 2} />}
     {look === 'boss' && <path d="M-20,-62 L-20,-84 L-8,-72 L0,-90 L8,-72 L20,-84 L20,-62z" fill="#f2c443" stroke={INK} strokeWidth={3} strokeLinejoin="round" />}
     {look === 'king' && <>
       <path d="M-40,-10 Q-38,-44 0,-44 Q38,-44 40,-10z" fill={INK} />
@@ -371,10 +372,10 @@ const Figure: React.FC<{a: Actor; f: number; g: number; dur: number; showTag: bo
             {handBaby && <g transform={`translate(${(arms[0].end[0] + arms[1].end[0]) / 2 + 6},${(arms[0].end[1] + arms[1].end[1]) / 2 - 8})`}><Baby s={0.8} /></g>}
             <g transform={`rotate(${st.headTilt} 0 ${shY}) translate(0,${headY}) scale(${hk})`}>
               <circle cx={0} cy={0} r={42} fill="#fff" stroke={INK} strokeWidth={5 / hk} />
-              {look !== 'farmer' && <Head look={look} f={g} sway={st.headTilt} />}
+              {look !== 'farmer' && <Head look={look} f={g} sway={st.headTilt} hair={look === 'woman' && acc.includes('old') ? OLD_HAIR : INK} />}
               <Face face={st.face} f={g} q={a.q ?? q} />
-              {acc.includes('beard') && <path d="M-4,26 Q10,58 24,26" fill={INK} />}
-              {acc.includes('old') && <path d="M-16,22 Q6,92 32,22z" fill="#ececec" stroke={INK} strokeWidth={3} strokeLinejoin="round" />}
+              {acc.includes('beard') && look !== 'woman' && <path d="M-4,26 Q10,58 24,26" fill={INK} />}
+              {acc.includes('old') && look !== 'woman' && <path d="M-16,22 Q6,92 32,22z" fill="#ececec" stroke={INK} strokeWidth={3} strokeLinejoin="round" />}
               {acc.includes('shades') && <g>
                 <rect x={-20} y={-16} width={30} height={20} rx={6} fill={INK} /><rect x={8} y={-16} width={30} height={20} rx={6} fill={INK} />
                 <line x1={-40} y1={-10} x2={-20} y2={-8} stroke={INK} strokeWidth={4} />
@@ -449,11 +450,11 @@ const ROBE2: Record<string, [string, string]> = {
 };
 
 /** 发髻: hair over the top of the head, a bun on top with a gold band and a hairpin (drawn for a head of radius 42) */
-const Bun2: React.FC<{woman?: boolean}> = ({woman}) => (
+const Bun2: React.FC<{woman?: boolean; hair?: string}> = ({woman, hair = INK}) => (
   <g>
-    {woman && <path d="M-41,-6 Q-50,40 -36,72 L-26,18z" fill={INK} />}
-    <path d="M-38,-17 Q-40,-44 0,-45 Q40,-44 38,-17 Q30,-31 6,-33 Q0,-29 -6,-33 Q-30,-31 -38,-17z" fill={INK} />
-    <circle cx={0} cy={-54} r={15} fill={INK} />
+    {woman && <path d="M-41,-6 Q-50,40 -36,72 L-26,18z" fill={hair} stroke={INK} strokeWidth={hair === INK ? 0 : 2} />}
+    <path d="M-38,-17 Q-40,-44 0,-45 Q40,-44 38,-17 Q30,-31 6,-33 Q0,-29 -6,-33 Q-30,-31 -38,-17z" fill={hair} stroke={INK} strokeWidth={hair === INK ? 0 : 2} />
+    <circle cx={0} cy={-54} r={15} fill={hair} stroke={INK} strokeWidth={hair === INK ? 0 : 2} />
     <rect x={-14} y={-46} width={28} height={6} rx={3} fill={GOLD} stroke={INK} strokeWidth={2} />
     <path d="M-26,-62 L26,-50" stroke={GOLD} strokeWidth={4} strokeLinecap="round" />
     <circle cx={-26} cy={-62} r={4} fill="#c0453a" stroke={INK} strokeWidth={1.5} />
@@ -696,14 +697,14 @@ const CoverFigure: React.FC<{a: Actor; f: number; g: number; dur: number; showTa
             <g transform={`rotate(${st.headTilt} 0 ${shY}) translate(0,${headY}) scale(${hk})`}>
               <MochiHead />
               <g transform="scale(1.08,1)">
-              {noHat && <Bun2 woman={look === 'woman'} />}
+              {noHat && <Bun2 woman={look === 'woman'} hair={look === 'woman' && acc.includes('old') ? OLD_HAIR : INK} />}
               {look === 'boss' && <path d="M-22,-64 L-22,-88 L-10,-76 L0,-94 L10,-76 L22,-88 L22,-64z" fill="#f2c443" stroke={INK} strokeWidth={3} strokeLinejoin="round" />}
               {look === 'zhuhou' && <Cap2 c={a.color ?? base} />}
               {!noHat && look !== 'zhuhou' && look !== 'farmer' && <Head look={look} f={g} sway={st.headTilt} />}
               </g>
               <Face2 face={st.face} f={g} />
-              {acc.includes('beard') && <path d="M-4,28 Q10,58 24,28" fill={INK} />}
-              {acc.includes('old') && <path d="M-16,24 Q6,92 32,24z" fill="#ececec" stroke={INK} strokeWidth={3} strokeLinejoin="round" />}
+              {acc.includes('beard') && look !== 'woman' && <path d="M-4,28 Q10,58 24,28" fill={INK} />}
+              {acc.includes('old') && look !== 'woman' && <path d="M-16,24 Q6,92 32,24z" fill="#ececec" stroke={INK} strokeWidth={3} strokeLinejoin="round" />}
               {acc.includes('shades') && <g>
                 <rect x={-20} y={-16} width={30} height={20} rx={6} fill={INK} /><rect x={8} y={-16} width={30} height={20} rx={6} fill={INK} />
                 <line x1={-40} y1={-10} x2={-20} y2={-8} stroke={INK} strokeWidth={4} />

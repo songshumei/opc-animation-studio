@@ -161,6 +161,7 @@ def check_stick(p):
             errs += _stick_name("look", a["look"], f"{who} 的 look")
         for c in a.get("acc", []):
             errs += _stick_name("acc", c, f"{who} 的 acc")
+        errs += _looks_like(a, who)
         for ac in a.get("acts", []):
             if "pose" in ac:
                 errs += _stick_name("pose", ac["pose"], f"{who} 的 pose")
@@ -168,6 +169,22 @@ def check_stick(p):
                 errs += _stick_name("face", ac["face"], f"{who} 的 face")
             if ac.get("hold"):
                 errs += _stick_name("prop", ac["hold"], f"{who} 的 hold")
+    return errs
+
+
+# 2026-12-22: a soldier's mother was drawn with a beard (acc "old" is an old man's beard). Who a character is (sex, age)
+# must show in the look; checked from the name, since that is all a shot says about who they are
+FEMALE_WORDS = ("母", "妻", "女", "妇", "婆", "娘", "嫂", "姐", "妹", "皇后", "王后", "太后", "夫人", "公主")
+MALE_ONLY_ACC = ("beard",)
+
+
+def _looks_like(a, who):
+    look, acc, name = a.get("look"), a.get("acc", []), a.get("name") or ""
+    errs = []
+    if look == "woman":
+        errs += [f"{who} 是女性造型（look = woman），却加了 acc = \"{c}\"（胡子）：删掉它；老年女性用 \"old\"，画成白发" for c in acc if c in MALE_ONLY_ACC]
+    elif not a.get("asset") and any(w in name for w in FEMALE_WORDS):
+        errs.append(f"{who} 听名字是女性，造型却是 look = \"{look or 'stick'}\"：改成 look = \"woman\"（老年加 acc = [\"old\"] 画白发）")
     return errs
 
 
