@@ -159,8 +159,8 @@ function flowPoints(path: number[][], n: number, f: number, speed: number, sprea
 }
 
 const VIEWS: Record<string, CamKey[]> = {
-  plain: [{t: 0, pos: [-18, 66, 122], look: [-30, 2, -30], fov: 46}, {t: 1, pos: [-19, 64, 116], look: [-30, 2, -30], fov: 46}],
-  A: [{t: 0, pos: [-2, 92, 58], look: [-36, 2, -50], fov: 48}, {t: 1, pos: [-3, 91, 56], look: [-36, 2, -50], fov: 48}],
+  plain: [{t: 0, pos: [-40, 78, 104], look: [-42, 0, -22], fov: 46}, {t: 1, pos: [-40, 76, 99], look: [-42, 0, -22], fov: 46}],
+  A: [{t: 0, pos: [-8, 100, 66], look: [-32, 0, -38], fov: 50}, {t: 1, pos: [-9, 99, 64], look: [-32, 0, -38], fov: 50}],
   dam: [{t: 0, pos: [-50, 16, -60], look: [-70, 7.5, -81], fov: 42}, {t: 1, pos: [-52, 15, -63], look: [-70, 7.5, -81], fov: 42}],
   camp: [{t: 0, pos: [-38, 34, 6], look: [-66, 3, -32], fov: 46}, {t: 1, pos: [-39, 33, 4], look: [-66, 3, -32], fov: 46}],
 };
