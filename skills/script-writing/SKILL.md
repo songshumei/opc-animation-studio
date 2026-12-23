@@ -51,6 +51,7 @@ Turn a chosen topic into narration that is **easy to listen to, trustworthy and 
 - **Living people**: only publicly reported words and deeds; no invented dialogue or thoughts.
 - **Subtitles**: one sentence a line, no trailing 。，；、 or period/comma. A subtitle is always one row: long sentences are cut at punctuation, so **no more than 22 Chinese characters between two punctuation marks** (English: ≤16 words a sentence); a sentence is best ≤40 characters (one breath). Character lines ≤10 characters (English ≤8 words). A colon in narration may be read as a character line: output.md says how the checker decides.
 - **No filler, but explain**: the viewer knows no history. Cut lines that only state an attitude, set a mood or repeat; but say "what is it / why / so what" behind every fact. **Budget the length**: set a seconds budget per segment and save words, not facts; a segment is usually 1.5–2 minutes, 350–460 Chinese characters (voices.md, last section).
+- **Say who**: the viewer hears each line once and cannot go back. The first mention of a person in each scene uses the name, never a bare "he"; with two or more people in a scene, use the name whenever the person changes; "he" at most two lines in a row.
 - **One fact, three parts**: what happened + what it means + why, linked by cause.
 - **No copying**: reference scripts teach method only; do not paraphrase them into your own sentences. The private corpus (`local/writing-corpus/`) stays on this machine and never goes into the public repo.
 

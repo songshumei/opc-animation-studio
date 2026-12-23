@@ -101,7 +101,7 @@ def read_toml(path):
     if tomllib:
         with open(path, "rb") as f:
             data = tomllib.load(f)
-        return [{"n": i + 1, "id": ln.get("id"), "who": ln.get("who"), "text": strip_marks(str(ln.get("text", "")))}
+        return [{"n": i + 1, "id": ln.get("id"), "who": ln.get("who"), "scene": ln.get("scene"), "text": strip_marks(str(ln.get("text", "")))}
                 for i, ln in enumerate(data.get("line", []))]
     # fallback: [[line]] blocks with text = "..." and optional who = "..."
     out, cur = [], None
@@ -191,6 +191,32 @@ def check(lines, voice, lang=None):
             i = j
         else:
             i += 1
+    # who is "he"? (2026-12-23: scene 5 of 魏国 said 他 for 魏文侯, 吴起 and a dead soldier in a row). The viewer hears it
+    # once: a scene opens with a name, and "he" runs at most two lines
+    if is_en:
+        PRON = re.compile(r"\b(he|she|him|her|his|they|them)\b", re.I)
+        OPEN = re.compile(r"^(he|she|his|her|they)\b", re.I)
+    else:
+        PRON = re.compile(r"[他她](?!们)|[他她]们")
+        OPEN = re.compile(r"^[他她]")
+    narr = [l for l in lines if not l.get("who") or l["who"] in ("旁白", "narrator", "Narrator")]
+    prev_scene = object()
+    run = []
+    for ln in narr + [{"text": "", "scene": None, "_end": True}]:
+        sc = ln.get("scene")
+        if sc is not None and sc != prev_scene and OPEN.search(ln["text"].strip()):
+            add("fix", ln, "人称不明", "新的一场用「他/她」开头：观众不知道是谁，写名字" if not is_en else "a new scene opens with a pronoun: use the name")
+        if sc != prev_scene:
+            if len(run) >= 3:
+                add("fix", run[0], "人称不明", f"连续 {len(run)} 句用「他/她」：第一次和换人时写名字（最多连着两句）")
+            run = []
+        prev_scene = sc
+        if PRON.search(ln["text"]):
+            run.append(ln)
+        else:
+            if len(run) >= 3:
+                add("fix", run[0], "人称不明", f"连续 {len(run)} 句用「他/她」：第一次和换人时写名字（最多连着两句）")
+            run = []
     # questions in a row with no answer between
     run = []
     for ln in lines + [{"text": ""}]:
