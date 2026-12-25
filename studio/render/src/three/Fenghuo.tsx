@@ -7,11 +7,10 @@
  *   dark  一座座烽火台黑着，没人点（再点烽火，就没人来了）
  */
 import React, {useMemo} from 'react';
-import {ThreeCanvas} from '@remotion/three';
 import {AbsoluteFill, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
 import {SceneProps, useDraft} from '../theme';
-import {useRange, dpr, CamKey, clamp01, Glow, Instances, Particles, propGeometry, Rig, rng, SkyDome, StaticPoints, useEarthTex} from './kit';
+import {useRange, dpr, CamKey, clamp01, Glow, Instances, Particles, propGeometry, Rig, rng, SkyDome, StaticPoints, useEarthTex, ThreeCanvas} from './kit';
 
 const KEYS: CamKey[] = [
   {t: 0, pos: [-18, 9, 26], look: [10, 8, -46], fov: 48},

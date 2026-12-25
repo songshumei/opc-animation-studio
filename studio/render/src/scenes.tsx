@@ -7,7 +7,7 @@ import {SetScene} from './sprite';
 import {SlipWell} from './three/SlipWell';
 import {MuyeBattle} from './three/MuyeBattle';
 import {MuyeStick} from './three/MuyeStick';
-import {StickCtx} from './three/kit';
+import {LightCtx, StickCtx} from './three/kit';
 import {WangduNight} from './three/WangduNight';
 import {Weishui} from './three/Weishui';
 import {Zongmiao} from './three/Zongmiao';
@@ -651,3 +651,12 @@ const asStick = (C: React.FC<SceneProps>): React.FC<SceneProps> => (p) => (
 );
 for (const k of Object.keys(SCENES))
   if (k.endsWith('3d') && !k.startsWith('stick') && !SCENES['stick' + k]) SCENES['stick' + k] = asStick(SCENES[k]);
+
+/** 光照预设 (2026-12-25): params.light / lightBox / lightDir of any 3D shot reach kit's ThreeCanvas (three/kit.tsx LIGHTS). */
+const withLight = (C: React.FC<SceneProps>): React.FC<SceneProps> => (p) => (
+  <LightCtx.Provider value={{light: p.params?.light, box: p.params?.lightBox, dir: p.params?.lightDir}}>
+    <C {...p} />
+  </LightCtx.Provider>
+);
+for (const k of Object.keys(SCENES)) if (k.endsWith('3d')) SCENES[k] = withLight(SCENES[k]);
+

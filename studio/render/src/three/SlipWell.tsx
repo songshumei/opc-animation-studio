@@ -6,12 +6,11 @@
  * params（都可选）：lockAt 锁落下时刻(0~1)，rings 井壁圈数，perRing 每圈竹简数，seed 随机种子
  */
 import React, {useLayoutEffect, useMemo, useRef} from 'react';
-import {ThreeCanvas} from '@remotion/three';
 import {AbsoluteFill, Easing, interpolate, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
 import {useThree} from '@react-three/fiber';
 import {SceneProps, useDraft} from '../theme';
-import {Figure, useRange, dpr, Glow, useBronzeTex, useEarthTex, useSlipTex, Rig as KitRig} from './kit';
+import {Figure, useRange, dpr, Glow, useBronzeTex, useEarthTex, useSlipTex, Rig as KitRig, ThreeCanvas} from './kit';
 
 const R = 5.2; // inner radius of the well
 const H = 42; // well height

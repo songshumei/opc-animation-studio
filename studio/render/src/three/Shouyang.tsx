@@ -6,11 +6,10 @@
  *   mountain 首阳山：黄昏到入夜，光秃的山坡、稀疏的松树，两个小小的身影坐在树下采薇；镜头慢慢拉远，天色暗下去
  */
 import React, {useMemo} from 'react';
-import {ThreeCanvas} from '@remotion/three';
 import {AbsoluteFill, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
 import {SceneProps, useDraft} from '../theme';
-import {useRange, dpr, CamKey, clamp01, Crowd, Figure, Glow, Instances, Particles, propGeometry, Rig, rng, SkyDome, useChariotGeo, useEarthTex, useFlagGeo, useTreeGeo} from './kit';
+import {useRange, dpr, CamKey, clamp01, Crowd, Figure, Glow, Instances, Particles, propGeometry, Rig, rng, SkyDome, useChariotGeo, useEarthTex, useFlagGeo, useTreeGeo, ThreeCanvas} from './kit';
 
 const CAMS: Record<string, CamKey[]> = {
   block: [

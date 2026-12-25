@@ -6,11 +6,10 @@
  * params（可选）：turnAt 倒戈开始(0~1)，turnRows 倒戈的排数，seed
  */
 import React, {useMemo} from 'react';
-import {ThreeCanvas} from '@remotion/three';
 import {AbsoluteFill, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
 import {SceneProps, useDraft} from '../theme';
-import {useRange, dpr, CamKey, clamp01, Crowd, StaticPoints, Glow, Instances, Particles, propGeometry, Rig, rng, SkyDome, useEarthTex, useChariotGeo, useFlagGeo} from './kit';
+import {useRange, dpr, CamKey, clamp01, Crowd, StaticPoints, Glow, Instances, Particles, propGeometry, Rig, rng, SkyDome, useEarthTex, useChariotGeo, useFlagGeo, ThreeCanvas} from './kit';
 
 const KEYS: CamKey[] = [
   {t: 0, pos: [-47, 1.5, 2.2], look: [-10, 2.2, 0], fov: 46},

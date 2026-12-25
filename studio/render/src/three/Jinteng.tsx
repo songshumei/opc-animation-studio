@@ -10,11 +10,10 @@
  *   rise   风停了，云开了，倒伏的麦子一片片重新站起来，金光铺满田野；镜头慢慢升高
  */
 import React, {useMemo} from 'react';
-import {ThreeCanvas} from '@remotion/three';
 import {AbsoluteFill, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
 import {SceneProps, useDraft} from '../theme';
-import {useRange, dpr, CamKey, clamp01, Cutout, Figure, Glow, Instances, Particles, propGeometry, Rig, rng, SkyDome, useBronzeTex, useEarthTex, useSlipTex, useTreeGeo} from './kit';
+import {useRange, dpr, CamKey, clamp01, Cutout, Figure, Glow, Instances, Particles, propGeometry, Rig, rng, SkyDome, useBronzeTex, useEarthTex, useSlipTex, useTreeGeo, ThreeCanvas} from './kit';
 
 const CAMS: Record<string, CamKey[]> = {
   altar: [

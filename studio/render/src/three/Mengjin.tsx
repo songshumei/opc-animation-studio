@@ -8,11 +8,10 @@
  *   victory  牧野之后的夜里：营火、欢庆的人群、满营赤旗（配倒计时）
  */
 import React, {useMemo} from 'react';
-import {ThreeCanvas} from '@remotion/three';
 import {AbsoluteFill, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
 import {SceneProps, useDraft} from '../theme';
-import {useRange, dpr, CamKey, clamp01, Crowd, Figure, Glow, Instances, Particles, propGeometry, Rig, rng, Ripple, SkyDome, StaticPoints, useBoatGeo, useEarthTex, useFlagGeo, Water} from './kit';
+import {useRange, dpr, CamKey, clamp01, Crowd, Figure, Glow, Instances, Particles, propGeometry, Rig, rng, Ripple, SkyDome, StaticPoints, useBoatGeo, useEarthTex, useFlagGeo, Water, ThreeCanvas} from './kit';
 
 const CAMS: Record<string, CamKey[]> = {
   gather: [

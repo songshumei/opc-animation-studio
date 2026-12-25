@@ -11,11 +11,10 @@
  *   conflict 两卷竹书对峙：左边暖光（《史记》：倒戈），右边冷光（《逸周书》：大崩），中间的光来回摆
  */
 import React, {useMemo} from 'react';
-import {ThreeCanvas} from '@remotion/three';
 import {AbsoluteFill, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
 import {SceneProps, useDraft} from '../theme';
-import {useRange, dpr, CamKey, clamp01, Figure, Glow, Instances, Particles, propGeometry, Rig, rng, SkyDome, StaticPoints, useBronzeTex, useEarthTex, useGlyphTex, useGuiGeo, useSlipTex, useTreeGeo} from './kit';
+import {useRange, dpr, CamKey, clamp01, Figure, Glow, Instances, Particles, propGeometry, Rig, rng, SkyDome, StaticPoints, useBronzeTex, useEarthTex, useGlyphTex, useGuiGeo, useSlipTex, useTreeGeo, ThreeCanvas} from './kit';
 
 const CAMS: Record<string, CamKey[]> = {
   buried: [

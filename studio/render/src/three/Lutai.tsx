@@ -3,11 +3,10 @@
  * 一开始台顶站着穿白袍的纣王，火起后被火光吞没。镜头从台阶脚下慢慢升到半空。
  */
 import React, {useMemo} from 'react';
-import {ThreeCanvas} from '@remotion/three';
 import {AbsoluteFill, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
 import {SceneProps, useDraft} from '../theme';
-import {useRange, dpr, CamKey, clamp01, Figure, Glow, Instances, Particles, propGeometry, Rig, rng, SkyDome, StaticPoints, useEarthTex} from './kit';
+import {useRange, dpr, CamKey, clamp01, Figure, Glow, Instances, Particles, propGeometry, Rig, rng, SkyDome, StaticPoints, useEarthTex, ThreeCanvas} from './kit';
 
 const KEYS: CamKey[] = [
   {t: 0, pos: [0, 1.5, 34], look: [0, 10, 0], fov: 48},

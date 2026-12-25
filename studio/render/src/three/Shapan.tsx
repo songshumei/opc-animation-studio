@@ -6,11 +6,10 @@
  *   east     商军主力（黑色方阵）一队队向东开出沙盘边缘，去打东夷（远处红色火光）；都城附近只剩稀稀拉拉、低头的人
  */
 import React, {useMemo} from 'react';
-import {ThreeCanvas} from '@remotion/three';
 import {AbsoluteFill, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
 import {SceneProps, useDraft} from '../theme';
-import {useRange, dpr, CamKey, clamp01, Crowd, Glow, Instances, Particles, propGeometry, Rig, rng, useFlagGeo} from './kit';
+import {useRange, dpr, CamKey, clamp01, Crowd, Glow, Instances, Particles, propGeometry, Rig, rng, useFlagGeo, ThreeCanvas} from './kit';
 
 const CAMS: Record<string, CamKey[]> = {
   contrast: [

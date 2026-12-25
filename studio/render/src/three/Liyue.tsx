@@ -8,11 +8,10 @@
  *   jiuding 幽暗的宗庙里，九只巨大的鼎围成半圆，中间那只最大；鼎身发着暗金色的光（问鼎）
  */
 import React, {useMemo} from 'react';
-import {ThreeCanvas} from '@remotion/three';
 import {AbsoluteFill, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
 import {SceneProps, useDraft} from '../theme';
-import {useRange, dpr, CamKey, clamp01, Crowd, Glow, Instances, Particles, propGeometry, Rig, rng, useEarthTex} from './kit';
+import {useRange, dpr, CamKey, clamp01, Crowd, Glow, Instances, Particles, propGeometry, Rig, rng, useEarthTex, ThreeCanvas} from './kit';
 
 const CAMS: Record<string, CamKey[]> = {
   ding: [

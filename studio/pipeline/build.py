@@ -41,6 +41,7 @@ from voice import FPS, LINE_GAP, SEG_GAP, TAIL, make_sfx, tts  # noqa: E402
 import voice  # noqa: E402
 import beats  # noqa: E402
 import project  # noqa: E402
+import blocks
 import fxlib  # noqa: E402
 DRAFT_W = 1280  # --draft renders at this width (720p), at 15 fps
 BG_TEMPLATES = {"set", "stage", "dig", "battle"}  # templates that accept params.bg
@@ -430,6 +431,7 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
     ep, out = P.dir, P.out
     import genres
     fxlib.RULES_OFF = set(genres.for_project(proj)["checks"]["off"])   # shot checks the project's genre switched off
+    gdefaults = genres.for_project(proj).get("defaults", {})   # the genre pack's defaults (light for 3D blocks …)
     script, shots = load(ep)
     meta, style = project.episode_meta(proj, script)  # episode settings, else the project's [defaults]
     pack = meta.get("style_pack") or project.load(proj)["defaults"].get("style_pack")
@@ -591,6 +593,11 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
         ln = tm["line"]
         params = dict(s.get("params", {}))
         template = s["template"]
+        blk = blocks.templates().get(template, {})
+        if template.endswith("3d") and blk.get("light") and "light" not in params:   # 光照预设: blocks that opt in
+            params["light"] = gdefaults.get("light", blk["light"])
+            if blk.get("light_box") and "lightBox" not in params:
+                params["lightBox"] = blk["light_box"]
         if template == "stick" and st.get("palette") and "palette" not in params:  # 火柴人背景配色, set once per episode
             params["palette"] = st["palette"]                                        # in script.toml [style] palette
         if template == "stick" and "tone" not in params and st.get("tones", {}).get(str(ln.get("seg", ""))):

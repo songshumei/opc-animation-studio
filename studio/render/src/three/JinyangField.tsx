@@ -25,11 +25,10 @@
  *   dayAt / dayLen     天色在镜头里慢慢变到 weatherTo（默认 clear）：黄昏变白天，表示时间过去了（「围了一年多」）
  */
 import React, {useMemo} from 'react';
-import {ThreeCanvas} from '@remotion/three';
 import {AbsoluteFill, Easing, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
 import {SceneProps, useDraft} from '../theme';
-import {useRange, dpr, CamKey, clamp01, FigureLook, Glow, Instances, PaperCrowd, Particles, propGeometry, Rig, rng, SkyDome, StaticPoints, useTreeGeo} from './kit';
+import {useRange, dpr, CamKey, clamp01, FigureLook, Glow, Instances, PaperCrowd, Particles, propGeometry, Rig, rng, SkyDome, StaticPoints, useTreeGeo, ThreeCanvas} from './kit';
 
 const ease = Easing.inOut(Easing.cubic);
 const PL = 7;           // the plain round the basin

@@ -17,12 +17,11 @@
  *   eye = 15.5        默认机位高度
  */
 import React, {useMemo} from 'react';
-import {ThreeCanvas} from '@remotion/three';
 import {AbsoluteFill, Easing, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
 import {useThree} from '@react-three/fiber';
 import {SceneProps, useDraft} from '../theme';
-import {useRange, dpr, CamKey, clamp01, FigureLook, Glow, Instances, PaperCrowd, Particles, propGeometry, Rig, rng, SkyDome} from './kit';
+import {useRange, dpr, CamKey, clamp01, FigureLook, Glow, Instances, PaperCrowd, Particles, propGeometry, Rig, rng, SkyDome, ThreeCanvas} from './kit';
 
 const H = 12;          // wall height
 const BOARD = 0.8;     // one 版

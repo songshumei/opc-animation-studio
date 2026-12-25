@@ -7,11 +7,10 @@
  *   arrive 越过太公的肩膀：一辆插赤旗的战车沿河岸驶来停下（“上钩的不是鱼，是周文王”）
  */
 import React, {useMemo} from 'react';
-import {ThreeCanvas} from '@remotion/three';
 import {AbsoluteFill, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
 import {SceneProps, useDraft} from '../theme';
-import {useRange, dpr, CamKey, clamp01, Cutout, Figure, Glow, Instances, Particles, propGeometry, Rig, rng, Ripple, SkyDome, useChariotGeo, useEarthTex, useTreeGeo, Water} from './kit';
+import {useRange, dpr, CamKey, clamp01, Cutout, Figure, Glow, Instances, Particles, propGeometry, Rig, rng, Ripple, SkyDome, useChariotGeo, useEarthTex, useTreeGeo, Water, ThreeCanvas} from './kit';
 
 const CAMS: Record<string, CamKey[]> = {
   fish: [

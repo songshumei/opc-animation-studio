@@ -11,6 +11,7 @@ version  = {label = "日期/版本", label_en = "Date/version", kind = "text", h
 evidence = {label = "依据", label_en = "Evidence", kind = "source", hint = "文档、论文、跑出来的结果：一段原话或数字 + 出处"}
 
 [defaults]
+light = "studio"   # 3D 积木的光照预设（只影响默认打开光照的积木，见 library/blocks.toml）
 art_style = "explainer"
 sub_font = "sans"
 

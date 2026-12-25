@@ -6,11 +6,10 @@
  * params：changeAt（默认 0.45）
  */
 import React, {useMemo} from 'react';
-import {ThreeCanvas} from '@remotion/three';
 import {AbsoluteFill, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
 import {SceneProps, useDraft} from '../theme';
-import {useRange, dpr, CamKey, clamp01, Crowd, Figure, Glow, Instances, Particles, propGeometry, Rig, rng, useEarthTex} from './kit';
+import {useRange, dpr, CamKey, clamp01, Crowd, Figure, Glow, Instances, Particles, propGeometry, Rig, rng, useEarthTex, ThreeCanvas} from './kit';
 
 const KEYS: CamKey[] = [
   {t: 0, pos: [0, 2.2, 30], look: [0, 2.4, 0], fov: 46},

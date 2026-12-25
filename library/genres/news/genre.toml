@@ -13,6 +13,7 @@ source = {label = "出处", label_en = "Source", kind = "source", required = tru
 claim  = {label = "核实", label_en = "Verified", kind = "enum", values = ["已证实", "各方说法", "未证实"]}
 
 [defaults]
+light = "noir"   # 3D 积木的光照预设（只影响默认打开光照的积木，见 library/blocks.toml）
 art_style = "explainer"
 sub_font = "sans"
 

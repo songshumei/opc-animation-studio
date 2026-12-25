@@ -10,11 +10,10 @@
  *   view = "xuge" 换一条镜头路线（从敌军背后升起，跟着箭雨落进周军前排；繻葛之战 06-4a 用），keys = 自定义镜头关键帧
  */
 import React, {useLayoutEffect, useMemo, useRef} from 'react';
-import {ThreeCanvas} from '@remotion/three';
 import {AbsoluteFill, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
 import {SceneProps, useDraft} from '../theme';
-import {useRange, dpr, CamKey, camAt, clamp01, StaticPoints, Glow, Instances, Particles, propGeometry, Rig, rng, SkyDome, useChariotGeo, useFlagGeo} from './kit';
+import {useRange, dpr, CamKey, camAt, clamp01, StaticPoints, Glow, Instances, Particles, propGeometry, Rig, rng, SkyDome, useChariotGeo, useFlagGeo, ThreeCanvas} from './kit';
 
 const KEYS: CamKey[] = [
   {t: 0, pos: [-47, 1.8, 2.2], look: [-10, 2.4, 0], fov: 46},

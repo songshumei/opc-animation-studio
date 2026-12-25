@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import {useLoader, useThree} from '@react-three/fiber';
 import {staticFile, useVideoConfig} from 'remotion';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
+import {ThreeCanvas as RThreeCanvas} from '@remotion/three';
 import {useDraft} from '../theme';
 
 export function rng(seed: number) {
@@ -981,5 +983,91 @@ export const PaperCrowd: React.FC<{look: FigureLook; items: CardItem[]}> = ({loo
       <instancedMesh ref={refs[0]} args={[CARD, mats[0], cap]} frustumCulled={false} />
       <instancedMesh ref={refs[1]} args={[CARD, mats[1], cap]} frustumCulled={false} />
     </>
+  );
+};
+
+/* ---------------- 光照预设 · light presets (2026-12-25) ----------------
+ * params.light = "studio" | "noir" | "day" | "dusk" on any 3D block: a shadow-casting key light with soft (PCF) shadows,
+ * a procedural studio environment for reflections, every solid mesh casts and takes shadows, and an exposure.
+ * Nothing changes when light is not set (old shots look exactly as before). A block can turn a preset on by default
+ * (library/blocks.toml light = "…"); a genre pack's [defaults] light overrides that default.
+ * lightBox = half the size of the area that gets shadows (scene units, around where the scene camera looks); lightDir =
+ * where the key light comes from [x, y, z]. All 3D scenes draw through ThreeCanvas below instead of @remotion/three's. */
+// keep = how much of the scene's own lights stays (the preset's key light takes over the direction and the shadows)
+type LightPreset = {env: number; key: number; color: string; dir: number[]; exposure: number; ambient: number; keep: number; sky?: string; ground?: string};
+export const LIGHTS: Record<string, LightPreset> = {
+  studio: {env: 0.3, key: 2.2, color: '#ffffff', dir: [-0.8, 0.9, 0.2], exposure: 0.95, ambient: 0.05, keep: 0.35},
+  noir: {env: 0.1, key: 3.0, color: '#dfe8ff', dir: [-0.25, 1, 0.35], exposure: 0.85, ambient: 0.0, keep: 0.2},
+  day: {env: 0.35, key: 2.4, color: '#fff4e0', dir: [0.6, 1, 0.4], exposure: 1.0, ambient: 0.1, keep: 0.45, sky: '#bcd6ff', ground: '#5a4c40'},
+  dusk: {env: 0.2, key: 2.4, color: '#ffb070', dir: [1, 0.35, 0.2], exposure: 0.95, ambient: 0.05, keep: 0.4, sky: '#ffb488', ground: '#2a2028'},
+};
+export const LightCtx = React.createContext<{light?: string; box?: number; dir?: number[]}>({});
+
+function StageLight({preset, box = 80, dir}: {preset: LightPreset; box?: number; dir?: number[]}) {
+  const {scene, gl} = useThree();
+  const env = useMemo(() => {
+    const pm = new THREE.PMREMGenerator(gl);
+    const t = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    pm.dispose();
+    return t;
+  }, [gl]);
+  const key = useRef<THREE.DirectionalLight>(null);
+  const d = new THREE.Vector3(...(dir ?? preset.dir)).normalize();
+  useLayoutEffect(() => {
+    scene.environment = env;
+    (scene as any).environmentIntensity = preset.env;
+    gl.toneMappingExposure = preset.exposure;
+    gl.shadowMap.enabled = true;
+    gl.shadowMap.type = THREE.PCFSoftShadowMap;
+    // solid meshes cast and take shadows; glows, sprites, see-through and additive things don't cast
+    scene.traverse((o: any) => {
+      if (o.isLight && !o.userData.stage) {   // the scene's own lights keep a share (React may have set a new value since)
+        if (o.userData.scaled === undefined || Math.abs(o.intensity - o.userData.scaled) > 1e-6) o.userData.base = o.intensity;
+        o.intensity = o.userData.scaled = o.userData.base * preset.keep;
+        return;
+      }
+      if (!o.isMesh) return;
+      const m = Array.isArray(o.material) ? o.material[0] : o.material;
+      const glow = !m || m.isMeshBasicMaterial || m.blending === THREE.AdditiveBlending || (m.transparent && (m.opacity ?? 1) < 0.95);
+      const rcv = !(m && m.blending === THREE.AdditiveBlending);
+      if (o.castShadow !== !glow || o.receiveShadow !== rcv) {   // shadow flags are compiled into the shader
+        o.castShadow = !glow;
+        o.receiveShadow = rcv;
+        for (const mm of Array.isArray(o.material) ? o.material : [o.material]) if (mm) mm.needsUpdate = true;
+      }
+    });
+    const k = key.current;
+    if (k) {
+      const c = k.shadow.camera as THREE.OrthographicCamera;
+      c.left = c.bottom = -box;
+      c.right = c.top = box;
+      c.near = 0.5;
+      c.far = box * 6;
+      c.updateProjectionMatrix();
+      k.shadow.mapSize.set(2048, 2048);
+      k.shadow.bias = -0.001;
+      k.shadow.normalBias = box * 0.002;
+      k.shadow.radius = 4;
+    }
+  });
+  return (
+    <>
+      <directionalLight ref={key} userData={{stage: true}} position={[d.x * box * 2.5, d.y * box * 2.5, d.z * box * 2.5]} intensity={preset.key} color={preset.color} castShadow />
+      {preset.ambient > 0 && <ambientLight userData={{stage: true}} intensity={preset.ambient} />}
+      {preset.sky && <hemisphereLight userData={{stage: true}} args={[preset.sky, preset.ground ?? '#202020', 0.35]} />}
+    </>
+  );
+}
+
+/** @remotion/three's ThreeCanvas, plus the shot's light preset (if any). */
+export const ThreeCanvas: React.FC<React.ComponentProps<typeof RThreeCanvas>> = ({children, ...rest}) => {
+  const {light, box, dir} = React.useContext(LightCtx);
+  const preset = light ? LIGHTS[light] : undefined;
+  if (!preset) return <RThreeCanvas {...rest}>{children}</RThreeCanvas>;
+  return (
+    <RThreeCanvas {...rest} shadows>
+      {children}
+      <StageLight preset={preset} box={box} dir={dir} />
+    </RThreeCanvas>
   );
 };

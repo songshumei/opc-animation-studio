@@ -29,11 +29,10 @@
  *   spin = 0                      整块模块在镜头里转多少度
  */
 import React, {useMemo} from 'react';
-import {ThreeCanvas} from '@remotion/three';
 import {AbsoluteFill, Easing, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
 import {SceneProps, useDraft} from '../theme';
-import {useRange, dpr, CamKey, clamp01, Glow, Instances, propGeometry, Rig, rng} from './kit';
+import {useRange, dpr, CamKey, clamp01, Glow, Instances, propGeometry, Rig, rng, ThreeCanvas} from './kit';
 
 const ease = Easing.inOut(Easing.cubic);
 const MONO = '"Noto Sans Mono", "DejaVu Sans Mono", monospace';

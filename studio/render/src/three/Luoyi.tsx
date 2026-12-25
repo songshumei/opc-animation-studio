@@ -7,11 +7,10 @@
  *   move  城已建好：一队队穿深色衣服的人（商朝遗民）从东边的大路走进城门，城头站着赤衣卫兵
  */
 import React, {useMemo} from 'react';
-import {ThreeCanvas} from '@remotion/three';
 import {AbsoluteFill, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
 import {SceneProps, useDraft} from '../theme';
-import {useRange, dpr, CamKey, clamp01, Crowd, Glow, Instances, Particles, propGeometry, Rig, rng, SkyDome, useEarthTex, useFlagGeo, useTreeGeo, Water} from './kit';
+import {useRange, dpr, CamKey, clamp01, Crowd, Glow, Instances, Particles, propGeometry, Rig, rng, SkyDome, useEarthTex, useFlagGeo, useTreeGeo, Water, ThreeCanvas} from './kit';
 
 const CAMS: Record<string, CamKey[]> = {
   build: [

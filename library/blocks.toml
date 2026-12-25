@@ -17,6 +17,14 @@
 # [common3d.params]：所有 3D 积木都有的参数（光照、走路的人、地面标注……）。
 # 每个 3D 积木自动有一个火柴人版 stick<编号>（同一个场景，人物画成 Q 版火柴人），不用另外登记。
 
+# ---------------- 所有 3D 积木都有的参数 · every 3D block ----------------
+# light：光照预设（三维/kit.tsx LIGHTS）。不写 = 场景原来的光，不变。积木可以写 light = "…" 默认打开（新积木才这样做，
+# 免得已经同意的旧镜头变样）；题材包 [defaults] light 改这类积木的默认。
+[common3d.params]
+light = {type = "enum", values = ["studio", "noir", "day", "dusk"], group = "光照", zh = "光照预设：studio 产品棚 / noir 暗调案件风 / day 白天 / dusk 黄昏（带柔和阴影和环境反光；不写 = 场景原来的光）", en = "Light preset (soft shadows, environment reflections)"}
+lightBox = {type = "number", group = "光照", zh = "有阴影的范围（半边长，场景单位；默认 80）", en = "Half size of the shadowed area"}
+lightDir = {type = "list", group = "光照", zh = "主光从哪个方向来 [x, y, z]（默认按预设）", en = "Key light direction"}
+
 # ---------------- 公共 · common ----------------
 [template.stick]
 zh = "火柴人"
@@ -327,6 +335,8 @@ dim = "3d"
 genres = ["tech"]
 scope = "common"
 what = "一块 Wi-Fi 模块：掀掉金属罩、看进芯片（各块一块块亮起）、天线电波、另一颗芯片并进来、深度睡眠、旁边放电池、堆成芯片山"
+light = "studio"
+light_box = 40
 
 [template.chip3d.params]
 view = {type = "enum", values = ["hero", "top", "chip", "side", "wide"], default = "hero", group = "机位", zh = "开镜机位：hero 斜上方 / top 正上方 / chip 贴近芯片 / side 右边留出电池 / wide 远处看芯片山", en = "Opening view"}

@@ -7,11 +7,10 @@
  *   mob = 国人暴动：举火把的平民从城门涌进广场、冲向大殿（mobAt = 开始时刻，默认 0.1）
  */
 import React, {useMemo} from 'react';
-import {ThreeCanvas} from '@remotion/three';
 import {AbsoluteFill, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
 import {SceneProps, useDraft} from '../theme';
-import {useRange, dpr, CamKey, clamp01, Crowd, StaticPoints, Figure, Glow, Instances, Particles, propGeometry, Rig, rng, SkyDome, useBronzeTex, useEarthTex} from './kit';
+import {useRange, dpr, CamKey, clamp01, Crowd, StaticPoints, Figure, Glow, Instances, Particles, propGeometry, Rig, rng, SkyDome, useBronzeTex, useEarthTex, ThreeCanvas} from './kit';
 
 const DEFAULT_KEYS: CamKey[] = [
   {t: 0, pos: [-58, 46, 150], look: [0, 3, 6], fov: 48},
