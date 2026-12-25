@@ -207,6 +207,25 @@ def check_shot(s):
         errs += check_item("looks", x)
     if s.get("template") == "stick":
         errs += check_stick(s.get("params", {}))
+    if s.get("template") == "code":
+        errs += _code_fits(s.get("params", {}))
+    return errs
+
+
+CODE_MAX_LINES, CODE_MAX_COLS = 14, 44   # what the code block shows at a readable size (render/src/code.tsx)
+
+
+def _code_fits(p):
+    """2026-12-25: code on screen must be readable: at most 14 lines, 44 characters a line (tech.md)."""
+    if "代码太长" in RULES_OFF:
+        return []
+    lines = p.get("lines") or []
+    errs = []
+    if len(lines) > CODE_MAX_LINES:
+        errs.append(f"代码 {len(lines)} 行，一屏最多 {CODE_MAX_LINES} 行：省掉的部分写成「// ...」，完整代码放进事实表")
+    long = [i + 1 for i, l in enumerate(lines) if len(str(l)) > CODE_MAX_COLS]
+    if long:
+        errs.append(f"代码第 {'、'.join(map(str, long))} 行超过 {CODE_MAX_COLS} 个字符：拆行或缩短变量名")
     return errs
 
 

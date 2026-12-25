@@ -181,6 +181,7 @@ unit = {type = "text", zh = "单位", en = "Unit"}
 label = {type = "text", zh = "上方说明", en = "Label above"}
 prefix = {type = "text", zh = "前缀（如「约」）", en = "Prefix"}
 sep = {type = "text", default = "", zh = "千位分隔符（默认不加）", en = "Thousands separator (default none)"}
+digits = {type = "number", zh = "小数位数（默认跟目标值一样：2.4 就是一位）", en = "Decimals shown (default: as many as the target has)"}
 x = {type = "number", default = 960, zh = "中心 x", en = "Centre x"}
 y = {type = "number", default = 330, zh = "中心 y", en = "Centre y"}
 size = {type = "number", default = 150, zh = "字号", en = "Size"}

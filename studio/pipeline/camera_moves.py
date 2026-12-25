@@ -128,12 +128,19 @@ def _target(to, params, t, notes):
         return float(to[0]), float(to[1]), None
     if isinstance(to, str) and to in SPOT:
         return (*SPOT[to], None)
+    # a picture block may name its own spots: params.anchors = {name = [x, y]}, or nodes with an id / label and x, y
+    anc = params.get("anchors") or {}
+    if isinstance(to, str) and isinstance(anc.get(to), (list, tuple)) and len(anc[to]) >= 2:
+        return float(anc[to][0]), float(anc[to][1]), None
+    for n in params.get("nodes") or []:
+        if isinstance(n, dict) and to in (n.get("id"), n.get("label")) and "x" in n and "y" in n:
+            return float(n["x"]), float(n["y"]), None
     actors = [a for a in params.get("actors", []) if a.get("name") == to]
     if actors:
         a = actors[0]
         x, y = _actor_xy(a, t)
         return x, y, _figure_h(a, params)
-    notes.append(f"运镜目标「{to}」不在这个镜头里（人物名、左中右上下、或 [x, y]）")
+    notes.append(f"运镜目标「{to}」不在这个镜头里（人物名、左中右上下、画面的锚点、或 [x, y]）")
     return None
 
 

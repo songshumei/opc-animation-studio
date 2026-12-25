@@ -68,3 +68,8 @@ tool = "script_check"
 [rule."造型对身份"]
 what = "角色造型和身份对不上：女性加胡子、名字是女性却不是女性造型"
 tool = "shot checks (pipeline/fxlib.py)"
+
+[rule."代码太长"]
+what = "代码积木一屏超过 14 行、或一行超过 44 个字符（看不清）"
+tool = "shot checks (pipeline/fxlib.py)"
+

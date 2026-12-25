@@ -594,6 +594,9 @@ import {LayersScene} from "./motion/layers";
 import {EndCard} from "./endcard";
 import {WhiteboardScene} from "./motion/whiteboard";
 import {PixelScene} from "./motion/pixel";
+import {Chip3d} from "./three/Chip3d";
+import {CodeScene} from "./code";
+import {IotScene} from "./iot";
 export const SCENES: Record<string, React.FC<SceneProps>> = {
   layers: LayersScene,   // 分层动画（B 模式底座）
   whiteboard: WhiteboardScene, // 白板图解（B9）
@@ -631,7 +634,10 @@ export const SCENES: Record<string, React.FC<SceneProps>> = {
   gui: Gui,
   battle: Battle,
   stick: StickScene,
-  endcard: EndCard,   // 结束卡：大字「结束」+ 封面缩略图
+  endcard: EndCard,
+  chip3d: Chip3d,     // 科技：芯片模块（掀罩、看进芯片、电波、睡眠、电池、芯片山）
+  code: CodeScene,    // 科技：代码编辑器逐字敲 + 串口窗口出结果
+  iot: IotScene,      // 科技：设备连线图，数据光点沿线跑，手机弹消息   // 结束卡：大字「结束」+ 封面缩略图
 };
 
 /** 火柴人版 3D 场景（2026-12-09）：每个 xxx3d 都有一个 stickxxx3d，同一个场景，人物画成 Q 版火柴人纸片（kit StickCtx）。

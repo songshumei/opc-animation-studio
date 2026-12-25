@@ -1,6 +1,6 @@
 # 科技 · Tech
 # 产品、技术原理、AI、开发工具。数字、性能、版本要能复现；术语第一次出现要解释。
-# 画面积木以后会加：代码逐行改动、命令行、架构图、图表、粒子、芯片剖面（新积木登记在 library/blocks.toml，这里只写推荐）。
+# 画面积木：芯片模块 chip3d、代码 code、设备连线 iot 已经有；图表、命令行、架构图、粒子以后加（登记在 library/blocks.toml，这里只写推荐）。
 id = "tech"
 name = "科技"
 name_en = "Tech"
@@ -15,11 +15,11 @@ art_style = "explainer"
 sub_font = "sans"
 
 [writing]
-script-writing = []    # 还没写：tech.md（问题 → 原理 → 演示 → 代价）
+script-writing = ["tech.md"]   # 问题 → 原理 → 演示 → 代价
 
 [blocks]
-prefer = ["stick", "chat", "quote", "card", "bigwords", "counter"]
-planned = ["chart", "code", "terminal", "arch", "particles", "chip"]   # 以后要做的积木（图表、代码逐行改动、命令行、架构图、粒子、芯片剖面）：做好登记进 library/blocks.toml 后挪进 prefer
+prefer = ["chip3d", "code", "iot", "stick", "chat", "quote", "card", "bigwords", "counter"]
+planned = ["chart", "terminal", "arch", "particles"]   # 以后要做的积木（图表、命令行、架构图、粒子）：做好登记进 library/blocks.toml 后挪进 prefer
 
 [checks]
 off = []

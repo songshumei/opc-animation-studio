@@ -314,3 +314,29 @@ genres = ["history"]
 scope = "project"
 project = "pd542a622"
 what = "晋阳 / 大梁共用：水位、天色、旗号、城墙塌"
+
+# ---------------- 科技 · tech ----------------
+[template.chip3d]
+zh = "3D·芯片模块"
+en = "3D chip module"
+dim = "3d"
+genres = ["tech"]
+scope = "common"
+what = "一块 Wi-Fi 模块：掀掉金属罩、看进芯片（各块一块块亮起）、天线电波、另一颗芯片并进来、深度睡眠、旁边放电池、堆成芯片山"
+
+[template.code]
+zh = "代码"
+en = "Code editor"
+dim = "2d"
+genres = ["tech"]
+scope = "common"
+what = "代码编辑器一个字一个字敲出代码（带语法颜色），右边串口窗口跟着出结果"
+
+[template.iot]
+zh = "设备连线"
+en = "Device links"
+dim = "2d"
+genres = ["tech"]
+scope = "common"
+what = "设备图标连成一条链（传感器、模块、路由器、云、手机……），数据光点沿线跑，设备亮起冒 Wi-Fi 波纹，手机弹出消息"
+

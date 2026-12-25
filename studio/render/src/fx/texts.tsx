@@ -179,7 +179,9 @@ const Counter: React.FC<P> = ({o, f}) => {
   const len = o.len ?? 45;
   const e = Easing.inOut(Easing.cubic)(lin(f, 0, len));
   const from = o.from ?? 0, to = o.to ?? 100;
-  const v = Math.round(from + (to - from) * e);
+  // digits = decimals shown (default: as many as the target has, so 2.4 counts 0.0 → 2.4 and 790 stays whole)
+  const digits = o.digits ?? ((String(to).split('.')[1] ?? '').length);
+  const v = Number((from + (to - from) * e).toFixed(digits));
   const done = f >= len;
   const k = pop(f, 14);
   // hit: the final number lands like a blow (fx/hit.tsx); otherwise a small bump
@@ -193,7 +195,7 @@ const Counter: React.FC<P> = ({o, f}) => {
         textShadow: gold ? '0 0 10px rgba(0,0,0,.8), 0 0 4px rgba(0,0,0,.8)' : '0 0 8px #fff, 0 0 8px #fff'}}>{o.label}</div>}
       <div style={{fontSize: o.size ?? 150, fontWeight: 900, color: col(o.color, GOLD), lineHeight: 1.05, fontVariantNumeric: 'tabular-nums',
         WebkitTextStroke: `6px ${INK}`, paintOrder: 'stroke fill', letterSpacing: 2, ...(gold ? {...goldText(o.size ?? 150), WebkitTextStroke: '0px'} : {})} as any}>
-        {o.prefix ?? ''}{v.toLocaleString('en-US').replace(/,/g, o.sep ?? '')}<span style={{fontSize: (o.size ?? 150) * 0.38, marginLeft: 8}}>{o.unit ?? ''}</span>
+        {o.prefix ?? ''}{v.toLocaleString('en-US', {minimumFractionDigits: digits, maximumFractionDigits: digits}).replace(/,/g, o.sep ?? '')}<span style={{fontSize: (o.size ?? 150) * 0.38, marginLeft: 8}}>{o.unit ?? ''}</span>
       </div>
     </div>
   );
