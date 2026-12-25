@@ -17,6 +17,7 @@ from .config import CACHE, EXPORTS, MEDIA, PROJECTS, PUBLIC, ROOT, WEB_DIST, epi
 
 import project  # noqa: E402  (studio/pipeline, on sys.path via config)
 import genres  # noqa: E402
+import blocks  # noqa: E402
 import fxlib  # noqa: E402
 
 app = FastAPI(title="Studio", docs_url=None, redoc_url=None, openapi_url=None)
@@ -178,7 +179,8 @@ def api_project(p: str):
             "episodes": eps,
             "flow": fl, "hint": workflow.hint(fl["next"]),
             "options": {"voices": project.VOICES, "gates": project.GATES, "levels": project.LEVELS, "bgms": bgms,
-                        "hook_kinds": project.HOOK_KINDS, "langs": project.LANGS, "genres": genres.available()},
+                        "hook_kinds": project.HOOK_KINDS, "langs": project.LANGS, "genres": genres.available(),
+                        "blocks": {k: {x: v.get(x) for x in ("zh", "en", "dim", "genres", "scope", "project")} for k, v in blocks.templates().items()}},
             "genre": genres.for_project(p)}
 
 
@@ -584,10 +586,6 @@ def api_script_csv(p: str, e: str):
                     headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(f'{title}-脚本.csv')}"})
 
 
-TEMPLATE_CN = {"geo": "地图", "chat": "群聊", "timeline": "时间轴", "zongfa": "宗法树", "set": "人物戏（资产库场景+人物）", "counter": "计数",
-               "slips": "竹简", "box": "铜匣", "hall3d": "3D·宗庙", "weishui3d": "3D·渭水", "mengjin3d": "3D·孟津", "ligui3d": "3D·利簋",
-               "shapan3d": "3D·沙盘", "lutai3d": "3D·鹿台", "shouyang3d": "3D·首阳山", "battle3d": "3D·两军对阵", "jinteng3d": "3D·金縢",
-               "luoyi3d": "3D·洛邑", "palace3d": "3D·王都夜", "well3d": "3D·竹简之井", "liyue3d": "3D·礼乐", "fenghuo3d": "3D·烽火台"}
 
 
 def shot_numbers(st, lines) -> dict:
@@ -684,7 +682,7 @@ def api_storyboard_csv(p: str, e: str):
         assets = ([src["image"]["scene"]] if src.get("image", {}).get("scene") else []) + [c["id"] for c in src.get("characters", []) if c.get("id")]
         seg = lines.get(sh["line"], {}).get("seg", "")
         w.writerow([i, nos.get(sh["id"], sh["id"]), f"{seg} {segs.get(seg, '')}".strip(), hms(f0), round(sh["dur"] / 30, 1), " ".join(lnos.get(x, x) for x in cov),
-                    "\n".join(lines[x].get("text", "") for x in cov if x in lines), TEMPLATE_CN.get(sh["template"], sh["template"]),
+                    "\n".join(lines[x].get("text", "") for x in cov if x in lines), blocks.label(sh["template"]),
                     _shot_note(sf) if sf.exists() else "", " ".join(assets), "\n".join(txt), "是" if sh.get("approved") else "", "", sh["id"]])
     title = d.get("episode", {}).get("title") or e
     return Response("\ufeff" + buf.getvalue(), media_type="text/csv; charset=utf-8",

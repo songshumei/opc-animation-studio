@@ -29,6 +29,9 @@
 | 音效/音乐素材库 | `workspace/library/sound/`（全部 CC0，`catalog.json` 可搜） |
 | 字体 | `workspace/library/fonts/`（OFL 开源） |
 | **特效库** | `library/effects/README.md`（中英双语：转场、画面文字、背景氛围、火柴人词汇（背景/道具/姿势/表情/服饰/配饰/小特效），每条有画面、何时用、别用于、参数、例子、预览图）；源文件 `library/effects/transitions.toml`、`overlays.toml`、`looks.toml`、`stick.toml` |
+| **题材包**（历史、科技、时事……） | `library/genres/<id>/genre.toml`：项目 `project.toml` 的 `genre` 选；决定每句多哪几栏、写稿读哪些参考、分镜优先用哪些积木（`[blocks] prefer`）、关哪些检查。说明 `library/genres/README.md` |
+| **画面积木目录** | `library/blocks.toml`：每个 `template` 的名字、2D/3D、适合的题材、公共还是项目专用。新积木 = `studio/render/src/scenes.tsx` 注册 + 这里登记一行；`python3 studio/pipeline/blocks.py` 检查两边对得上 |
+| 检查规则目录 | `library/checks.toml`：每条检查的编号，题材包按编号开关 |
 | 用户的规矩、方案文档 | `workspace/docs/` |
 | 英文版：画面文字对照表、英文发音表 | `workspace/projects/<项目>/screen.en.toml`（镜头里的中文画面文字 → 英文，整句完全一样才替换）、`pronounce.en.toml`；旁白译文在每句的 `en`。还缺什么：`GET /api/episodes/<项目>/<集>/version/en` |
 | 项目的规矩（设定、时代包、禁用词） | `workspace/projects/<项目>/项目规矩.md` |

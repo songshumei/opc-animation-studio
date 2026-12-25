@@ -20,7 +20,8 @@ sub_font = "sans"
 script-writing = []    # 还没写：news.md（发生了什么 → 为什么重要 → 各方说法 → 接下来看什么）
 
 [blocks]
-prefer = ["geo", "chart", "timeline", "quote", "card", "counter"]
+prefer = ["chat", "quote", "card", "counter", "stick"]
+planned = ["worldmap", "chart", "postcard", "document", "newstimeline"]   # 以后要做的积木（现代世界地图、图表、帖子卡、文件卡、事件时间线）
 
 [checks]
 # 「据新华社报道」是交代出处，不是含糊：时事关掉历史用的含糊词检查（出处另有检查）

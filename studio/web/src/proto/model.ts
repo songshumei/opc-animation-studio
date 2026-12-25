@@ -15,7 +15,7 @@ export type Episode = {id: string; title: string; total: number; target: number;
 export type Series = {id: string; title: string; pitch: string; episodes: Episode[]; knowledge: KItem[]; minutes: number; projectVersion: string | null;
   story: {main: string; links: string; version: string | null; path: string | null}; config: any;
   knowledgeText: string; knowledgeVersion: string | null; flow: any; hint: string;
-  options: {voices: [string, string][]; gates: [string, string][]; levels: string[]; bgms: string[]; hook_kinds: string[]; langs: [string, string][]; genres: [string, string][]};
+  options: {voices: [string, string][]; gates: [string, string][]; levels: string[]; bgms: string[]; hook_kinds: string[]; langs: [string, string][]; genres: [string, string][]; blocks?: Record<string, any>};
   genre: Genre;
   ownSettings: Record<string, Record<string, any>>};   // episode -> the voice / rate / music settings it sets itself
 
@@ -67,6 +67,9 @@ export type GenreField = {label: string; label_en?: string; kind: 'year' | 'date
 export type Genre = {ids: string[]; name: string; fields: Record<string, GenreField>; scene_fields: Record<string, GenreField>;
   blocks: {prefer: string[]}; checks: {off: string[]; on: string[]}; workflow: Record<string, any>};
 
+/** The picture-block catalog (library/blocks.toml), filled when a series loads: names, 2D/3D, genres, scope. */
+export const BLOCKS: Record<string, {zh?: string; en?: string; dim?: string; genres?: string[]; scope?: string; project?: string}> = {};
+
 export async function loadSeries(p: string): Promise<Series> {
   const d = await api.get(`/api/wb/${p}`);
   const cfg = d.config;
@@ -74,6 +77,7 @@ export async function loadSeries(p: string): Promise<Series> {
   // the English line under each line shows only when the series makes an English version (settings: other languages)
   const en = (cfg.langs ?? []).includes('en') && cfg.lang !== 'en';
   for (const e of eps) (e.hasEn = en), (e.genre = d.genre);
+  Object.assign(BLOCKS, d.options?.blocks ?? {});
   const knowledge = d.knowledge ? parseKnowledge(d.knowledge, cfg.episodes || eps.length) : [];
   return {id: p, title: cfg.title, pitch: cfg.pitch, episodes: eps, knowledge, minutes: cfg.minutes || 10,
     projectVersion: d.project_version, story: d.story, config: cfg, knowledgeText: d.knowledge ?? '', knowledgeVersion: d.knowledge_version ?? null, flow: d.flow, hint: d.hint, options: d.options, genre: d.genre, ownSettings: d.own_settings ?? {}};

@@ -1,0 +1,316 @@
+# 画面积木目录 · Picture blocks
+#
+# 镜头文件 template = "<编号>" 选一块「整幅画面」积木。这里登记每一块：名字、2D/3D、适合哪些题材、是公共的还是某个项目专用的。
+# 画面上叠的东西另有目录：画面文字 library/effects/overlays.toml、背景氛围 looks.toml、转场 transitions.toml、
+# 火柴人的背景/道具/动作 stick.toml。
+#
+# 加一块新积木（粒子、芯片剖面、代码逐行改动……）只要两件事，引擎和题材包都不用改：
+#   1. 写渲染组件，在 studio/render/src/scenes.tsx 的 SCENES 里注册一个编号；
+#   2. 在这里登记同一个编号。
+# `python3 studio/pipeline/blocks.py` 检查两边是否对得上；题材包 [blocks] prefer 里写的编号也要在这里或画面文字目录里。
+#
+# 字段：zh / en 名字；dim = "2d" | "3d"；genres = 适合的题材（空 = 都适合；只影响推荐顺序，不限制使用）；
+#       scope = "common" 公共 | "project"（project = 哪个项目做的：一集专用，用到第二个项目时再整理成公共的）；what 一句话。
+# 每个 3D 积木自动有一个火柴人版 stick<编号>（同一个场景，人物画成 Q 版火柴人），不用另外登记。
+
+# ---------------- 公共 · common ----------------
+[template.stick]
+zh = "火柴人"
+en = "Stick figures"
+dim = "2d"
+genres = []
+scope = "common"
+what = "扁平背景 + 火柴人表演，配道具、特效、运镜；最常用的讲解画面"
+
+[template.layers]
+zh = "分层动画"
+en = "Layered animation"
+dim = "2d"
+genres = []
+scope = "common"
+what = "前中后景分层的插画动画（B 模式底座）"
+
+[template.whiteboard]
+zh = "白板图解"
+en = "Whiteboard"
+dim = "2d"
+genres = []
+scope = "common"
+what = "手绘白板，一笔笔画出图解"
+
+[template.pixel]
+zh = "像素剧场"
+en = "Pixel theatre"
+dim = "2d"
+genres = []
+scope = "common"
+what = "像素风小人演一段戏"
+
+[template.chat]
+zh = "群聊"
+en = "Group chat"
+dim = "2d"
+genres = []
+scope = "common"
+what = "手机聊天界面：入群、发言、变灰的成员（拿群聊打比方）"
+
+[template.set]
+zh = "人物戏"
+en = "Character set"
+dim = "2d"
+genres = []
+scope = "common"
+what = "资产库的场景图 + 角色立绘"
+
+[template.endcard]
+zh = "结束卡"
+en = "End card"
+dim = "2d"
+genres = []
+scope = "common"
+what = "大字「结束」+ 封面缩略图"
+
+# ---------------- 历史 · history ----------------
+[template.hexmap]
+zh = "疆域地图"
+en = "Territory map"
+dim = "2d"
+genres = ["history"]
+scope = "common"
+what = "真实疆域按年份翻动：诸侯国弹出、变色、打标签、画进军路线"
+
+[template.geo]
+zh = "地形地图"
+en = "Relief map"
+dim = "2d"
+genres = ["history"]
+scope = "common"
+what = "华北真实地形底图，标城市、画箭头（现代世界地图以后另做）"
+
+[template.map]
+zh = "示意地图"
+en = "Schematic map"
+dim = "2d"
+genres = ["history"]
+scope = "common"
+what = "早期的示意地图（新镜头用 hexmap 或 geo）"
+
+[template.timeline]
+zh = "时间轴"
+en = "Timeline"
+dim = "2d"
+genres = ["history"]
+scope = "common"
+what = "朝代时间轴，亮某一段、插年份标记（默认是周朝的分段，bands 可以换）"
+
+[template.zongfa]
+zh = "宗法树"
+en = "Lineage tree"
+dim = "2d"
+genres = ["history"]
+scope = "common"
+what = "大宗往下传、小宗分出去的树"
+
+# ---------------- 项目专用 · project ----------------
+[template.stage]
+zh = "高台"
+en = "High platform"
+dim = "2d"
+genres = ["history"]
+scope = "project"
+project = "zhou"
+
+[template.eyes]
+zh = "眼神"
+en = "Eyes"
+dim = "2d"
+genres = ["history"]
+scope = "project"
+project = "zhou"
+
+[template.counter]
+zh = "计数"
+en = "Counter"
+dim = "2d"
+genres = []
+scope = "project"
+project = "zhou"
+what = "数字滚动（790 年），再衰减；以后整理成公共的数字积木"
+
+[template.box]
+zh = "铜匣"
+en = "Bronze box"
+dim = "2d"
+genres = ["history"]
+scope = "project"
+project = "zhou"
+
+[template.slips]
+zh = "竹简"
+en = "Bamboo slips"
+dim = "2d"
+genres = ["history"]
+scope = "project"
+project = "zhou"
+
+[template.dig]
+zh = "出土"
+en = "Excavation"
+dim = "2d"
+genres = ["history"]
+scope = "project"
+project = "zhou"
+
+[template.gui]
+zh = "利簋铭文"
+en = "Li gui inscription"
+dim = "2d"
+genres = ["history"]
+scope = "project"
+project = "zhou"
+
+[template.battle]
+zh = "两军对阵"
+en = "Battle"
+dim = "2d"
+genres = ["history"]
+scope = "project"
+project = "zhou"
+
+[template.well3d]
+zh = "3D·竹简之井"
+en = "3D slip well"
+dim = "3d"
+genres = ["history"]
+scope = "project"
+project = "zhou"
+
+[template.battle3d]
+zh = "3D·两军对阵"
+en = "3D battle"
+dim = "3d"
+genres = ["history"]
+scope = "project"
+project = "zhou"
+
+[template.stickbattle3d]
+zh = "3D·牧野火柴人"
+en = "3D battle, stick"
+dim = "3d"
+genres = ["history"]
+scope = "project"
+project = "zhou"
+
+[template.palace3d]
+zh = "3D·王都夜"
+en = "3D capital at night"
+dim = "3d"
+genres = ["history"]
+scope = "project"
+project = "zhou"
+
+[template.weishui3d]
+zh = "3D·渭水"
+en = "3D Wei river"
+dim = "3d"
+genres = ["history"]
+scope = "project"
+project = "zhou"
+
+[template.hall3d]
+zh = "3D·宗庙"
+en = "3D ancestral hall"
+dim = "3d"
+genres = ["history"]
+scope = "project"
+project = "zhou"
+
+[template.mengjin3d]
+zh = "3D·孟津"
+en = "3D Mengjin"
+dim = "3d"
+genres = ["history"]
+scope = "project"
+project = "zhou"
+
+[template.ligui3d]
+zh = "3D·利簋"
+en = "3D Li gui"
+dim = "3d"
+genres = ["history"]
+scope = "project"
+project = "zhou"
+
+[template.shapan3d]
+zh = "3D·沙盘"
+en = "3D sand table"
+dim = "3d"
+genres = ["history"]
+scope = "project"
+project = "zhou"
+
+[template.lutai3d]
+zh = "3D·鹿台"
+en = "3D Lutai"
+dim = "3d"
+genres = ["history"]
+scope = "project"
+project = "zhou"
+
+[template.shouyang3d]
+zh = "3D·首阳山"
+en = "3D Shouyang"
+dim = "3d"
+genres = ["history"]
+scope = "project"
+project = "zhou"
+
+[template.jinteng3d]
+zh = "3D·金縢"
+en = "3D Jinteng"
+dim = "3d"
+genres = ["history"]
+scope = "project"
+project = "zhou"
+
+[template.luoyi3d]
+zh = "3D·洛邑"
+en = "3D Luoyi"
+dim = "3d"
+genres = ["history"]
+scope = "project"
+project = "zhou"
+
+[template.liyue3d]
+zh = "3D·礼乐"
+en = "3D rites"
+dim = "3d"
+genres = ["history"]
+scope = "project"
+project = "zhou"
+
+[template.fenghuo3d]
+zh = "3D·烽火台"
+en = "3D beacon tower"
+dim = "3d"
+genres = ["history"]
+scope = "project"
+project = "zhou"
+
+[template.jinyang3d]
+zh = "3D·晋阳战场"
+en = "3D Jinyang battlefield"
+dim = "3d"
+genres = ["history"]
+scope = "project"
+project = "pd542a622"
+what = "围城、引水灌城、掘堤反灌、韩魏夹击；可在镜头里变天色"
+
+[template.floodcity3d]
+zh = "3D·大水里的城"
+en = "3D flooded city"
+dim = "3d"
+genres = ["history"]
+scope = "project"
+project = "pd542a622"
+what = "晋阳 / 大梁共用：水位、天色、旗号、城墙塌"

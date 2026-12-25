@@ -18,7 +18,8 @@ sub_font = "sans"
 script-writing = []    # 还没写：tech.md（问题 → 原理 → 演示 → 代价）
 
 [blocks]
-prefer = ["stick", "chart", "counter", "quote", "card", "bigwords"]
+prefer = ["stick", "chat", "quote", "card", "bigwords", "counter"]
+planned = ["chart", "code", "terminal", "arch", "particles", "chip"]   # 以后要做的积木（图表、代码逐行改动、命令行、架构图、粒子、芯片剖面）：做好登记进 library/blocks.toml 后挪进 prefer
 
 [checks]
 off = []

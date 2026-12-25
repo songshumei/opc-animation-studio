@@ -33,6 +33,9 @@ Before starting, read these two (if they exist); they **override** this skill's 
 | Sound effects / music library | `workspace/library/sound/` (all CC0; search `catalog.json`) |
 | Fonts | `workspace/library/fonts/` (OFL) |
 | **Effects library** | `library/effects/README.md` (bilingual: transitions, on-screen text, background looks, stick-figure vocabulary (backgrounds / props / poses / expressions / clothing / accessories / small effects); each entry has picture, when to use, not for, parameters, example, preview); sources `library/effects/transitions.toml`, `overlays.toml`, `looks.toml`, `stick.toml` |
+| **Genre packs** (history, tech, news …) | `library/genres/<id>/genre.toml`, chosen by `genre` in the project's `project.toml`: a line's extra fields, the writing guides, the picture blocks the storyboard tries first (`[blocks] prefer`), checks switched off. Format: `library/genres/README.md` |
+| **Picture-block catalog** | `library/blocks.toml`: every `template`'s name, 2D/3D, suitable genres, common or one project's own. A new block = register it in `studio/render/src/scenes.tsx` + one entry here; `python3 studio/pipeline/blocks.py` checks the two agree |
+| Check-rule catalog | `library/checks.toml`: every check's id; genre packs switch them by id |
 | The user's rules, plans | `workspace/docs/` |
 | English version: on-screen text table, English pronunciation table | `workspace/projects/<project>/screen.en.toml` (Chinese on-screen text in shots → English; replaced only on an exact whole-text match), `pronounce.en.toml`; narration translations in each line's `en`. What's missing: `GET /api/episodes/<project>/<ep>/version/en` |
 | Project rules (setting, era pack, banned words) | `workspace/projects/<project>/项目规矩.md` |

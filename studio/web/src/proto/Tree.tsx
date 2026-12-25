@@ -10,9 +10,9 @@ import {ROLES} from './mock';
 import {SeriesSettings} from './Settings';
 import {CoverSettings} from './Cover';
 import {FlowChart} from '../views/Flow';
-import {Episode, fmt, KItem, Scene, Segment, Series, yearLabel, GenreField} from './model';
+import {Episode, fmt, KItem, Scene, Segment, Series, yearLabel, GenreField, BLOCKS} from './model';
 import {px} from '../scale';
-import {tx} from '../i18n';
+import {LANG, tx} from '../i18n';
 import {EffectsPicker, trKind} from './Effects';
 import {shotNo, lineNo} from './shotno';
 
@@ -1006,9 +1006,8 @@ function MaxPane({title, extra, onClose, children}: {title: string; extra?: Reac
 
 // ---------------- 分镜 column: a box per shot, spanning the lines it covers, never across a scene ----------------
 
-const TEMPLATE_CN: Record<string, string> = {geo: tx('地图'), chat: tx('群聊'), timeline: tx('时间轴'), zongfa: tx('宗法树'), set: tx('人物戏'), counter: tx('计数'), slips: tx('竹简'), box: tx('铜匣'),
-  hall3d: tx('3D·宗庙'), weishui3d: tx('3D·渭水'), mengjin3d: tx('3D·孟津'), ligui3d: tx('3D·利簋'), shapan3d: tx('3D·沙盘'), lutai3d: tx('3D·鹿台'), shouyang3d: tx('3D·首阳山'),
-  battle3d: tx('3D·两军对阵'), jinteng3d: tx('3D·金縢'), luoyi3d: tx('3D·洛邑'), palace3d: tx('3D·王都夜'), well3d: tx('3D·竹简之井'), liyue3d: tx('3D·礼乐'), fenghuo3d: tx('3D·烽火台'), plan: tx('待做')};
+/** A template's name: library/blocks.toml (sent with the series), in the page's language. */
+const blockName = (t?: string) => (!t ? '' : t === 'plan' ? tx('待做') : BLOCKS[t] ? (LANG === 'en' ? BLOCKS[t].en ?? t : BLOCKS[t].zh ?? t) : t);
 
 /** Width / open state of the 分镜 column, shared by every scene and remembered in this browser. */
 const BKEY = 'pw-board-col';
@@ -1117,7 +1116,7 @@ export function BoardBox({e, sc, id, pickShot, lines}: any) {
   const srvKey = JSON.stringify(ss?.board ?? {});
   useEffect(() => setOpt(null), [srvKey, id]);   // (another shot in the same box: never show the last one's 同意)
   const b = opt ?? ss?.board ?? {};
-  const tpl = TEMPLATE_CN[ss?.template] ?? ss?.template ?? '';
+  const tpl = blockName(ss?.template);
   const picture = b.picture || ss?.note || '';
   const post = (body: any) => {
     const next = {...b, ...body};
