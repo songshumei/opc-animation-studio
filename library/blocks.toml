@@ -23,6 +23,9 @@
 [common3d.params]
 light = {type = "enum", values = ["studio", "noir", "day", "dusk"], group = "光照", zh = "光照预设：studio 产品棚 / noir 暗调案件风 / day 白天 / dusk 黄昏（带柔和阴影和环境反光；不写 = 场景原来的光）", en = "Light preset (soft shadows, environment reflections)"}
 lightBox = {type = "number", group = "光照", zh = "有阴影的范围（半边长，场景单位；默认 80）", en = "Half size of the shadowed area"}
+walk = {type = "list", group = "舞台", zh = "走路的人：[{from, to, steps, at, len, h, color}]，from/to 写锚点名或 [x, z]；脚踩实地面不打滑，留脚印", en = "Walking figures (feet planted, footprints)"}
+plan = {type = "list", group = "舞台", zh = "地面标注：[{kind = route|arc|dim|mark|text, …, at, len}]，路线、门的弧线、量尺寸、圈出位置、地上的字；配「顶拍」就是平面图", en = "Ground marks: route / arc / dim / mark / text"}
+planScale = {type = "number", group = "舞台", zh = "地面标注的线宽和字号倍数（默认 1）", en = "Ground mark size"}
 lightDir = {type = "list", group = "光照", zh = "主光从哪个方向来 [x, y, z]（默认按预设）", en = "Key light direction"}
 
 # ---------------- 公共 · common ----------------

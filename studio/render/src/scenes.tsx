@@ -654,7 +654,8 @@ for (const k of Object.keys(SCENES))
 
 /** 光照预设 (2026-12-25): params.light / lightBox / lightDir of any 3D shot reach kit's ThreeCanvas (three/kit.tsx LIGHTS). */
 const withLight = (C: React.FC<SceneProps>): React.FC<SceneProps> => (p) => (
-  <LightCtx.Provider value={{light: p.params?.light, box: p.params?.lightBox, dir: p.params?.lightDir}}>
+  <LightCtx.Provider value={{light: p.params?.light, box: p.params?.lightBox, dir: p.params?.lightDir,
+    walk: p.params?.walk, plan: p.params?.plan, planScale: p.params?.planScale, t: Math.min(1, Math.max(0, p.f / Math.max(1, p.dur - 1)))}}>
     <C {...p} />
   </LightCtx.Provider>
 );

@@ -7,6 +7,7 @@ import {Easing} from 'remotion';
 import * as THREE from 'three';
 import {useLoader, useThree} from '@react-three/fiber';
 import {staticFile, useVideoConfig} from 'remotion';
+import {StageExtras, stageAnchors} from './stage';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {ThreeCanvas as RThreeCanvas} from '@remotion/three';
@@ -252,6 +253,7 @@ export const Rig: React.FC<{keys: CamKey[]; t: number; shake?: number; f?: numbe
   const {camera} = useThree();
   const {fps} = useVideoConfig();
   // the scene names its own points (anchors) and ground; the shot can add or override them
+  stageAnchors.current = {...anchors, ...cam?.anchors};   // walks and ground marks can use the names too
   const plan = useMemo(() => (cam?.steps?.length ? planner({...cam, anchors: {...anchors, ...cam.anchors}, ground: cam.ground ?? ground}, keys) : null),
     [cam, keys, JSON.stringify(anchors), ground]);
   if (plan) {
@@ -1011,7 +1013,7 @@ export const LIGHTS: Record<string, LightPreset> = {
   day: {env: 0.35, key: 2.4, color: '#fff4e0', dir: [0.6, 1, 0.4], exposure: 1.0, ambient: 0.1, keep: 0.45, sky: '#bcd6ff', ground: '#5a4c40'},
   dusk: {env: 0.2, key: 2.4, color: '#ffb070', dir: [1, 0.35, 0.2], exposure: 0.95, ambient: 0.05, keep: 0.4, sky: '#ffb488', ground: '#2a2028'},
 };
-export const LightCtx = React.createContext<{light?: string; box?: number; dir?: number[]}>({});
+export const LightCtx = React.createContext<{light?: string; box?: number; dir?: number[]; walk?: any[]; plan?: any[]; planScale?: number; t?: number}>({});
 
 function StageLight({preset, box = 80, dir}: {preset: LightPreset; box?: number; dir?: number[]}) {
   const {scene, gl} = useThree();
@@ -1071,12 +1073,14 @@ function StageLight({preset, box = 80, dir}: {preset: LightPreset; box?: number;
 
 /** @remotion/three's ThreeCanvas, plus the shot's light preset (if any). */
 export const ThreeCanvas: React.FC<React.ComponentProps<typeof RThreeCanvas>> = ({children, ...rest}) => {
-  const {light, box, dir} = React.useContext(LightCtx);
+  const {light, box, dir, walk, plan, planScale, t} = React.useContext(LightCtx);
   const preset = light ? LIGHTS[light] : undefined;
-  if (!preset) return <RThreeCanvas {...rest}>{children}</RThreeCanvas>;
+  const extras = (walk?.length || plan?.length) ? <StageExtras walk={walk} plan={plan} planScale={planScale} t={t ?? 0} /> : null;
+  if (!preset) return <RThreeCanvas {...rest}>{children}{extras}</RThreeCanvas>;
   return (
     <RThreeCanvas {...rest} shadows>
       {children}
+      {extras}
       <StageLight preset={preset} box={box} dir={dir} />
     </RThreeCanvas>
   );
