@@ -16,6 +16,7 @@ from . import auth, chat, db, hub, jobs, vc, watcher, wb, workflow, workspace
 from .config import CACHE, EXPORTS, MEDIA, PROJECTS, PUBLIC, ROOT, WEB_DIST, episode_dir
 
 import project  # noqa: E402  (studio/pipeline, on sys.path via config)
+import genres  # noqa: E402
 import fxlib  # noqa: E402
 
 app = FastAPI(title="Studio", docs_url=None, redoc_url=None, openapi_url=None)
@@ -137,7 +138,7 @@ def api_new_project(request: Request, body: dict = Body(...)):
         if not d.exists():
             break
     (d / "episodes").mkdir(parents=True)
-    fields = {k: body[k] for k in ("pitch", "episodes", "minutes", "lang") if body.get(k) not in (None, "")}
+    fields = {k: body[k] for k in ("pitch", "episodes", "minutes", "lang", "genre") if body.get(k) not in (None, "")}
     if fields.get("lang", "zh") not in dict(project.LANGS):
         raise workspace.Invalid("不支持的语言")
     f = project.create(pid, title or pid, **fields)
@@ -177,7 +178,8 @@ def api_project(p: str):
             "episodes": eps,
             "flow": fl, "hint": workflow.hint(fl["next"]),
             "options": {"voices": project.VOICES, "gates": project.GATES, "levels": project.LEVELS, "bgms": bgms,
-                        "hook_kinds": project.HOOK_KINDS, "langs": project.LANGS}}
+                        "hook_kinds": project.HOOK_KINDS, "langs": project.LANGS, "genres": genres.available()},
+            "genre": genres.for_project(p)}
 
 
 # ---------------- AI conversation (shared file, see server/chat.py) ----------------
@@ -219,7 +221,7 @@ def voice_sample(voice: str, rate: str = "+0%"):
 def api_wb(p: str):
     out = wb.load(p)
     info = api_project(p)
-    out["flow"], out["hint"], out["options"] = info["flow"], info["hint"], info["options"]
+    out["flow"], out["hint"], out["options"], out["genre"] = info["flow"], info["hint"], info["options"], info["genre"]
     out["own_settings"] = {}
     for ep in out["episodes"]:
         ep["status"] = jobs.status(p, ep["episode"])

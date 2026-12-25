@@ -1,0 +1,105 @@
+"""Genres (题材): what kind of video a project makes — history, tech, news, and later others.
+
+A genre is a pack in library/genres/<id>/genre.toml (the repo's library; a pack of the same id in the workspace
+library wins, so a workspace can add or change genres without touching the code). The engine never names a genre:
+it only reads what the project's genres declare —
+
+  [line.fields]   extra columns on each narration line (history: year, quote; news: date, source, claim)
+  [defaults]      project defaults (art style, music, voice …) a new project of this genre starts from
+  [writing]       which writing guides the skills read (paths inside skills/<skill>/references/<lang>/)
+  [blocks]        which picture blocks (templates, overlays, props) the storyboard suggests first; never a limit
+  [checks]        rules to switch off or on (script_check, shot checks), by rule id
+  [workflow]      steps where the AI stops for a person, and genre steps such as a legal check
+
+A project names one or more genres (project.toml genre = "history" or ["tech", "history"]). Several genres stack:
+fields, guides, blocks and checks are joined; where two disagree the first genre named wins. No genre written means
+"history" (every project before 2026-12-25 was history).
+"""
+try:
+    import tomllib
+except ModuleNotFoundError:   # Python 3.10
+    import tomli as tomllib
+
+from paths import LIBRARY, PUBLIC_LIBRARY
+
+DEFAULT = ["history"]
+_cache = {}
+
+
+def _dirs():
+    return [LIBRARY / "genres", PUBLIC_LIBRARY / "genres"]   # workspace first: it may change a pack
+
+
+def available():
+    """[(id, name)] of every genre pack, in the order of their `order` key."""
+    seen = {}
+    for d in _dirs():
+        for f in sorted(d.glob("*/genre.toml")) if d.exists() else []:
+            if f.parent.name not in seen:
+                seen[f.parent.name] = one(f.parent.name)
+    return [(g["id"], g.get("name", g["id"])) for g in sorted(seen.values(), key=lambda g: (g.get("order", 99), g["id"]))]
+
+
+def one(gid: str) -> dict:
+    """One genre pack as written (empty dict when there is no such pack)."""
+    for d in _dirs():
+        f = d / gid / "genre.toml"
+        if f.exists():
+            key = (str(f), f.stat().st_mtime)
+            if key not in _cache:
+                g = tomllib.loads(f.read_text(encoding="utf-8"))
+                g.setdefault("id", gid)
+                _cache[key] = g
+            return _cache[key]
+    return {}
+
+
+def ids(value) -> list:
+    """project.toml genre (a string, a list or nothing) -> list of known genre ids, never empty."""
+    v = [value] if isinstance(value, str) else list(value or [])
+    known = [g for g in v if one(g)]
+    return known or list(DEFAULT)
+
+
+def merged(value) -> dict:
+    """The project's genres stacked into one: the first genre named wins where two disagree."""
+    gs = [one(g) for g in ids(value)]
+    out = {"ids": [g["id"] for g in gs], "name": " + ".join(g.get("name", g["id"]) for g in gs),
+           "fields": {}, "scene_fields": {}, "defaults": {}, "writing": {}, "blocks": {"prefer": []}, "checks": {"off": [], "on": []},
+           "workflow": {}}
+    for g in reversed(gs):   # later genres first, so the first one named overwrites
+        out["fields"].update(g.get("line", {}).get("fields", {}))
+        out["scene_fields"].update(g.get("scene", {}).get("fields", {}))
+        out["defaults"].update(g.get("defaults", {}))
+        out["workflow"].update(g.get("workflow", {}))
+        for k, v in g.get("writing", {}).items():
+            out["writing"][k] = list(dict.fromkeys([*(v if isinstance(v, list) else [v]), *out["writing"].get(k, [])]))
+    for g in gs:   # lists: joined in the order the genres are named
+        out["blocks"]["prefer"] += [b for b in g.get("blocks", {}).get("prefer", []) if b not in out["blocks"]["prefer"]]
+        for k in ("off", "on"):
+            out["checks"][k] += [r for r in g.get("checks", {}).get(k, []) if r not in out["checks"][k]]
+    # a rule one genre needs on is never switched off by another (科技史: history keeps 含糊词 on, news may not)
+    out["checks"]["off"] = [r for r in out["checks"]["off"] if r not in out["checks"]["on"]]
+    # field order: the first genre's fields first
+    for key, sec in (("fields", "line"), ("scene_fields", "scene")):
+        order = [k for g in gs for k in g.get(sec, {}).get("fields", {})]
+        out[key] = {k: out[key][k] for k in dict.fromkeys(order)}
+    return out
+
+
+def for_project(pid: str) -> dict:
+    import project
+    return merged(project.load(pid).get("genre"))
+
+
+def check_on(rule: str, g: dict) -> bool:
+    """Is this check rule on for these (merged) genres? Rules are on unless a genre switches them off."""
+    return rule not in g["checks"]["off"]
+
+
+if __name__ == "__main__":
+    import json, sys
+    if len(sys.argv) > 1:
+        print(json.dumps(merged(sys.argv[1].split(",")), ensure_ascii=False, indent=1))
+    else:
+        print(available())

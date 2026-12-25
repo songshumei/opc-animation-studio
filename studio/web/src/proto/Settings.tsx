@@ -73,6 +73,16 @@ export function SeriesSettings({S}: {S: Series}) {
   return (
     <div className="pw-settings" onClick={(e) => e.stopPropagation()}>
       <div className="pw-set-sec">{tx('基本信息')}</div>
+      <Row label={tx('题材')} hint={tx('决定每句多哪几栏、写稿和分镜读哪些参考、开哪些检查（library/genres）。可以勾几个叠加，先勾的优先')}>
+        <span className="checks">
+          {(o.genres ?? []).map(([k, l]) => {
+            const cur: string[] = typeof c.genre === 'string' ? [c.genre] : (c.genre ?? ['history']);
+            const on = cur.includes(k);
+            return <label key={k} className="check"><input type="checkbox" checked={on} disabled={on && cur.length === 1}
+              onChange={() => save('genre', on ? cur.filter((x) => x !== k) : [...cur, k])} />{tx(l)}{on && cur.length > 1 && <span className="dim"> {cur.indexOf(k) + 1}</span>}</label>;
+          })}
+        </span>
+      </Row>
       <Row label={tx('目标观众')}><EText value={c.audience ?? ''} onSave={(v) => save('audience', v)} /></Row>
       <Row label={tx('主语言')} hint={tx('AI 用它写旁白、配音、出画面上的字')}>
         <select className="text" value={c.lang} onChange={(e) => save('lang', e.target.value)}>{o.langs.map(([k, l]) => <option key={k} value={k}>{tx(l)}</option>)}</select>

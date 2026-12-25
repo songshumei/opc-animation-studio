@@ -1,0 +1,31 @@
+# 时事 · News
+# 时事讲解。每个数字和引语都要有出处和日期；不演绎在世人物的言行；各方说法并列；标「截至」日期。
+# （2026-12-25 用户定的硬规矩。和历史「细节可以演绎」相反，所以写稿参考分开。）
+# 真实素材：截取公开的新闻图片，记来源（资产库的「截图」类型）。
+id = "news"
+name = "时事"
+name_en = "News"
+order = 3
+
+[line.fields]
+date   = {label = "日期", label_en = "Date", kind = "date", hud = true, hint = "这句说的事发生在哪天：2026-12-25"}
+source = {label = "出处", label_en = "Source", kind = "source", required = true, hint = "原始报道、官方声明：一段原话 + 媒体或机构 + 日期"}
+claim  = {label = "核实", label_en = "Verified", kind = "enum", values = ["已证实", "各方说法", "未证实"]}
+
+[defaults]
+art_style = "explainer"
+sub_font = "sans"
+
+[writing]
+script-writing = []    # 还没写：news.md（发生了什么 → 为什么重要 → 各方说法 → 接下来看什么）
+
+[blocks]
+prefer = ["geo", "chart", "timeline", "quote", "card", "counter"]
+
+[checks]
+# 「据新华社报道」是交代出处，不是含糊：时事关掉历史用的含糊词检查（出处另有检查）
+off = ["含糊词"]
+
+[workflow]
+gates = ["explore", "lines", "legal"]
+expires_days = 30      # 发布超过这么多天，工作台提醒「可能过时」

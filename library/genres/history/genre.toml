@@ -1,0 +1,29 @@
+# 历史 · History
+# 古代到近代的历史故事。核心事实要有史料，细节可以演绎；史料有分歧且影响结论时明说。
+id = "history"
+name = "历史"
+name_en = "History"
+order = 1
+
+[line.fields]          # 每句旁白多出来的栏（工作台按这里显示，build 按 hud 画到画面角上）
+year  = {label = "年份", label_en = "Year", kind = "year", hud = true, hint = "公元前写负数：-403"}
+quote = {label = "画面原文", label_en = "Original text", kind = "source", hint = "念这句时显示在画面上的古书、铭文原话"}
+
+[scene.fields]
+year = {label = "年代", label_en = "Year", kind = "year"}
+
+[defaults]             # 新建这类项目时的默认值（项目自己写了就用项目的）
+art_style = "cinema"
+sub_font = "sans"
+
+[writing]              # 写稿、分镜时读的参考（skills/<技能>/references/<语言>/ 下的文件）
+script-writing = ["history-narrative.md", "fact-check.md"]
+
+[blocks]               # 分镜时优先推荐的画面积木（不是限制，任何积木都能用）
+prefer = ["stick", "hexmap", "geo", "timeline", "slips", "quote", "profile", "seal", "stamp"]
+
+[checks]               # 按规则编号关掉或强制打开检查；没写的规则都开着
+off = []
+
+[workflow]
+gates = ["explore", "segments", "scenes", "lines"]

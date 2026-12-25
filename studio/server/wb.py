@@ -24,6 +24,7 @@ except ModuleNotFoundError:   # Python 3.10
 import tomlkit
 
 import project as projcfg
+import genres
 
 from . import story, workspace
 from .config import PROJECTS, VAR, episode_dir
@@ -125,7 +126,7 @@ def undo(token: str, redo: bool, actor: str):
 
 # ---------------- series-level edits ----------------
 
-SETTING_NAMES = {"title": "名称", "pitch": "一句话目标", "audience": "目标观众", "lang": "语言", "episodes": "计划集数", "minutes": "每集时长",
+SETTING_NAMES = {"title": "名称", "genre": "题材", "pitch": "一句话目标", "audience": "目标观众", "lang": "语言", "episodes": "计划集数", "minutes": "每集时长",
                  "generate.tone": "口吻", "generate.humor": "幽默程度", "generate.memes": "网络梗密度", "generate.hook": "钩子补充说明", "generate.hook_secs": "钩子时限", "generate.hook_kinds": "钩子类型", "langs": "其他语言版本",
                  "generate.notes": "其他要求", "generate.gates": "人工把关", "defaults.voice": "配音", "defaults.rate": "语速",
                  "defaults.bgm": "背景音乐", "defaults.bgm_volume": "配乐音量", "defaults.beat_sync": "对拍", "defaults.style": "统一画风",
@@ -159,6 +160,14 @@ def _setting(k, v):
         return [x for x in projcfg.HOOK_KINDS if x in (v or [])]
     if k == "langs":
         return [c for c, _ in projcfg.LANGS if c in (v or [])]
+    if k == "genre":   # one id, or several in the order given (the first wins where two genres disagree)
+        known = dict(genres.available())
+        v = [v] if isinstance(v, str) else list(v or [])
+        bad = [x for x in v if x not in known]
+        if bad or not v:
+            raise workspace.Invalid(f"题材只能是：{'、'.join(f'{k}（{n}）' for k, n in known.items())}")
+        v = list(dict.fromkeys(v))
+        return v[0] if len(v) == 1 else v
     if k == "generate.gates":
         known = [g for g, _ in projcfg.GATES]
         return [g for g in known if g in (v or [])]

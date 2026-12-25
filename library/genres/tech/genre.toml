@@ -1,0 +1,27 @@
+# 科技 · Tech
+# 产品、技术原理、AI、开发工具。数字、性能、版本要能复现；术语第一次出现要解释。
+# 画面积木以后会加：代码逐行改动、命令行、架构图、图表、粒子、芯片剖面（新积木登记在 library/blocks.toml，这里只写推荐）。
+id = "tech"
+name = "科技"
+name_en = "Tech"
+order = 2
+
+[line.fields]
+version  = {label = "日期/版本", label_en = "Date/version", kind = "text", hud = true, hint = "2026-03 或 v2.1"}
+evidence = {label = "依据", label_en = "Evidence", kind = "source", hint = "文档、论文、跑出来的结果：一段原话或数字 + 出处"}
+
+[defaults]
+art_style = "explainer"
+sub_font = "sans"
+
+[writing]
+script-writing = []    # 还没写：tech.md（问题 → 原理 → 演示 → 代价）
+
+[blocks]
+prefer = ["stick", "chart", "counter", "quote", "card", "bigwords"]
+
+[checks]
+off = []
+
+[workflow]
+gates = ["explore", "segments", "lines"]

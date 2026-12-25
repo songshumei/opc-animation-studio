@@ -50,6 +50,7 @@ TEMPLATE = '''# 项目设置：名称、一句话目标、集数，以及生成�
 
 title = "{title}"
 pitch = ""            # 一句话目标文案：这个系列要让观众得到什么
+genre = "{genre}"   # 题材：history 历史 / tech 科技 / news 时事 …（library/genres）；可叠加，如 ["tech", "history"] = 科技史
 lang = "zh"           # 主语言：AI 用它写旁白、配音、出画面上的字
 langs = []            # 其他语言版本，如 ["en"]：每句多一栏译文，单独配音、单独渲染
 audience = "对这个领域没有背景知识的国际观众"
@@ -83,7 +84,7 @@ style = """
 """
 '''
 
-DEFAULTS = tomllib.loads(TEMPLATE.format(title=""))
+DEFAULTS = tomllib.loads(TEMPLATE.format(title="", genre="history"))
 
 
 def path(pid: str):
@@ -116,8 +117,17 @@ def create(pid: str, title: str, **fields):
     import tomlkit  # only the server/venv needs to write
 
     p.parent.mkdir(parents=True, exist_ok=True)
-    doc = tomlkit.parse(TEMPLATE.format(title=title.replace('"', "'")))
-    update_doc(doc, {**LANG_FIELDS.get(fields.get("lang", "zh"), {}), **fields})
+    import genres
+    gid = genres.ids(fields.pop("genre", None))
+    doc = tomlkit.parse(TEMPLATE.format(title=title.replace('"', "'"), genre=gid[0]))
+    if len(gid) > 1:
+        doc["genre"] = gid
+    # the genre pack's defaults first, then the language's wording, then what the caller set
+    gdef = {f"defaults.{k}": v for k, v in genres.merged(gid)["defaults"].items()}
+    gates = genres.merged(gid)["workflow"].get("gates")
+    if gates:
+        gdef["generate.gates"] = [g for g in gates if g in dict(GATES)]
+    update_doc(doc, {**gdef, **LANG_FIELDS.get(fields.get("lang", "zh"), {}), **fields})
     p.write_text(tomlkit.dumps(doc), encoding="utf-8")
     return p
 

@@ -15,7 +15,8 @@ export type Episode = {id: string; title: string; total: number; target: number;
 export type Series = {id: string; title: string; pitch: string; episodes: Episode[]; knowledge: KItem[]; minutes: number; projectVersion: string | null;
   story: {main: string; links: string; version: string | null; path: string | null}; config: any;
   knowledgeText: string; knowledgeVersion: string | null; flow: any; hint: string;
-  options: {voices: [string, string][]; gates: [string, string][]; levels: string[]; bgms: string[]; hook_kinds: string[]; langs: [string, string][]};
+  options: {voices: [string, string][]; gates: [string, string][]; levels: string[]; bgms: string[]; hook_kinds: string[]; langs: [string, string][]; genres: [string, string][]};
+  genre: Genre;
   ownSettings: Record<string, Record<string, any>>};   // episode -> the voice / rate / music settings it sets itself
 
 const epOf = (t: string, n: number): number | null => {
@@ -61,6 +62,11 @@ export function parseKnowledge(text: string, nEps: number): KItem[] {
   return items;
 }
 
+/** The project's genres stacked (pipeline/genres.py merged): the extra line / scene columns and the rest of the packs. */
+export type GenreField = {label: string; label_en?: string; kind: 'year' | 'date' | 'text' | 'source' | 'enum'; hud?: boolean; required?: boolean; hint?: string; values?: string[]};
+export type Genre = {ids: string[]; name: string; fields: Record<string, GenreField>; scene_fields: Record<string, GenreField>;
+  blocks: {prefer: string[]}; checks: {off: string[]; on: string[]}; workflow: Record<string, any>};
+
 export async function loadSeries(p: string): Promise<Series> {
   const d = await api.get(`/api/wb/${p}`);
   const cfg = d.config;
@@ -70,7 +76,7 @@ export async function loadSeries(p: string): Promise<Series> {
   for (const e of eps) e.hasEn = en;
   const knowledge = d.knowledge ? parseKnowledge(d.knowledge, cfg.episodes || eps.length) : [];
   return {id: p, title: cfg.title, pitch: cfg.pitch, episodes: eps, knowledge, minutes: cfg.minutes || 10,
-    projectVersion: d.project_version, story: d.story, config: cfg, knowledgeText: d.knowledge ?? '', knowledgeVersion: d.knowledge_version ?? null, flow: d.flow, hint: d.hint, options: d.options, ownSettings: d.own_settings ?? {}};
+    projectVersion: d.project_version, story: d.story, config: cfg, knowledgeText: d.knowledge ?? '', knowledgeVersion: d.knowledge_version ?? null, flow: d.flow, hint: d.hint, options: d.options, genre: d.genre, ownSettings: d.own_settings ?? {}};
 }
 
 const ID_RE2 = /[上下神]\d{2}|[A-H]\d+/g;
