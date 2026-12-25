@@ -336,7 +336,7 @@ export const Grade: React.FC<{f: number; leak?: number}> = ({f, leak = 1}) => (
   </AbsoluteFill>
 );
 
-export type HudState = {ep: string; seg: string; year?: number; questions: {id: string; text: string; state: 'open' | 'new' | 'closed'; at: number}[]};
+export type HudState = {ep: string; seg: string; year?: number; when?: string; questions: {id: string; text: string; state: 'open' | 'new' | 'closed'; at: number}[]};
 
 const yearText = (y: number) => (y < 0 ? `约公元前 ${-y} 年` : `公元 ${y} 年`);
 
@@ -353,6 +353,12 @@ export const Hud: React.FC<{f: number; hud: HudState}> = ({f, hud}) => {
         <div style={{fontSize: 16, letterSpacing: 6, color: C.gold}}>{hud.ep}</div>
         <div style={{fontSize: 24, letterSpacing: 2, marginTop: 2}}>{hud.seg}</div>
       </div>
+      {y === undefined && hud.when && (   /* a date or a version (news, tech): shown as written */
+        <div style={{fontFamily: SERIF, color: C.paper, marginLeft: 10}}>
+          <div style={{fontSize: 16, letterSpacing: 6, color: C.gold}}>时间</div>
+          <div style={{fontSize: 24, whiteSpace: 'nowrap', marginTop: 2}}>{hud.when}</div>
+        </div>
+      )}
       {y !== undefined && (
         <div style={{fontFamily: SERIF, color: C.paper, marginLeft: 10}}>
           <div style={{fontSize: 16, letterSpacing: 6, color: C.gold}}>时间</div>

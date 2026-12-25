@@ -243,6 +243,11 @@ def clean_text(t: str) -> str:
     return END_PUNCT.sub("", t.strip())
 
 
+def _genre_line_keys(proj):
+    import genres
+    return genres.field_keys(genres.for_project(proj)["fields"])
+
+
 def set_line(proj, ep, line_id, fields: dict, base, actor):
     """Change a narration line (text / seg / hold / opens / closes / year / speak)."""
     p, doc = _script_doc(proj, ep)
@@ -250,7 +255,7 @@ def set_line(proj, ep, line_id, fields: dict, base, actor):
     for ln in doc["line"]:
         if ln["id"] == line_id:
             for k, v in fields.items():
-                if k not in {"text", "seg", "hold", "pause", "opens", "closes", "year", "speak"}:
+                if k not in {"text", "seg", "hold", "pause", "opens", "closes", "speak"} and k not in _genre_line_keys(proj):
                     raise Invalid(f"旁白没有这个字段：{k}")
                 if v is None:
                     ln.pop(k, None)

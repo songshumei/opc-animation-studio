@@ -10,7 +10,7 @@ import {ROLES} from './mock';
 import {SeriesSettings} from './Settings';
 import {CoverSettings} from './Cover';
 import {FlowChart} from '../views/Flow';
-import {Episode, fmt, KItem, Scene, Segment, Series, yearLabel} from './model';
+import {Episode, fmt, KItem, Scene, Segment, Series, yearLabel, GenreField} from './model';
 import {px} from '../scale';
 import {tx} from '../i18n';
 import {EffectsPicker, trKind} from './Effects';
@@ -713,9 +713,10 @@ function SceneNode({e, sc, first, kmap, isOpen, toggle, sel, pickScene, pickLine
             <>
               <div className="pw-field"><span className="pw-fk"><i className="codicon codicon-eye" /> {tx('画面意思')}</span>
                 <EText value={sc.visual} multiline placeholder={tx('关掉声音时，画面在讲什么？')} onSave={(v) => setScene({visual: v}, tx('画面意思'))} /></div>
-              <div className="pw-field"><span className="pw-fk">{tx('年代')}</span>
-                <EText value={sc.year === null || sc.year === undefined ? '' : String(sc.year)} placeholder={tx('如 -1046（历史时间视图用）')} onSave={(v) => setScene({year: v.trim()}, tx('年代'))} />
-                <span className="pw-fk" style={{marginLeft: 16}}>{tx('资产')}</span>
+              <div className="pw-field">
+                {genreFields(e, 'scene_fields').map(([k, f]) => <React.Fragment key={k}><span className="pw-fk" style={{marginRight: 6}}>{tx(f.label)}</span>
+                  <GenreValue f={f} value={sc.raw?.[k]} placeholder={f.hint ? tx(f.hint) : '—'} onSave={(v) => setScene({[k]: v}, tx(f.label))} /><span style={{marginRight: 16}} /></React.Fragment>)}
+                <span className="pw-fk">{tx('资产')}</span>
                 <EText value={list(sc.assets)} placeholder={tx('用顿号分开：周公、利簋')} onSave={(v) => setScene({assets: v}, tx('资产'))} />
               </div>
             </>
@@ -762,6 +763,20 @@ function SpanTail({chip, run, into}: {chip: string; run: number; into?: boolean}
   return <div ref={ref} className="pw-span-tail" style={box ?? {display: 'none'}} title={into ? tx('这个镜头一直用到下一句的前半句') : tx('这 {0} 句共用一个镜头', run + 1)} />;
 }
 
+/** The project's genre fields for a line ('fields') or a scene ('scene_fields'), in order (pipeline/genres.py). */
+const genreFields = (e: any, which: 'fields' | 'scene_fields'): [string, GenreField][] => Object.entries(e?.genre?.[which] ?? {});
+
+/** One genre field's value: typed by its kind (year: -403 shows as 前403; enum: one of its values). */
+function GenreValue({f, value, placeholder, onSave}: {f: GenreField; value: any; placeholder?: string; onSave: (v: string) => any}) {
+  const v = value === undefined || value === null ? '' : String(value);
+  if (f.kind === 'enum') return (
+    <select className="text pw-genre-enum" value={v} onClick={(ev) => ev.stopPropagation()} onChange={(ev) => onSave(ev.target.value)}>
+      <option value="">{placeholder ?? '—'}</option>{(f.values ?? []).map((x) => <option key={x} value={x}>{tx(x)}</option>)}
+    </select>);
+  return <EText value={v} placeholder={placeholder} onSave={(x) => onSave(x.trim())} title={f.hint ? tx(f.hint) : undefined}
+    render={f.kind === 'year' ? (x) => yearLabel(+x) : undefined} />;
+}
+
 function LineRow({e, sc, l, i, kmap, isOpen, sel, pickLine, pickShot, ops, act, board}: any) {
   const set = (fields: any, what: string) => ops(e, [{op: 'set', kind: 'line', id: l.id, fields}], tx('句 {0} {1}', lineNo(e, l.id), what));
   return (
@@ -781,8 +796,10 @@ function LineRow({e, sc, l, i, kmap, isOpen, sel, pickLine, pickShot, ops, act, 
           <span className="dim">{tx('编号')}</span>
           <EText className="pw-refs-e" value={list(l.refs)} placeholder="—" onSave={(v) => set({refs: v}, '编号')}
             render={() => <Refs refs={l.refs} kmap={kmap} />} title={tx('点击修改，用顿号分开：上07、A3')} />
-          <span className="dim">{tx('年份')}</span>
-          <EText value={l.year === undefined ? '' : String(l.year)} placeholder="—" onSave={(v) => set({year: v.trim()}, '年份')} render={(v) => yearLabel(+v)} />
+          {genreFields(e, 'fields').filter(([, f]) => f.kind !== 'source').map(([k, f]) => <React.Fragment key={k}>
+            <span className="dim" title={f.hint}>{tx(f.label)}</span>
+            <GenreValue f={f} value={l.raw?.[k]} placeholder="—" onSave={(v) => set({[k]: v}, f.label)} />
+          </React.Fragment>)}
           {l.speak && <><span className="dim">{tx('句后停顿')}</span>
           <EText value={l.pause === undefined ? '' : String(l.pause)} placeholder="—" onSave={(v) => set({pause: v.trim()}, '句后停顿')} render={(v) => tx('{0} 秒', v)}
             title={tx('念完这句后画面多停几秒（秒数，可写小数；空 = 不停）。这句最后一个镜头会跟着变长')} /></>}
@@ -798,11 +815,13 @@ function LineRow({e, sc, l, i, kmap, isOpen, sel, pickLine, pickShot, ops, act, 
       <td className="pw-see">
         {l.opens.map((q: string) => <div key={q} className="pw-q"><i className="codicon codicon-question" /> {tx('抛出：')}{e.questions[q] ?? q}</div>)}
         {l.closes.map((q: string) => <div key={q} className="pw-q ok"><i className="codicon codicon-pass" /> {tx('解开：')}{e.questions[q] ?? q}</div>)}
-        <div className="pw-quote-e">
-          <EText className="pw-quote" value={l.quote?.[0] ?? ''} placeholder={tx('+ 画面原文')} onSave={(v) => set({quote: v.replace(/^[「“"]|[」”"]$/g, ''), ...(v ? {} : {quote_src: ''})}, '原文')}
-            render={(v) => <>{tx('「')}{v}{tx('」')}</>} title={tx('念这句时显示在画面上的古书、铭文原话')} />
-          {l.quote && <EText className="pw-quote-src" value={l.quote[1] ?? ''} placeholder={tx('出处')} onSave={(v) => set({quote_src: v}, '原文出处')} />}
-        </div>
+        {genreFields(e, 'fields').filter(([, f]) => f.kind === 'source').map(([k, f]) => (
+          <div key={k} className="pw-quote-e">
+            <EText className="pw-quote" value={l.raw?.[k] ?? ''} placeholder={'+ ' + tx(f.label)} onSave={(v) => set({[k]: v.replace(/^[「“"]|[」”"]$/g, ''), ...(v ? {} : {[`${k}_src`]: ''})}, f.label)}
+              render={(v) => <>{tx('「')}{v}{tx('」')}</>} title={f.hint ? tx(f.hint) : undefined} />
+            {l.raw?.[k] && <EText className="pw-quote-src" value={l.raw?.[`${k}_src`] ?? ''} placeholder={tx('出处')} onSave={(v) => set({[`${k}_src`]: v}, tx('{0}出处', f.label))} />}
+          </div>
+        ))}
         <div className="pw-shotchips">
           {l.shots.map((id: string, k: number) => {
             const run = k === l.shots.length - 1 ? (board?.n ?? 1) - 1 : 0;   // lines after this one that this shot carries on over

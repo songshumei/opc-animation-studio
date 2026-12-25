@@ -92,6 +92,40 @@ def for_project(pid: str) -> dict:
     return merged(project.load(pid).get("genre"))
 
 
+def field_keys(fields: dict) -> dict:
+    """{key: field} for the keys a line (or scene) may hold for these fields: a source field also has <key>_src
+    (where the words come from: a book, an outlet and date, a document)."""
+    out = {}
+    for k, f in fields.items():
+        out[k] = f
+        if f.get("kind") == "source":
+            out[f"{k}_src"] = {"label": f.get("label", k) + "出处", "kind": "text"}
+    return out
+
+
+def clean(field: dict, v):
+    """A value typed into a genre field -> what goes into the file (None = remove). Raises ValueError with a message."""
+    import re
+    if v is None or (isinstance(v, str) and not v.strip()):
+        return None
+    kind = field.get("kind", "text")
+    if kind == "year":
+        try:
+            return int(v)
+        except (TypeError, ValueError):
+            raise ValueError(f"{field.get('label', '年份')}要写整数，公元前写负数：-403")
+    if kind == "date":
+        v = str(v).strip()
+        if not re.fullmatch(r"\d{4}(-\d{2}(-\d{2})?)?", v):
+            raise ValueError(f"{field.get('label', '日期')}写成 2026-12-25（也可以只写到月 2026-12 或年 2026）")
+        return v
+    if kind == "enum":
+        if v not in field.get("values", []):
+            raise ValueError(f"{field.get('label', '')}只能是：{'、'.join(field.get('values', []))}")
+        return v
+    return v   # text, source: the caller tidies strings as for any other text
+
+
 def check_on(rule: str, g: dict) -> bool:
     """Is this check rule on for these (merged) genres? Rules are on unless a genre switches them off."""
     return rule not in g["checks"]["off"]

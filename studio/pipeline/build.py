@@ -579,6 +579,9 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
     sfx_events, ducks = [], []
     prev_stick = None  # (background, camera) of the shot before, when it was a 火柴人 shot
     run_from = 0       # episode frame where the current run of same-place straight-cut 火柴人 shots starts
+    import genres
+    # the HUD's time comes from the genre's hud fields (history: year), the first one a line has
+    hud_fields = [(k, f) for k, f in genres.for_project(proj)["fields"].items() if f.get("hud")]
     prev_pic = None    # the shot before as a picture (template, params, camera…), for two-sided transitions (fx/transitions.tsx)
     for s in shots:
         notes = []
@@ -621,7 +624,7 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
         notes = list(dict.fromkeys(notes))
         # HUD: state of questions/year at this shot, times local to the shot
         qstate = {q: {**v, "text": script.get("questions", {}).get(q, v["text"])} for q, v in carried.items()}
-        year = None
+        when = None    # (field, value): the HUD time of this shot, from the genre's hud field (history: year; news: date)
         past_own = False
         subs = []
         for l2 in lines:
@@ -631,8 +634,11 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
             if (l2["id"] == ln["id"] or (past_own and t2["from"] >= s["_from"])) and l2.get("speak", True):
                 lf = t2["from"] - s["_from"]
                 subs.append({"text": l2["text"], "from": lf, "to": lf + t2["speech"] + 6, **_sub_extra(l2, st)})
-            if "year" in l2 and not past_own:  # the HUD year is the shot's own line's (lines it carries later don't move it)
-                year = l2["year"]
+            if not past_own:  # the HUD time is the shot's own line's (lines it carries later don't move it)
+                for k, f in hud_fields:
+                    if k in l2:
+                        when = (f, l2[k])
+                        break
             # the HUD only animates the 90 frames after a question appears; older ones all look the same, so clamp:
             # otherwise lengthening an early line would change (and re-render) every later shot
             at = max(t2["from"] - s["_from"], -90)
@@ -643,8 +649,11 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
             if l2["id"] == ln["id"]:
                 past_own = True
         hud = {"ep": meta.get("code", ""), "seg": script["segments"].get(ln["seg"], ""), "questions": list(qstate.values())}
-        if year is not None:
-            hud["year"] = year
+        if when is not None:
+            if when[0].get("kind") == "year":
+                hud["year"] = when[1]
+            else:   # a date, a version: shown as written
+                hud["when"] = str(when[1])
         sub = None
         if ln.get("speak", True):
             lf = tm["from"] - s["_from"]

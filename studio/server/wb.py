@@ -31,8 +31,15 @@ from .config import PROJECTS, VAR, episode_dir
 
 UNDO = VAR / "undo"
 ROLES = ["钩子", "铺垫", "解释", "冲突", "反转", "悬念", "梗"]
-LINE_FIELDS = {"en", "text", "seg", "hold", "pause", "opens", "closes", "year", "speak", "refs", "quote", "quote_src", "scene"}
-SCENE_FIELDS = {"role", "point", "visual", "year", "assets", "seg"}
+# the fields every line / scene has; the project's genres add theirs (history: year, quote; news: date, source …)
+LINE_FIELDS = {"en", "text", "seg", "hold", "pause", "opens", "closes", "speak", "refs", "scene"}
+SCENE_FIELDS = {"role", "point", "visual", "assets", "seg"}
+
+
+def _genre_fields(p):
+    """(line fields, scene fields) the project's genres add: {key: field}."""
+    g = genres.for_project(p)
+    return genres.field_keys(g["fields"]), genres.field_keys(g["scene_fields"])
 PLAN_FIELDS = {"question", "content", "notes", "ids", "memes", "cliffhanger", "secs"}
 
 
@@ -407,11 +414,19 @@ def _clean(k, v):
     return v
 
 
-def _set(tbl, fields, allowed, what):
+def _set(tbl, fields, allowed, what, extra=None):
+    """extra: the genre's fields {key: field}; they are allowed too, and checked by their kind."""
+    extra = extra or {}
     for k, v in fields.items():
-        if k not in allowed:
+        if k not in allowed and k not in extra:
             raise workspace.Invalid(f"{what}没有这个字段：{k}")
-        v = _clean(k, v)
+        if k in extra and extra[k].get("kind") in ("year", "date", "enum"):
+            try:
+                v = genres.clean(extra[k], v)
+            except ValueError as err:
+                raise workspace.Invalid(str(err))
+        else:
+            v = _clean(k, v)
         if v is None or v == "" or v == []:
             tbl.pop(k, None)
         else:
@@ -504,15 +519,16 @@ def apply_ops(p, e, ops: list, base, actor):
     workspace._check_base(sp, base)
     doc = tomlkit.parse(sp.read_text(encoding="utf-8"))
     labels, story_dirty, new_ids = [], False, []
+    gline, gscene = _genre_fields(p)
     for op in ops:
         kind = op.get("op")
         if kind == "set":
             what, i, fields = op["kind"], op.get("id"), op.get("fields") or {}
             if what == "line":
-                _set(_find(_aot(doc, "line"), i, "句"), fields, LINE_FIELDS, "句")
+                _set(_find(_aot(doc, "line"), i, "句"), fields, LINE_FIELDS, "句", gline)
                 labels.append(f"句 {i}")
             elif what == "scene":
-                _set(_find(doc.get("scene", []), i, "场"), fields, SCENE_FIELDS, "场")
+                _set(_find(doc.get("scene", []), i, "场"), fields, SCENE_FIELDS, "场", gscene)
                 labels.append(f"场 {i}")
             elif what == "plan":
                 plans = _aot(doc, "segment")
@@ -618,7 +634,7 @@ def apply_ops(p, e, ops: list, base, actor):
             t = tomlkit.table()
             t["id"], t["seg"] = nid, seg
             _set(t, {"role": op.get("role") or "解释", "point": op.get("point") or "（这一场要讲明白什么？）",
-                     **{k: op[k] for k in ("visual", "year", "assets") if op.get(k) not in (None, "")}}, SCENE_FIELDS, "场")
+                     **{k: op[k] for k in ("visual", "assets", *gscene) if op.get(k) not in (None, "")}}, SCENE_FIELDS, "场", gscene)
             if op.get("after"):
                 pos = scenes.index(_find(scenes, op["after"], "场")) + 1
             else:  # after the segment's last scene, or where its segment starts

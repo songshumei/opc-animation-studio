@@ -4,14 +4,14 @@ import {Role} from './mock';
 import {tx} from '../i18n';
 
 export type KItem = {id: string; title: string; ep: number | null; kind: 'event' | 'myth' | 'chain'; group: string; fields: Record<string, string>};
-export type Line = {id: string; seg: string; text: string; speak: boolean; from: number; to: number; carryIn?: boolean; year?: number; pause?: number; hold?: number; refs: string[];
+export type Line = {id: string; seg: string; text: string; speak: boolean; from: number; to: number; carryIn?: boolean; raw?: any; year?: number; pause?: number; hold?: number; refs: string[];
   opens: string[]; closes: string[]; quote?: [string, string]; shots: string[]; scene?: string; who?: string; en?: string};
 export type Scene = {id: string; sid: string | null; no: number; seg: string; role: Role | '待分场'; point: string; visual: string; year: number | null;
-  assets: string[]; lines: Line[]; from: number; to: number; refs: string[]};
+  assets: string[]; lines: Line[]; from: number; to: number; refs: string[]; raw?: any};
 export type SegPlan = {title: string; secs: number; fields: [string, string][]; ids: string[]; raw?: any};
 export type Segment = {id: string; title: string; goal: string; scenes: Scene[]; from: number; to: number; plan?: SegPlan};
 export type Episode = {id: string; title: string; total: number; target: number; st: EpStatus | null; doc: any; segments: Segment[]; scenes: Scene[];
-  questions: Record<string, string>; planSecs?: number; version: string; hasEn?: boolean};
+  questions: Record<string, string>; planSecs?: number; version: string; hasEn?: boolean; genre?: Genre};
 export type Series = {id: string; title: string; pitch: string; episodes: Episode[]; knowledge: KItem[]; minutes: number; projectVersion: string | null;
   story: {main: string; links: string; version: string | null; path: string | null}; config: any;
   knowledgeText: string; knowledgeVersion: string | null; flow: any; hint: string;
@@ -73,7 +73,7 @@ export async function loadSeries(p: string): Promise<Series> {
   const eps: Episode[] = d.episodes.map((doc: any) => buildEpisode(doc.episode, doc, doc.status, (cfg.minutes || 10) * 60 * 30));
   // the English line under each line shows only when the series makes an English version (settings: other languages)
   const en = (cfg.langs ?? []).includes('en') && cfg.lang !== 'en';
-  for (const e of eps) e.hasEn = en;
+  for (const e of eps) (e.hasEn = en), (e.genre = d.genre);
   const knowledge = d.knowledge ? parseKnowledge(d.knowledge, cfg.episodes || eps.length) : [];
   return {id: p, title: cfg.title, pitch: cfg.pitch, episodes: eps, knowledge, minutes: cfg.minutes || 10,
     projectVersion: d.project_version, story: d.story, config: cfg, knowledgeText: d.knowledge ?? '', knowledgeVersion: d.knowledge_version ?? null, flow: d.flow, hint: d.hint, options: d.options, genre: d.genre, ownSettings: d.own_settings ?? {}};
@@ -87,7 +87,7 @@ function buildEpisode(id: string, doc: any, st: EpStatus | null, target: number)
   const lines: Line[] = doc.lines.map((l: any) => ({
     id: l.id, seg: l.seg, who: l.who, text: l.text ?? '', speak: l.speak !== false, from: tm[l.id]?.from ?? 0, to: tm[l.id]?.to ?? 0,
     year: l.year, pause: l.pause, hold: l.hold, refs: l.refs ?? [], opens: l.opens ?? [], closes: l.closes ?? [], quote: l.quote ? [l.quote, l.quote_src ?? ''] : undefined,
-    shots: doc.shots.filter((s: any) => s.line === l.id).map((s: any) => s.id), scene: l.scene, en: l.en,
+    shots: doc.shots.filter((s: any) => s.line === l.id).map((s: any) => s.id), scene: l.scene, en: l.en, raw: l,
     carryIn: (() => { const f = doc.shots.find((s: any) => s.line === l.id); return !!(f && f.carry > 0 && f.carry < 1); })(),
   }));
   const sdef = Object.fromEntries((doc.scenes ?? []).map((s: any) => [s.id, s]));
@@ -99,7 +99,7 @@ function buildEpisode(id: string, doc: any, st: EpStatus | null, target: number)
       const m = key ? sdef[key] : null;
       scenes.push({id: `${id}:${key ?? 'none-' + ln.id}`, sid: key, no: 0, seg: ln.seg, role: m?.role ?? '待分场',
         point: m?.point ?? '', visual: m?.visual ?? '', year: m?.year ?? ln.year ?? null,
-        assets: m?.assets ?? [], lines: [], from: ln.from, to: ln.to, refs: []});
+        assets: m?.assets ?? [], lines: [], from: ln.from, to: ln.to, refs: [], raw: m ?? {}});
     }
     const sc = scenes[scenes.length - 1];
     sc.lines.push(ln);
@@ -112,7 +112,7 @@ function buildEpisode(id: string, doc: any, st: EpStatus | null, target: number)
   for (const m of doc.scenes ?? []) {
     if (used.has(m.id)) continue;
     const empty: Scene = {id: `${id}:${m.id}`, sid: m.id, no: 0, seg: m.seg, role: m.role ?? '解释', point: m.point ?? '', visual: m.visual ?? '',
-      year: m.year ?? null, assets: m.assets ?? [], lines: [], from: 0, to: 0, refs: []};
+      year: m.year ?? null, assets: m.assets ?? [], lines: [], from: 0, to: 0, refs: [], raw: m};
     const before = order.slice(0, order.indexOf(m.id)).reverse().find((x) => used.has(x) && scenes.find((s) => s.sid === x)?.seg === m.seg);
     let at = before ? scenes.findIndex((s) => s.sid === before) + 1 : scenes.findIndex((s) => s.seg >= m.seg);
     if (at < 0) at = scenes.length;
