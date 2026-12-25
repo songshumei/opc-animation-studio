@@ -804,3 +804,6 @@
 .fx-gname { font-weight: 600; margin: 4px 0; }
 .fx-time { display: flex; align-items: flex-end; gap: 6px; }
 .fx-time .fx-param { flex: 1; }
+
+.pv-light { position: absolute; top: 8px; right: 92px; z-index: 5; background: rgba(20,24,32,0.78); color: #9aa4b2; border: 1px solid #3a4250; border-radius: 6px; font-size: 12px; padding: 2px 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+.pv-light.on { color: #ffd479; border-color: #8a6d2a; }

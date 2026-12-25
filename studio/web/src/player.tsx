@@ -170,12 +170,17 @@ export const ShotPlayer: React.FC<{st: EpStatus; shot: ShotStatus; blocks: boole
   );
 };
 
+/** A shot without its light preset (shadows, environment light): the preview's light switch. */
+const noLight = (s: ShotStatus): ShotStatus => (s.spec?.params?.light ? {...s, spec: {...s.spec, params: {...s.spec.params, light: undefined}}} : s);
+
 /** range: frames at 30 fps. With a range the player is a short video of just that part (its bar and clock show only that part, and it loops). */
-export const EpisodePlayer: React.FC<{st: EpStatus; blocks: boolean; playerRef?: any; range?: {from: number; to: number; play?: boolean} | null; rate?: number}> = ({st, blocks, playerRef, range, rate = 1}) => {
+export const EpisodePlayer: React.FC<{st: EpStatus; blocks: boolean; playerRef?: any; range?: {from: number; to: number; play?: boolean} | null; rate?: number; light?: boolean}> = ({st, blocks, playerRef, range, rate = 1, light = true}) => {
   const from = range ? Math.max(0, range.from) : 0;
   const len = range ? Math.max(1, Math.min(st.total, range.to) - from) : st.total;
-  const shots = useMemo(() => (range ? st.shots.filter((s) => s.from < from + len && s.from + s.dur > from).map((s) => ({...s, from: s.from - from})) : st.shots),
-    [st.shots, range, from, len]);
+  const shots = useMemo(() => {
+    const ss = range ? st.shots.filter((s) => s.from < from + len && s.from + s.dur > from).map((s) => ({...s, from: s.from - from})) : st.shots;
+    return light ? ss : ss.map(noLight);   // 预览不开光: 3D shots drop their light preset (the export keeps it)
+  }, [st.shots, range, from, len, light]);
   // the whole episode opens on its cover, as the export does (2026-12-14). The cover's frames come first in the player;
   // playerRef stays in episode frames (seekTo(0) = the very start, with the cover; during the cover the frame is 0)
   const cover = !range && st.cover ? st.cover : null, intro = cover ? cover.frames : 0;

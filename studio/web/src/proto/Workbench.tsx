@@ -51,6 +51,7 @@ export function Workbench({project}: {project: string}) {
   const box = useRef<HTMLDivElement>(null);
   const playerRef = useRef<any>(null);
   const [rate, setRate] = useState(() => Number(localStorage.getItem('pv-rate')) || 1);   // 倍速预览
+  const [light, setLight] = useState(() => localStorage.getItem('pv-light') !== 'off');   // 预览开不开光（导出总是按镜头写的光）
   (window as any).__pv = playerRef; // for debugging the preview from the console
   const loop = useRef<{from: number; to: number} | null>(null);
   const once = useRef<number | null>(null);   // a picked shot plays once: pause at this frame (its end)
@@ -343,10 +344,12 @@ export function Workbench({project}: {project: string}) {
     <div className="pw-preview">
       {(
         <>
-          {quiet && quiet.lines.length ? <div className="pv-wrap"><EpisodePlayer st={quiet} blocks playerRef={playerRef} range={range} rate={rate} /><SoundNote st={quiet} />
+          {quiet && quiet.lines.length ? <div className="pv-wrap"><EpisodePlayer st={quiet} blocks playerRef={playerRef} range={range} rate={rate} light={light} /><SoundNote st={quiet} />
              <select className="pv-rate" value={rate} onChange={(e) => { const r = Number(e.target.value); setRate(r); localStorage.setItem('pv-rate', String(r)); }} title={tx('预览倍速（声音跟着变快，音调不变）')}>
                {[1, 1.25, 1.5, 2, 3].map((r) => <option key={r} value={r}>{r === 1 ? tx('1× 正常') : `${r}×`}</option>)}
              </select>
+             <button className={`pv-light ${light ? 'on' : ''}`} onClick={() => { setLight(!light); localStorage.setItem('pv-light', light ? 'off' : 'on'); }}
+               title={tx('预览里开不开光照预设（阴影、环境光）。关掉更流畅；导出不受影响')}><i className="codicon codicon-lightbulb" /> {light ? tx('光照 开') : tx('光照 关')}</button>
              <PreviewEdit project={project} episode={ep.id} obj={selObj} getFrame={getFrame} /></div> :
            !st && ep.doc?.status_error ? <div className="card pw-novid pw-sterr"><b><i className="codicon codicon-error" /> {tx('这一集的状态算不出来，所以分镜、时间和预览都是空的')}</b>
              <div className="dim">{tx('原因：')}{ep.doc.status_error}</div>
