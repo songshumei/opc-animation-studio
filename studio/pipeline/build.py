@@ -428,6 +428,8 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
     if version:
         P.out = P.out / version
     ep, out = P.dir, P.out
+    import genres
+    fxlib.RULES_OFF = set(genres.for_project(proj)["checks"]["off"])   # shot checks the project's genre switched off
     script, shots = load(ep)
     meta, style = project.episode_meta(proj, script)  # episode settings, else the project's [defaults]
     pack = meta.get("style_pack") or project.load(proj)["defaults"].get("style_pack")

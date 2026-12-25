@@ -1,0 +1,70 @@
+# 检查规则目录 · Check rules
+#
+# 每条检查有一个编号（就是检查报出来的 [类别]）。题材包（library/genres/<id>/genre.toml）的 [checks] 按编号关掉
+# 或在叠加时强制打开：off = ["含糊词"]。题材包里写了这里没有的编号，`python3 studio/pipeline/genres.py` 会报出来。
+# 「缺<栏名>」是题材包里 required = true 的栏自动生成的规则（时事：缺出处），不用登记。
+# 加新检查：在检查代码里用一个新编号报出来，再在这里登记一行。
+
+[rule."句子长"]
+what = "一句话太长，一口气读不完"
+tool = "script_check"
+[rule."分句长"]
+what = "两个标点之间太长，字幕会从中间硬切"
+tool = "script_check"
+[rule."台词长"]
+what = "角色台词太长"
+tool = "script_check"
+[rule."句尾标点"]
+what = "字幕句尾带了标点"
+tool = "script_check"
+[rule."套话"]
+what = "AI 腔套话"
+tool = "script_check"
+[rule."含糊词"]
+what = "据说、可能、相传：核心事实查清后直接讲（时事关掉：交代出处的「据……报道」不是含糊）"
+tool = "script_check"
+[rule."空升华"]
+what = "结尾另起说教"
+tool = "script_check"
+[rule."催互动"]
+what = "点赞关注、下期预告"
+tool = "script_check"
+[rule."抽象词"]
+what = "抽象词，没说具体是什么"
+tool = "script_check"
+[rule."评论句"]
+what = "评论或复述，没有新信息"
+tool = "script_check"
+[rule."称呼"]
+what = "动画讲故事口吻不用「您」"
+tool = "script_check"
+[rule."万能开头"]
+what = "开头用万能句，不是具体信息"
+tool = "script_check"
+[rule."排比"]
+what = "连续几句同样开头"
+tool = "script_check"
+[rule."连环反问"]
+what = "连续几个问句"
+tool = "script_check"
+[rule."句式重复"]
+what = "「不是……而是……」用太多"
+tool = "script_check"
+[rule."惊叹"]
+what = "惊叹词用太多"
+tool = "script_check"
+[rule."节奏平"]
+what = "连续几句长度差不多"
+tool = "script_check"
+[rule."重复"]
+what = "两句一模一样"
+tool = "script_check"
+[rule."人称不明"]
+what = "新的一场用他/她开头，或连续三句以上用他/她"
+tool = "script_check"
+[rule."超时长"]
+what = "超过时间预算"
+tool = "script_check"
+[rule."造型对身份"]
+what = "角色造型和身份对不上：女性加胡子、名字是女性却不是女性造型"
+tool = "shot checks (pipeline/fxlib.py)"

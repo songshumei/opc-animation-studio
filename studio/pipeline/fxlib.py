@@ -178,7 +178,12 @@ FEMALE_WORDS = ("母", "妻", "女", "妇", "婆", "娘", "嫂", "姐", "妹", "
 MALE_ONLY_ACC = ("beard",)
 
 
+RULES_OFF = set()   # check rules the project's genres switched off (build.plan sets it; ids in library/checks.toml)
+
+
 def _looks_like(a, who):
+    if "造型对身份" in RULES_OFF:
+        return []
     look, acc, name = a.get("look"), a.get("acc", []), a.get("name") or ""
     errs = []
     if look == "woman":

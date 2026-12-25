@@ -20,14 +20,42 @@ try:
 except ModuleNotFoundError:   # Python 3.10
     import tomli as tomllib
 
-from paths import LIBRARY, PUBLIC_LIBRARY
+from pathlib import Path
 
 DEFAULT = ["history"]
+DIRS = None   # where packs are looked up, first wins; None = the workspace library, then the repo's (a tool may set it)
 _cache = {}
 
 
 def _dirs():
-    return [LIBRARY / "genres", PUBLIC_LIBRARY / "genres"]   # workspace first: it may change a pack
+    if DIRS:
+        return DIRS
+    try:
+        from paths import LIBRARY, PUBLIC_LIBRARY
+        return [LIBRARY / "genres", PUBLIC_LIBRARY / "genres"]   # workspace first: it may change a pack
+    except Exception:  # noqa: BLE001  outside the studio's venv (script_check is standard library only): the repo's packs
+        return [Path(__file__).resolve().parents[2] / "library" / "genres"]
+
+
+def rules():
+    """{rule id: {what, tool}} from library/checks.toml: every check rule a genre may switch off or on."""
+    f = Path(__file__).resolve().parents[2] / "library" / "checks.toml"
+    return tomllib.loads(f.read_text(encoding="utf-8")).get("rule", {}) if f.exists() else {}
+
+
+def validate() -> list:
+    """Problems in the genre packs: rule ids that are not in library/checks.toml, unknown field kinds."""
+    known, out = rules(), []
+    for gid, _ in available():
+        g = one(gid)
+        for k in ("off", "on"):
+            out += [f"{gid}: [checks] {k} 里的「{r}」不是检查规则（library/checks.toml）" for r in g.get("checks", {}).get(k, [])
+                    if r not in known and not r.startswith("缺")]
+        for sec in ("line", "scene"):
+            for fk, f in g.get(sec, {}).get("fields", {}).items():
+                if f.get("kind", "text") not in ("year", "date", "text", "source", "enum"):
+                    out.append(f"{gid}: {sec}.fields.{fk} 的 kind「{f.get('kind')}」不认识（year / date / text / source / enum）")
+    return out
 
 
 def available():
@@ -137,3 +165,6 @@ if __name__ == "__main__":
         print(json.dumps(merged(sys.argv[1].split(",")), ensure_ascii=False, indent=1))
     else:
         print(available())
+        bad = validate()
+        print("\n".join(bad) if bad else "题材包没有问题")
+        sys.exit(1 if bad else 0)

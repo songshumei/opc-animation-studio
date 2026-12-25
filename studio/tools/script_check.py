@@ -3,7 +3,11 @@
 patterns.  Works on a draft (one sentence per line; '#', '##', '>' and blank lines skipped; 'who：line' is a
 character line; '- ' bullets and '**' lines are notes) or on an episode script.toml ([[line]] text / who).  Standard library only (Python 3.9+).
 
-    python3 studio/tools/script_check.py drafts/seg1-v1.md [--voice animation|talk] [--lang zh|en] [--json]
+    python3 studio/tools/script_check.py drafts/seg1-v1.md [--voice animation|talk] [--lang zh|en] [--genre news] [--json]
+
+Each problem has a rule id (the [类别] printed with it, listed in library/checks.toml). The project's genres
+(library/genres; found from project.toml above a script.toml, or --genre) switch rules off, and their required
+fields add rules (news: a line with a number or a quote needs a source).
 
 Exit code: 0 clean, 1 something to fix, 2 bad arguments or file.
 The word lists (clichés, hedges, sermons…) live in skills/script-writing/references/<zh-CN|en>/checklist.toml, one per
@@ -101,7 +105,8 @@ def read_toml(path):
     if tomllib:
         with open(path, "rb") as f:
             data = tomllib.load(f)
-        return [{"n": i + 1, "id": ln.get("id"), "who": ln.get("who"), "scene": ln.get("scene"), "text": strip_marks(str(ln.get("text", "")))}
+        return [{"n": i + 1, "id": ln.get("id"), "who": ln.get("who"), "scene": ln.get("scene"), "text": strip_marks(str(ln.get("text", ""))),
+                 "fields": ln}
                 for i, ln in enumerate(data.get("line", []))]
     # fallback: [[line]] blocks with text = "..." and optional who = "..."
     out, cur = [], None
@@ -124,10 +129,32 @@ def detect_lang(lines):
     return "en" if latin > han else "zh"
 
 
-def check(lines, voice, lang=None):
+def load_genre(path, given=None):
+    """The stacked genre of the project this file belongs to (or of --genre); history when neither says."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pipeline"))
+    import genres
+    value = given.split(",") if given else None
+    p = Path(path).resolve()
+    if value is None:
+        for d in p.parents:
+            if (d / "project.toml").exists() and d.parent.name == "projects":
+                import tomllib
+                value = tomllib.loads((d / "project.toml").read_text(encoding="utf-8")).get("genre")
+                genres.DIRS = [d.parent.parent / "library" / "genres", Path(__file__).resolve().parents[2] / "library" / "genres"]
+                break
+    return genres.merged(value)
+
+
+NEEDS_SOURCE = re.compile(r"\d|[「“\"]")   # a number or a quote: the kind of claim a required source field is for
+
+
+def check(lines, voice, lang=None, genre=None):
     fix, look = [], []
+    off = set((genre or {}).get("checks", {}).get("off", []))
 
     def add(level, ln, kind, msg):
+        if kind in off:   # the project's genre switched this rule off (library/genres/<id>/genre.toml [checks])
+            return
         (fix if level == "fix" else look).append(
             {"line": ln["n"], "id": ln.get("id"), "kind": kind, "msg": msg, "text": ln["text"]})
 
@@ -217,6 +244,13 @@ def check(lines, voice, lang=None):
             if len(run) >= 3:
                 add("fix", run[0], "人称不明", f"连续 {len(run)} 句用「他/她」：第一次和换人时写名字（最多连着两句）")
             run = []
+    # required genre fields (news: source) on lines that state a number or quote someone
+    for k, f in (genre or {}).get("fields", {}).items():
+        if f.get("required"):
+            for ln in narr:
+                # (a draft has no fields: its sources are in the fact table, so only script.toml lines are checked)
+                if "fields" in ln and NEEDS_SOURCE.search(ln["text"]) and not ln["fields"].get(k):
+                    add("fix", ln, f"缺{f.get('label', k)}", f"这句有数字或引语，要写「{f.get('label', k)}」（{f.get('hint', '')}）")
     # questions in a row with no answer between
     run = []
     for ln in lines + [{"text": ""}]:
@@ -263,6 +297,7 @@ def main():
     ap.add_argument("--lang", choices=["zh", "en"], help="language of the text (default: detected)")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--secs", type=float, help="time budget for this text in seconds: over budget is something to fix")
+    ap.add_argument("--genre", help="genre(s) when the file is not in a project, e.g. news or tech,history (default: from project.toml, else history)")
     a = ap.parse_args()
     try:
         lines = read_toml(a.file) if a.file.endswith(".toml") else read_draft(a.file)
@@ -272,7 +307,7 @@ def main():
     if not lines:
         print("没有找到句子（草稿一行一句；script.toml 要有 [[line]]）", file=sys.stderr)
         return 2
-    fix, look, stats = check(lines, a.voice, a.lang)
+    fix, look, stats = check(lines, a.voice, a.lang, load_genre(a.file, a.genre))
     if a.secs and stats["est_secs"] > a.secs:
         over = stats["est_secs"] - a.secs
         amount = f"约 {round(over * EN_RATE)} 词" if stats["lang"] == "en" else f"约 {round(over * ZH_RATE)} 字"
