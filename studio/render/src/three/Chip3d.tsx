@@ -10,7 +10,7 @@
  *   chip   贴近芯片（看芯片里面）
  *   side   拉开一点，右边留出放电池的位置
  *   wide   远处高处，看「芯片山」
- * 运镜锚点：模块 天线 芯片 核心 WiFi 蓝牙 内存 RTC 电池 桌面（模块加电池） 山
+ * 运镜锚点：模块 天线 芯片 核心 WiFi 蓝牙 内存 RTC 电池 桌面（模块加电池） 山；框（给「装下」）：全部（模块） 桌面全部（模块加电池）
  *
  * params（都可选，时间都是镜头的几分之几）：
  *   label = ["ESP32-WROOM-32", "Wi-Fi + Bluetooth"]   金属罩上印的字（第一行大、第二行小）
@@ -264,7 +264,7 @@ export const Chip3d: React.FC<SceneProps> = ({f: f0, dur: d0, params: P0}) => {
 
   const anchors: Record<string, number[]> = {
     模块: [0, 1, 0], 天线: [0, PT, ANT_Z], 芯片: [0, TOP, CHIP.z], 核心: [-1.6, TOP, CHIP.z - 1.2], WiFi: blockCentre('wifi'),
-    蓝牙: blockCentre('bt'), 内存: blockCentre('mem'), RTC: blockCentre('rtc'), 电池: [24, 7, 2], 桌面: [13, 3, 3], 山: [0, 10, 0],
+    蓝牙: blockCentre('bt'), 内存: blockCentre('mem'), RTC: blockCentre('rtc'), 电池: [24, 7, 2], 桌面: [13, 3, 3], 山: [0, 10, 0], 全部: [-10, 0, -13, 10, 3, 13], 桌面全部: [-10, 0, -24, 32, 15, 28],
   };
   const L = 0.18 + 0.82 * wake;
   const pileItems = heap.map((h) => {

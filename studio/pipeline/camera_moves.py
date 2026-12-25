@@ -144,7 +144,28 @@ def _target(to, params, t, notes):
     return None
 
 
+def _fit(params, to):
+    """「装下」 in 2D -> (z, x, y): the box of an anchor [x0, y0, x1, y1], else of all nodes (设备连线), else the whole picture."""
+    anc = (params.get("anchors") or {}).get(to) if isinstance(to, str) else None
+    if isinstance(anc, (list, tuple)) and len(anc) == 4:
+        x0, y0, x1, y1 = map(float, anc)
+    else:
+        pts = [(float(n["x"]), float(n["y"])) for n in params.get("nodes") or [] if isinstance(n, dict) and "x" in n and "y" in n]
+        if not pts:
+            return 1.0, 960.0, 540.0
+        pad = 200   # an icon and its label around each node
+        x0, x1 = min(p[0] for p in pts) - pad, max(p[0] for p in pts) + pad
+        y0, y1 = min(p[1] for p in pts) - pad, max(p[1] for p in pts) + pad
+    z = max(1.0, min(Z_MAX, min(1920 / max(1.0, x1 - x0), 1080 / max(1.0, y1 - y0))))
+    return z, (x0 + x1) / 2, (y0 + y1) / 2
+
+
+_FIT = {}   # the shot's params and target while expand() runs, for 「装下」
+
+
 def _frame(size, tgt):
+    if size == "装下":
+        return _fit(_FIT.get("params", {}), _FIT.get("to"))
     """A size on a target -> (z, x, y). A full shot (or no target) is the whole picture."""
     ratio = SIZES.get(size)
     if ratio is None or tgt is None:
@@ -226,7 +247,11 @@ def expand(cam, params, start=None):
         end = float(e.get("end", min(1.0, at + ln)))
         if "to" in e:
             target = e["to"]
-        tgt = _target(target, params, end, notes) if target is not None else None
+        fit = name == "装下" or e.get("size") == "装下"
+        _FIT.update(params=params, to=target)
+        tgt = _target(target, params, end, notes) if target is not None and not fit else None
+        if fit:
+            tgt = (960.0, 540.0, None)   # 「装下」 works out its own box (_fit); this only keeps the move going
         ease = e.get("ease", spec.get("ease"))
         kind = spec.get("kind")
         if kind == "framing":

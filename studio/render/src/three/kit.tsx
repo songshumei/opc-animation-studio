@@ -130,6 +130,14 @@ function planner(plan: CamPlan, base: CamKey[]) {
   const ground = plan.ground ?? anchors.ground?.[1];
   // a framing: how far, and where to aim, for a size on a target
   const frame = (c: CamState, size: string, tg?: number[]): CamState => {
+    if (size === '装下') {   // fit a box [x0, y0, z0, x1, y1, z1] (the target, else the scene's 「全部」 anchor) into the picture
+      const bx = tg && tg.length === 6 ? tg : anchors['全部']?.length === 6 ? anchors['全部'] : undefined;
+      if (!bx) return {...c, S: tg ? tg.slice(0, 3) : c.S, d: D0};
+      const S = [(bx[0] + bx[3]) / 2, (bx[1] + bx[4]) / 2, (bx[2] + bx[5]) / 2];
+      const r = Math.hypot(bx[3] - bx[0], bx[4] - bx[1], bx[5] - bx[2]) / 2;
+      const v = rad(c.fov), h = 2 * Math.atan(Math.tan(v / 2) * (16 / 9));
+      return {...c, S, d: (r * 1.08) / Math.sin(Math.min(v, h) / 2)};
+    }
     let S = c.S, d = c.d;
     if (tg && tg.length > 3 && SIZE_H[size]) {
       const h = tg[3];
@@ -151,7 +159,9 @@ function planner(plan: CamPlan, base: CamKey[]) {
 
   // what a step does to the camera (its end state); null = nothing on this track
   const apply = (c: CamState, s: CamStep): CamState | null => {
-    const tg = target(s.to);
+    const raw = target(s.to);
+    const isFit = s.move === '装下' || s.size === '装下';   // a box [x0, y0, z0, x1, y1, z1]: only 「装下」 uses it whole
+    const tg = raw && raw.length === 6 && !isFit ? [(raw[0] + raw[3]) / 2, (raw[1] + raw[4]) / 2, (raw[2] + raw[5]) / 2] : raw;
     const m = s.move;
     if (s.kind === 'framing') return frame(c, m, tg);
     switch (m) {
