@@ -6,7 +6,7 @@ import {EpisodePlayer, SoundNote} from '../lazy';
 import {projTick, subscribe} from '../api';
 import {errToast, setWbWhere, toast} from '../ui';
 import {Episode, fmt, KItem, loadSeries, Scene, Series, yearLabel} from './model';
-import {doUndo, setReload, useUndo} from './edit';
+import {doUndo, setReload, useUndo, playhead} from './edit';
 import {KIND_CLS, NarrowTree, StoryTree} from './Tree';
 import {Timeline, TlObj} from './Timeline';
 import {Props} from './Side';
@@ -176,6 +176,7 @@ export function Workbench({project}: {project: string}) {
     want.current = null;
     return g;
   }).current;
+  playhead.frame = getFrame;
   const isPlaying = useRef(() => !!playerRef.current?.isPlaying?.()).current;
   const seek = (f: number) => {
     want.current = {f, t: Date.now()};

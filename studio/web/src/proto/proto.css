@@ -797,3 +797,10 @@
   .cv-stage-wrap { flex: none; height: 58vh; } .cv-stage-wrap.hz { height: calc(100vw / 1.55); }
   .cv-side { width: auto; border-left: none; border-top: 1px solid var(--border, #333); flex: 1; }
 }
+
+/* 「画面」 tab: a block's own parameters, grouped (Effects.tsx BlockTab) */
+.fx-blockparams { overflow-y: auto; }
+.fx-group { margin-bottom: 12px; }
+.fx-gname { font-weight: 600; margin: 4px 0; }
+.fx-time { display: flex; align-items: flex-end; gap: 6px; }
+.fx-time .fx-param { flex: 1; }

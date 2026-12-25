@@ -32,6 +32,40 @@ def templates() -> dict:
     return _cat[key]
 
 
+PARAM_TYPES = ("number", "time", "text", "enum", "bool", "list", "color")
+
+
+def common3d() -> dict:
+    """Parameters every 3D block takes ([common3d.params]: light, walkers, ground marks …)."""
+    return tomllib.loads(CATALOG.read_text(encoding="utf-8")).get("common3d", {}).get("params", {}) if CATALOG.exists() else {}
+
+
+def params(tid: str) -> dict:
+    """{name: {type, default?, values?, group?, zh, en}} a shot of this block may set in [params] (3D blocks: plus common3d)."""
+    v = templates().get(tid, {})
+    own = dict(v.get("params", {}))
+    return {**own, **{k: d for k, d in common3d().items() if k not in own}} if v.get("dim") == "3d" else own
+
+
+def check_params(tid: str, vals: dict) -> list:
+    """Problems with values for a block's declared parameters (unknown names are left alone)."""
+    out = []
+    for k, x in vals.items():
+        d = params(tid).get(k)
+        if d is None or x is None:
+            continue
+        t = d.get("type")
+        if t in ("number", "time") and (isinstance(x, bool) or not isinstance(x, (int, float))):
+            out.append(f"{d.get('zh', k)}（{k}）要填数字")
+        elif t == "time" and not 0 <= x <= 1:
+            out.append(f"{d.get('zh', k)}（{k}）是镜头里的时刻，要在 0 到 1 之间")
+        elif t == "enum" and str(x) not in [str(v) for v in d.get("values", [])]:
+            out.append(f"{d.get('zh', k)}（{k}）只能是 {' / '.join(map(str, d.get('values', [])))}")
+        elif t == "bool" and not isinstance(x, bool):
+            out.append(f"{d.get('zh', k)}（{k}）要填 true 或 false")
+    return out
+
+
 def label(tid: str, lang: str = "zh") -> str:
     return templates().get(tid, {}).get(lang) or tid
 
@@ -55,6 +89,13 @@ def check() -> list:
             out.append(f"{k}: dim 要写 2d 或 3d")
         if v.get("scope") not in ("common", "project"):
             out.append(f"{k}: scope 要写 common 或 project")
+        for n, d in params(k).items():
+            if d.get("type") not in PARAM_TYPES:
+                out.append(f"{k}: 参数 {n} 的 type 要写 {' / '.join(PARAM_TYPES)}")
+            if d.get("type") == "enum" and not d.get("values"):
+                out.append(f"{k}: 参数 {n} 是 enum，要写 values")
+            if not d.get("zh"):
+                out.append(f"{k}: 参数 {n} 缺 zh 说明")
     # genre packs: suggested blocks must exist (a template here, or an on-screen text type)
     import genres
     overlays = set(tomllib.loads(OVERLAYS.read_text(encoding="utf-8")).keys()) if OVERLAYS.exists() else set()

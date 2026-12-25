@@ -12,6 +12,7 @@ from . import jobs, workspace
 from .app import _ep, _op, actor  # app.py imports this module after defining them
 from .config import episode_dir
 
+import blocks  # noqa: E402
 import fxlib  # noqa: E402  (studio/pipeline, on sys.path via config)
 
 router = APIRouter()
@@ -31,6 +32,15 @@ def api_effects():
     st = {c: [{"name": n, **e} for n, e in fxlib.stick()[c].items()] for c in fxlib.STICK}
     st["sheets"] = {c: f"/files/effects/previews/stick/{c}.png" for c in fxlib.STICK if (fxlib.LIB / "previews" / "stick" / f"{c}.png").exists()}
     out["stick"] = st
+    # picture blocks that declare parameters (library/blocks.toml): the 「画面」 tab
+    bl = {}
+    for tid, v in blocks.templates().items():
+        ps = blocks.params(tid)
+        if ps:
+            pv = fxlib.LIB / "previews" / "blocks" / f"{v.get('stick_of', tid)}.png"
+            bl[tid] = {"zh": v.get("zh", tid), "en": v.get("en", tid), "what": v.get("what", ""), "params": ps,
+                       "preview": f"/files/effects/{pv.relative_to(fxlib.LIB).as_posix()}" if pv.exists() else None}
+    out["blocks"] = bl
     return out
 
 
@@ -69,6 +79,10 @@ def api_shot_effects(p: str, e: str, sid: str):
     if s.get("template") == "stick":
         pr = s.get("params", {})
         r["stick"] = {k: pr.get(k, [] if k != "bg" else "sky") for k in STICK_KEYS}
+    ps = blocks.params(s.get("template", ""))
+    if ps:   # the block's own parameters, as the shot file has them
+        r["template"] = s.get("template")
+        r["block"] = {k: v for k, v in s.get("params", {}).items() if k in ps}
     return r
 
 
@@ -77,8 +91,8 @@ STICK_KEYS = ("bg", "props", "fx", "actors")
 
 @router.post("/api/episodes/{p}/{e}/shots/{sid}/effects")
 def api_set_shot_effects(p: str, e: str, sid: str, request: Request, body: dict = Body(...)):
-    """body {transition?, overlays?, look?, stick?: {bg?, props?, fx?, actors?}, base?}: each given field replaces the shot file's
-    (null / empty removes it)."""
+    """body {transition?, overlays?, look?, stick?: {bg?, props?, fx?, actors?}, block?: {name: value}, base?}: each given field
+    replaces the shot file's (null / empty removes it). block = the picture block's declared parameters (library/blocks.toml)."""
     f = _shot_file(p, e, sid)
     doc = tomlkit.parse(f.read_text(encoding="utf-8"))
     new = {k: body[k] for k in ("transition", "overlays", "look") if k in body}
@@ -88,9 +102,25 @@ def api_set_shot_effects(p: str, e: str, sid: str, request: Request, body: dict 
         if doc.get("template") != "stick":
             raise workspace.Invalid("这一镜不是火柴人镜头")
         bad += fxlib.check_stick({k: v for k, v in stick.items() if v})
+    block = body.get("block")
+    if block is not None:
+        ps = blocks.params(doc.get("template", ""))
+        if not ps:
+            raise workspace.Invalid("这一镜的积木没有登记参数（library/blocks.toml）")
+        block = {k: v for k, v in block.items() if k in ps}
+        bad += blocks.check_params(doc.get("template", ""), {k: v for k, v in block.items() if v not in (None, "")})
     if bad:
         raise workspace.Invalid("；".join(bad))
     changed = []
+    if block is not None:   # every declared parameter: the given value, or removed (= the block's default)
+        pr = doc.setdefault("params", tomlkit.table())
+        for k in blocks.params(doc.get("template", "")):
+            v = block.get(k)
+            if v in (None, "") or (isinstance(v, (list, dict)) and not v and k not in pr):
+                pr.pop(k, None)
+            else:
+                pr[k] = _item(v)
+        changed.append("画面参数")
     if stick:
         pr = doc.setdefault("params", tomlkit.table())
         for k, v in stick.items():

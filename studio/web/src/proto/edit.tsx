@@ -61,6 +61,8 @@ export async function doUndo(redo: boolean, after: () => void) {
 
 // ---------------- saving ----------------
 let reload: () => void = () => {};
+/** The preview's playhead (episode frame, 30 fps); the workbench sets it. Used by 「⌖ 用播放位置」. */
+export const playhead = {frame: (): number | null => null};
 export const setReload = (f: () => void) => (reload = f);
 export const reloadNow = () => reload();
 

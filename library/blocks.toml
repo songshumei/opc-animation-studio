@@ -11,6 +11,10 @@
 #
 # 字段：zh / en 名字；dim = "2d" | "3d"；genres = 适合的题材（空 = 都适合；只影响推荐顺序，不限制使用）；
 #       scope = "common" 公共 | "project"（project = 哪个项目做的：一集专用，用到第二个项目时再整理成公共的）；what 一句话。
+# [template.<编号>.params]：这块积木的参数（镜头 [params] 里写的），写法同画面文字目录：
+#       名字 = {type = number | time | text | enum | bool | list | color, default, values（enum）, group 分组, zh, en}
+#       time = 镜头里的时刻（0~1，镜头的几分之几）。登记了参数，工作台镜头设置里就有「画面」一栏可以改，不用写界面代码。
+# [common3d.params]：所有 3D 积木都有的参数（光照、走路的人、地面标注……）。
 # 每个 3D 积木自动有一个火柴人版 stick<编号>（同一个场景，人物画成 Q 版火柴人），不用另外登记。
 
 # ---------------- 公共 · common ----------------
@@ -324,6 +328,38 @@ genres = ["tech"]
 scope = "common"
 what = "一块 Wi-Fi 模块：掀掉金属罩、看进芯片（各块一块块亮起）、天线电波、另一颗芯片并进来、深度睡眠、旁边放电池、堆成芯片山"
 
+[template.chip3d.params]
+view = {type = "enum", values = ["hero", "top", "chip", "side", "wide"], default = "hero", group = "机位", zh = "开镜机位：hero 斜上方 / top 正上方 / chip 贴近芯片 / side 右边留出电池 / wide 远处看芯片山", en = "Opening view"}
+spin = {type = "number", default = 0, group = "机位", zh = "整块模块在镜头里转多少度", en = "Degrees the module turns over the shot"}
+label = {type = "list", default = ["ESP32-WROOM-32", "Wi-Fi + Bluetooth"], group = "金属罩", zh = "罩子上印的字（第一行大、第二行小）", en = "Text printed on the can"}
+lid = {type = "bool", default = true, group = "金属罩", zh = "开镜时罩子还在（false = 已经掀掉）", en = "Can on at the start"}
+lidAt = {type = "time", group = "金属罩", zh = "这一刻罩子掀起飞走", en = "When the can lifts off"}
+lidLen = {type = "time", default = 0.18, group = "金属罩", zh = "掀罩用多长", en = "How long the lift takes"}
+mark = {type = "text", default = "ESP32", group = "芯片里面", zh = "芯片表面印的字", en = "Marking on the chip"}
+die = {type = "bool", default = false, group = "芯片里面", zh = "开镜时已经看进芯片里面", en = "Inside of the chip shown from the start"}
+dieAt = {type = "time", group = "芯片里面", zh = "这一刻外壳变透明、露出里面", en = "When the package turns see-through"}
+dieLen = {type = "time", default = 0.15, group = "芯片里面", zh = "变透明用多长", en = "How long it takes"}
+blocks = {type = "list", default = {core1 = "核心 1", core2 = "核心 2", wifi = "Wi-Fi", bt = "蓝牙", mem = "内存", rtc = "RTC"}, group = "芯片里面", zh = "芯片里每块的名字", en = "Names of the blocks inside"}
+lit = {type = "list", default = [], group = "芯片里面", zh = "开镜时已经亮着的块（接上一镜）：core wifi bt mem rtc", en = "Blocks lit from the start"}
+coreAt = {type = "time", group = "芯片里面", zh = "两个核心亮起", en = "Cores light up"}
+wifiAt = {type = "time", group = "芯片里面", zh = "Wi-Fi 亮起", en = "Wi-Fi lights up"}
+btAt = {type = "time", group = "芯片里面", zh = "蓝牙亮起", en = "Bluetooth lights up"}
+memAt = {type = "time", group = "芯片里面", zh = "内存亮起", en = "Memory lights up"}
+clock = {type = "bool", default = true, group = "芯片里面", zh = "核心亮着时按时钟一拍拍闪", en = "Cores tick with the clock"}
+waves = {type = "bool", default = false, group = "电波", zh = "开镜就在发电波", en = "Waves from the start"}
+wavesAt = {type = "time", group = "电波", zh = "开始发电波", en = "Waves start"}
+wavesTo = {type = "time", group = "电波", zh = "停止发电波（不写一直发）", en = "Waves stop"}
+mergeAt = {type = "time", group = "并入", zh = "另一颗芯片从右边飞来（写了才有）", en = "A separate chip flies in"}
+mergeLen = {type = "time", default = 0.2, group = "并入", zh = "飞过来用多长", en = "How long it flies"}
+mergeLabel = {type = "text", default = "无线芯片", group = "并入", zh = "它上面的字", en = "Its label"}
+sleep = {type = "bool", default = false, group = "睡眠", zh = "开镜时已经在睡眠", en = "Asleep from the start"}
+sleepAt = {type = "time", group = "睡眠", zh = "这一刻进入深度睡眠（全暗，只剩 RTC 呼吸）", en = "Deep sleep starts"}
+sleepLen = {type = "time", default = 0.2, group = "睡眠", zh = "变暗用多长", en = "How long it dims"}
+battery = {type = "bool", default = false, group = "电池", zh = "开镜时旁边就有电池", en = "Battery from the start"}
+batteryAt = {type = "time", group = "电池", zh = "这一刻电池滑进来", en = "Battery slides in"}
+pileAt = {type = "time", group = "芯片山", zh = "这一刻开始一颗颗掉下来堆成山（写了就不画台面上那一块）", en = "Modules start falling into a heap"}
+pileLen = {type = "time", default = 0.6, group = "芯片山", zh = "堆完用多长", en = "How long the heap takes"}
+
 [template.code]
 zh = "代码"
 en = "Code editor"
@@ -331,6 +367,17 @@ dim = "2d"
 genres = ["tech"]
 scope = "common"
 what = "代码编辑器一个字一个字敲出代码（带语法颜色），右边串口窗口跟着出结果"
+
+[template.code.params]
+file = {type = "text", default = "main.ino", group = "编辑器", zh = "标签页上的文件名", en = "File name on the tab"}
+lang = {type = "enum", values = ["cpp", "python", "shell"], default = "cpp", group = "编辑器", zh = "语法颜色", en = "Syntax colours"}
+lines = {type = "list", default = [], group = "编辑器", zh = "代码，一行一项（最多 14 行、每行最多 44 个字符）", en = "Code, one line per item"}
+start = {type = "number", default = 0, group = "敲字", zh = "开镜时已经敲好的行数（接上一镜）", en = "Lines already typed at the start"}
+typeFrom = {type = "time", default = 0.05, group = "敲字", zh = "从这一刻开始敲", en = "Typing starts"}
+typeTo = {type = "time", default = 0.8, group = "敲字", zh = "到这一刻敲完", en = "Typing ends"}
+mark = {type = "list", default = [], group = "敲字", zh = "敲完后高亮的行号（从 1 数）", en = "Line numbers to highlight"}
+serial = {type = "text", default = "串口监视器", group = "串口", zh = "右边窗口标题；写 false 不要右边窗口", en = "Serial window title; false for none"}
+out = {type = "list", default = [], group = "串口", zh = "输出：[{after = 第几行敲完后, text = \"…\"}]", en = "Output lines"}
 
 [template.iot]
 zh = "设备连线"
@@ -340,3 +387,13 @@ genres = ["tech"]
 scope = "common"
 what = "设备图标连成一条链（传感器、模块、路由器、云、手机……），数据光点沿线跑，设备亮起冒 Wi-Fi 波纹，手机弹出消息"
 
+[template.iot.params]
+nodes = {type = "list", default = [], group = "设备", zh = "设备：[{id, icon = lamp|pot|lock|sensor|chip|router|cloud|phone|pc, label, x, y, in = 出现时刻, at = 亮起时刻, wifi = true}]", en = "Devices"}
+links = {type = "list", default = [], group = "设备", zh = "连线：[[\"甲\", \"乙\", 画出时刻]]", en = "Links"}
+path = {type = "list", default = [], group = "数据", zh = "光点走的路线（设备 id 依次）", en = "Route of the data dots"}
+flowAt = {type = "time", group = "数据", zh = "光点出发", en = "Dots set off"}
+flowLen = {type = "time", default = 0.25, group = "数据", zh = "一颗光点走完全程用多长", en = "Time for one dot to run the route"}
+flowN = {type = "number", default = 3, group = "数据", zh = "几颗光点", en = "How many dots"}
+msg = {type = "list", group = "手机", zh = "手机上弹出的消息：{text = \"23.5℃\", sub = \"客厅温度\", at = 时刻}", en = "Message on the phone"}
+done = {type = "bool", default = false, group = "整条链", zh = "开镜时整条链全亮、光点一直跑", en = "Whole chain lit from the start"}
+doneAt = {type = "time", group = "整条链", zh = "这一刻整条链全亮", en = "Whole chain lights up"}

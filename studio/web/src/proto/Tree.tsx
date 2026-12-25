@@ -13,7 +13,7 @@ import {FlowChart} from '../views/Flow';
 import {Episode, fmt, KItem, Scene, Segment, Series, yearLabel, GenreField, BLOCKS} from './model';
 import {px} from '../scale';
 import {LANG, tx} from '../i18n';
-import {EffectsPicker, trKind} from './Effects';
+import {EffectsPicker, loadEffects, trKind} from './Effects';
 import {shotNo, lineNo} from './shotno';
 
 type Sel = {ep: string; scene?: string; line?: string; shot?: string} | null;
@@ -1127,6 +1127,9 @@ export function BoardBox({e, sc, id, pickShot, lines}: any) {
       .catch((err: any) => { setOpt(null); errToast(err); });
   };
   const [trOpen, setTrOpen] = useState(false);
+  const [trTab, setTrTab] = useState<'block' | undefined>(undefined);
+  const [hasParams, setHasParams] = useState(false);   // the block declares parameters: show 「画面」
+  useEffect(() => { if (ss?.template) loadEffects().then((c: any) => setHasParams(!!c.blocks?.[ss.template])).catch(() => {}); }, [ss?.template]);
   const comment = async () => {
     const v = await ask(tx('对镜头 {0} 的意见', shotNo(e, id)), [{name: 'c', label: tx('准备怎么改？（会发到 AI 对话里，改完标成已处理）'), value: b.comment ?? '', multiline: true}], tx('发送'));
     if (v) post({comment: v.c});
@@ -1153,9 +1156,11 @@ export function BoardBox({e, sc, id, pickShot, lines}: any) {
         <button className={`pw-shot-ok ${b.agreed ? 'on' : ''}`} onClick={() => post({agreed: !b.agreed})} title={b.agreed ? tx('{0} 已同意；点击取消', b.agreed_by ?? '') : tx('这个分镜可以，照此做')}>
           <i className="codicon codicon-check" /> {b.agreed ? tx('已同意') : tx('同意')}</button>
         <button className="pw-shot-ok" onClick={comment}><i className="codicon codicon-edit" /> {b.comment ? tx('改意见') : tx('写意见')}</button>
-        {ss && <button className="pw-shot-ok" onClick={() => setTrOpen(true)} title={tx('从特效库选：转场、画面文字、背景氛围')}>
+        {ss && hasParams && <button className="pw-shot-ok" onClick={() => (setTrTab('block'), setTrOpen(true))} title={tx('改这块画面积木自己的参数：机位、动作时刻、显示的内容')}>
+          <i className="codicon codicon-symbol-misc" /> {tx('画面')}</button>}
+        {ss && <button className="pw-shot-ok" onClick={() => (setTrTab(undefined), setTrOpen(true))} title={tx('从特效库选：转场、画面文字、背景氛围')}>
           <i className="codicon codicon-sparkle" /> {tx('特效')}{trKind(ss.spec?.transition) !== 'cut' ? ` · ${trKind(ss.spec?.transition)}` : ''}</button>}
-        {trOpen && <EffectsPicker p={e.doc.project} e={e.id} sid={id} no={shotNo(e, id)} onClose={() => setTrOpen(false)} />}
+        {trOpen && <EffectsPicker p={e.doc.project} e={e.id} sid={id} no={shotNo(e, id)} tab0={trTab} span={ss ? {from: ss.from, dur: ss.dur} : undefined} onClose={() => setTrOpen(false)} />}
         {ss && <button className={`pw-shot-ok ${ss.approved ? 'on' : ss.approved_stale ? 'stale' : ''}`}
           title={ss.approved ? tx('{0} 已确认画面；点击取消', ss.approved_by ?? '') : ss.approved_stale ? tx('确认之后镜头又改过，看过后再确认一次') : tx('做出来的画面在预览里看过，没问题')}
           onClick={() => approveShot(e, id, ss.approved ? null : ss.fp)}>

@@ -7,17 +7,18 @@ import React, {useEffect, useState} from 'react';
 import ReactDOM from 'react-dom';
 import {api} from '../api';
 import {errToast} from '../ui';
-import {pushUndo, reloadNow as reload} from './edit';
+import {playhead, pushUndo, reloadNow as reload} from './edit';
 import {tx} from '../i18n';
 import {StickTab, StickCat, StickParams} from './Stick';
 
 type Param = {type: string; default?: any; values?: string[]; min?: number; max?: number; required?: boolean; zh: string; en: string};
 type Entry = {name: string; zh: string; en: string; what_zh: string; use_zh: string; avoid_zh?: string; len?: number; prev?: boolean; energy?: string;
   params?: Record<string, Param>; common: Record<string, Param>; examples: any[]; preview?: string | null};
-type Cat = {transitions: Entry[]; overlays: Entry[]; looks: Entry[]; stick: StickCat};
+type BlockEntry = {zh: string; en: string; what: string; params: Record<string, Param & {group?: string}>; preview: string | null};
+type Cat = {transitions: Entry[]; overlays: Entry[]; looks: Entry[]; stick: StickCat; blocks: Record<string, BlockEntry>};
 type Kind = 'transitions' | 'overlays' | 'looks';
-type Tab = Kind | 'stick';
-type Fx = {transition: any; overlays: any[]; look: any[]; stick?: StickParams};
+type Tab = Kind | 'stick' | 'block';
+type Fx = {transition: any; overlays: any[]; look: any[]; stick?: StickParams; template?: string; block?: Record<string, any>};
 
 let cache: Promise<Cat> | null = null;
 export const loadEffects = () => (cache ??= api.get('/api/effects') as Promise<Cat>);
@@ -42,13 +43,62 @@ function Field({k, d, v, set}: {k: string; d: Param; v: any; set: (x: any) => vo
   const num = t.includes('number') && !t.includes('text');
   return (
     <label className={`fx-param ${t.includes('text') && !num ? 'wide' : ''}`} title={d.en}>{label}
-      <input value={v === false ? 'false' : v ?? ''} placeholder={ph} type={num ? 'number' : 'text'} min={d.min} max={d.max}
+      <input value={v === false ? 'false' : v ?? ''} placeholder={ph} type={num ? 'number' : 'text'} min={d.min} max={d.max} step="any"
         onChange={(ev) => { const x = ev.target.value; set(x === '' ? undefined : num ? Number(x) : (x === 'false' && t.includes('false')) ? false : x); }} />
     </label>
   );
 }
 
-export function EffectsPicker({p, e, sid, no, tab0, onClose}: {p: string; e: string; sid: string; no?: string; tab0?: Tab; onClose: () => void}) {
+/** The picture block's own parameters (library/blocks.toml [template.<id>.params]), grouped; time ones can take the playhead. */
+function BlockTab({entry, vals0, span, save}: {entry: BlockEntry; vals0: Record<string, any>; span?: {from: number; dur: number}; save: (v: Record<string, any>) => Promise<any>}) {
+  const [vals, setVals] = useState<Record<string, any>>(vals0);
+  const [dirty, setDirty] = useState(false);
+  const set = (k: string, x: any) => { setVals({...vals, [k]: x}); setDirty(true); };
+  const groups: [string, [string, Param][]][] = [];
+  for (const [k, d] of Object.entries(entry.params)) {
+    const g = (d as any).group ?? tx('参数');
+    let row = groups.find(([n]) => n === g);
+    if (!row) groups.push((row = [g, []]));
+    row[1].push([k, d]);
+  }
+  const now = () => {   // the playhead as a time inside this shot (0..1)
+    const f = playhead.frame();
+    if (f === null || !span || span.dur <= 0) return undefined;
+    return Math.round(Math.min(1, Math.max(0, (f - span.from) / span.dur)) * 100) / 100;
+  };
+  const clean = () => Object.fromEntries(Object.entries(vals).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+  return (
+    <div className="fx-body">
+      <div className="fx-list fx-blockparams">
+        {groups.map(([g, ps]) => (
+          <div key={g} className="fx-group">
+            <div className="dim fx-gname">{g}</div>
+            <div className="fx-params">
+              {ps.map(([k, d]) => d.type === 'time' ? (
+                <div key={k} className="fx-time">
+                  <Field k={k} d={{...d, type: 'number', min: 0, max: 1}} v={vals[k]} set={(x) => set(k, x)} />
+                  <button className="pw-shot-ok" title={tx('填成预览播放到的位置（在这个镜头里的几分之几）')} onClick={() => { const t = now(); if (t !== undefined) set(k, t); }}>⌖ {tx('用播放位置')}</button>
+                </div>
+              ) : <Field key={k} k={k} d={d} v={vals[k]} set={(x) => set(k, x)} />)}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="fx-detail">
+        <h3>{entry.zh} <span className="dim">{entry.en}</span></h3>
+        {entry.preview ? <img className="fx-prev" src={entry.preview} alt={entry.zh} /> : <div className="dim">{tx('（没有预览）')}</div>}
+        <p>{entry.what}</p>
+        <p className="dim">{tx('空着 = 用积木的默认值。时刻都是镜头里的几分之几（0 开头，1 结尾）。')}</p>
+        <div className="fx-acts">
+          <button className={`pw-shot-ok ${dirty ? 'on' : ''}`} disabled={!dirty} onClick={() => save(clean()).then(() => setDirty(false))}><i className="codicon codicon-check" /> {tx('保存')}</button>
+          {dirty && <button className="pw-shot-ok" onClick={() => { setVals(vals0); setDirty(false); }}>{tx('还原')}</button>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function EffectsPicker({p, e, sid, no, tab0, span, onClose}: {p: string; e: string; sid: string; no?: string; tab0?: Tab; span?: {from: number; dur: number}; onClose: () => void}) {
   const label = no ?? sid;
   const [cat, setCat] = useState<Cat | null>(null);
   const [fx, setFx] = useState<Fx | null>(null);
@@ -58,7 +108,7 @@ export function EffectsPicker({p, e, sid, no, tab0, onClose}: {p: string; e: str
   const [editing, setEditing] = useState<number | null>(null);   // index in overlays / look being edited
   useEffect(() => {
     loadEffects().then(setCat).catch(errToast);
-    api.get(`/api/episodes/${p}/${e}/shots/${sid}/effects`).then((r: any) => setFx({transition: r.transition, overlays: r.overlays ?? [], look: Array.isArray(r.look) ? r.look : r.look ? [r.look] : [], stick: r.stick})).catch(errToast);
+    api.get(`/api/episodes/${p}/${e}/shots/${sid}/effects`).then((r: any) => setFx({transition: r.transition, overlays: r.overlays ?? [], look: Array.isArray(r.look) ? r.look : r.look ? [r.look] : [], stick: r.stick, template: r.template, block: r.block})).catch(errToast);
   }, []);
   // switching tabs: the transition tab starts on the shot's transition
   useEffect(() => {
@@ -67,11 +117,16 @@ export function EffectsPicker({p, e, sid, no, tab0, onClose}: {p: string; e: str
     if (tab === 'transitions') { setPick(trKind(fx.transition)); setVals(strip('transitions', fx.transition)); } else { setPick(''); setVals({}); }
   }, [tab, !!fx]);
   if (!cat || !fx) return null;
+  const blockEntry = fx.template ? cat.blocks?.[fx.template] : undefined;
+  const saveBlock = (v: Record<string, any>) =>
+    api.post(`/api/episodes/${p}/${e}/shots/${sid}/effects`, {block: v})
+      .then((r: any) => { pushUndo(r.undo, r.label ?? tx('镜头 {0} 画面参数', label)); setFx({...fx, block: v}); setTimeout(reload, 500); })
+      .catch((err) => { errToast(err); throw err; });
   const saveStick = (patch: Partial<StickParams>) =>
     api.post(`/api/episodes/${p}/${e}/shots/${sid}/effects`, {stick: patch})
       .then((r: any) => { pushUndo(r.undo, r.label ?? tx('镜头 {0} 火柴人', label)); setFx({...fx, stick: {...fx.stick!, ...patch}}); setTimeout(reload, 500); })
       .catch((err) => { errToast(err); throw err; });
-  const list = tab === 'stick' ? [] : cat[tab];
+  const list = tab === 'stick' || tab === 'block' ? [] : cat[tab];
   const sel = list.find((x) => x.name === pick);
   const choose = (n: string) => {
     if (n === pick) return;
@@ -112,11 +167,11 @@ export function EffectsPicker({p, e, sid, no, tab0, onClose}: {p: string; e: str
       <div className="fx-box" onClick={(ev) => ev.stopPropagation()}>
         <div className="fx-head">
           <b>{tx('镜头 {0} · 特效库', label)}</b>{no && <span className="dim pw-sid">{sid}</span>}
-          {[...TABS, ...(fx.stick ? [['stick', '火柴人'] as [Tab, string]] : [])].map(([k, z]) => <button key={k} className={`pw-shot-ok ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{tx(z)}{k === 'overlays' && fx.overlays.length ? ` ${fx.overlays.length}` : ''}{k === 'looks' && fx.look.length ? ` ${fx.look.length}` : ''}{k === 'transitions' && trKind(fx.transition) !== 'cut' ? ` · ${trKind(fx.transition)}` : ''}</button>)}
+          {[...(blockEntry ? [['block', tx('画面') + ' · ' + blockEntry.zh] as [Tab, string]] : []), ...TABS, ...(fx.stick ? [['stick', '火柴人'] as [Tab, string]] : [])].map(([k, z]) => <button key={k} className={`pw-shot-ok ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{tx(z)}{k === 'overlays' && fx.overlays.length ? ` ${fx.overlays.length}` : ''}{k === 'looks' && fx.look.length ? ` ${fx.look.length}` : ''}{k === 'transitions' && trKind(fx.transition) !== 'cut' ? ` · ${trKind(fx.transition)}` : ''}</button>)}
           <span className="spacer" /><span className="dim">library/effects/README.md</span>
           <button className="pw-shot-ok" onClick={onClose}>✕</button>
         </div>
-        {tab === 'stick' && fx.stick ? <StickTab cat={cat.stick} st={fx.stick} save={saveStick} /> : <div className="fx-body">
+        {tab === 'block' && blockEntry ? <BlockTab entry={blockEntry} vals0={fx.block ?? {}} span={span} save={saveBlock} /> : tab === 'stick' && fx.stick ? <StickTab cat={cat.stick} st={fx.stick} save={saveStick} /> : <div className="fx-body">
           <div className="fx-list">
             {tab !== 'transitions' && (
               <div className="fx-have">
