@@ -36,7 +36,7 @@ class ShotGuard extends React.Component<{id: string; children: React.ReactNode},
 // from: frame in 30-fps units, relative to the composition start; len: how long it plays (frames), so its <audio> tag is let go
 // afterwards (an unbounded Sequence stays mounted, and an episode's narration + sound effects passed the 32 shared tags)
 // trim: frames of the file to skip at its start; gainAt: volume by frame (relative to the composition), for music fades
-type Clip = {url: string; from: number; volume?: number; len?: number; trim?: number; gainAt?: (f: number) => number};
+type Clip = {url: string; from: number; volume?: number; len?: number; trim?: number; gainAt?: (f: number) => number; loose?: boolean};   // loose: the one long mix, may drift 1.5 s before it is re-synced
 
 // blocks: same as the server draft (15 fps, 3D as plain blocks). Frame numbers in specs stay in 30-fps units.
 const k = (blocks: boolean) => (f: number) => (blocks ? Math.round(f / 2) : f);
@@ -56,7 +56,8 @@ const AudioClips: React.FC<{clips: Clip[]; blocks: boolean}> = ({clips, blocks})
           <Sequence key={i} from={K(start)} durationInFrames={len ? Math.max(1, K(len)) : undefined} premountFor={c.from > 0 ? K(60) : undefined} style={{pointerEvents: 'none'}}>
             {/* premount: the <audio> loads 2 s early; pauseWhenBuffering: if it still isn't ready, the player waits instead of
                 skipping ahead (which cut off the first words of every freshly voiced line) */}
-            <Html5Audio src={c.url} volume={vol} trimBefore={skip ? K(skip) : undefined} pauseWhenBuffering={c.from > 0} />
+            <Html5Audio src={c.url} volume={vol} trimBefore={skip ? K(skip) : undefined} pauseWhenBuffering={c.from > 0}
+              acceptableTimeShiftInSeconds={c.loose ? 1.5 : undefined} />
           </Sequence>
         );
       })}
@@ -108,7 +109,7 @@ const SFX_LEN = 120; // sound effects are short (≤ 4 s)
  *  loudness and limiter included, 2026-12-14), else narration, sound effects (and music for whole episodes) as pieces. */
 export function clipsFor(st: EpStatus, from: number, dur: number, music: boolean): Clip[] {
   const pa = st.preview_audio;
-  if (pa?.url) return [{url: pa.url, from: 0, len: dur, trim: pa.pre + from}];
+  if (pa?.url) return [{url: pa.url, from: 0, len: dur, trim: pa.pre + from, loose: true}];
   const out: Clip[] = [];
   for (const l of st.lines) if (l.audio && l.from < from + dur && l.from + l.speech > from) out.push({url: l.audio, from: l.from - from, len: l.speech + 15});
   for (const s of st.sfx) if (s.from >= from && s.from < from + dur) out.push({url: s.url, from: s.from - from, volume: s.volume, len: SFX_LEN});
@@ -188,7 +189,7 @@ export const EpisodePlayer: React.FC<{st: EpStatus; blocks: boolean; playerRef?:
   const clips = useMemo(() => {
     const c = clipsFor(st, from, len, true), pa = st.preview_audio;
     if (!intro) return c;
-    if (pa?.url) return [{url: pa.url, from: 0, len: len + intro, trim: Math.max(0, pa.pre - intro) + from}];   // the export's sound has the cover in front already
+    if (pa?.url) return [{url: pa.url, from: 0, len: len + intro, trim: Math.max(0, pa.pre - intro) + from, loose: true}];   // the export's sound has the cover in front already
     return c.map((x) => ({...x, from: x.from + intro}));
   }, [st, from, len, intro]);
   const bar = useMemo(() => (st.progress?.segs?.length ? {segs: st.progress.segs, total: st.total, off: from - intro} : null), [st.progress, st.total, from, intro]);

@@ -1017,6 +1017,7 @@ export const LightCtx = React.createContext<{light?: string; box?: number; dir?:
 
 function StageLight({preset, box = 80, dir}: {preset: LightPreset; box?: number; dir?: number[]}) {
   const {scene, gl} = useThree();
+  const draft = useDraft();   // the browser preview: a smaller shadow map
   const env = useMemo(() => {
     const pm = new THREE.PMREMGenerator(gl);
     const t = pm.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -1030,7 +1031,7 @@ function StageLight({preset, box = 80, dir}: {preset: LightPreset; box?: number;
     (scene as any).environmentIntensity = preset.env;
     gl.toneMappingExposure = preset.exposure;
     gl.shadowMap.enabled = true;
-    gl.shadowMap.type = THREE.PCFSoftShadowMap;
+    gl.shadowMap.type = draft ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     // solid meshes cast and take shadows; glows, sprites, see-through and additive things don't cast
     scene.traverse((o: any) => {
       if (o.isLight && !o.userData.stage) {   // the scene's own lights keep a share (React may have set a new value since)
@@ -1038,13 +1039,16 @@ function StageLight({preset, box = 80, dir}: {preset: LightPreset; box?: number;
         o.intensity = o.userData.scaled = o.userData.base * preset.keep;
         return;
       }
-      if (!o.isMesh) return;
+      if (!o.isMesh || o.userData.shadowSet === o.material) return;   // once per mesh (and material): flags are compiled into the shader
+      o.userData.shadowSet = o.material;
+      // decided by what the material is, never by its current opacity: a fade crossing a threshold would recompile
+      // every shader mid-shot and stall the browser preview (the sound fell behind and dropped out, 2026-12-26)
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
-      const glow = !m || m.isMeshBasicMaterial || m.blending === THREE.AdditiveBlending || (m.transparent && (m.opacity ?? 1) < 0.95);
-      const rcv = !(m && m.blending === THREE.AdditiveBlending);
-      if (o.castShadow !== !glow || o.receiveShadow !== rcv) {   // shadow flags are compiled into the shader
+      const add = !!m && m.blending === THREE.AdditiveBlending;
+      const glow = !m || m.isMeshBasicMaterial || add || (m.transparent && (m.opacity ?? 1) < 0.95);   // see-through when first seen
+      if (o.castShadow !== !glow || o.receiveShadow !== !add) {
         o.castShadow = !glow;
-        o.receiveShadow = rcv;
+        o.receiveShadow = !add;
         for (const mm of Array.isArray(o.material) ? o.material : [o.material]) if (mm) mm.needsUpdate = true;
       }
     });
@@ -1056,7 +1060,8 @@ function StageLight({preset, box = 80, dir}: {preset: LightPreset; box?: number;
       c.near = 0.5;
       c.far = box * 6;
       c.updateProjectionMatrix();
-      k.shadow.mapSize.set(2048, 2048);
+      const ms = draft ? 1024 : 2048;
+      if (k.shadow.mapSize.x !== ms) k.shadow.mapSize.set(ms, ms);
       k.shadow.bias = -0.001;
       k.shadow.normalBias = box * 0.002;
       k.shadow.radius = 4;
