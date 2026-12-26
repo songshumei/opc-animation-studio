@@ -11,6 +11,7 @@ import {KIND_CLS, NarrowTree, StoryTree} from './Tree';
 import {Timeline, TlObj} from './Timeline';
 import {Props} from './Side';
 import {PreviewEdit} from './PreviewEdit';
+import {BlockBox} from './BlockBox';
 import './proto.css';
 import {tx} from '../i18n';
 import {shotNo, findShot, lineNo, findLine} from './shotno';
@@ -50,6 +51,7 @@ export function Workbench({project}: {project: string}) {
   const [histEp, setHistEp] = useState('ep01');
   const box = useRef<HTMLDivElement>(null);
   const playerRef = useRef<any>(null);
+  const [boxAll, setBoxAll] = useState(false);   // 积木箱, browsing
   const [rate, setRate] = useState(() => Number(localStorage.getItem('pv-rate')) || 1);   // 倍速预览
   const [light, setLight] = useState(() => localStorage.getItem('pv-light') !== 'off');   // 预览开不开光（导出总是按镜头写的光）
   (window as any).__pv = playerRef; // for debugging the preview from the console
@@ -436,6 +438,8 @@ export function Workbench({project}: {project: string}) {
     <div className="pw">
       <div className="toolbar pw-toolbar">
         <span className="title">{S.title}</span>
+        <button className="pw-tog" onClick={() => setBoxAll(true)} title={tx('积木箱：所有画面积木，按货架找')}><i className="codicon codicon-symbol-misc" /> {tx('积木箱')}</button>
+        {boxAll && <BlockBox project={S.id} genre={S.genre} onClose={() => setBoxAll(false)} />}
         <span className="seg-btns pw-undo">
           <button disabled={!U.undo.length || U.busy} onClick={() => doUndo(false, () => reload.current())}
             title={U.undo.length ? tx('撤销：{0}（Ctrl+Z）', U.undo[U.undo.length - 1].label) : tx('撤销（没有可以撤销的修改）')}><i className="codicon codicon-discard" /></button>

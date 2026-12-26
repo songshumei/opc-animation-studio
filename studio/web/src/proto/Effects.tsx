@@ -3,6 +3,7 @@
 //   火柴人 (火柴人 shots only) — bg, props, fx and actors by name (Stick.tsx).
 // Each entry shows its preview strip, what it looks like, when to use it and its parameters. Saving writes the shot
 // file (POST …/shots/<id>/effects) as one undo step.
+import {BlockBox} from './BlockBox';
 import React, {useEffect, useState} from 'react';
 import ReactDOM from 'react-dom';
 import {api} from '../api';
@@ -103,6 +104,7 @@ export function EffectsPicker({p, e, sid, no, tab0, span, onClose}: {p: string; 
   const [cat, setCat] = useState<Cat | null>(null);
   const [fx, setFx] = useState<Fx | null>(null);
   const [tab, setTab] = useState<Tab>(tab0 ?? 'transitions');
+  const [box, setBox] = useState(false);   // 积木箱: switch this shot's block
   const [pick, setPick] = useState<string>('');
   const [vals, setVals] = useState<Record<string, any>>({});
   const [editing, setEditing] = useState<number | null>(null);   // index in overlays / look being edited
@@ -168,9 +170,10 @@ export function EffectsPicker({p, e, sid, no, tab0, span, onClose}: {p: string; 
         <div className="fx-head">
           <b>{tx('镜头 {0} · 特效库', label)}</b>{no && <span className="dim pw-sid">{sid}</span>}
           {[...(blockEntry ? [['block', tx('画面') + ' · ' + blockEntry.zh] as [Tab, string]] : []), ...TABS, ...(fx.stick ? [['stick', '火柴人'] as [Tab, string]] : [])].map(([k, z]) => <button key={k} className={`pw-shot-ok ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{tx(z)}{k === 'overlays' && fx.overlays.length ? ` ${fx.overlays.length}` : ''}{k === 'looks' && fx.look.length ? ` ${fx.look.length}` : ''}{k === 'transitions' && trKind(fx.transition) !== 'cut' ? ` · ${trKind(fx.transition)}` : ''}</button>)}
-          <span className="spacer" /><span className="dim">library/effects/README.md</span>
+          <span className="spacer" />{fx.template && <button className="pw-shot-ok" onClick={() => setBox(true)} title={tx('从积木箱换一块画面积木')}><i className="codicon codicon-symbol-misc" /> {tx('换积木')}</button>}<span className="dim">library/effects/README.md</span>
           <button className="pw-shot-ok" onClick={onClose}>✕</button>
         </div>
+        {box && <BlockBox project={p} shot={{p, e, sid, no: no ?? sid, cur: fx.template}} onClose={() => (setBox(false), onClose())} />}
         {tab === 'block' && blockEntry ? <BlockTab entry={blockEntry} vals0={fx.block ?? {}} span={span} save={saveBlock} /> : tab === 'stick' && fx.stick ? <StickTab cat={cat.stick} st={fx.stick} save={saveStick} /> : <div className="fx-body">
           <div className="fx-list">
             {tab !== 'transitions' && (

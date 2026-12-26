@@ -9,3 +9,4 @@ genres = ["history"]
 scope = "project"
 project = "pd542a622"
 what = "晋阳 / 大梁共用：水位、天色、旗号、城墙塌"
+anchors = ["城头", "城门", "水面", "水下", "城内"]   # 运镜能对准的点（还有 中 左 右 上 下）

@@ -14,6 +14,7 @@ import {Episode, fmt, KItem, Scene, Segment, Series, yearLabel, GenreField, BLOC
 import {px} from '../scale';
 import {LANG, tx} from '../i18n';
 import {EffectsPicker, loadEffects, trKind} from './Effects';
+import {BlockBox} from './BlockBox';
 import {shotNo, lineNo} from './shotno';
 
 type Sel = {ep: string; scene?: string; line?: string; shot?: string} | null;
@@ -1129,6 +1130,7 @@ export function BoardBox({e, sc, id, pickShot, lines}: any) {
   const [trOpen, setTrOpen] = useState(false);
   const [trTab, setTrTab] = useState<'block' | undefined>(undefined);
   const [hasParams, setHasParams] = useState(false);   // the block declares parameters: show 「画面」
+  const [boxOpen, setBoxOpen] = useState(false);   // 积木箱: switch this shot's block
   useEffect(() => { if (ss?.template) loadEffects().then((c: any) => setHasParams(!!c.blocks?.[ss.template])).catch(() => {}); }, [ss?.template]);
   const comment = async () => {
     const v = await ask(tx('对镜头 {0} 的意见', shotNo(e, id)), [{name: 'c', label: tx('准备怎么改？（会发到 AI 对话里，改完标成已处理）'), value: b.comment ?? '', multiline: true}], tx('发送'));
@@ -1138,7 +1140,7 @@ export function BoardBox({e, sc, id, pickShot, lines}: any) {
   return (
     <div className={`pw-bbox ${b.agreed ? 'agreed' : ''}`} onClick={(ev) => (ev.stopPropagation(), pickShot(e, sc, id))} title={tx('点击：从头播放这个镜头一次')}>
       <div className="pw-bhead">
-        <b title={tx('镜头编号：段号-段内第几个（插入镜头后会变）')}>{shotNo(e, id)}</b><span className="dim pw-sid" title={tx('内部 ID（文件名，不变）')}>{id}</span><span className="dim">{tpl}</span>
+        <b title={tx('镜头编号：段号-段内第几个（插入镜头后会变）')}>{shotNo(e, id)}</b><span className="dim pw-sid" title={tx('内部 ID（文件名，不变）')}>{id}</span>{ss ? <button className="pw-tpl" onClick={(ev) => (ev.stopPropagation(), setBoxOpen(true))} title={tx('画面积木：点击从积木箱换一块')}>{tpl} ▾</button> : <span className="dim">{tpl}</span>}{boxOpen && <span onClick={(ev) => ev.stopPropagation()}><BlockBox project={e.doc.project} genre={e.genre} shot={{p: e.doc.project, e: e.id, sid: id, no: shotNo(e, id), cur: ss?.template}} onClose={() => setBoxOpen(false)} /></span>}
         {(b.size || b.move) && <span className="dim">· {[b.size, b.move].filter(Boolean).join(' · ')}</span>}
         <span className="spacer" />
         {!b.agreed && <span className="pw-pend-tag" title={tx('分镜还没「同意」')}>{tx('待审')}</span>}

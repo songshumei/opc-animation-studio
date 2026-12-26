@@ -807,3 +807,31 @@
 
 .pv-light { position: absolute; top: 8px; right: 92px; z-index: 5; background: rgba(20,24,32,0.78); color: #9aa4b2; border: 1px solid #3a4250; border-radius: 6px; font-size: 12px; padding: 2px 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
 .pv-light.on { color: #ffd479; border-color: #8a6d2a; }
+
+/* 积木箱 (BlockBox) */
+.bb-box { width: min(1280px, 96vw); height: min(820px, 92vh); display: flex; flex-direction: column; }
+.bb-q { width: 220px; }
+.bb-others { display: inline-flex; align-items: center; gap: 4px; }
+.bb-body { flex: 1; min-height: 0; display: flex; gap: 10px; padding: 8px; }
+.bb-shelves { width: 150px; flex: none; overflow: auto; }
+.bb-shelf { display: flex; justify-content: space-between; padding: 5px 8px; border-radius: 4px; cursor: pointer; }
+.bb-shelf:hover { background: var(--hover, rgba(127,127,127,.12)); }
+.bb-shelf.on { background: var(--focus); color: #fff; }
+.bb-shelf.on .dim { color: #fff; }
+.bb-cards { flex: 1; min-width: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; align-content: start; }
+.bb-card { position: relative; border: 1px solid var(--border); border-radius: 6px; padding: 6px; cursor: pointer; font-size: 12px; }
+.bb-card:hover { border-color: var(--fg-muted); }
+.bb-card.on { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
+.bb-thumb { aspect-ratio: 16 / 9; border-radius: 4px; background-color: #0b0e14; background-size: 304.17% auto; background-position: 0 0; margin-bottom: 4px; }
+.bb-card:hover .bb-thumb:not(.none) { animation: bbcycle 2.4s steps(1) infinite; }
+.bb-thumb.none { display: flex; align-items: center; justify-content: center; color: var(--fg-muted); font-size: 14px; }
+@keyframes bbcycle { 0% { background-position: 0 0; } 33.3% { background-position: 50% 0; } 66.6% { background-position: 100% 0; } }
+.bb-cur { color: var(--warn); font-size: 12px; font-weight: normal; }
+.bb-card .bb-cur { position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,.6); padding: 0 6px; border-radius: 3px; }
+.bb-hidden { grid-column: 1 / -1; cursor: pointer; text-decoration: underline; padding: 6px; }
+.bb-detail { width: 340px; flex: none; overflow: auto; font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
+.bb-detail h3 { margin: 0; }
+.bb-detail .fx-prev { width: 100%; }
+.bb-use { display: flex; gap: 8px; margin-top: 6px; }
+.pw-tpl { background: none; border: 1px dashed var(--border); color: var(--fg-muted); border-radius: 3px; padding: 0 6px; cursor: pointer; font-size: inherit; }
+.pw-tpl:hover { color: var(--fg); border-color: var(--fg-muted); }

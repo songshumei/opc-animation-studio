@@ -11,6 +11,8 @@ what = "一块 Wi-Fi 模块：掀掉金属罩、看进芯片（各块一块块�
 light = "studio"
 light_box = 40
 
+anchors = ["模块", "天线", "芯片", "核心", "WiFi", "蓝牙", "内存", "RTC", "电池", "桌面", "山", "全部", "桌面全部"]   # 运镜能对准的点（还有 中 左 右 上 下）
+
 [params]
 view = {type = "enum", values = ["hero", "top", "chip", "side", "wide"], default = "hero", group = "机位", zh = "开镜机位：hero 斜上方 / top 正上方 / chip 贴近芯片 / side 右边留出电池 / wide 远处看芯片山", en = "Opening view"}
 spin = {type = "number", default = 0, group = "机位", zh = "整块模块在镜头里转多少度", en = "Degrees the module turns over the shot"}

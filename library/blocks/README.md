@@ -29,7 +29,8 @@ library/blocks/<id>/
 ```
 
 `block.toml` fields: `zh` / `en` name; `layer = "scene"`; `shelves = [...]`; `dim`; `genres`; `scope = "common" | "project"`
-(`project` = which project made it); `what` one sentence; optional `light` / `light_box` (3D: the light preset it opens with).
+(`project` = which project made it); `what` one sentence; optional `light` / `light_box` (3D: the light preset it opens with); `anchors` (3D: the named points a camera
+move can aim at besides 中 左 右 上 下; a 3D block without it has only those).
 `[params]`: the parameters a shot sets in `[params]`:
 `name = {type = number | time | text | enum | bool | list | color, default, values (enum), group, zh, en}`;
 `time` = a moment in the shot (0..1). Declared parameters show up in the workbench 「画面」 tab without any page code.

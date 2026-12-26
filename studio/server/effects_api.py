@@ -13,6 +13,7 @@ from .app import _ep, _op, actor  # app.py imports this module after defining th
 from .config import episode_dir
 
 import blocks  # noqa: E402
+import camera_moves  # noqa: E402
 import fxlib  # noqa: E402  (studio/pipeline, on sys.path via config)
 
 router = APIRouter()
@@ -164,3 +165,57 @@ def api_set_shot_effects(p: str, e: str, sid: str, request: Request, body: dict 
     r = workspace.write_file(workspace.rel(f), text, body.get("base"), actor(request), f"{e} 镜头 {sid}：改" + "、".join(changed))
     jobs.enqueue("refresh", p, e, {"auto_draft": False}, actor=actor(request))
     return _op(request, "effects", f"{p}/{e}/{sid}", body, r)
+
+
+SPOTS = {"中", "左", "右", "上", "下"}   # targets every block has (camera_moves.SPOT, kit planner spot())
+
+
+def _switch_plan(doc, new):
+    """What switching this shot to block `new` does: the [params] that go (everything the old block used, except the
+    parameters every 3D block takes when the new one is 3D too), the ones kept, and camera targets the new block lacks."""
+    nb = blocks.templates()[new]
+    c3 = set(blocks.common3d()) if nb.get("dim") == "3d" else set()
+    pr = doc.get("params") or {}
+    base = lambda t: blocks.templates().get(t, {}).get("stick_of", t)
+    same = base(doc.get("template", "")) == base(new)   # a block and its stick version: the same scene, same parameters
+    remove = [] if same else [k for k in pr if k not in c3]
+    keep = list(pr) if same else [k for k in pr if k in c3]
+    cam = doc.get("camera") or {}
+    names = []
+    for e in camera_moves.flatten(list(cam.get("moves") or []), []):
+        if isinstance(e.get("to"), str):
+            names.append(e["to"])
+    known = SPOTS | set(cam.get("anchors") or {}) | set(nb.get("anchors") or [])
+    odd = sorted({n for n in names if n not in known})
+    # a 3D block's points are all listed (anchors); a 2D block aims at things in its own [params] (nodes, anchors, actors)
+    return {"from": doc.get("template", ""), "to": new, "remove": remove, "keep": keep,
+            "missing": odd if nb.get("dim") == "3d" else [], "unchecked": [] if nb.get("dim") == "3d" else odd}
+
+
+@router.post("/api/episodes/{p}/{e}/shots/{sid}/template")
+def api_set_shot_template(p: str, e: str, sid: str, request: Request, body: dict = Body(...)):
+    """body {template, dry?, base?}: switch the shot to another picture block (积木箱). dry = only say what would change
+    ({from, to, remove, keep, missing, unchecked}); otherwise the old block's [params] go and the template is written."""
+    new = body.get("template") or ""
+    if new not in blocks.templates():
+        raise workspace.Invalid(f"积木箱里没有「{new}」")
+    f = _shot_file(p, e, sid)
+    doc = tomlkit.parse(f.read_text(encoding="utf-8"))
+    plan = _switch_plan(doc, new)
+    if body.get("dry"):
+        return plan
+    if plan["from"] == new:
+        raise workspace.Invalid("这一镜已经是这块积木")
+    doc["template"] = new
+    pr = doc.get("params")
+    if pr is not None:
+        for k in plan["remove"]:
+            pr.pop(k, None)
+        if not pr:
+            doc.pop("params", None)
+    text = tomlkit.dumps(doc)
+    tomllib.loads(text)
+    r = workspace.write_file(workspace.rel(f), text, body.get("base"), actor(request),
+                             f"{e} 镜头 {sid}：换画面积木 {blocks.label(plan['from'])} → {blocks.label(new)}")
+    jobs.enqueue("refresh", p, e, {"auto_draft": False}, actor=actor(request))
+    return _op(request, "template", f"{p}/{e}/{sid}", body, r)

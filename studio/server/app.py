@@ -41,6 +41,13 @@ async def require_login(request: Request, call_next):
     return await call_next(request)
 
 
+def _block_opt(k, v):
+    """One block for the page (积木箱 picker): its tags, preview, anchors and parameter names."""
+    pv = blocks.preview(k)
+    return {**{x: v.get(x) for x in ("zh", "en", "dim", "genres", "scope", "project", "shelves", "layer", "what", "anchors", "stick_of")},
+            "preview": f"/files/blocks/{pv.relative_to(blocks.BOX).as_posix()}" if pv else None,
+            "params": {n: d.get("zh", n) for n, d in blocks.params(k).items()}}
+
 def actor(request: Request, write=True) -> str:
     u = request.state.user
     if write and u["role"] == "viewer":
@@ -180,7 +187,7 @@ def api_project(p: str):
             "flow": fl, "hint": workflow.hint(fl["next"]),
             "options": {"voices": project.VOICES, "gates": project.GATES, "levels": project.LEVELS, "bgms": bgms,
                         "hook_kinds": project.HOOK_KINDS, "langs": project.LANGS, "genres": genres.available(),
-                        "blocks": {k: {x: v.get(x) for x in ("zh", "en", "dim", "genres", "scope", "project", "shelves", "layer", "what")} for k, v in blocks.templates().items()},
+                        "blocks": {k: _block_opt(k, v) for k, v in blocks.templates().items()},
                         "block_shelves": blocks.shelves()},
             "genre": genres.for_project(p)}
 

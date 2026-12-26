@@ -68,7 +68,10 @@ export type Genre = {ids: string[]; name: string; fields: Record<string, GenreFi
   blocks: {prefer: string[]}; checks: {off: string[]; on: string[]}; workflow: Record<string, any>};
 
 /** The picture-block catalog (library/blocks/), filled when a series loads: names, 2D/3D, genres, scope. */
-export const BLOCKS: Record<string, {zh?: string; en?: string; dim?: string; genres?: string[]; scope?: string; project?: string}> = {};
+export const BLOCKS: Record<string, {zh?: string; en?: string; dim?: string; genres?: string[]; scope?: string; project?: string;
+  shelves?: string[]; layer?: string; what?: string; anchors?: string[]; stick_of?: string; preview?: string | null; params?: Record<string, string>}> = {};
+/** The block box's shelves (library/blocks/_shelves.toml), in order: what a shot is for. More will be added there. */
+export const SHELVES: {id: string; zh: string; en: string; ask?: string; examples?: string}[] = [];
 
 export async function loadSeries(p: string): Promise<Series> {
   const d = await api.get(`/api/wb/${p}`);
@@ -78,6 +81,7 @@ export async function loadSeries(p: string): Promise<Series> {
   const en = (cfg.langs ?? []).includes('en') && cfg.lang !== 'en';
   for (const e of eps) (e.hasEn = en), (e.genre = d.genre);
   Object.assign(BLOCKS, d.options?.blocks ?? {});
+  SHELVES.splice(0, SHELVES.length, ...(d.options?.block_shelves ?? []));
   const knowledge = d.knowledge ? parseKnowledge(d.knowledge, cfg.episodes || eps.length) : [];
   return {id: p, title: cfg.title, pitch: cfg.pitch, episodes: eps, knowledge, minutes: cfg.minutes || 10,
     projectVersion: d.project_version, story: d.story, config: cfg, knowledgeText: d.knowledge ?? '', knowledgeVersion: d.knowledge_version ?? null, flow: d.flow, hint: d.hint, options: d.options, genre: d.genre, ownSettings: d.own_settings ?? {}};
