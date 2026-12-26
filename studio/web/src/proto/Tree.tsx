@@ -1006,7 +1006,7 @@ function MaxPane({title, extra, onClose, children}: {title: string; extra?: Reac
 
 // ---------------- 分镜 column: a box per shot, spanning the lines it covers, never across a scene ----------------
 
-/** A template's name: library/blocks.toml (sent with the series), in the page's language. */
+/** A template's name: library/blocks/ (sent with the series), in the page's language. */
 const blockName = (t?: string) => (!t ? '' : t === 'plan' ? tx('待做') : BLOCKS[t] ? (LANG === 'en' ? BLOCKS[t].en ?? t : BLOCKS[t].zh ?? t) : t);
 
 /** Width / open state of the 分镜 column, shared by every scene and remembered in this browser. */

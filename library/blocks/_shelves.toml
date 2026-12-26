@@ -1,0 +1,51 @@
+# 货架：画面积木按「这个镜头要干什么」上架。一块积木可以上几个货架（block.toml shelves，第一个是主货架）。
+# 货架会越来越多：加一个货架就是在这里加一段（id 用英文小写），代码不用改；工作台和技能包都按这里的顺序列出。
+
+[[shelf]]
+id = "place"
+zh = "交代地点"
+en = "Place"
+ask = "在哪里、地形和布局"
+examples = "地图、地形、城池全景、房间"
+
+[[shelf]]
+id = "people"
+zh = "人物与对话"
+en = "People"
+ask = "谁、说了什么、怎么想"
+examples = "火柴人、人物戏、群聊、眼神"
+
+[[shelf]]
+id = "explain"
+zh = "解释原理"
+en = "Explain"
+ask = "怎么回事、怎么工作"
+examples = "图解、结构剖面、设备连线、代码、树状关系"
+
+[[shelf]]
+id = "data"
+zh = "数据与对比"
+en = "Data"
+ask = "多少、多久、谁大"
+examples = "计数、时间轴、图表"
+
+[[shelf]]
+id = "evidence"
+zh = "证据与实物"
+en = "Evidence"
+ask = "凭什么信：东西、文件、出处"
+examples = "文物、竹简、铭文、截图、出处卡"
+
+[[shelf]]
+id = "action"
+zh = "冲突与动作"
+en = "Action"
+ask = "发生了什么事"
+examples = "两军对阵、围城、追逐、事故复盘"
+
+[[shelf]]
+id = "bookend"
+zh = "开头结尾"
+en = "Bookends"
+ask = "钩子和收尾"
+examples = "结束卡"

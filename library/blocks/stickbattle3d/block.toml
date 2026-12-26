@@ -1,0 +1,10 @@
+# 画面积木 · 3D·牧野火柴人（stickbattle3d）：镜头写 template = "stickbattle3d"。字段说明见 library/blocks/README.md
+
+zh = "3D·牧野火柴人"
+en = "3D battle, stick"
+layer = "scene"
+shelves = ["action"]
+dim = "3d"
+genres = ["history"]
+scope = "project"
+project = "zhou"

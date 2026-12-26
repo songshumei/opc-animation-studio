@@ -1,0 +1,11 @@
+# 画面积木 · 3D·大水里的城（floodcity3d）：镜头写 template = "floodcity3d"。字段说明见 library/blocks/README.md
+
+zh = "3D·大水里的城"
+en = "3D flooded city"
+layer = "scene"
+shelves = ["action"]
+dim = "3d"
+genres = ["history"]
+scope = "project"
+project = "pd542a622"
+what = "晋阳 / 大梁共用：水位、天色、旗号、城墙塌"

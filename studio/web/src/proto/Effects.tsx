@@ -49,7 +49,7 @@ function Field({k, d, v, set}: {k: string; d: Param; v: any; set: (x: any) => vo
   );
 }
 
-/** The picture block's own parameters (library/blocks.toml [template.<id>.params]), grouped; time ones can take the playhead. */
+/** The picture block's own parameters (library/blocks/<id>/block.toml [params]), grouped; time ones can take the playhead. */
 function BlockTab({entry, vals0, span, save}: {entry: BlockEntry; vals0: Record<string, any>; span?: {from: number; dur: number}; save: (v: Record<string, any>) => Promise<any>}) {
   const [vals, setVals] = useState<Record<string, any>>(vals0);
   const [dirty, setDirty] = useState(false);

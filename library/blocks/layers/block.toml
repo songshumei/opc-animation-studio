@@ -1,0 +1,10 @@
+# 画面积木 · 分层动画（layers）：镜头写 template = "layers"。字段说明见 library/blocks/README.md
+
+zh = "分层动画"
+en = "Layered animation"
+layer = "scene"
+shelves = ["people"]
+dim = "2d"
+genres = []
+scope = "common"
+what = "前中后景分层的插画动画（B 模式底座）"

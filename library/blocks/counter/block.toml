@@ -1,0 +1,11 @@
+# 画面积木 · 计数（counter）：镜头写 template = "counter"。字段说明见 library/blocks/README.md
+
+zh = "计数"
+en = "Counter"
+layer = "scene"
+shelves = ["data"]
+dim = "2d"
+genres = []
+scope = "project"
+project = "zhou"
+what = "数字滚动（790 年），再衰减；以后整理成公共的数字积木"

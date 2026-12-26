@@ -1,0 +1,10 @@
+# 画面积木 · 出土（dig）：镜头写 template = "dig"。字段说明见 library/blocks/README.md
+
+zh = "出土"
+en = "Excavation"
+layer = "scene"
+shelves = ["evidence"]
+dim = "2d"
+genres = ["history"]
+scope = "project"
+project = "zhou"

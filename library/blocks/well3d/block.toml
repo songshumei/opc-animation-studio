@@ -1,0 +1,10 @@
+# 画面积木 · 3D·竹简之井（well3d）：镜头写 template = "well3d"。字段说明见 library/blocks/README.md
+
+zh = "3D·竹简之井"
+en = "3D slip well"
+layer = "scene"
+shelves = ["evidence"]
+dim = "3d"
+genres = ["history"]
+scope = "project"
+project = "zhou"

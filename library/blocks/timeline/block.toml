@@ -1,0 +1,10 @@
+# 画面积木 · 时间轴（timeline）：镜头写 template = "timeline"。字段说明见 library/blocks/README.md
+
+zh = "时间轴"
+en = "Timeline"
+layer = "scene"
+shelves = ["data"]
+dim = "2d"
+genres = ["history"]
+scope = "common"
+what = "朝代时间轴，亮某一段、插年份标记（默认是周朝的分段，bands 可以换）"

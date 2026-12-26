@@ -1,0 +1,10 @@
+# 画面积木 · 火柴人（stick）：镜头写 template = "stick"。字段说明见 library/blocks/README.md
+
+zh = "火柴人"
+en = "Stick figures"
+layer = "scene"
+shelves = ["people", "explain"]
+dim = "2d"
+genres = []
+scope = "common"
+what = "扁平背景 + 火柴人表演，配道具、特效、运镜；最常用的讲解画面"

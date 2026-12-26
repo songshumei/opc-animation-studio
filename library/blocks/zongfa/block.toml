@@ -1,0 +1,10 @@
+# 画面积木 · 宗法树（zongfa）：镜头写 template = "zongfa"。字段说明见 library/blocks/README.md
+
+zh = "宗法树"
+en = "Lineage tree"
+layer = "scene"
+shelves = ["explain"]
+dim = "2d"
+genres = ["history"]
+scope = "common"
+what = "大宗往下传、小宗分出去的树"

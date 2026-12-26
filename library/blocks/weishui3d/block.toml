@@ -1,0 +1,10 @@
+# 画面积木 · 3D·渭水（weishui3d）：镜头写 template = "weishui3d"。字段说明见 library/blocks/README.md
+
+zh = "3D·渭水"
+en = "3D Wei river"
+layer = "scene"
+shelves = ["place"]
+dim = "3d"
+genres = ["history"]
+scope = "project"
+project = "zhou"

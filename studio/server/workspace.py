@@ -309,7 +309,7 @@ SHOT_TEMPLATE = '''# 镜头 {sid} ｜ 旁白 {line}
 
 line = "{line}"
 transition = "cut"    # 入场转场：特效库里的名字（library/effects/README.md），如 cut / fade / iris / ink
-template = "{template}"   # 画面积木：见 library/blocks.toml（火柴人 stick、疆域地图 hexmap、群聊 chat、3D 场景……）
+template = "{template}"   # 画面积木：见 library/blocks/（火柴人 stick、疆域地图 hexmap、群聊 chat、3D 场景……）
 
 [image]
 use = "none"          # plate（AI 整幅画面）/ background（模板背景）/ none（不用图）

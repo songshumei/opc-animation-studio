@@ -1,0 +1,10 @@
+# 画面积木 · 竹简（slips）：镜头写 template = "slips"。字段说明见 library/blocks/README.md
+
+zh = "竹简"
+en = "Bamboo slips"
+layer = "scene"
+shelves = ["evidence"]
+dim = "2d"
+genres = ["history"]
+scope = "project"
+project = "zhou"

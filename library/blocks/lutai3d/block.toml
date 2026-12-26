@@ -1,0 +1,10 @@
+# 画面积木 · 3D·鹿台（lutai3d）：镜头写 template = "lutai3d"。字段说明见 library/blocks/README.md
+
+zh = "3D·鹿台"
+en = "3D Lutai"
+layer = "scene"
+shelves = ["action"]
+dim = "3d"
+genres = ["history"]
+scope = "project"
+project = "zhou"

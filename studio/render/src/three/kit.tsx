@@ -1002,7 +1002,7 @@ export const PaperCrowd: React.FC<{look: FigureLook; items: CardItem[]}> = ({loo
  * params.light = "studio" | "noir" | "day" | "dusk" on any 3D block: a shadow-casting key light with soft (PCF) shadows,
  * a procedural studio environment for reflections, every solid mesh casts and takes shadows, and an exposure.
  * Nothing changes when light is not set (old shots look exactly as before). A block can turn a preset on by default
- * (library/blocks.toml light = "…"); a genre pack's [defaults] light overrides that default.
+ * (library/blocks/<id>/block.toml light = "…"); a genre pack's [defaults] light overrides that default.
  * lightBox = half the size of the area that gets shadows (scene units, around where the scene camera looks); lightDir =
  * where the key light comes from [x, y, z]. All 3D scenes draw through ThreeCanvas below instead of @remotion/three's. */
 // keep = how much of the scene's own lights stays (the preset's key light takes over the direction and the shadows)

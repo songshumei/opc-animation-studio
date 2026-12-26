@@ -180,7 +180,8 @@ def api_project(p: str):
             "flow": fl, "hint": workflow.hint(fl["next"]),
             "options": {"voices": project.VOICES, "gates": project.GATES, "levels": project.LEVELS, "bgms": bgms,
                         "hook_kinds": project.HOOK_KINDS, "langs": project.LANGS, "genres": genres.available(),
-                        "blocks": {k: {x: v.get(x) for x in ("zh", "en", "dim", "genres", "scope", "project")} for k, v in blocks.templates().items()}},
+                        "blocks": {k: {x: v.get(x) for x in ("zh", "en", "dim", "genres", "scope", "project", "shelves", "layer", "what")} for k, v in blocks.templates().items()},
+                        "block_shelves": blocks.shelves()},
             "genre": genres.for_project(p)}
 
 
@@ -923,6 +924,7 @@ app.mount("/files/cache", StaticFiles(directory=CACHE, check_dir=False), name="c
 app.mount("/files/exports", StaticFiles(directory=EXPORTS, check_dir=False), name="exports")
 app.mount("/files/media", StaticFiles(directory=MEDIA, check_dir=False), name="media")
 app.mount("/rp", StaticFiles(directory=PUBLIC), name="render-public")   # Remotion staticFile() base (window.remotion_staticBase)
+app.mount("/files/blocks", StaticFiles(directory=blocks.BOX, check_dir=False), name="blocks")   # 积木箱 previews (repo library/blocks)
 app.mount("/files/effects", StaticFiles(directory=fxlib.LIB, check_dir=False), name="effects")   # 特效库 previews (repo library/effects: tied to the renderer code)
 app.mount("/files/docs", StaticFiles(directory=ROOT / "docs", check_dir=False), name="docs")   # 使用手册 (the 帮助 tab) and its pictures
 @app.get("/assets/{name:path}")

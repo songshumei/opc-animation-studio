@@ -1,0 +1,10 @@
+# 画面积木 · 铜匣（box）：镜头写 template = "box"。字段说明见 library/blocks/README.md
+
+zh = "铜匣"
+en = "Bronze box"
+layer = "scene"
+shelves = ["evidence"]
+dim = "2d"
+genres = ["history"]
+scope = "project"
+project = "zhou"

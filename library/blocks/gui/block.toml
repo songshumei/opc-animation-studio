@@ -1,0 +1,10 @@
+# 画面积木 · 利簋铭文（gui）：镜头写 template = "gui"。字段说明见 library/blocks/README.md
+
+zh = "利簋铭文"
+en = "Li gui inscription"
+layer = "scene"
+shelves = ["evidence"]
+dim = "2d"
+genres = ["history"]
+scope = "project"
+project = "zhou"

@@ -1,0 +1,10 @@
+# 画面积木 · 3D·两军对阵（battle3d）：镜头写 template = "battle3d"。字段说明见 library/blocks/README.md
+
+zh = "3D·两军对阵"
+en = "3D battle"
+layer = "scene"
+shelves = ["action"]
+dim = "3d"
+genres = ["history"]
+scope = "project"
+project = "zhou"

@@ -1,0 +1,44 @@
+# 画面积木 · 3D·芯片模块（chip3d）：镜头写 template = "chip3d"。字段说明见 library/blocks/README.md
+
+zh = "3D·芯片模块"
+en = "3D chip module"
+layer = "scene"
+shelves = ["explain", "evidence"]
+dim = "3d"
+genres = ["tech"]
+scope = "common"
+what = "一块 Wi-Fi 模块：掀掉金属罩、看进芯片（各块一块块亮起）、天线电波、另一颗芯片并进来、深度睡眠、旁边放电池、堆成芯片山"
+light = "studio"
+light_box = 40
+
+[params]
+view = {type = "enum", values = ["hero", "top", "chip", "side", "wide"], default = "hero", group = "机位", zh = "开镜机位：hero 斜上方 / top 正上方 / chip 贴近芯片 / side 右边留出电池 / wide 远处看芯片山", en = "Opening view"}
+spin = {type = "number", default = 0, group = "机位", zh = "整块模块在镜头里转多少度", en = "Degrees the module turns over the shot"}
+label = {type = "list", default = ["ESP32-WROOM-32", "Wi-Fi + Bluetooth"], group = "金属罩", zh = "罩子上印的字（第一行大、第二行小）", en = "Text printed on the can"}
+lid = {type = "bool", default = true, group = "金属罩", zh = "开镜时罩子还在（false = 已经掀掉）", en = "Can on at the start"}
+lidAt = {type = "time", group = "金属罩", zh = "这一刻罩子掀起飞走", en = "When the can lifts off"}
+lidLen = {type = "time", default = 0.18, group = "金属罩", zh = "掀罩用多长", en = "How long the lift takes"}
+mark = {type = "text", default = "ESP32", group = "芯片里面", zh = "芯片表面印的字", en = "Marking on the chip"}
+die = {type = "bool", default = false, group = "芯片里面", zh = "开镜时已经看进芯片里面", en = "Inside of the chip shown from the start"}
+dieAt = {type = "time", group = "芯片里面", zh = "这一刻外壳变透明、露出里面", en = "When the package turns see-through"}
+dieLen = {type = "time", default = 0.15, group = "芯片里面", zh = "变透明用多长", en = "How long it takes"}
+blocks = {type = "list", default = {core1 = "核心 1", core2 = "核心 2", wifi = "Wi-Fi", bt = "蓝牙", mem = "内存", rtc = "RTC"}, group = "芯片里面", zh = "芯片里每块的名字", en = "Names of the blocks inside"}
+lit = {type = "list", default = [], group = "芯片里面", zh = "开镜时已经亮着的块（接上一镜）：core wifi bt mem rtc", en = "Blocks lit from the start"}
+coreAt = {type = "time", group = "芯片里面", zh = "两个核心亮起", en = "Cores light up"}
+wifiAt = {type = "time", group = "芯片里面", zh = "Wi-Fi 亮起", en = "Wi-Fi lights up"}
+btAt = {type = "time", group = "芯片里面", zh = "蓝牙亮起", en = "Bluetooth lights up"}
+memAt = {type = "time", group = "芯片里面", zh = "内存亮起", en = "Memory lights up"}
+clock = {type = "bool", default = true, group = "芯片里面", zh = "核心亮着时按时钟一拍拍闪", en = "Cores tick with the clock"}
+waves = {type = "bool", default = false, group = "电波", zh = "开镜就在发电波", en = "Waves from the start"}
+wavesAt = {type = "time", group = "电波", zh = "开始发电波", en = "Waves start"}
+wavesTo = {type = "time", group = "电波", zh = "停止发电波（不写一直发）", en = "Waves stop"}
+mergeAt = {type = "time", group = "并入", zh = "另一颗芯片从右边飞来（写了才有）", en = "A separate chip flies in"}
+mergeLen = {type = "time", default = 0.2, group = "并入", zh = "飞过来用多长", en = "How long it flies"}
+mergeLabel = {type = "text", default = "无线芯片", group = "并入", zh = "它上面的字", en = "Its label"}
+sleep = {type = "bool", default = false, group = "睡眠", zh = "开镜时已经在睡眠", en = "Asleep from the start"}
+sleepAt = {type = "time", group = "睡眠", zh = "这一刻进入深度睡眠（全暗，只剩 RTC 呼吸）", en = "Deep sleep starts"}
+sleepLen = {type = "time", default = 0.2, group = "睡眠", zh = "变暗用多长", en = "How long it dims"}
+battery = {type = "bool", default = false, group = "电池", zh = "开镜时旁边就有电池", en = "Battery from the start"}
+batteryAt = {type = "time", group = "电池", zh = "这一刻电池滑进来", en = "Battery slides in"}
+pileAt = {type = "time", group = "芯片山", zh = "这一刻开始一颗颗掉下来堆成山（写了就不画台面上那一块）", en = "Modules start falling into a heap"}
+pileLen = {type = "time", default = 0.6, group = "芯片山", zh = "堆完用多长", en = "How long the heap takes"}

@@ -1,0 +1,21 @@
+# 画面积木 · 代码（code）：镜头写 template = "code"。字段说明见 library/blocks/README.md
+
+zh = "代码"
+en = "Code editor"
+layer = "scene"
+shelves = ["explain"]
+dim = "2d"
+genres = ["tech"]
+scope = "common"
+what = "代码编辑器一个字一个字敲出代码（带语法颜色），右边串口窗口跟着出结果"
+
+[params]
+file = {type = "text", default = "main.ino", group = "编辑器", zh = "标签页上的文件名", en = "File name on the tab"}
+lang = {type = "enum", values = ["cpp", "python", "shell"], default = "cpp", group = "编辑器", zh = "语法颜色", en = "Syntax colours"}
+lines = {type = "list", default = [], group = "编辑器", zh = "代码，一行一项（最多 14 行、每行最多 44 个字符）", en = "Code, one line per item"}
+start = {type = "number", default = 0, group = "敲字", zh = "开镜时已经敲好的行数（接上一镜）", en = "Lines already typed at the start"}
+typeFrom = {type = "time", default = 0.05, group = "敲字", zh = "从这一刻开始敲", en = "Typing starts"}
+typeTo = {type = "time", default = 0.8, group = "敲字", zh = "到这一刻敲完", en = "Typing ends"}
+mark = {type = "list", default = [], group = "敲字", zh = "敲完后高亮的行号（从 1 数）", en = "Line numbers to highlight"}
+serial = {type = "text", default = "串口监视器", group = "串口", zh = "右边窗口标题；写 false 不要右边窗口", en = "Serial window title; false for none"}
+out = {type = "list", default = [], group = "串口", zh = "输出：[{after = 第几行敲完后, text = \"…\"}]", en = "Output lines"}

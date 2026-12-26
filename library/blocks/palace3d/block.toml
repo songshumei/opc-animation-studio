@@ -1,0 +1,10 @@
+# 画面积木 · 3D·王都夜（palace3d）：镜头写 template = "palace3d"。字段说明见 library/blocks/README.md
+
+zh = "3D·王都夜"
+en = "3D capital at night"
+layer = "scene"
+shelves = ["place"]
+dim = "3d"
+genres = ["history"]
+scope = "project"
+project = "zhou"

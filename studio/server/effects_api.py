@@ -32,14 +32,14 @@ def api_effects():
     st = {c: [{"name": n, **e} for n, e in fxlib.stick()[c].items()] for c in fxlib.STICK}
     st["sheets"] = {c: f"/files/effects/previews/stick/{c}.png" for c in fxlib.STICK if (fxlib.LIB / "previews" / "stick" / f"{c}.png").exists()}
     out["stick"] = st
-    # picture blocks that declare parameters (library/blocks.toml): the 「画面」 tab
+    # picture blocks that declare parameters (library/blocks/): the 「画面」 tab
     bl = {}
     for tid, v in blocks.templates().items():
         ps = blocks.params(tid)
         if ps:
-            pv = fxlib.LIB / "previews" / "blocks" / f"{v.get('stick_of', tid)}.png"
+            pv = blocks.preview(tid)
             bl[tid] = {"zh": v.get("zh", tid), "en": v.get("en", tid), "what": v.get("what", ""), "params": ps,
-                       "preview": f"/files/effects/{pv.relative_to(fxlib.LIB).as_posix()}" if pv.exists() else None}
+                       "preview": f"/files/blocks/{pv.relative_to(blocks.BOX).as_posix()}" if pv else None}
     out["blocks"] = bl
     return out
 
@@ -92,7 +92,7 @@ STICK_KEYS = ("bg", "props", "fx", "actors")
 @router.post("/api/episodes/{p}/{e}/shots/{sid}/effects")
 def api_set_shot_effects(p: str, e: str, sid: str, request: Request, body: dict = Body(...)):
     """body {transition?, overlays?, look?, stick?: {bg?, props?, fx?, actors?}, block?: {name: value}, base?}: each given field
-    replaces the shot file's (null / empty removes it). block = the picture block's declared parameters (library/blocks.toml)."""
+    replaces the shot file's (null / empty removes it). block = the picture block's declared parameters (library/blocks/)."""
     f = _shot_file(p, e, sid)
     doc = tomlkit.parse(f.read_text(encoding="utf-8"))
     new = {k: body[k] for k in ("transition", "overlays", "look") if k in body}
@@ -106,7 +106,7 @@ def api_set_shot_effects(p: str, e: str, sid: str, request: Request, body: dict 
     if block is not None:
         ps = blocks.params(doc.get("template", ""))
         if not ps:
-            raise workspace.Invalid("这一镜的积木没有登记参数（library/blocks.toml）")
+            raise workspace.Invalid("这一镜的积木没有登记参数（library/blocks/）")
         block = {k: v for k, v in block.items() if k in ps}
         bad += blocks.check_params(doc.get("template", ""), {k: v for k, v in block.items() if v not in (None, "")})
     if bad:

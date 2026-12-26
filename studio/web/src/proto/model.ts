@@ -67,7 +67,7 @@ export type GenreField = {label: string; label_en?: string; kind: 'year' | 'date
 export type Genre = {ids: string[]; name: string; fields: Record<string, GenreField>; scene_fields: Record<string, GenreField>;
   blocks: {prefer: string[]}; checks: {off: string[]; on: string[]}; workflow: Record<string, any>};
 
-/** The picture-block catalog (library/blocks.toml), filled when a series loads: names, 2D/3D, genres, scope. */
+/** The picture-block catalog (library/blocks/), filled when a series loads: names, 2D/3D, genres, scope. */
 export const BLOCKS: Record<string, {zh?: string; en?: string; dim?: string; genres?: string[]; scope?: string; project?: string}> = {};
 
 export async function loadSeries(p: string): Promise<Series> {

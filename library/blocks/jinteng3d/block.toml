@@ -1,0 +1,10 @@
+# 画面积木 · 3D·金縢（jinteng3d）：镜头写 template = "jinteng3d"。字段说明见 library/blocks/README.md
+
+zh = "3D·金縢"
+en = "3D Jinteng"
+layer = "scene"
+shelves = ["evidence"]
+dim = "3d"
+genres = ["history"]
+scope = "project"
+project = "zhou"

@@ -1,0 +1,10 @@
+# 画面积木 · 群聊（chat）：镜头写 template = "chat"。字段说明见 library/blocks/README.md
+
+zh = "群聊"
+en = "Group chat"
+layer = "scene"
+shelves = ["people", "explain"]
+dim = "2d"
+genres = []
+scope = "common"
+what = "手机聊天界面：入群、发言、变灰的成员（拿群聊打比方）"

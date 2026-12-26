@@ -1,0 +1,10 @@
+# 画面积木 · 3D·沙盘（shapan3d）：镜头写 template = "shapan3d"。字段说明见 library/blocks/README.md
+
+zh = "3D·沙盘"
+en = "3D sand table"
+layer = "scene"
+shelves = ["explain", "place"]
+dim = "3d"
+genres = ["history"]
+scope = "project"
+project = "zhou"

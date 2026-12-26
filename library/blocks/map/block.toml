@@ -1,0 +1,10 @@
+# 画面积木 · 示意地图（map）：镜头写 template = "map"。字段说明见 library/blocks/README.md
+
+zh = "示意地图"
+en = "Schematic map"
+layer = "scene"
+shelves = ["place"]
+dim = "2d"
+genres = ["history"]
+scope = "common"
+what = "早期的示意地图（新镜头用 hexmap 或 geo）"

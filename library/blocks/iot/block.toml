@@ -1,0 +1,21 @@
+# 画面积木 · 设备连线（iot）：镜头写 template = "iot"。字段说明见 library/blocks/README.md
+
+zh = "设备连线"
+en = "Device links"
+layer = "scene"
+shelves = ["explain"]
+dim = "2d"
+genres = ["tech"]
+scope = "common"
+what = "设备图标连成一条链（传感器、模块、路由器、云、手机……），数据光点沿线跑，设备亮起冒 Wi-Fi 波纹，手机弹出消息"
+
+[params]
+nodes = {type = "list", default = [], group = "设备", zh = "设备：[{id, icon = lamp|pot|lock|sensor|chip|router|cloud|phone|pc, label, x, y, in = 出现时刻, at = 亮起时刻, wifi = true}]", en = "Devices"}
+links = {type = "list", default = [], group = "设备", zh = "连线：[[\"甲\", \"乙\", 画出时刻]]", en = "Links"}
+path = {type = "list", default = [], group = "数据", zh = "光点走的路线（设备 id 依次）", en = "Route of the data dots"}
+flowAt = {type = "time", group = "数据", zh = "光点出发", en = "Dots set off"}
+flowLen = {type = "time", default = 0.25, group = "数据", zh = "一颗光点走完全程用多长", en = "Time for one dot to run the route"}
+flowN = {type = "number", default = 3, group = "数据", zh = "几颗光点", en = "How many dots"}
+msg = {type = "list", group = "手机", zh = "手机上弹出的消息：{text = \"23.5℃\", sub = \"客厅温度\", at = 时刻}", en = "Message on the phone"}
+done = {type = "bool", default = false, group = "整条链", zh = "开镜时整条链全亮、光点一直跑", en = "Whole chain lit from the start"}
+doneAt = {type = "time", group = "整条链", zh = "这一刻整条链全亮", en = "Whole chain lights up"}

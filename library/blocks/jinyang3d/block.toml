@@ -1,0 +1,11 @@
+# 画面积木 · 3D·晋阳战场（jinyang3d）：镜头写 template = "jinyang3d"。字段说明见 library/blocks/README.md
+
+zh = "3D·晋阳战场"
+en = "3D Jinyang battlefield"
+layer = "scene"
+shelves = ["action", "place"]
+dim = "3d"
+genres = ["history"]
+scope = "project"
+project = "pd542a622"
+what = "围城、引水灌城、掘堤反灌、韩魏夹击；可在镜头里变天色"
