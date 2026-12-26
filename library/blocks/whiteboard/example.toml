@@ -1,0 +1,13 @@
+# 示例镜头 · whiteboard：抄进镜头文件（shots/<编号>.toml），再改 [params]。
+template = "whiteboard"
+
+[params]
+items = [   # 一支笔按顺序画，一笔画完抬笔再画下一笔：东西多就要给够时间（这个示例约 20 秒）
+  {kind = "figure", x = 520, y = 760, s = 1.2, pose = "think", face = "worry", id = "me"},
+  {kind = "bulb", x = 640, y = 330, s = 1.1, color = "red"},
+  {kind = "arrow", from = [760, 560], to = [1140, 560], bend = -40},
+  {kind = "rect", x = 1180, y = 420, w = 420, h = 260, id = "box"},
+  {kind = "text", text = "想法 → 做出来", x = 1390, y = 560, size = 56, align = "center"},
+  {kind = "underline", x = 1390, y = 640, s = 1.4, color = "red"},
+]
+ops = [{kind = "straighten", at = 0.8, target = "box"}]

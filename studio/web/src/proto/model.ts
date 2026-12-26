@@ -69,7 +69,7 @@ export type Genre = {ids: string[]; name: string; fields: Record<string, GenreFi
 
 /** The picture-block catalog (library/blocks/), filled when a series loads: names, 2D/3D, genres, scope. */
 export const BLOCKS: Record<string, {zh?: string; en?: string; dim?: string; genres?: string[]; scope?: string; project?: string;
-  shelves?: string[]; layer?: string; what?: string; anchors?: string[]; stick_of?: string; preview?: string | null; params?: Record<string, string>}> = {};
+  shelves?: string[]; layer?: string; what?: string; anchors?: string[]; stick_of?: string; preview?: string | null; params?: Record<string, string>; example?: string}> = {};
 /** The block box's shelves (library/blocks/_shelves.toml), in order: what a shot is for. More will be added there. */
 export const SHELVES: {id: string; zh: string; en: string; ask?: string; examples?: string}[] = [];
 

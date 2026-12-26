@@ -1,0 +1,7 @@
+# 示例镜头 · geo：抄进镜头文件（shots/<编号>.toml），再改 [params]。
+template = "geo"
+
+[params]
+mode = "radiate"         # radiate 分封向外辐射 / contrast 对比 / flow 流向 / swallow 吞并（各有默认视野）
+# view = [{c = [113, 36.2], w = 13}, {c = [113, 36.4], w = 15}]   开头、结尾的视野：中心经纬度和宽多少经度
+# route = ["haojing", "luoyi"]   画一段行程（地名编号）；label = 最后一站的名字

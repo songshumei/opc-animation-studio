@@ -835,3 +835,5 @@
 .bb-use { display: flex; gap: 8px; margin-top: 6px; }
 .pw-tpl { background: none; border: 1px dashed var(--border); color: var(--fg-muted); border-radius: 3px; padding: 0 6px; cursor: pointer; font-size: inherit; }
 .pw-tpl:hover { color: var(--fg); border-color: var(--fg-muted); }
+.bb-example summary { cursor: pointer; display: flex; align-items: center; gap: 8px; }
+.bb-example pre { font-size: 11px; white-space: pre-wrap; background: rgba(127,127,127,.1); padding: 6px; border-radius: 4px; max-height: 260px; overflow: auto; }

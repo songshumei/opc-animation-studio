@@ -46,7 +46,7 @@ def _block_opt(k, v):
     pv = blocks.preview(k)
     return {**{x: v.get(x) for x in ("zh", "en", "dim", "genres", "scope", "project", "shelves", "layer", "what", "anchors", "stick_of")},
             "preview": f"/files/blocks/{pv.relative_to(blocks.BOX).as_posix()}" if pv else None,
-            "params": {n: d.get("zh", n) for n, d in blocks.params(k).items()}}
+            "params": {n: d.get("zh", n) for n, d in blocks.params(k).items()}, "example": blocks.example(k)}
 
 def actor(request: Request, write=True) -> str:
     u = request.state.user

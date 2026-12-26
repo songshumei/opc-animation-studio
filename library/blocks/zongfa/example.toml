@@ -1,0 +1,6 @@
+# 示例镜头 · zongfa：抄进镜头文件（shots/<编号>.toml），再改 [params]。
+template = "zongfa"
+
+[params]
+title = "宗法：谁接班，一出生就定了"
+# nodes 不写 = 默认的周王室大宗、小宗树；legend = false 关掉图例

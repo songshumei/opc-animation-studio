@@ -1,0 +1,12 @@
+# 示例镜头 · pixel：抄进镜头文件（shots/<编号>.toml），再改 [params]。
+template = "pixel"
+
+[params]
+items = [
+  {kind = "sky", top = "#2b2550", bottom = "#d9787a", y0 = 0, y1 = 130},
+  {kind = "stars", n = 30},
+  {kind = "tiles", y0 = 130, y1 = 180},
+  {kind = "actor", x = 120, y = 150, look = 1, pose = "idle", acc = ["crown"], acts = [{at = 0.3, until = 0.6, to = 160, pose = "wave"}]},
+  {kind = "actor", x = 220, y = 150, look = -1, pose = "idle", face = "happy", acc = ["guan"]},
+  {kind = "text", text = "第一回", x = 160, y = 30, color = "#ffe9a8", align = "center", type = true},
+]

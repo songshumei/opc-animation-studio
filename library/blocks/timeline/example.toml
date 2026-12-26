@@ -1,0 +1,7 @@
+# 示例镜头 · timeline：抄进镜头文件（shots/<编号>.toml），再改 [params]。
+template = "timeline"
+
+[params]
+title = "周朝 · 约八百年"
+focus = "dongzhou"      # 亮东周，其余变暗（分段：xizhou dongzhou chunqiu zhanguo）
+marker = {year = -771, label = "平王东迁", at = 0.35}

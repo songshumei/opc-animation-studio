@@ -56,6 +56,12 @@ def preview(tid: str):
     return f if f.exists() else None
 
 
+def example(tid: str) -> str:
+    """The block's example shot (library/blocks/<id>/example.toml, a stick version shows its 3D block's), or ""."""
+    f = BOX / templates().get(tid, {}).get("stick_of", tid) / "example.toml"
+    return f.read_text(encoding="utf-8") if f.exists() else ""
+
+
 PARAM_TYPES = ("number", "time", "text", "enum", "bool", "list", "color")
 
 
@@ -118,6 +124,14 @@ def check() -> list:
             if not v.get("shelves"):
                 out.append(f"{k}: 要写 shelves（放在哪个货架，见 library/blocks/_shelves.toml）")
             out += [f"{k}: 货架「{x}」不在 library/blocks/_shelves.toml（新货架先在那里加）" for x in v.get("shelves", []) if x not in shelf_ids]
+        ex = example(k) if "stick_of" not in v else ""
+        if ex:
+            try:
+                et = tomllib.loads(ex).get("template")
+                if et != k:
+                    out.append(f"{k}: example.toml 的 template 要写 \"{k}\"（现在是 {et!r}）")
+            except tomllib.TOMLDecodeError as e:
+                out.append(f"{k}: example.toml 读不了：{e}")
         if v.get("dim") not in ("2d", "3d"):
             out.append(f"{k}: dim 要写 2d 或 3d")
         if v.get("scope") not in ("common", "project"):

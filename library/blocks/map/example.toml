@@ -1,0 +1,5 @@
+# 示例镜头 · map：抄进镜头文件（shots/<编号>.toml），再改 [params]。
+template = "map"
+
+[params]
+# 早期的示意地图；新镜头请用 hexmap（疆域翻牌）或 geo（真实地形）

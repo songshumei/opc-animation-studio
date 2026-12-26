@@ -1,0 +1,11 @@
+# 示例镜头 · set：抄进镜头文件（shots/<编号>.toml），再改 [params]。
+template = "set"
+
+[params]
+bg = "bg/palace-night.png"     # 资产库的场景图（render/public 下的路径，或项目自己的 art/…）
+bgZoom = [1.0, 1.06]           # 慢慢推近
+shade = "rgba(0,0,0,0.15)"
+chars = [
+  {id = "zhou-wenwang", view = "front", x = 640, y = 1040, h = 760, enter = "rise", at = 0.05},
+  {id = "zhou-gong", view = "side", x = 1300, y = 1040, h = 700, flip = true, enter = "slide", at = 0.3},
+]

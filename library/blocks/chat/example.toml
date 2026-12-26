@@ -1,0 +1,13 @@
+# 示例镜头 · chat：抄进镜头文件（shots/<编号>.toml），再改 [params]。
+template = "chat"
+
+[params]
+title = "天下"
+count = 71
+msgs = [
+  {text = "周天子 邀请 鲁、卫、晋 加入了群聊", sys = true, at = 0.05},
+  {who = "周天子", text = "以后大家按辈分来，别乱", at = 0.2},
+  {who = "晋", text = "收到", at = 0.4},
+  {who = "楚", text = "我自己称王了，你们随意", at = 0.6},
+]
+fadeAt = 0.75            # 群慢慢变灰：人心散了

@@ -1,0 +1,7 @@
+# 示例镜头 · hexmap：抄进镜头文件（shots/<编号>.toml），再改 [params]。
+template = "hexmap"
+
+[params]
+map = "zhou"
+years = [-770, -403, -221]   # 春秋开始 → 三家分晋 → 秦统一：每个年份停一下再翻到下一个
+places = ["咸阳", "郢"]

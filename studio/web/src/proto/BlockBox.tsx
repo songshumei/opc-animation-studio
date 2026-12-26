@@ -114,6 +114,7 @@ export const BlockBox: React.FC<{project: string; genre?: Genre | null; shot?: S
               <div className="dim">{tx('货架：')}{(b.shelves ?? []).map(shelfName).join('、')}</div>
               {Object.keys(b.params ?? {}).length > 0 && <div className="dim">{tx('参数：')}{Object.entries(b.params ?? {}).slice(0, 12).map(([n, z]) => `${n}（${String(z).split(/[：，（]/)[0]}）`).join('、')}{Object.keys(b.params ?? {}).length > 12 ? ' …' : ''}</div>}
               {b.anchors?.length ? <div className="dim">{tx('运镜能对准：')}{b.anchors.join('、')}</div> : null}
+              {b.example && <details className="bb-example"><summary>{tx('示例镜头（可以直接抄）')}<button className="pw-shot-ok" onClick={(ev) => { ev.preventDefault(); navigator.clipboard?.writeText(b.example!).then(() => toast(tx('示例已复制'))); }}>{tx('复制')}</button></summary><pre>{b.example}</pre></details>}
               {shot && <div className="bb-use">
                 <button className="btn" disabled={sel === cur && shot.cur === sel} onClick={() => use(sel)}>{tx('用这块')}</button>
                 {stickId && <button className="btn secondary" disabled={shot.cur === stickId} onClick={() => use(stickId)} title={tx('同一个场景，人物画成 Q 版火柴人')}>{tx('用火柴人版')}</button>}
