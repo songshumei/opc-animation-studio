@@ -157,7 +157,7 @@ def check_stick(p):
         errs += _stick_name("prop", x.get("kind"), "flyers")
     for a in p.get("actors", []):
         who = a.get("name") or a.get("asset") or "actor"
-        if a.get("look"):
+        if a.get("look") and not _carded(a):   # (a card's looks are the card's own names: cards.py checks them)
             errs += _stick_name("look", a["look"], f"{who} 的 look")
         for c in a.get("acc", []):
             errs += _stick_name("acc", c, f"{who} 的 acc")
@@ -181,7 +181,18 @@ MALE_ONLY_ACC = ("beard",)
 RULES_OFF = set()   # check rules the project's genres switched off (build.plan sets it; ids in library/checks.toml)
 
 
+def _carded(a):
+    if a.get("costume"):
+        return True
+    if not a.get("asset"):
+        return False
+    import assets
+    return bool((assets.load()["assets"].get(assets.find(a["asset"])) or {}).get("card"))
+
+
 def _looks_like(a, who):
+    if a.get("costume"):
+        return []
     if "造型对身份" in RULES_OFF:
         return []
     look, acc, name = a.get("look"), a.get("acc", []), a.get("name") or ""

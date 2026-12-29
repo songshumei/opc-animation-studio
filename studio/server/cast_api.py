@@ -93,9 +93,13 @@ def api_shot_cast(p: str, e: str, sid: str):
     if not f.exists():
         raise workspace.Invalid(f"没有这个镜头：{sid}")
     s = tomllib.loads(f.read_text(encoding="utf-8"))
+    pr, db, people = s.get("params", {}), A.load()["assets"], []
+    if s.get("template") == "stick":   # the comic figure: only people dressed from the libraries; its faces and backgrounds have their own page (特效)
+        people = [{**_person({k: v for k, v in x.items() if k != "acts"}, ["params", "actors", i], db), "army": False}
+                  for i, x in enumerate(pr.get("actors") or []) if cards.has_card(x, db)]
+        return {"template": "stick", "place": None, "people": people} if people else None
     if s.get("template") not in cards.TEMPLATES:
         return None
-    pr, db, people = s.get("params", {}), A.load()["assets"], []
     for k in ("leaders", "actors", "armies"):
         for i, x in enumerate(pr.get(k) or []):
             people.append({**_person(x, ["params", k, i], db), "army": k == "armies"})

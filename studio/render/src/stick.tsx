@@ -20,6 +20,8 @@
 //                   gong (作揖) pray (跪拜) run (跑, cycles) think (托腮) facepalm shoot (拉弓, holds a bow)
 //             hold: "baby" or a prop kind (bow axe flag slips box board ding fire star wheat) carried in the front hand
 //             look: bun boss king woman stick suit | tianzi (冕旒) zhuhou (诸侯冠) general (头盔) farmer (斗笠) scholar (儒巾)
+//             costume = "战国·士兵甲" (library/costumes.toml) dresses anybody; asset + look = a character card and one of its looks
+//                   (always drawn as the cover figure; drawing: chibi.tsx, names: pipeline/cards.py)
 //             acc:  ["shades" 墨镜, "chain" 金链子, "beard" 胡子（男）, "old" 老人（男：白长须；woman：白发）, "headband" 红头巾, "cape" 红披风, "jade" 玉佩]     face: plain happy smug angry sad shock talk dead cry
 //   fx      = [{at, kind: "puff" | "bang" | "lines" | "cloud" | "!" | "?" | "sweat" | "whisper", x, y, s?}]
 //   flyers  = [{kind: "baby" | any prop kind (star bird box …), from: [x,y], to: [x,y], at, len, arc?, s?, color?}]  gone after len unless stay = true; dir = -1 faces left
@@ -33,6 +35,8 @@ import {BigFxView, BIG_FX, UNDER_FX, TearMap} from './bigfx';
 import {FONT, SceneProps} from './theme';
 import {isLatin} from './subsplit';
 import {HexMapView, useMapPoint} from './hexmap';
+import {Costume, Look} from './wardrobe';
+import {CardFaceOver, CardFaceUnder, CardHat, DressedArm, DressedBody, DressedCape} from './chibi';
 
 // 火柴人词汇 (the names a shot may use), one line each: pipeline/fxlib.py --check compares them with the catalog
 // library/effects/stick.toml, and build.py refuses names that are not there. Add a name here AND in the catalog
@@ -111,7 +115,7 @@ const poseAt = (keys: Key[], f: number, bn: number): Pose => {
 const wobble = (x: number) => (x < 0 || x > 40 ? 0 : Math.exp(-x / 7) * Math.sin(x * 0.45 + 0.6));
 
 type Act = {at: number; look?: string; pose?: string; face?: string; to?: [number, number] | number; move?: number; hold?: string};
-type Actor = {show?: number; name?: string; x: number; y?: number; s?: number; dir?: number; look?: string; color?: string; z?: number; tag?: boolean; acts?: Act[]; walk?: boolean; q?: boolean; acc?: string[]};
+type Actor = {show?: number; name?: string; x: number; y?: number; s?: number; dir?: number; look?: string; color?: string; z?: number; tag?: boolean; acts?: Act[]; walk?: boolean; q?: boolean; acc?: string[]; _costume?: Costume; _look?: Look; _wide?: number};   // _… = from the libraries (pipeline/cards.py)
 
 // body proportions: normal (~3.4 heads tall) and Q版 (~2.2 heads tall, big head, short wide body)
 type Build = {hipY: number; shY: number; headR: number; neck: number; leg: [number, number]; arm: [number, number]; bodyX: number; hand: number; shX: number; armMax: number};
@@ -487,7 +491,7 @@ const taper = (x0: number, y0: number, cx: number, cy: number, x1: number, y1: n
   return `M${x0},${y0} Q${cx + nx},${cy + ny} ${x1},${y1} Q${cx - nx},${cy - ny} ${x0},${y0}z`;
 };
 const Stroke: React.FC<{d: string}> = ({d}) => <path d={d} fill={INK} stroke={INK} strokeWidth={0.8} strokeLinejoin="round" />;
-const Face2: React.FC<{face: string; f: number}> = ({face, f}) => {
+const Face2: React.FC<{face: string; f: number; bw?: number; bc?: string}> = ({face, f, bw = 1, bc}) => {   // bw, bc: a person's own brows (character card)
   const uid = React.useId().replace(/[^a-zA-Z0-9]/g, '');
   const RED = '#b8323a', TONGUE = '#f58a92';
   const bl = f % 97, shut = !['happy', 'smug', 'cry', 'dead', 'angry'].includes(face) && bl < 4;
@@ -503,7 +507,8 @@ const Face2: React.FC<{face: string; f: number}> = ({face, f}) => {
     const inner = e.s > 0 ? -1 : 1;   // the inner end points to the face centre
     const y = e.y - 10.5 - lift, half = 7.5 * e.k;
     const xi = e.x + inner * half, xo = e.x - inner * half;
-    return <Stroke key={`b${e.x}`} d={taper(xo, y + 1, e.x, y - curve, xi, y + tilt, w)} />;
+    const d = taper(xo, y + 1, e.x, y - curve, xi, y + tilt, w * bw);
+    return bc ? <path key={`b${e.x}`} d={d} fill={bc} stroke={INK} strokeWidth={1.4} strokeLinejoin="round" /> : <Stroke key={`b${e.x}`} d={d} />;
   };
   // the open mouth: flat top (slanted a little), deep round bottom; tongue and teeth clipped inside
   const MX = 9, MY = 18;
@@ -583,9 +588,9 @@ const Face2: React.FC<{face: string; f: number}> = ({face, f}) => {
 };
 /** the cover's head: a soft rice-ball shape (a little wider than tall, fuller at the cheeks), brush outline heavier at the bottom */
 const MOCHI = 'M0,-40 C27,-40 46,-25 46,1 C46,25 28,41 0,41 C-28,41 -46,25 -46,1 C-46,-25 -27,-40 0,-40z';
-const MochiHead: React.FC = () => <g>
+const MochiHead: React.FC<{skin?: string}> = ({skin = '#fff'}) => <g>
   <path d={MOCHI} fill={INK} transform="scale(1.06)" />
-  <path d={MOCHI} fill="#fff" transform="translate(0,-1.3) scale(0.985)" />
+  <path d={MOCHI} fill={skin} transform="translate(0,-1.3) scale(0.985)" />
 </g>;
 
 /** A trim band (压边) along a path: black edge, then 回纹 gold (or a plain colour for plain robes). */
@@ -605,14 +610,15 @@ const CoverFigure: React.FC<{a: Actor; f: number; g: number; dur: number; showTa
   const s = a.s ?? 1;
   const B = CB, {hipY, shY} = B;
   const [base, trim] = ROBE2[look] ?? ROBE2.bun;
-  const T = tones(a.color ?? base), robe = T.base, sleeve = robe;
+  const C = a._costume, K: Look = a._look ?? {}, skin = K.skin ?? '#fff';
+  const T = tones(C?.robe ?? a.color ?? base), robe = T.base, sleeve = robe;
   const plain = trim === GOLD ? undefined : trim;   // farmer / scholar: plain coloured edging, no gold
   const cid = `rb${React.useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const legs = [limb(-11, hipY, p.ll, p.ls, ...B.leg), limb(11, hipY, p.rl, p.rs, ...B.leg)];
   const cl = (v: number) => Math.max(-B.armMax, Math.min(B.armMax, v));
   const arms = [limb(-B.shX, shY + 6, cl(p.la), p.lf, ...B.arm), limb(B.shX, shY + 6, cl(p.ra), p.rf, ...B.arm)];
   const hk = B.headR / 42, headY = shY - B.neck;
-  const tall = ['boss', 'king', 'tianzi', 'zhuhou', 'general', 'farmer'].includes(look) ? 30 : 0;
+  const tall = C ? ({tall: 72, forked: 46, dome: 56, futou: 44} as Record<string, number>)[C.hat.kind] ?? 30 : ['boss', 'king', 'tianzi', 'zhuhou', 'general', 'farmer'].includes(look) ? 30 : 0;
   const acc = a.acc ?? [];
   const up = [p.la, p.ra].map((v, i) => Math.abs(v) > 110 || Math.hypot(arms[i].end[0], arms[i].end[1] - headY) < B.headR * 1.1);
   // a sleeve: tube from the shoulder, a wider cuff with gold trim, the white mitten hand just past it
@@ -621,6 +627,7 @@ const CoverFigure: React.FC<{a: Actor; f: number; g: number; dur: number; showTa
     const l = arms[i], [ex, ey] = l.end;
     const m = l.d.match(/L([-\d.e]+),([-\d.e]+) L/)!;
     const bx = +m[1], by = +m[2];
+    if (C) { const [sx, sy] = l.d.slice(1).split(' L')[0].split(',').map(Number); return <DressedArm key={i} c={C} T={T} pts={[[sx, sy], [bx, by], [ex, ey]]} skin={skin} hand={B.hand} />; }
     const ux = ex - bx, uy = ey - by, L2 = Math.hypot(ux, uy) || 1;
     const hx = ex + (ux / L2) * 11, hy = ey + (uy / L2) * 11, ang = (Math.atan2(uy, ux) * 180) / Math.PI;
     const sag = Math.cos(rad(ang)) >= 0 ? 1 : -1;   // the loose side of the sleeve hangs towards the ground
@@ -653,17 +660,20 @@ const CoverFigure: React.FC<{a: Actor; f: number; g: number; dur: number; showTa
       <g transform={`rotate(${p.rot * st.dir}) scale(${st.dir * (1 - st.sq * 0.6)},${1 + st.sq})`}>
         <g transform={`rotate(${p.lean} 0 ${hipY})`}>
           {legs.map((l, i) => <g key={i}>
-            <Tube d={l.d} w={17} c="#3b3340" />
+            <Tube d={l.d} w={17} c={C?.pants ?? '#3b3340'} />
             <g transform={`translate(${l.end[0]},${l.end[1]})`}>
-              <path d="M-11,-8 Q-12,6 0,7 L16,7 Q20,0 12,-6 Q4,-12 -11,-8z" fill="#7a5233" stroke={INK} strokeWidth={4} strokeLinejoin="round" />
+              <path d="M-11,-8 Q-12,6 0,7 L16,7 Q20,0 12,-6 Q4,-12 -11,-8z" fill={C?.boots ?? '#7a5233'} stroke={INK} strokeWidth={4} strokeLinejoin="round" />
             </g>
           </g>)}
           <g transform={`translate(0,${st.breathe})`}>
             {acc.includes('cape') && <g transform={bodyT}><path d={`M-26,-198 L26,-198 Q${-10 + Math.sin(g / 9) * 4},-120 ${-30 + Math.sin(g / 9) * 8},-34 L${-92 + Math.sin(g / 9 + 1) * 10},-46 Q-70,-130 -26,-198z`}
               fill="#b0322a" stroke={INK} strokeWidth={5} strokeLinejoin="round" /></g>}
+            {C?.cape && <DressedCape color={C.cape} shY={shY} hipY={hipY} g={g} />}
             {!up[0] && armView(0)}
+            {C && <DressedBody c={C} T={T} shY={shY} hipY={hipY} hs={hs} wide={a._wide} />}
             {/* robe: round shoulders, a waist, a skirt that flares and swings with the legs, wavy hem; two-tone shading,
                 fold lines, 回纹 edging on the crossed collar, down the front and round the hem; a sash with hanging ties */}
+            {!C && <g>
             <defs><clipPath id={cid}><path d={robeD} /></clipPath></defs>
             <path d={robeD} fill={robe} />
             <g clipPath={`url(#${cid})`}>
@@ -689,20 +699,23 @@ const CoverFigure: React.FC<{a: Actor; f: number; g: number; dur: number; showTa
               <rect x={-30} y={shY + 8} width={60} height={34} rx={6} fill="#8a8f9e" stroke={INK} strokeWidth={4} />
               <path d={`M-30,${shY + 25} L30,${shY + 25}`} stroke={INK} strokeWidth={2} />
             </g>}
+            </g>}
             {acc.includes('chain') && <g transform={bodyT}><path d="M-22,-196 Q0,-130 22,-196" stroke="#f2c443" strokeWidth={7} fill="none" strokeDasharray="7 4" /></g>}
             {acc.includes('jade') && <g transform={bodyT}><g><path d="M12,-116 L12,-94" stroke="#c0453a" strokeWidth={3} /><circle cx={12} cy={-84} r={10} fill="#6fbf8f" stroke="#2b2b33" strokeWidth={3} /><circle cx={12} cy={-84} r={3} fill="#2b2b33" /></g></g>}
             {!up[1] && armView(1)}
             {!up[1] && heldView}
             {handBaby && <g transform={`translate(${(arms[0].end[0] + arms[1].end[0]) / 2 + 6},${(arms[0].end[1] + arms[1].end[1]) / 2 - 8})`}><Baby s={0.8} /></g>}
             <g transform={`rotate(${st.headTilt} 0 ${shY}) translate(0,${headY}) scale(${hk})`}>
-              <MochiHead />
-              <g transform="scale(1.08,1)">
+              <g transform={`scale(${1 + ((K.jaw ?? 1) - 1) * 0.4},1)`}><MochiHead skin={skin} /></g>
+              {C && <CardFaceUnder k={K} />}
+              {!C && <g transform="scale(1.08,1)">
               {noHat && <Bun2 woman={look === 'woman'} hair={look === 'woman' && acc.includes('old') ? OLD_HAIR : INK} />}
               {look === 'boss' && <path d="M-22,-64 L-22,-88 L-10,-76 L0,-94 L10,-76 L22,-88 L22,-64z" fill="#f2c443" stroke={INK} strokeWidth={3} strokeLinejoin="round" />}
               {look === 'zhuhou' && <Cap2 c={a.color ?? base} />}
               {!noHat && look !== 'zhuhou' && look !== 'farmer' && <Head look={look} f={g} sway={st.headTilt} />}
-              </g>
-              <Face2 face={st.face} f={g} />
+              </g>}
+              <Face2 face={st.face} f={g} {...(C ? {bw: (K.brow ?? 5) / 5, bc: K.hair} : {})} />
+              {C && <><CardFaceOver k={K} flip={st.dir < 0} /><CardHat c={C} k={K} /></>}
               {acc.includes('beard') && look !== 'woman' && <path d="M-4,28 Q10,58 24,28" fill={INK} />}
               {acc.includes('old') && look !== 'woman' && <path d="M-16,24 Q6,92 32,24z" fill="#ececec" stroke={INK} strokeWidth={3} strokeLinejoin="round" />}
               {acc.includes('shades') && <g>
@@ -710,7 +723,7 @@ const CoverFigure: React.FC<{a: Actor; f: number; g: number; dur: number; showTa
                 <line x1={-40} y1={-10} x2={-20} y2={-8} stroke={INK} strokeWidth={4} />
                 <path d="M-14,-12 L-6,-12" stroke="#fff" strokeWidth={3} strokeLinecap="round" />
               </g>}
-              {look === 'farmer' && <Head look={look} f={g} sway={st.headTilt} />}
+              {!C && look === 'farmer' && <Head look={look} f={g} sway={st.headTilt} />}
               {acc.includes('headband') && <g fill="#d23a2a" stroke={INK} strokeWidth={3} strokeLinejoin="round">
                 <path d={`M-38,-22 Q${-58},${-16} ${-72 + Math.sin(g / 8) * 3},4 L${-62 + Math.sin(g / 8) * 3},8 Q-52,-6 -38,-12z`} />
                 <path d="M-41,-26 Q0,-40 41,-26 L42,-12 Q0,-26 -42,-12z" />
@@ -1538,10 +1551,10 @@ export const StickScene: React.FC<SceneProps> = ({f, dur, params}) => {
         {mapProp ? (tearFx ? <TearMap fx={tearFx as any} f={f} dur={dur} map={<HexMapView f={f} dur={dur} params={{yearSide, ...mapProp.map}} x={0} y={0} w={1920} h={1080} />} />
           : <HexMapView f={f} dur={dur} params={{yearSide, ...mapProp.map}} x={0} y={0} w={1920} h={1080} />)
           : <BG kind={params.bg ?? 'sky'} f={g} v={params.palette === 'vivid'} tone={params.palette === 'vivid' ? params.tone : undefined} />}
-        {params.figure === 'cover' && <TrimDefs />}
+        {(params.figure === 'cover' || order.some((a) => a._costume)) && <TrimDefs />}
         {back.map((p, i) => <PropView key={i} p={p} f={f} dur={dur} gf={g} />)}
         {under.map((x, i) => <FxView key={i} fx={x} f={f} dur={dur} pass="under" />)}
-        {order.map((a, i) => params.figure === 'cover' ? <CoverFigure key={i} a={a} f={tw(f)} g={tw(g)} dur={dur} showTag={params.tags !== false} bounce={params.bounce ?? 1} cont={!!params._cont} /> : <Figure key={i} a={a} f={tw(f)} g={tw(g)} dur={dur} showTag={params.tags !== false} q={params.q === true || params.style === 'q'} bounce={params.bounce ?? 1} cont={!!params._cont} />)}
+        {order.map((a, i) => params.figure === 'cover' || a._costume ? <CoverFigure key={i} a={a} f={tw(f)} g={tw(g)} dur={dur} showTag={params.tags !== false} bounce={params.bounce ?? 1} cont={!!params._cont} /> : <Figure key={i} a={a} f={tw(f)} g={tw(g)} dur={dur} showTag={params.tags !== false} q={params.q === true || params.style === 'q'} bounce={params.bounce ?? 1} cont={!!params._cont} />)}
         {front.map((p, i) => <PropView key={i} p={p} f={f} dur={dur} gf={g} />)}
         {late.map((p, i) => <PropView key={i} p={p} f={f} dur={dur} gf={g} />)}
         {flyers.map((fl, i) => <FlyerView key={i} fl={fl} f={f} dur={dur} />)}

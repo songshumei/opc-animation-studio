@@ -122,6 +122,34 @@ def dress(x, db, notes, seen, key):
     return x
 
 
+def has_card(x, db):
+    """A person of a shot who is dressed from the libraries: a character card, or a costume by name."""
+    return bool(x.get("costume") or (x.get("asset") and (db.get(A.find(x["asset"])) or {}).get("card")))
+
+
+def _mixed(people, db, notes):
+    for i, a in enumerate(people):
+        for b in people[i + 1:]:
+            if close(db[a]["card"].get("mark", "#888888"), db[b]["card"].get("mark", "#888888")):
+                notes.append(f"{db[a]['name']} 和 {db[b]['name']} 的标志色太接近，远看分不清")
+
+
+def apply_stick(params, notes, seen, scene=""):
+    """The comic figure (template stick): people with a card or a costume get the same data; their poses and faces stay the
+    comic figure's own words, and everybody else in the shot is left alone (stick_cast.py)."""
+    db, out = A.load()["assets"], []
+    for x in params.get("actors", []):
+        if has_card(x, db):
+            y = dress({k: v for k, v in x.items() if k != "acts"}, db, notes, seen, scene)
+            y["acts"] = x.get("acts", [])
+            if "name" not in y:
+                y["name"] = db[y["_who"]]["name"] if y.get("_who") else ""
+            x = y
+        out.append(x)
+    _mixed(list(dict.fromkeys(x["_who"] for x in out if x.get("_who"))), db, notes)
+    return {**params, "actors": out}
+
+
 def close(c1, c2):
     """Two marks that are easy to mix up at a distance."""
     def lab(c):
@@ -150,15 +178,12 @@ def apply(params, template, notes, seen, scene=""):
     elif template == "army3d" and not p.get("armies") and p.get("costume"):
         p["_cid"], p["_costume"] = costume(p.pop("costume"), p.get("color"))
     people = list(dict.fromkeys(x["_who"] for k in ("actors", "leaders") for x in p.get(k, []) if x.get("_who")))
-    for i, a in enumerate(people):
-        for b in people[i + 1:]:
-            if close(db[a]["card"].get("mark", "#888888"), db[b]["card"].get("mark", "#888888")):
-                notes.append(f"{db[a]['name']} 和 {db[b]['name']} 的标志色太接近，远看分不清")
+    _mixed(people, db, notes)
     return p
 
 
 def render(ids):
-    """The sheet of each card: every look side by side with a few faces, and the same person in 3D."""
+    """The sheet of each card: every look side by side with a few faces, the same person in 3D, and as the comic figure."""
     from PIL import Image
     d = A.load()
     if STYLE not in d["styles"]:
@@ -178,10 +203,16 @@ def render(ids):
                                                  "cams": [{"t": 0, "pos": [0.9, 1.5, 4.6], "look": [0, 0.95, 0], "fov": 34}, {"t": 1, "pos": [0.9, 1.5, 4.6], "look": [0, 0.95, 0], "fov": 34}]})):
             spec = {"id": f"card-{aid}-{n}", "template": tpl, "dur": 60, "transition": "cut", "camera": {}, "overlays": [], "params": apply(par, tpl, [], {})}
             jobs.append({"id": f"{aid}-{n}", "out": str(tmp / f"{aid}-{n}.png"), "at": 0.8, "scale": 0.5, "spec": spec})
+        comic = [{"asset": aid, "look": looks[i % len(looks)], "x": 330 + i * 420, "y": 1010, "s": 1.35, "tag": False, **({"dir": -1} if i == 3 else {}),
+                  "acts": [{"at": 0, "pose": q, "face": f}]} for i, (q, f) in enumerate((("stand", "plain"), ("cheer", "happy"), ("angry", "angry"), ("point", "shock")))]
+        par = apply_stick({"bg": "white", "palette": "vivid", "figure": "cover", "actors": comic}, [], {})
+        jobs.append({"id": f"{aid}-comic", "out": str(tmp / f"{aid}-comic.png"), "at": 0.8, "scale": 1,
+                     "spec": {"id": f"card-{aid}-comic", "template": "stick", "dur": 60, "transition": "cut", "camera": {}, "overlays": [], "params": par}})
     (tmp / "jobs.json").write_text(json.dumps(jobs, ensure_ascii=False), encoding="utf-8")
     subprocess.run([NODE, "scripts/render-shots.mjs", str(tmp / "jobs.json"), "--stills"], cwd=RENDER, env=node_env(), check=True, stdout=subprocess.DEVNULL)
     for aid in ids:
-        W = Image.new("RGB", (1920, 1080), (18, 18, 24))
+        W = Image.new("RGB", (1920, 1680), (18, 18, 24))
+        W.paste(Image.open(tmp / f"{aid}-comic.png").convert("RGB").crop((0, 440, 1920, 1040)), (0, 1080))
         for i, n in enumerate(("full", "three", "head")):
             im = Image.open(tmp / f"{aid}-{n}.png").convert("RGB")
             W.paste(im if n != "head" else im.resize((1920, 1080)).crop((0, 250, 1920, 790)), ((i % 2) * 960, (i // 2) * 540))

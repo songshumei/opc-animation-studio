@@ -706,15 +706,23 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
             import stick_cast  # actors pointing at a library character take its look from there
             lib = use_.A.load()["assets"]
             for x in params["actors"]:
-                if x.get("asset"):
+                if x.get("asset") and not cards.has_card(x, lib):   # (a character card: see cards.apply_stick below)
                     stv = use_.A.state(x["asset"], "stick")
                     nm = lib.get(x["asset"], {}).get("name", x["asset"])
                     if x["asset"] not in lib or not lib[x["asset"]].get("stick"):
                         notes.append(f"缺资产：{nm}（火柴人造型）")
                     elif stv != "final":
                         notes.append(f"资产未定稿：{nm}（火柴人）")
-            params["actors"] = [stick_cast.apply(x, lib) for x in params["actors"]]
+            params["actors"] = [x if cards.has_card(x, lib) else stick_cast.apply(x, lib) for x in params["actors"]]
             notes = list(dict.fromkeys(notes))
+        if template == "stick" and any(x.get("asset") or x.get("costume") for x in params.get("actors", [])):
+            cn = []   # character cards and costumes on the comic figure
+            params = cards.apply_stick(params, cn, card_seen, ln.get("scene", ""))
+            notes += cn
+            for x in subs + ([sub] if sub else []):   # what somebody says points at them
+                a = next((a for a in params["actors"] if a.get("_costume") and x.get("who") and x["who"] == a.get("name")), None)
+                if a and "x" in a:
+                    x["say_x"] = a["x"]
         if template == "stick":
             if FIG and "figure" not in params:
                 params["figure"] = FIG

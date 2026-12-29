@@ -322,7 +322,7 @@ export const SayBubble: React.FC<{text: string; f: number; from: number; to: num
       <div style={{position: 'relative', maxWidth: 1240, padding: '30px 46px', background: 'rgba(252,248,238,.96)', borderRadius: 34, boxShadow: '0 12px 40px rgba(0,0,0,.45)',
         fontFamily: FONT, fontSize: 48, fontWeight: 700, color: '#1b1d26', lineHeight: 1.45, textAlign: 'center', transform: `scale(${0.7 + 0.3 * s})`, transformOrigin: `${tail} 100%`}}>
         {text.replace(/【|】/g, '')}
-        <div style={{position: 'absolute', left: `calc(50% + ${off - 22}px)`, bottom: -34, width: 0, height: 0, borderLeft: '22px solid transparent', borderRight: '22px solid transparent',
+        <div style={{position: 'absolute', left: `clamp(34px, calc(50% + ${off - 22}px), calc(100% - 78px))`, bottom: -34, width: 0, height: 0, borderLeft: '22px solid transparent', borderRight: '22px solid transparent',
           borderTop: '36px solid rgba(252,248,238,.96)'}} />
       </div>
     </div>

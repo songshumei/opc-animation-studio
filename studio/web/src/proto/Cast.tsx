@@ -1,4 +1,4 @@
-// 人物与布景: for a shot drawn by the acting figure (actor) or the 3D army (army3d), the place, who is in it, what they wear
+// 人物与布景: for a shot drawn by the acting figure (actor), the 3D army (army3d) or, when dressed from the libraries, the comic figure (stick), the place, who is in it, what they wear
 // and what they feel, picked from the libraries by picture. Somebody with a character card only changes look and faces here:
 // the face, the build and the colour live on the card. The gallery sits beside the preview, so a pick shows at once.
 import React, {useEffect, useState} from 'react';
@@ -53,10 +53,10 @@ export function CastPanel({project, episode, shot, no}: {project: string; episod
   return (
     <div className="pp-card ct">
       <div className="pp-h"><b>{tx('人物与布景')}</b></div>
-      <div className="ct-row">{thumb('places', cast.place)}
+      {cast.template !== 'stick' && <div className="ct-row">{thumb('places', cast.place)}
         <span className="ct-name">{cast.place ? name('places', cast.place) : <span className="dim">{tx('没有布景')}</span>}</span>
         <button className="pp-chip" onClick={() => setPick({kind: 'places', paths: [['params', 'place']], label: tx('布景')})}>{tx('更换')}</button>
-      </div>
+      </div>}
       {rows.map(([p, ...more]) => (
         <div className="ct-row" key={p.path.join('.')}>
           {p.card ? <span className="ct-dot" style={{background: p.color}} /> : thumb('costumes', p.costume ?? null)}
