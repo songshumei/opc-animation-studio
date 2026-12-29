@@ -7,8 +7,9 @@ import React from 'react';
  */
 export type Pt = [number, number];
 export type Costume = {
-  robe: string; trim: string; inner: string; len: number; flare: number; sleeve: 'tight' | 'wide'; pants: string; boots: string; belt: string; cape?: string;
-  armor?: {kind: 'scale' | 'plate'; color: string; edge: string; shoulder?: boolean; skirt?: number; bows?: string};
+  robe: string; trim: string; inner: string; len: number; flare: number; sleeve: 'tight' | 'wide'; pants: string; boots: string; belt?: string; cape?: string;
+  collar?: 'cross' | 'round' | 'suit' | 'open' | 'stand'; cuff?: string; tie?: string; shoes?: boolean;
+  armor?: {kind: 'scale' | 'plate'; mirror?: string; color: string; edge: string; shoulder?: boolean; skirt?: number; bows?: string};
   hat: {kind: string; color: string; trim?: string};
 };
 /** what stays the same in a person, whatever they wear or feel */
@@ -93,6 +94,15 @@ export const Hat: React.FC<{hat: Costume['hat']; hair: string}> = ({hat, hair}) 
     <path d="M20,-34 L26,-42 L-40,-68 L-52,-58 L-44,-48Z" fill={c} {...st} /><path d="M18,-38 L-42,-60" stroke={t} strokeWidth={3} /></g>;
   if (hat.kind === 'tall') return <g>{cap}<path d="M-24,-34 Q-36,-62 -52,-84 Q-40,-98 -22,-92 Q0,-70 14,-38 Q-4,-46 -24,-34Z" fill={c} {...st} /><path d="M-14,-40 Q-22,-66 -38,-90 M2,-42 Q-8,-66 -26,-90" stroke={tone(c, 1.35)} strokeWidth={2.6} fill="none" /><path d="M-27,-40 Q-4,-51 16,-40" stroke={t} strokeWidth={6} fill="none" /><circle cx={-6} cy={-47} r={4.5} fill={t} stroke={INK} strokeWidth={2.4} /></g>;
   if (hat.kind === 'helmet') return <g><path d="M30,-20 Q26,-50 -4,-52 Q-38,-48 -38,-8 L-34,20 L-18,18 L-16,-12Z" fill={c} {...st} /><path d="M-34,-14 Q0,-26 29,-20" stroke={t} strokeWidth={4} fill="none" /></g>;
+  if (hat.kind === 'jinxian') return <g>{cap}<path d="M-34,-20 L-38,8 L-27,12 L-22,-12Z" fill={tone(c, 0.8)} {...st} /><path d="M27,-27 L37,-78 L-36,-47 L-37,-16 Q-6,-40 27,-27Z" fill={c} {...st} /><path d="M30,-68 L-30,-42 M29,-58 L-31,-34" stroke={t} strokeWidth={3} /><path d="M-36,-20 Q-4,-42 28,-29" stroke={t} strokeWidth={5} fill="none" /></g>;
+  if (hat.kind === 'wubian') return <g>{cap}<path d="M29,-24 Q34,-62 -2,-66 Q-40,-64 -41,-22 L-37,14 L-25,12 Q-23,-13 -8,-19 Q10,-27 29,-24Z" fill={c} {...st} /><path d="M-30,-50 L20,-32 M-14,-60 L28,-44 M-38,-34 L0,-22 M-34,-22 L8,-62 M-20,-16 L24,-54" stroke={tone(c, 1.35)} strokeWidth={1.8} /><path d="M-39,-14 Q-6,-34 29,-26" stroke={t} strokeWidth={7} fill="none" /></g>;
+  if (hat.kind === 'futou') return <g>{cap}<path d="M-36,-14 Q-54,-6 -52,26 M-33,-10 Q-44,6 -40,34" stroke={INK} strokeWidth={10} fill="none" strokeLinecap="round" /><path d="M-36,-14 Q-54,-6 -52,26 M-33,-10 Q-44,6 -40,34" stroke={c} strokeWidth={5} fill="none" strokeLinecap="round" />
+    <path d="M28,-25 Q32,-48 10,-51 Q6,-76 -18,-73 Q-44,-68 -40,-30 L-36,2 L-25,6 Q-22,-11 -9,-18 Q8,-27 28,-25Z" fill={c} {...st} /><path d="M10,-51 Q-8,-52 -24,-40 M-39,-20 Q-8,-34 28,-28" stroke={tone(c, 1.35)} strokeWidth={2.6} fill="none" /></g>;
+  if (hat.kind === 'dome') return <g>{cap}<path d="M-4,-54 Q-10,-78 -34,-84 Q-24,-92 -8,-86 Q8,-78 4,-54Z" fill={t} {...st} /><path d="M31,-20 Q30,-56 -2,-58 Q-39,-55 -40,-14 L-52,28 Q-34,38 -16,30 L-17,-6 Q4,-22 31,-20Z" fill={c} {...st} /><path d="M-40,-14 Q-4,-34 31,-22" stroke={t} strokeWidth={6} fill="none" /><path d="M-43,2 L-18,8 M-47,15 L-17,20" stroke={tone(c, 0.6)} strokeWidth={3} /></g>;
+  if (hat.kind === 'wrap') return <g>{cap}<path d="M-34,-22 L-58,-34 L-52,-18 L-60,-4 L-34,-14Z" fill={tone(c, 0.82)} {...st} /><path d="M28,-24 Q14,-54 -14,-50 Q-42,-44 -39,-6 Q-20,-18 -2,-22 Q12,-27 28,-24Z" fill={c} {...st} /><path d="M20,-34 Q-10,-40 -34,-20" stroke={tone(c, 0.7)} strokeWidth={3} fill="none" /></g>;
+  const short = <path d="M29,-19 Q38,-45 6,-47 Q-38,-47 -38,-6 L-34,12 L-23,8 Q-24,-8 -13,-15 Q2,-12 12,-22 Q20,-17 29,-19Z" fill={hair} {...st} />;
+  if (hat.kind === 'short') return short;
+  if (hat.kind === 'peaked') return <g>{short}<path d="M-38,-18 Q-50,-54 -8,-60 Q38,-66 39,-40 L32,-24 Q-4,-36 -38,-18Z" fill={c} {...st} /><path d="M-38,-19 Q-4,-38 32,-26" stroke={INK} strokeWidth={13} fill="none" /><path d="M-38,-19 Q-4,-38 32,-26" stroke={t} strokeWidth={6} fill="none" /><path d="M26,-29 Q50,-26 54,-14 Q40,-18 28,-17Z" fill={tone(c, 0.55)} {...st} /></g>;
   if (hat.kind === 'none') return cap;
   return <g>{cap}<circle cx={-10} cy={-46} r={13} fill={hair} {...st} /><path d="M-22,-37 Q-10,-32 2,-38" stroke={INK} strokeWidth={9} fill="none" strokeLinecap="round" /><path d="M-22,-37 Q-10,-32 2,-38" stroke={c} strokeWidth={5} fill="none" strokeLinecap="round" /></g>;
 };
@@ -107,7 +117,7 @@ export const Dressed: React.FC<{F: FrameLike; was: FrameLike; f: number; c: Cost
   const o = (w: number, col: string, d: string, key?: string) => <g key={key} fill="none" strokeLinecap="round" strokeLinejoin="round"><path d={d} stroke={INK} strokeWidth={w + 9} /><path d={d} stroke={col} strokeWidth={w} /></g>;
   // ---- legs
   const foot = (an: Pt, so: number) => { const a = (so * Math.PI) / 180, r = (x: number, y: number): Pt => [an[0] + x * Math.cos(a) + y * Math.sin(a), an[1] - x * Math.sin(a) + y * Math.cos(a)]; return poly([r(-1, 3), r(20, 5)]); };
-  const leg = (i: number) => { const l = F.legs[i], d = i ? 0.72 : 1, m = mixP(l[1], l[2], 0.25); return <g>{o(27 * wide, tone(c.pants, d), poly([l[0], l[1], l[2]]))}{o(22, tone(c.boots, d), foot(l[2], F.soles[i]))}<path d={poly([m, l[2]])} stroke={tone(c.boots, d)} strokeWidth={27 * wide} strokeLinecap="round" /></g>; };
+  const leg = (i: number) => { const l = F.legs[i], d = i ? 0.72 : 1, m = mixP(l[1], l[2], 0.25); return <g>{o(27 * wide, tone(c.pants, d), poly([l[0], l[1], l[2]]))}{o(22, tone(c.boots, d), foot(l[2], F.soles[i]))}<path d={c.shoes ? '' : poly([m, l[2]])} stroke={tone(c.boots, d)} strokeWidth={27 * wide} strokeLinecap="round" /></g>; };
   // ---- the skirt of the coat: wraps whatever the legs do, down to `len` of their length
   const onLeg = (l: Pt[], u: number): Pt => (u < 0.5 ? mixP(l[0], l[1], u * 2) : mixP(l[1], l[2], u * 2 - 1));
   const hang = (len: number, flare: number, pad = 0): {front: Pt[]; back: Pt[]} => {
@@ -134,6 +144,14 @@ export const Dressed: React.FC<{F: FrameLike; was: FrameLike; f: number; c: Cost
       rows.push(sc ? <path key={x + '_' + y} d={`M${x},${y} q${w / 2},${h * 1.25} ${w},0`} stroke={tone(c.armor.color, 1.38)} strokeWidth={1.9} fill="none" />
         : <g key={x + '_' + y}><rect x={x} y={y} width={w} height={h} stroke={tone(c.armor.color, 0.55)} strokeWidth={2} fill={r % 2 ? tone(c.armor.color, 1.1) : 'none'} /><circle cx={x + w / 2} cy={y + 4} r={1.6} fill={c.armor.edge} /></g>);
   }
+  if (c.armor?.mirror) [[B * 0.5, 17], [-B * 0.72, 15]].forEach(([x, w], i) => rows.push(<g key={'m' + i + '_0'}><ellipse cx={x} cy={-TL * 0.52} rx={w} ry={21} fill={c.armor!.mirror} stroke={INK} strokeWidth={4} /><path d={`M${x - w * 0.5},${-TL * 0.52 - 6} q${w * 0.4},-9 ${w * 0.8},-6`} stroke="#fff" strokeWidth={3} fill="none" strokeLinecap="round" opacity={0.8} /></g>));
+  // ---- how the coat closes. cross: to its wearer's right, the edge we see runs from the neck down to the front
+  const V = (x: number, y: number) => `${x.toFixed(1)},${(y * TL).toFixed(1)}`, kind = c.collar ?? 'cross', line = (d: string, col: string, w: number) => <path d={d} stroke={col} strokeWidth={w} fill="none" strokeLinejoin="round" strokeLinecap="round" />;
+  const neck = kind === 'round' ? <g>{line(`M-22,${-TL - 1} Q4,${-TL + 15} 26,${-TL + 1}`, INK, 15)}{line(`M-22,${-TL - 1} Q4,${-TL + 15} 26,${-TL + 1}`, c.trim, 8)}{line(`M${V(B * 0.45, -0.86)} L${V(B * 0.4, 0)}`, tone(c.robe, 0.7), 3)}</g>
+    : kind === 'suit' ? <g><path d={`M0,${-TL - 8} L${V(B * 0.86, -0.42)} L${B + 8},${-TL - 8}Z`} fill={c.inner} />{c.tie && line(`M${V(B * 0.72, -0.98)} L${V(B * 0.92, -0.46)}`, c.tie, 8)}{line(`M-3,${-TL - 8} L${V(B * 0.86, -0.42)} L${V(B * 0.8, 0.1)}`, tone(c.robe, 0.55), 4)}{line(`M${V(2, -0.98)} L${V(B * 0.12, -0.76)} L${V(B * 0.4, -0.74)}`, tone(c.robe, 0.55), 3.4)}<circle cx={B * 0.72} cy={-TL * 0.3} r={3} fill={tone(c.robe, 0.45)} /></g>
+    : kind === 'open' ? <g><path d={`M${B * 0.1},${-TL - 8} L${B * 0.42},14 L${B + 8},14 L${B + 8},${-TL - 8}Z`} fill={c.inner} />{line(`M${B * 0.1},${-TL - 8} L${B * 0.42},14`, INK, 4)}{line(`M-20,${-TL + 2} Q-4,${-TL + 14} ${B * 0.16},${-TL + 12}`, c.trim, 9)}</g>
+    : kind === 'stand' ? <g>{line(`M-22,${-TL} Q4,${-TL + 9} 26,${-TL}`, INK, 17)}{line(`M-22,${-TL} Q4,${-TL + 9} 26,${-TL}`, c.trim, 10)}{line(`M${V(B * 0.6, -0.9)} L${V(B * 0.6, 0.1)}`, tone(c.robe, 0.6), 3.4)}{[-0.74, -0.52, -0.3].map((y) => <circle key={y} cx={B * 0.76} cy={y * TL} r={3.6} fill={c.inner} stroke={INK} strokeWidth={1.6} />)}<path d={`M${V(-B * 0.2, -0.68)} h${B * 0.55} v13 h${-B * 0.55}Z`} fill="none" stroke={tone(c.robe, 0.6)} strokeWidth={3} /></g>
+    : <g><path d={`M${-6},${-TL - 8} L${B * 0.55},${-TL * 0.62} L${B + 6},${-TL - 8}Z`} fill={c.inner} />{line(`M${-12},${-TL - 8} L${B * 0.6},${-TL * 0.58} L${B * 0.15},${-8}`, c.trim, 8)}</g>;
   // ---- arms
   const arm = (i: number) => {
     const [s, el, ha] = F.arms[i] as [Pt, Pt, Pt], d = i ? 0.74 : 1, col = tone(c.robe, d), hand = o(25, tone(skin, i ? 0.8 : 1), poly([ha, add(ha, [0.1, 0])]));
@@ -144,7 +162,7 @@ export const Dressed: React.FC<{F: FrameLike; was: FrameLike; f: number; c: Cost
       return <g>{hand}{o(29, col, poly([s, el]))}<path d={bell} fill={col} stroke={INK} strokeWidth={4.5} strokeLinejoin="round" /><path d={`M${S(add(cu, [-w0[0] * 0.85, -w0[1] * 0.85]))} L${S(mixP(low, cu, 0.05))}`} stroke={tone(c.trim, d)} strokeWidth={8} strokeLinecap="round" /><path d={poly([s, el])} stroke={col} strokeWidth={26} strokeLinecap="round" /></g>;
     }
     const cu = mixP(el, ha, 0.72), pad = c.armor?.shoulder ? mixP(s, el, 0.62) : null;
-    return <g>{hand}{o(26 * wide, col, poly([s, el, mixP(el, ha, 0.8)]))}<path d={poly([cu, mixP(el, ha, 0.86)])} stroke={tone(c.trim, d)} strokeWidth={26 * wide} />
+    return <g>{hand}{o(26 * wide, col, poly([s, el, mixP(el, ha, 0.8)]))}<path d={poly([cu, mixP(el, ha, 0.86)])} stroke={tone(c.cuff ?? c.trim, d)} strokeWidth={26 * wide} />
       {pad && <g>{o(33 * wide, tone(c.armor!.color, d), poly([s, pad]))}{[0.25, 0.55, 0.85].map((u) => { const p = mixP(s, pad, u), L = Math.hypot(pad[0] - s[0], pad[1] - s[1]) || 1, n: Pt = [-(pad[1] - s[1]) / L * 16 * wide, (pad[0] - s[0]) / L * 16 * wide]; return <path key={u} d={poly([add(p, n), add(p, [-n[0], -n[1]])])} stroke={tone(c.armor!.edge, d)} strokeWidth={2.6} />; })}</g>}</g>;
   };
   // ---- the cape: from the shoulders, trailing
@@ -161,8 +179,8 @@ export const Dressed: React.FC<{F: FrameLike; was: FrameLike; f: number; c: Cost
     {c.cape && <path d={capeD} fill={tone(c.cape, 0.72)} stroke={INK} strokeWidth={5} strokeLinejoin="round" />}
     {arm(1)}{leg(1)}{leg(0)}
     <path d={cloth(sk)} fill={c.robe} stroke={INK} strokeWidth={5} strokeLinejoin="round" />
-    <path d={hemLine(sk, 0.2)} stroke={c.trim} strokeWidth={8} fill="none" />
-    <path d={`M${S([F.hip[0] + 8, F.hip[1]])} L${S(mixP(sk.front[6], sk.back[6], 0.3))}`} stroke={c.len > 0.8 ? c.trim : tone(c.robe, 0.7)} strokeWidth={c.len > 0.8 ? 7 : 3} fill="none" />
+    <path d={hemLine(sk, 0.2)} stroke={c.collar === 'round' ? tone(c.robe, 0.72) : c.trim} strokeWidth={8} fill="none" />
+    <path d={`M${S([F.hip[0] + 8, F.hip[1]])} L${S(mixP(sk.front[6], sk.back[6], 0.3))}`} stroke={c.len > 0.8 && c.collar !== 'round' ? c.trim : tone(c.robe, 0.7)} strokeWidth={c.len > 0.8 && c.collar !== 'round' ? 7 : 3} fill="none" />
     <path d={`M${S([F.hip[0] - 10, F.hip[1] + 10])} L${S(mixP(sk.front[6], sk.back[6], 0.72))}`} stroke={tone(c.robe, 0.7)} strokeWidth={3} fill="none" />
     {ar && <g><path d={cloth(ar, 5)} fill={c.armor!.color} stroke={INK} strokeWidth={5} strokeLinejoin="round" />{[1, 0.55].map((u) => <path key={u} d={(() => { const j = Math.round(6 * u) as number, a = ar.front[j], b = ar.back[j]; return `M${S(add(a, [-3, -4]))} Q${S(add(mixP(a, b, 0.5), [0, 3]))} ${S(add(b, [3, -4]))}`; })()} stroke={c.armor!.edge} strokeWidth={3} fill="none" />)}
       {[0.2, 0.4, 0.6, 0.8].map((u) => <path key={u} d={poly([mixP(ar.front[1], ar.back[1], u), mixP(ar.front[6], ar.back[6], u)])} stroke={tone(c.armor!.color, 0.55)} strokeWidth={2.4} />)}</g>}
@@ -171,11 +189,10 @@ export const Dressed: React.FC<{F: FrameLike; was: FrameLike; f: number; c: Cost
       <path d={trunk} fill={c.robe} stroke={INK} strokeWidth={5} strokeLinejoin="round" />
       <g clipPath={`url(#${uid})`}>
         {/* the coat closes to its wearer's right: the edge we see runs from the neck down to the front */}
-        <path d={`M${-6},${-TL - 8} L${B * 0.55},${-TL * 0.62} L${B + 6},${-TL - 8}Z`} fill={c.inner} />
-        <path d={`M${-12},${-TL - 8} L${B * 0.6},${-TL * 0.58} L${B * 0.15},${-8}`} stroke={c.trim} strokeWidth={8} fill="none" strokeLinejoin="round" />
+        {neck}
         {c.armor && <g><path d={`M${-B - 9},${-TL + 20} Q0,${-TL + 34} ${B + 9},${-TL + 22} L${B + 9},14 L${-B - 9},14Z`} fill={c.armor.color} /><g style={{clipPath: `inset(0)`}}>{rows.filter((r: any) => Number(String(r.key).split('_')[1]) > -TL + 24)}</g>
           <path d={`M${-B - 9},${-TL + 20} Q0,${-TL + 34} ${B + 9},${-TL + 22}`} stroke={c.armor.edge} strokeWidth={5} fill="none" /></g>}
-        <path d={`M${-B - 6},-3 Q0,6 ${B + 6},-3`} stroke={INK} strokeWidth={16} fill="none" /><path d={`M${-B - 6},-3 Q0,6 ${B + 6},-3`} stroke={c.belt} strokeWidth={9} fill="none" />
+        {c.belt && <g><path d={`M${-B - 6},-3 Q0,6 ${B + 6},-3`} stroke={INK} strokeWidth={16} fill="none" /><path d={`M${-B - 6},-3 Q0,6 ${B + 6},-3`} stroke={c.belt} strokeWidth={9} fill="none" /></g>}
       </g>
       {c.armor?.bows && [[B * 0.5, -TL * 0.66], [-B * 0.62, -TL * 0.7]].map(([x, y], i) => <g key={i} transform={`translate(${x},${y})`}><path d="M0,0 L-11,-7 L-10,6Z M0,0 L11,-7 L10,6Z" fill={c.armor!.bows} stroke={INK} strokeWidth={2.4} strokeLinejoin="round" /><path d={`M0,2 l-5,${17 + wind} M0,2 l5,${18 - wind}`} stroke={c.armor!.bows} strokeWidth={4} strokeLinecap="round" /></g>)}
       <path d={trunk} fill="none" stroke={INK} strokeWidth={5} strokeLinejoin="round" />

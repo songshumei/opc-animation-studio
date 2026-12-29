@@ -4,9 +4,11 @@
 #   era / occasion   for finding it: court 朝服 | armor 铠甲 | uniform 制服军装 | daily 日常
 #   mark             the main colour; a character card replaces it with that person's own colour. "@mark" = use it here
 #   robe trim inner  the coat, its edges, the collar underneath;   len 0..1 how far down the legs it reaches;  flare 0..1
-#   sleeve           tight | wide;   pants, boots, belt = colours;   cape = colour (leave out = none)
-#   armor            {kind = "scale" | "plate", color, edge, shoulder = true, skirt = 0..1, bows = colour of the ribbon bows}
-#   hat              {kind = "forked" | "long" | "tall" | "knot" | "helmet" | "none", color, trim}
+#   collar           cross 交领 (default) | round 圆领 | suit 翻领 + shirt (tie = colour) | open 敞怀 | stand 立领 with buttons
+#   sleeve           tight | wide;   pants, boots, belt = colours (no belt = leave out);   cape = colour (leave out = none)
+#   cuff             colour of the cuffs when it is not the trim;   shoes = true: low shoes, the trousers reach the ankle
+#   armor            {kind = "scale" | "plate", color, edge, shoulder = true, skirt = 0..1, bows = colour of the ribbon bows, mirror = colour of the round breast plates}
+#   hat              {kind = "forked" 双角冠 | "long" 长冠 | "tall" 高冠 | "knot" 发髻 | "helmet" | "jinxian" 进贤冠 | "wubian" 武弁 | "futou" 幞头 | "dome" 兜鍪 | "wrap" 头巾 | "short" 短发 | "peaked" 大檐帽 | "none", color, trim}
 #   source / guess   what is known from finds or texts, and what is our own reading. Always say which is which
 
 [warring-soldier]
@@ -88,3 +90,184 @@ belt = "#c79a3e"
 hat = {kind = "tall", color = "#221e28", trim = "#c79a3e"}
 source = "长衣参照马山一号楚墓出土衣物：交领右衽、长袖、宽缘边"
 guess = "高冠的样子和配色没有查到实物，按文献里的高冠推想"
+
+[warring-commoner]
+zh = "战国·平民"
+en = "Warring States commoner"
+era = "战国"
+occasion = "daily"
+mark = "#a88f68"
+robe = "@mark"
+trim = "#8a7350"
+inner = "#e6d9bd"
+len = 0.4
+flare = 0.45
+sleeve = "tight"
+pants = "#7d6e58"
+boots = "#5a4632"
+belt = "#6b5236"
+hat = {kind = "wrap", color = "#c9b896"}
+source = "及膝短衣、裹头巾见战国秦汉人形俑（沈从文的研究）；平民穿本色麻布，故称布衣"
+guess = "头巾的系法"
+
+[han-court]
+zh = "汉·朝服"
+en = "Han court robe"
+era = "汉"
+occasion = "court"
+mark = "#8c2f2c"
+robe = "#2b2830"
+trim = "@mark"
+inner = "#f3e8d0"
+len = 0.93
+flare = 0.66
+sleeve = "wide"
+pants = "#2a2630"
+boots = "#1f1b22"
+belt = "@mark"
+hat = {kind = "jinxian", color = "#221e28", trim = "@mark"}
+source = "《后汉书·舆服志下》：进贤冠“前高七寸，后高三寸，长八寸”，文儒者之服；祠祀服皂缯袍单衣、绛缘领袖"
+guess = "平时朝服的颜色随五时变，这里统一用黑袍；缘边颜色用来认人"
+
+[han-soldier]
+zh = "汉·士兵甲"
+en = "Han soldier"
+era = "汉"
+occasion = "armor"
+mark = "#a5382f"
+robe = "@mark"
+trim = "#e6d3ac"
+inner = "#f0e4cb"
+len = 0.44
+flare = 0.5
+sleeve = "tight"
+pants = "#5d5346"
+boots = "#2b262a"
+belt = "#3a2a20"
+armor = {kind = "plate", color = "#3f3d44", edge = "#b9a47c", shoulder = true, skirt = 0.14}
+hat = {kind = "wubian", color = "#3a343c", trim = "#b8372e"}
+source = "《后汉书·舆服志下》：武吏常赤帻；黑漆铁札甲见汉墓出土铁甲"
+guess = "弁的网纹画法；甲裙长短"
+
+[han-general]
+zh = "汉·将军甲"
+en = "Han general"
+era = "汉"
+occasion = "armor"
+mark = "#7c2a3a"
+robe = "@mark"
+trim = "#dcbf84"
+inner = "#f3e8d0"
+len = 0.58
+flare = 0.58
+sleeve = "tight"
+pants = "#40343c"
+boots = "#241f24"
+belt = "#c79a3e"
+cape = "@mark"
+armor = {kind = "scale", color = "#45434c", edge = "#c79a3e", shoulder = true, skirt = 0.26}
+hat = {kind = "wubian", color = "#2a262e", trim = "#c79a3e"}
+source = "《后汉书·舆服志下》：武冠即武弁大冠，诸武官冠之；鱼鳞甲见西汉中山靖王刘胜墓、海昏侯墓"
+guess = "披风是为了远看认得出人；冠上的金边"
+
+[tang-court]
+zh = "唐·官服"
+en = "Tang official"
+era = "唐"
+occasion = "court"
+mark = "#6b3a78"
+robe = "@mark"
+trim = "#f0e2c4"
+inner = "#f3e8d0"
+cuff = "@mark"
+collar = "round"
+len = 0.86
+flare = 0.42
+sleeve = "tight"
+pants = "#e4d8c0"
+boots = "#211d24"
+belt = "#d9b45a"
+hat = {kind = "futou", color = "#26222a"}
+source = "《旧唐书·舆服志》：三品以上服紫、金玉带，四品深绯，五品浅绯，六品深绿，七品浅绿；折上巾、乌皮六合靴贵贱通用"
+guess = "领口浅色边是为了看得清。用在角色卡上时，标志色要按人物品级选"
+
+[tang-general]
+zh = "唐·将军甲"
+en = "Tang general"
+era = "唐"
+occasion = "armor"
+mark = "#b04a2a"
+robe = "@mark"
+trim = "#e8d2a0"
+inner = "#f3e8d0"
+len = 0.6
+flare = 0.55
+sleeve = "tight"
+pants = "#5a4438"
+boots = "#241f24"
+belt = "#8a3a2a"
+cape = "@mark"
+armor = {kind = "plate", color = "#8c8a8e", edge = "#d9b45a", shoulder = true, skirt = 0.34, mirror = "#c79a4a"}
+hat = {kind = "dome", color = "#7c7a82", trim = "#c8452e"}
+source = "参照唐代武士俑、天王像：胸前左右圆护、披膊、膝裙、兜鍪；《唐六典》甲制十三种，第一为明光甲"
+guess = "圆护甲是不是文献里的明光甲，学界有争议，所以名字不写明光铠；盔缨和披风"
+
+[modern-suit]
+zh = "现代·西装"
+en = "Business suit"
+era = "现代"
+occasion = "court"
+mark = "#36435c"
+robe = "@mark"
+trim = "@mark"
+inner = "#f5f5f2"
+cuff = "#f5f5f2"
+tie = "#a8372f"
+collar = "suit"
+len = 0.17
+flare = 0.1
+sleeve = "tight"
+pants = "@mark"
+boots = "#2a2320"
+shoes = true
+hat = {kind = "short", color = "#2a2228"}
+source = "现代常见样式"
+
+[modern-uniform]
+zh = "现代·制服"
+en = "Service uniform"
+era = "现代"
+occasion = "uniform"
+mark = "#4d6650"
+robe = "@mark"
+trim = "@mark"
+inner = "#d9b45a"
+collar = "stand"
+len = 0.19
+flare = 0.14
+sleeve = "tight"
+pants = "@mark"
+boots = "#26211f"
+belt = "#4a3423"
+hat = {kind = "peaked", color = "@mark", trim = "#c79a3e"}
+source = "现代常见样式，不对应任何真实国家、军队、机构，没有徽章"
+guess = "整体"
+
+[modern-casual]
+zh = "现代·便装"
+en = "Casual clothes"
+era = "现代"
+occasion = "daily"
+mark = "#4f8a8b"
+robe = "@mark"
+trim = "@mark"
+inner = "#f2efe6"
+collar = "open"
+len = 0.13
+flare = 0.12
+sleeve = "tight"
+pants = "#44587a"
+boots = "#e9e4da"
+shoes = true
+hat = {kind = "short", color = "#2a2228"}
+source = "现代常见样式"

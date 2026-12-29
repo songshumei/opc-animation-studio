@@ -166,6 +166,12 @@ const hatGeo = (h: Costume['hat'], hair: string) => {
   if (h.kind === 'forked') P.push([new THREE.CylinderGeometry(0.175, 0.202, 0.1, 12), h.color, [0, 0.105, -0.02], [-0.16, 0, 0]], [new THREE.CylinderGeometry(0.205, 0.208, 0.026, 12), t, [0, 0.062, -0.014], [-0.16, 0, 0]], [bx(0.085, 0.17, 0.05), h.color, [-0.062, 0.2, -0.085], [-0.75, 0, 0.12]], [bx(0.085, 0.17, 0.05), h.color, [0.062, 0.2, -0.085], [-0.75, 0, -0.12]], [bx(0.085, 0.05, 0.13), h.color, [-0.072, 0.24, -0.185], [0.25, 0, 0.12]], [bx(0.085, 0.05, 0.13), h.color, [0.072, 0.24, -0.185], [0.25, 0, -0.12]]);
   else if (h.kind === 'long') P.push([new THREE.SphereGeometry(0.07, 8, 6), hair, [0, 0.19, -0.06]], [bx(0.13, 0.05, 0.42), h.color, [0, 0.25, -0.09], [0.42, 0, 0]], [bx(0.02, 0.056, 0.424), t, [0, 0.252, -0.09], [0.42, 0, 0]]);
   else if (h.kind === 'tall') P.push([new THREE.CylinderGeometry(0.075, 0.15, 0.32, 8), h.color, [0, 0.26, -0.1], [-0.5, 0, 0]], [new THREE.CylinderGeometry(0.158, 0.162, 0.03, 8), t, [0, 0.145, -0.03], [-0.08, 0, 0]]);
+  else if (h.kind === 'jinxian') P.push([bx(0.23, 0.2, 0.05), h.color, [0, 0.2, 0.13], [0.12, 0, 0]], [bx(0.23, 0.03, 0.36), h.color, [0, 0.245, -0.03], [-0.42, 0, 0]], [bx(0.23, 0.12, 0.3), h.color, [0, 0.15, -0.03], [-0.12, 0, 0]], [bx(0.03, 0.034, 0.362), t, [0, 0.248, -0.03], [-0.42, 0, 0]], [new THREE.CylinderGeometry(0.204, 0.206, 0.035, 12), t, [0, 0.08, -0.01], [-0.12, 0, 0]]);
+  else if (h.kind === 'wubian') P.push([new THREE.SphereGeometry(0.213, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), h.color, [0, 0.045, -0.024], [-0.16, 0, 0], [1, 1.22, 1]], [new THREE.CylinderGeometry(0.212, 0.214, 0.035, 12), t, [0, 0.07, -0.014], [-0.14, 0, 0]]);
+  else if (h.kind === 'futou') P.push([new THREE.SphereGeometry(0.21, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.52), h.color, [0, 0.03, -0.018], [-0.2, 0, 0]], [new THREE.SphereGeometry(0.115, 10, 7), h.color, [0, 0.235, -0.075], undefined, [1.15, 1, 0.85]], [bx(0.03, 0.26, 0.012), h.color, [-0.06, -0.03, -0.235], [0.14, 0, 0.12]], [bx(0.03, 0.26, 0.012), h.color, [0.06, -0.03, -0.235], [0.14, 0, -0.12]]);
+  else if (h.kind === 'dome') P.push([new THREE.SphereGeometry(0.214, 12, 7, 0, Math.PI * 2, 0, Math.PI * 0.53), h.color, [0, 0.03, -0.012], [-0.12, 0, 0]], [new THREE.CylinderGeometry(0.212, 0.29, 0.24, 12, 1, true, Math.PI * 0.36, Math.PI * 1.28), tone(h.color, 0.8), [0, -0.07, -0.01]], [new THREE.CylinderGeometry(0.217, 0.219, 0.032, 12), t, [0, 0.055, -0.006], [-0.1, 0, 0]], [cone(0.045, 0.2), t, [0, 0.32, -0.04], [-0.25, 0, 0]]);
+  else if (h.kind === 'wrap') P.push([new THREE.SphereGeometry(0.212, 12, 7, 0, Math.PI * 2, 0, Math.PI * 0.5), h.color, [0, 0.03, -0.018], [-0.22, 0, 0]], [cone(0.05, 0.12), tone(h.color, 0.8), [-0.045, 0.02, -0.24], [0, 0, 1.2]], [cone(0.05, 0.12), tone(h.color, 0.8), [0.045, 0.02, -0.24], [0, 0, -1.2]]);
+  else if (h.kind === 'peaked') P.push([new THREE.CylinderGeometry(0.245, 0.2, 0.09, 14), h.color, [0, 0.16, -0.01], [-0.06, 0, 0]], [new THREE.CylinderGeometry(0.203, 0.205, 0.05, 14), t, [0, 0.095, -0.006], [-0.06, 0, 0]], [bx(0.22, 0.014, 0.12), tone(h.color, 0.5), [0, 0.07, 0.225], [0.3, 0, 0]]);
   else if (h.kind === 'helmet') P.push([new THREE.SphereGeometry(0.212, 12, 7, 0, Math.PI * 2, 0, Math.PI * 0.55), h.color, [0, 0.02, -0.014]], [cone(0.04, 0.16), t, [0, 0.28, -0.01]]);
   else if (h.kind === 'knot') P.push([new THREE.SphereGeometry(0.072, 8, 6), hair, [0.03, 0.225, -0.03]], [new THREE.CylinderGeometry(0.055, 0.062, 0.035, 8), h.color, [0.027, 0.178, -0.03]]);
   return propGeometry(P);
@@ -208,16 +214,33 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
   const defs = useMemo(() => {
     const c = new THREE.Color(color), dark = c.clone().multiplyScalar(0.55), W = '#f6f1ea';
     if (C) {
-      const skin = K?.skin ?? '#f6ece0', hair = K?.hair ?? '#2a2228', w = A._wide ?? 1, H = C.len * 1.02;
+      const skin = K?.skin ?? '#f6ece0', hair = K?.hair ?? '#2a2228', w = A._wide ?? 1, H = C.len * 1.02, fl = C.len > 0.7 ? Math.max(0.62, C.flare) : C.flare;   // a long robe is never so narrow that the knees come through
       const tube = (r0: number, r1: number, top: number, h: number, k = 10) => { const g = new THREE.CylinderGeometry(r0 * w, r1 * w, h, k, 1, true); g.translate(0, top - h / 2, 0); return g; };
       const V = {vertex: true};
       const o: Record<string, any[]> = {
-        torso: [cyl(0.17 * w, 0.215 * w, 9), N, C.robe], skirt: [tube(0.175, 0.235 + C.flare * 0.16 * (C.len / 0.6), 0.08, H + 0.08), N, C.robe, true], hem: [tube(0.232 + C.flare * 0.156 * (C.len / 0.6), 0.24 + C.flare * 0.163 * (C.len / 0.6), -H + 0.05, 0.055), N, C.trim, true],
-        belt: [tube(0.2, 0.2, 0.075, 0.06), N, C.belt, true], collar: [(() => { const a = new THREE.BoxGeometry(0.05, 0.62, 0.02); a.rotateZ(-0.24); a.translate(-0.005, 0.68, 0.2 * w); const b = new THREE.BoxGeometry(0.045, 0.3, 0.02); b.rotateZ(0.32); b.translate(-0.035, 0.84, 0.196 * w); return mergeGeometries([a, b])!; })(), N, C.trim],
+        torso: [cyl(0.17 * w, 0.215 * w, 9), N, C.robe], skirt: [tube(0.175, 0.235 + fl * 0.16 * (C.len / 0.6), 0.08, H + 0.08), N, C.robe, true], hem: [tube(0.232 + fl * 0.156 * (C.len / 0.6), 0.24 + fl * 0.163 * (C.len / 0.6), -H + 0.05, 0.055), N, C.trim, true],
+        belt: [tube(0.2, 0.2, 0.075, 0.06), N, C.belt, true], collar: [(() => { const kd = C.collar ?? 'cross', bx = (a: number, h: number, x: number, y: number, z: number, rz = 0) => { const g = new THREE.BoxGeometry(a, h, 0.02); g.rotateZ(rz); g.translate(x, y, z * w); return g; };
+          if (kd === 'round' || kd === 'stand') { const g = new THREE.TorusGeometry(0.115 * w, kd === 'stand' ? 0.034 : 0.022, 6, 14); g.rotateX(Math.PI / 2 + 0.12); g.translate(0, 1.045, 0.012); return g; }
+          if (kd === 'suit') return mergeGeometries([bx(0.04, 0.36, -0.052, 0.8, 0.212, 0.26), bx(0.04, 0.36, 0.052, 0.8, 0.212, -0.26)])!;
+          if (kd === 'open') return mergeGeometries([bx(0.035, 0.9, -0.075, 0.52, 0.208, 0.03), bx(0.035, 0.9, 0.075, 0.52, 0.208, -0.03)])!;
+          const a = new THREE.BoxGeometry(0.05, 0.62, 0.02); a.rotateZ(-0.24); a.translate(-0.005, 0.68, 0.2 * w); const b = new THREE.BoxGeometry(0.045, 0.3, 0.02); b.rotateZ(0.32); b.translate(-0.035, 0.84, 0.196 * w); return mergeGeometries([a, b])!; })(), N, C.collar === 'suit' ? tone(C.robe, 0.6) : C.trim],
         head: [G.head, N, skin], hat: [hatGeo(C.hat, hair), N, '#ffffff', false, V], limbU: [G.limbU, 2 * N, C.pants], limbL: [G.limbL, 2 * N, C.boots], foot: [G.foot, 2 * N, C.boots],
         armU: [cyl(0.075 * w, 0.075 * w, 7), 2 * N, C.robe], armL: [C.sleeve === 'wide' ? cyl(0.085, 0.155, 9) : cyl(0.07 * w, 0.062 * w, 7), 2 * N, C.robe, true], cuff: [C.sleeve === 'wide' ? cyl(0.15, 0.162, 9) : cyl(0.068 * w, 0.066 * w, 7), 2 * N, C.trim, true], hand: [G.hand, 2 * N, skin],
         spear: [G.spear, N, '#7a5230'], tip: [G.tip, N, '#e4e8ee'], plume: [G.plume, N, C.robe], shield: [G.shield, N, tone(C.robe, 0.6), true], boss: [G.boss, N, '#d9b45a'], pole: [G.pole, N, '#5a3a22'], cloth: [G.cloth, N, C.robe, true],
       };
+      if (C.len > 0.7) o.limbU[2] = tone(C.robe, 0.7);   // whatever shows inside a long robe is robe
+      if (C.shoes) o.limbL = [cyl(0.09, 0.08, 7), 2 * N, C.pants];
+      if (!C.belt) delete o.belt;
+      if (C.cuff) o.cuff[2] = C.cuff;
+      if (C.collar === 'round') o.hem[2] = tone(C.robe, 0.72);
+      const front = (sh: THREE.Shape) => { const g = new THREE.ShapeGeometry(sh); g.translate(0, 0, 0.206 * w); return g; }, sh = (q: number[][]) => { const p = new THREE.Shape(); q.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y))); return p; };
+      if (C.collar === 'suit') { o.shirt = [front(sh([[0, 0.62], [0.095, 1], [-0.095, 1]])), N, C.inner, true]; if (C.tie) { const g = front(sh([[0, 0.64], [0.024, 0.72], [0.016, 0.97], [-0.016, 0.97], [-0.024, 0.72]])); g.translate(0, 0, 0.005); o.tie = [g, N, C.tie, true]; } }
+      if (C.collar === 'open') o.shirt = [front(sh([[-0.07, 0.06], [0.07, 0.06], [0.07, 1], [-0.07, 1]])), N, C.inner, true];
+      if (C.collar === 'stand') o.shirt = [mergeGeometries([0.78, 0.6, 0.42, 0.24].map((y) => { const g = new THREE.SphereGeometry(0.018, 6, 5); g.translate(0, y, 0.21 * w); return g; }))!, N, C.inner];
+      if (C.armor?.mirror) { const mc = C.armor.mirror, P: Prt[] = [];
+        for (const d of [-1, 1]) for (const [q, h, col] of [[0.1, 0.02, tone(mc, 0.55)], [0.086, 0.034, mc], [0.05, 0.042, tone(mc, 0.55)], [0.04, 0.05, mc]] as [number, number, string][]) P.push([new THREE.CylinderGeometry(q, q, h, 18), col, [d * 0.108 * w, 0, -Math.abs(0.012)], [Math.PI / 2, 0, -d * 0.42]]);
+        P.push([new THREE.BoxGeometry(0.035, 0.34, 0.02), tone(C.belt ?? '#6b3a2a', 0.8), [0, -0.04, 0.02]], [new THREE.BoxGeometry(0.4 * w, 0.03, 0.02), tone(C.belt ?? '#6b3a2a', 0.8), [0, -0.135, 0.018]]);
+        o.disc = [propGeometry(P), 2 * N, '#ffffff', false, V]; }
       if (C.armor) {
         const m = {map: plateTex(C.armor.kind, C.armor.color, C.armor.edge)};
         o.plate = [cyl(0.2 * w, 0.24 * w, 12), N, '#ffffff', false, m];
@@ -303,9 +326,10 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
       at(NCK, a); at(HED, b); const nk = b.clone().sub(a).normalize(), hd = a.clone().addScaledVector(nk, 0.2);
       if (C) {
         at(HIP, a); at(NCK, b); const tr = b.clone().sub(a), up1 = tr.clone().normalize(), up2 = up1.clone().lerp(new THREE.Vector3(0, 1, 0), 0.75).normalize(), h0 = a.clone();
-        placed('belt', h0, up1, F); placed('hem', h0, up2, F); Y.copy(up1); X.crossVectors(Y, F).normalize(); Z.crossVectors(X, Y); M4.makeBasis(X, Y.clone().multiplyScalar(tr.length()), Z); M4.setPosition(h0); put('collar', M4);
+        placed('belt', h0, up1, F); placed('hem', h0, up2, F); Y.copy(up1); X.crossVectors(Y, F).normalize(); Z.crossVectors(X, Y); M4.makeBasis(X, Y.clone().multiplyScalar(tr.length()), Z); M4.setPosition(h0); put('collar', M4); put('shirt', M4); put('tie', M4);
         if (C.armor) {
           span('plate', h0.clone().addScaledVector(up1, 0.03), h0.clone().addScaledVector(tr, 0.8)); span('rim', h0.clone().addScaledVector(tr, 0.785), h0.clone().addScaledVector(tr, 0.83)); placed('tasset', h0, up2, F);
+          for (const d of [1, -1]) placed('disc', h0.clone().addScaledVector(tr, 0.58).addScaledVector(F, d * 0.226 * (A._wide ?? 1)), up1, F.clone().multiplyScalar(d));
           for (const d of [1, -1]) placed('bow', h0.clone().addScaledVector(tr, 0.6).addScaledVector(F, d * 0.245), up1, F.clone().multiplyScalar(d));
         }
         if (C.cape) placed('cape', h0.clone().addScaledVector(tr, 0.95).addScaledVector(F, -0.17), new THREE.Vector3(0, 1, 0).addScaledVector(F, 0.16 + 0.12 * go + 0.035 * Math.sin(t * 1.9 + i)), F);
@@ -361,7 +385,7 @@ const SKY: Record<string, {top: string; hor: string; warm: string; ground: strin
 export const ArmyScene: React.FC<SceneProps> = ({f, dur, params}) => {
   const P = params || {};
   const {width, height, fps} = useVideoConfig();
-  const leaders: any[] = (P.leaders ?? []).map((L: any) => ({...L, n: 1}));
+  const leaders: any[] = (P.leaders ?? []).map((L: any) => ({spears: false, shields: false, ...L, n: 1}));
   const armies: any[] = [...(P.armies?.length ? P.armies : [P]).filter((A: any) => A.n !== 0), ...leaders];
   const place = P._place;
   const S = SKY[P.sky ?? place?.sky3] ?? SKY.dawn, t = f / fps;
@@ -376,7 +400,7 @@ export const ArmyScene: React.FC<SceneProps> = ({f, dur, params}) => {
     orbit: [{t: 0, pos: [R * 0.7, R * 0.4, R * 1.1], look: [0, 0, 0], fov: 42}, {t: 1, pos: [-R * 0.7, R * 0.95, R * 1.3], look: [0, 0, 0], fov: 42}],
   };
   const RA = useMemo(() => { let r = 6; for (const A of armies) for (const p of planOf(A)) for (const s of p.slots) r = Math.max(r, Math.abs(s.x + (A.x ?? 0)), Math.abs(s.z + (A.z ?? 0))); return r; }, [JSON.stringify(armies)]);
-  const earth = useEarthTex(S.ground, false, 5, [150, 150]);
+  const earth = useEarthTex(place?.ground3 ?? S.ground, false, 5, [150, 150]);
   const box = R * 1.35;
   return (
     <AbsoluteFill style={{background: S.fog}}>

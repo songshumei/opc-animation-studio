@@ -362,6 +362,7 @@ const Person: React.FC<{F: Frame; f: number; scarf: string; back?: React.ReactNo
 const MOODS: Record<string, {sky: string[]; sun: string; sunA: number; far: string[]; hill: string; rim: string; grass: string}> = {
   dusk: {sky: ['#2f3558', '#8a5a78', '#e59a6e'], sun: '#ffd49a', sunA: 0.55, far: ['#6d5476', '#4c4163'], hill: '#2b2638', rim: '#f0a877', grass: '#3d3449'},
   storm: {sky: ['#20242f', '#3c4350', '#6c7078'], sun: '#aab4c0', sunA: 0.18, far: ['#434955', '#323742'], hill: '#1b1d25', rim: '#8b95a3', grass: '#2a2d37'},
+  day: {sky: ['#7fb4dc', '#b9d8e8', '#eef0e0'], sun: '#fffbe8', sunA: 0.7, far: ['#a8bcc4', '#8ea6a2'], hill: '#56604e', rim: '#e8efcf', grass: '#66705a'},
   dawn: {sky: ['#5f8fc0', '#f3c79a', '#ffe9b8'], sun: '#fff6d8', sunA: 0.95, far: ['#a99bb0', '#7f7c9c'], hill: '#4a4a63', rim: '#ffdf9e', grass: '#5e5f77'},
 };
 
@@ -552,7 +553,7 @@ export const ActorScene: React.FC<SceneProps> = ({f, dur, params}) => {
         {place?.indoor && <g><defs><linearGradient id={uid + 'w'} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={place.wall![0]} /><stop offset="1" stopColor={place.wall![1]} /></linearGradient></defs><rect width={W} height={H} fill={`url(#${uid}w)`} /></g>}
         {!place?.indoor && <g>
         <circle cx={W * 0.8} cy={H * 0.34} r={H * 0.75} fill={`url(#${uid}s)`} />
-        {P.mood !== 'storm' && <circle cx={W * 0.8} cy={H * 0.34} r={H * 0.052} fill={M.sun} opacity={0.9} />}
+        {(P.mood ?? place?.sky) !== 'storm' && <circle cx={W * 0.8} cy={H * 0.34} r={H * 0.052} fill={M.sun} opacity={0.9} />}
         <path d={ridge(0.08, 760, 170, 3)} fill={M.far[0]} opacity={0.65} />
         <path d={ridge(0.18, 860, 150, 17)} fill={M.far[1]} opacity={0.8} />
         </g>}

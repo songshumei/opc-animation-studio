@@ -1,9 +1,11 @@
 # 布景库 · Places. The same place for the 2D acting figure and for the 3D army.
-#   sky      dusk | storm | dawn (2D: MOODS in actor.tsx; 3D: sky3)       indoor = true: a wall instead of the sky
-#   ground   [far colour, near colour]
+#   sky      dusk | storm | dawn | day (2D: MOODS in actor.tsx; 3D: sky3)       indoor = true: a wall instead of the sky
+#   ground   [far colour, near colour];   ground3 = colour of the ground in 3D (leave out = the sky's own sand)
 #   layers   2D, back to front: {kind, depth, x = [...] or every = px, s, ...}. depth 0.2 = far, 1 = where people stand, 1.4 = in front of them
-#            kinds: tents palisade banners tower rack brazier drum | pillars screen lamps curtain dais
-#   three    3D: which things stand around the army: tents palisade banners towers braziers drums mountains
+#            kinds: tents palisade banners tower rack brazier drum | pillars screen lamps curtain dais | spears wreck smoke mounds
+#                   | wall gate | house stall signs | lattice shelf desk | pines rocks grass | blocks shops streetlight roundtree car
+#   three    3D: which things stand around the army: tents palisade banners towers braziers drums mountains | wrecks smoke | walls gate | pines rocks
+#            (leave empty = this place has no 3D yet; an army3d shot there gets a note)
 
 [warring-camp]
 zh = "战国·军营"
@@ -45,3 +47,112 @@ layers = [
 three = []
 source = "列柱、台基、帷帐是先秦宫室常见构件"
 guess = "屏风纹样和陈设位置"
+
+[battlefield]
+zh = "古代·战场"
+en = "Ancient battlefield"
+era = "战国"
+sky = "storm"
+sky3 = "dusk"
+ground = ["#6e5346", "#3a2c2a"]
+layers = [
+  {kind = "mounds", depth = 0.35, every = 800, s = 1},
+  {kind = "smoke", depth = 0.4, x = [-560, 240, 900], s = 0.8},
+  {kind = "banners", depth = 0.6, x = [-700, 640], s = 0.8},
+  {kind = "spears", depth = 0.7, every = 520, s = 0.8},
+  {kind = "wreck", depth = 0.86, x = [-620, 720], s = 1},
+  {kind = "spears", depth = 0.95, x = [-380, 470], s = 0.8},
+  {kind = "spears", depth = 1.5, x = [-900, 1000], s = 1.2},
+]
+three = ["mountains", "wrecks", "smoke"]
+source = "战车、长兵器、箭是战国战场常见的东西，车轮多辐参照出土战车"
+guess = "整个场面的排布"
+
+[city-gate]
+zh = "古代·城门"
+en = "City gate"
+era = "战国 汉 唐"
+sky = "dawn"
+sky3 = "dawn"
+ground = ["#a98a64", "#5e4a3a"]
+layers = [
+  {kind = "wall", depth = 0.5, x = [-880, 940], s = 0.74},
+  {kind = "gate", depth = 0.52, x = [30], s = 0.74},
+  {kind = "banners", depth = 0.8, x = [-560, 700], s = 0.9},
+  {kind = "roundtree", depth = 0.85, x = [-900, 1080], s = 1.1},
+]
+three = ["mountains", "walls", "gate"]
+source = "夯土城墙、木构梯形门洞：唐以前城门多用木柱木梁，砖券圆拱门洞是后来才普遍的"
+guess = "城楼的样子、门钉"
+
+[market]
+zh = "古代·市集"
+en = "Old market street"
+era = "汉 唐"
+sky = "day"
+sky3 = "day"
+ground = ["#b49a74", "#6b573f"]
+layers = [
+  {kind = "house", depth = 0.5, every = 640, s = 0.95},
+  {kind = "signs", depth = 0.66, every = 520, s = 0.85},
+  {kind = "stall", depth = 0.84, every = 450, s = 0.95},
+  {kind = "signs", depth = 1.45, x = [-1150, 1200], s = 1.2},
+]
+three = []
+source = "市中列肆摆摊见汉代市井画像砖"
+guess = "棚子、幌子和货物的样子；幌子上不写字"
+
+[study]
+zh = "汉·书房"
+en = "Han study"
+era = "战国 汉"
+indoor = true
+sky = "dusk"
+wall = ["#4a3a30", "#8a6a4a"]
+ground = ["#7a5a40", "#3a2a24"]
+layers = [
+  {kind = "lattice", depth = 0.55, x = [-60], s = 1.05},
+  {kind = "shelf", depth = 0.62, x = [-560, 480, 860], s = 1},
+  {kind = "pillars", depth = 0.7, x = [-820, 1120], s = 0.8},
+  {kind = "desk", depth = 0.96, x = [230], s = 1},
+  {kind = "lamps", depth = 0.92, x = [-420], s = 1},
+]
+three = []
+source = "当时席地而坐，用矮案；书写用竹简木牍，汉末以后纸才慢慢取代"
+guess = "书架和窗格"
+
+[wilds]
+zh = "山野"
+en = "Hills and pines"
+era = "任何时代"
+sky = "dawn"
+sky3 = "dawn"
+ground = ["#8c9a68", "#4c5a40"]
+ground3 = "#7f8f5a"
+layers = [
+  {kind = "pines", depth = 0.4, every = 460, s = 0.7},
+  {kind = "rocks", depth = 0.6, every = 900, s = 0.9},
+  {kind = "pines", depth = 0.75, x = [-760, 690, 1240], s = 1.15},
+  {kind = "grass", depth = 0.9, every = 480, s = 0.9},
+  {kind = "rocks", depth = 0.94, x = [-560], s = 0.9},
+  {kind = "grass", depth = 1.45, every = 900, s = 1.4},
+]
+three = ["mountains", "pines", "rocks"]
+source = "不对应具体地点"
+
+[modern-street]
+zh = "现代·街道"
+en = "City street"
+era = "现代"
+sky = "day"
+sky3 = "day"
+ground = ["#b9bbbd", "#74787e"]
+layers = [
+  {kind = "blocks", depth = 0.35, every = 330, s = 0.85},
+  {kind = "shops", depth = 0.6, every = 640, s = 0.95},
+  {kind = "roundtree", depth = 0.76, every = 760, s = 0.95},
+  {kind = "streetlight", depth = 0.82, x = [-520, 560], s = 0.95},
+  {kind = "car", depth = 1.5, x = [1150], s = 1.1},
+]
+three = []
+source = "不对应具体城市，招牌不写字"

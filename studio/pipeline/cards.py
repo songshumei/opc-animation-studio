@@ -15,6 +15,7 @@ a person the same in every shot, in 2D and in 3D. render(ids) draws the card's s
 """
 import colorsys
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -136,6 +137,8 @@ def apply(params, template, notes, seen, scene=""):
     p = dict(params)
     if p.get("place"):
         p["_place"] = {k: v for k, v in pick(lib("places"), p["place"], "布景")[1].items() if k not in ("en", "era", "source", "guess")}
+        if template == "army3d" and not p["_place"].get("three"):
+            notes.append(f"布景「{p['_place'].get('zh')}」还没有三维的样子，这里只会是空地")
     db = A.load()["assets"]
     for k in ("actors", "armies", "leaders"):
         if p.get(k):
@@ -198,7 +201,15 @@ def check():
     bad = []
     for k in lib("costumes"):
         c = lib("costumes")[k]
-        bad += [f"costumes.toml [{k}] 缺 {f}" for f in ("zh", "era", "occasion", "mark", "robe", "trim", "inner", "len", "sleeve", "pants", "boots", "belt", "hat", "source") if f not in c]
+        bad += [f"costumes.toml [{k}] 缺 {f}" for f in ("zh", "era", "occasion", "mark", "robe", "trim", "inner", "len", "sleeve", "pants", "boots", "hat", "source") if f not in c]
+    hats = set(re.findall(r"hat\.kind === '(\w+)'", (RENDER / "src/wardrobe.tsx").read_text(encoding="utf-8"))) | {"knot"}
+    bad += [f"costumes.toml [{k}] 没有这种帽子：{c['hat']['kind']}（有：{'、'.join(sorted(hats))}）" for k, c in lib("costumes").items() if c.get("hat", {}).get("kind") not in hats]
+    src = (RENDER / "src/places.tsx").read_text(encoding="utf-8")
+    kinds = set(re.findall(r"^  (\w+): \(", src, re.M))
+    kinds3 = set(re.findall(r"has\('(\w+)'\)", (RENDER / "src/three/Place3d.tsx").read_text(encoding="utf-8")))
+    for k, p in lib("places").items():
+        bad += [f"places.toml [{k}] 没有这种图层：{x['kind']}" for x in p.get("layers", []) if x["kind"] not in kinds]
+        bad += [f"places.toml [{k}] three 里没有：{x}" for x in p.get("three", []) if x not in kinds3]
     for k, p in lib("places").items():
         bad += [f"places.toml [{k}] 缺 {f}" for f in ("zh", "ground", "layers", "source") if f not in p]
     return bad
