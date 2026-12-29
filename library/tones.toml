@@ -1,0 +1,67 @@
+# 调子库 · Tones. How a scene is played: the same people, the same real motion, held back or let go. Decided scene by scene from the plot.
+#
+#   use it     project.toml [defaults] tone = "平实"   <   script.toml [[scene]] tone = "喜庆"   <   a shot's [params] tone = "严肃"
+#   fine tune  tone = {name = "喜庆", face = 0.7}: any of the numbers below, for this scene or shot only
+#   How big the heads are does not follow the tone: it is one choice for the whole film, project.toml [defaults] heads = "big" | "real"
+#   ("big" when nothing is said and the film names a tone anywhere).
+#
+#   face    how strongly faces move: 0 = still, 1 = as in faces.toml       grin   a happy face may be a laugh with teeth and eyes shut
+#   blush   rosy cheeks 0..1        sat, light   clothes: more / less colour, brighter / darker (-1..1, small numbers)
+#   sky     dawn | day | dusk | bright | grim; "" = the place's own
+#   when    what kind of scene it is for;   acts, faces   what suits it;   avoid   what breaks it (for whoever writes the storyboard)
+
+[serious]
+zh = "严肃"
+en = "Serious"
+face = 0.75
+grin = false
+blush = 0.0
+sat = -0.04
+light = -0.02
+sky = ""
+when = "军令、朝议、对峙、交代大事"
+acts = ["stand", "guard", "lunge", "block", "bow", "command"]
+faces = ["平静", "坚定", "怒", "轻蔑"]
+avoid = "搞笑动作、灯笼、彩纸"
+
+[plain]
+zh = "平实"
+en = "Plain"
+face = 1.0
+grin = true
+blush = 0.45
+sat = 0.05
+light = 0.02
+sky = "day"
+when = "日常、赶路、讲解、过渡"
+acts = ["stand", "march", "bow"]
+faces = ["平静", "喜", "惊"]
+avoid = "一直大笑或一直瞪眼"
+
+[festive]
+zh = "喜庆"
+en = "Festive"
+face = 1.0
+grin = true
+blush = 1.0
+sat = 0.16
+light = 0.05
+sky = "bright"
+when = "庆功、过节、出洋相、反差笑点"
+acts = ["laugh", "cheer", "jump", "chicken", "squat-dance", "slip"]
+faces = ["喜", "惊", "怒"]
+avoid = "死人、伤亡、真实灾难"
+
+[grim]
+zh = "悲壮"
+en = "Grim"
+face = 0.9
+grin = false
+blush = 0.0
+sat = -0.26
+light = -0.05
+sky = "grim"
+when = "阵亡、送别、兵败、牺牲"
+acts = ["kneel", "bow", "cry", "collapse", "rise", "fall"]
+faces = ["哀", "平静", "坚定"]
+avoid = "快动作、鲜亮颜色、彩纸"

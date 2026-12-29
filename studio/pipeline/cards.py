@@ -36,6 +36,7 @@ STYLE = "actor"
 TEMPLATES = ("actor", "army3d")
 STYLE_INFO = {"name": "会演戏的小人（引擎画，不花钱）", "engine": "actor", "figure": "", "scene": ""}
 PREVIEWS = PUBLIC_LIBRARY / "previews"   # pictures for the picker: costumes/<id>.jpg, places/<id>.jpg, _index.json (what they were drawn from)
+TONE = ("face", "grin", "blush", "sat", "light", "sky")   # what a tone sets, and a scene or shot may fine-tune
 FIXED = ("_look", "_costume", "_wide", "scarf", "skin", "color")
 
 
@@ -60,6 +61,16 @@ def costume(name, mark=None):
     def fill(v):
         return m if v == "@mark" else {k: fill(x) for k, x in v.items()} if isinstance(v, dict) else v
     return cid, {k: fill(v) for k, v in c.items() if k not in ("zh", "en", "era", "occasion", "mark", "source", "guess")}
+
+
+def tone(t):
+    """tone = "喜庆" or {name = "喜庆", face = 0.7} -> the numbers the renderer plays the scene by (library/tones.toml)."""
+    over = dict(t) if isinstance(t, dict) else {"name": t}
+    v = pick(lib("tones"), over.pop("name", "平实"), "调子")[1]
+    bad = [k for k in over if k not in TONE]
+    if bad:
+        raise RuntimeError(f"调子里没有这一项：{'、'.join(bad)}（可以细调：{'、'.join(TONE)}）")
+    return {k: over.get(k, v[k]) for k in TONE}
 
 
 def feelings(acts):
@@ -169,6 +180,11 @@ def apply(params, template, notes, seen, scene=""):
         p["_place"] = {k: v for k, v in pick(lib("places"), p["place"], "布景")[1].items() if k not in ("en", "era", "source", "guess")}
         if template == "army3d" and not p["_place"].get("three"):
             notes.append(f"布景「{p['_place'].get('zh')}」还没有三维的样子，这里只会是空地")
+    if template == "army3d":
+        if p.get("tone"):
+            p["_tone"] = tone(p.pop("tone"))
+        if p.pop("heads", "real") == "big":
+            p["_big"] = True
     db = A.load()["assets"]
     for k in ("actors", "armies", "leaders"):
         if p.get(k):
@@ -279,6 +295,14 @@ def check():
         bad += [f"places.toml [{k}] three 里没有：{x}" for x in p.get("three", []) if x not in kinds3]
     for k, p in lib("places").items():
         bad += [f"places.toml [{k}] 缺 {f}" for f in ("zh", "ground", "layers", "source") if f not in p]
+    skies = set(re.findall(r"^  (\w+): \{top:", (RENDER / "src/three/Army.tsx").read_text(encoding="utf-8"), re.M)) | {""}
+    moves = set(json.loads((RENDER / "src/three/army-motions.json").read_text())["motions"]) | {"command"}
+    names = {v["zh"] for v in lib("faces").values()}
+    for k, t in lib("tones").items():
+        bad += [f"tones.toml [{k}] 缺 {f}" for f in ("zh", "en", "when", "acts", "faces", "avoid", *TONE) if f not in t]
+        bad += [f"tones.toml [{k}] 没有这种天色：{t['sky']}"] if t.get("sky") not in skies else []
+        bad += [f"tones.toml [{k}] 没有这个动作：{x}" for x in t.get("acts", []) if x not in moves]
+        bad += [f"tones.toml [{k}] 没有这个表情：{x}" for x in t.get("faces", []) if x not in names]
     have = json.loads((PREVIEWS / "_index.json").read_text()) if (PREVIEWS / "_index.json").exists() else {}
     old = [f"{kind}/{k}" for kind in ("costumes", "places") for k in lib(kind) if have.get(f"{kind}/{k}") != _stamp(kind, k)]
     if old:

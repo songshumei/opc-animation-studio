@@ -4,15 +4,32 @@
 
 ## 先定调子：正经演，还是搞笑演
 
-| 调子 | 用什么 | 样子 |
-|---|---|---|
-| 喜庆、搞笑 | `template = "army3d"`，`[params] mood = "festive"` | 和军阵同一种三维小人、同样的真人动作，只是大头、衣服鲜亮、红脸蛋、每个兵都有表情；笑点靠反差：刚说「不许笑」，鱼就砸头上 |
-| 严肃、动情、打斗、哲理 | `template = "actor"`（下面几节） | 真人比例、真人动作，侧脸 |
-| 大军 | `template = "army3d"` | 三维 |
+喜庆还是严肃由剧情定，**一场一场地定**，不是整片一个样。人只有一种：`template = "army3d"` 的三维小人，真人动作，穿服饰库的衣服（一个人、两个人也用它：`leaders` 写有角色卡的，`armies` 写 `costume`，`n = 1` 就是一个人）。
 
-同一场戏里不混用两种小人；要换调子，在换场时换。
+| 调子 | 什么戏用 | 适合的动作 `do` | 表情 `face` | 别用 |
+|---|---|---|---|---|
+| 严肃 | 军令、朝议、对峙、交代大事 | stand、guard、lunge、block、bow、command | 平静、坚定、怒、轻蔑 | 搞笑动作、灯笼、彩纸 |
+| 平实 | 日常、赶路、讲解、过渡 | stand、march、bow | 平静、喜、惊 | 一直大笑、一直瞪眼 |
+| 喜庆 | 庆功、过节、出洋相、反差笑点 | laugh、cheer、jump、chicken、squat-dance、slip | 喜、惊、怒 | 死人、伤亡、真实灾难 |
+| 悲壮 | 阵亡、送别、兵败、牺牲 | kneel、bow、cry、collapse、rise、fall，走路 `gait = "walk-sad"` | 哀、平静、坚定 | 快动作、鲜亮颜色、彩纸 |
 
-**喜庆戏（mood = "festive"）**：人写 `leaders`（有角色卡的）和 `armies`（写 `costume`，一个人也可以，`n = 1`）。动作 `do` 除了操练那几种，还有 laugh 笑弯腰、cheer 蹦跳欢呼、jump 跳、chicken 小鸡舞、squat-dance 蹲踢舞、slip 滑倒两脚朝天。表情 `face = "喜"` 对整队也有效。道具：`carry = "bowl"` 端着碗；`drops` 天上掉东西（fish、drumstick、peel）；`decor = "lanterns"` 挂灯笼；`confetti = 0` 撒彩纸；`say_x` 气泡指向谁。一队人笑要错开（`wave = 0.7`），不然一起弯腰，只看见后脑勺。滑倒要侧着拍（`turn = 80` 左右）。
+调子表在 `library/tones.toml`，加一种调子就是加一段，不用改程序。写在三个地方，后面的盖过前面的：
+
+1. `project.toml` 的 `[defaults] tone = "平实"`：整片默认
+2. `script.toml` 每个 `[[scene]]` 的 `tone = "喜庆"`：**主要写在这里**
+3. 镜头 `[params] tone = "严肃"`：只改这一镜
+
+要细调就写成 `tone = {name = "喜庆", face = 0.7, sat = 0.1}`（face 表情夸张程度、grin 会不会咧嘴笑、blush 红脸蛋、sat 鲜艳、light 明暗、sky 天光）。
+
+写分镜时每场都要选调子，并对用户说一句理由（「喜庆：刚说不许笑就出事」）；相邻两场调子差得大，换场时用 `fade` 或留一拍。
+
+**头身比例整片一个样**：`[defaults] heads = "big"`（大头）或 `"real"`（真人比例），不随调子变，不然同一个人像换了人。片里有喜庆戏就用 big，严肃和悲壮靠表情、颜色、天光、动作压住。
+
+**喜庆戏**的道具：`carry = "bowl"` 端着碗；`drops` 天上掉东西（fish、drumstick、peel；`at = -1` 就是一开始就在地上，悲壮戏可以放 helmet）；`decor = "lanterns"` 挂灯笼；`confetti = 0` 撒彩纸。一队人笑要错开（`wave = 0.7`），不然一起弯腰，只看见后脑勺。滑倒要侧着拍（`turn = 80` 左右）。
+**悲壮戏**：动作少而慢，先一个人跪，再一排排跟着跪（`wave = 0.35`）；`shields = false`，盾牌会挡住脸。
+`say_x` 让气泡指向说话的人；气泡在画面上方，机位给头顶留空，别压住帽子和剑。
+
+平面的 `actor`（下一节）目前还用来演打斗、争吵、安慰等双人戏，以后也会换成三维。同一场戏里不混用。
 
 `template = "stick"` 的平面大头小人是另一套画法，只在旧项目和平面讲解里用；喜庆的故事戏不要再用它。
 

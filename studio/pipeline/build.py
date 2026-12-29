@@ -598,6 +598,10 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
     import genres
     # the HUD's time comes from the genre's hud fields (history: year), the first one a line has
     hud_fields = [(k, f) for k, f in genres.for_project(proj)["fields"].items() if f.get("hud")]
+    pdef, scene_tone = project.load(proj)["defaults"], {x["id"]: x["tone"] for x in script.get("scene", []) if x.get("tone")}
+    # 调子 (library/tones.toml): project < scene < shot. The size of the heads is one choice for the whole film, whatever the tones
+    toned = bool(pdef.get("tone") or scene_tone or any(s["template"] == "army3d" and s.get("params", {}).get("tone") for s in shots))
+    heads = pdef.get("heads") or ("big" if toned else "real")
     prev_pic = None    # the shot before as a picture (template, params, camera…), for two-sided transitions (fx/transitions.tsx)
     for s in shots:
         notes = []
@@ -746,6 +750,9 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
             legacy_t0 = None
         if template in cards.TEMPLATES:   # character cards, costumes, faces, places: names -> data
             cn = []
+            if template == "army3d":
+                t3 = params.get("tone") or scene_tone.get(ln.get("scene")) or pdef.get("tone")
+                params = {**params, **({"tone": t3} if t3 else {}), "heads": heads}
             params = cards.apply(params, template, cn, card_seen, ln.get("scene", ""))
             notes += cn
             for x in subs + ([sub] if sub else []):   # a 3D shot says itself where on the picture the speaker is

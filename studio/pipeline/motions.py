@@ -164,7 +164,8 @@ def bake_pair(m, src):
 
 
 # the 3D army plays these: whole joint positions, the body facing +z, hips over the origin, in leg lengths
-ARMY = ["stand", "march", "run", "guard", "lunge", "block", "kneel", "bow", "laugh", "cheer", "jump", "chicken", "squat-dance", "slip"]
+ARMY = ["stand", "march", "run", "guard", "lunge", "block", "kneel", "bow", "laugh", "cheer", "jump", "chicken", "squat-dance", "slip",
+        "walk-sad", "cry", "collapse", "rise", "fall"]
 JOINTS = ["Hips", "Spine1", "Neck1", "Head_end", "RightArm", "RightForeArm", "RightHand", "LeftArm", "LeftForeArm", "LeftHand",
           "RightUpLeg", "RightLeg", "RightFoot", "RightToeBase", "LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase"]
 OUT3 = STUDIO / "render" / "src" / "three" / "army-motions.json"
@@ -194,6 +195,8 @@ def bake3(m, src, n_loop):
     c = P[0, 0, [0, 2]] if not n_loop else P[:, 0, [0, 2]].mean(0)
     x, z = P[:, :, 0] - c[0], P[:, :, 2] - c[1]
     Q = np.stack([x * d[1] - z * d[0], P[:, :, 1], x * d[0] + z * d[1]], 2)
+    if m.get("reverse"):
+        Q = Q[::-1]
     if n_loop:                                             # ease the end into the start
         for k in range(5):
             w = (k + 1) / 6

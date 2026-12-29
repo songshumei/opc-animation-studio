@@ -15,15 +15,15 @@ color = {type = "color", default = "#b8322a", group = "军队", zh = "军衣和�
 gap = {type = "number", default = 1.3, group = "军队", zh = "人和人的间距（米）；要弓步、刺就给 1.6 以上", en = "Spacing in metres"}
 spears = {type = "bool", default = true, group = "军队", zh = "拿长矛", en = "Spears"}
 shields = {type = "bool", default = true, group = "军队", zh = "拿盾", en = "Shields"}
-acts = {type = "list", group = "动作", zh = "一段接一段：[{form, do, secs, move, gait, wave, spin, go}]。form 阵形 square/column/line/wedge/goose/scale/ring/bagua；do 到位后做什么 stand/guard/lunge/block/kneel/bow，喜庆的有 laugh 笑弯腰/cheer 蹦跳欢呼/jump 跳/chicken 小鸡舞/squat-dance 蹲踢舞/slip 滑倒；move 走多少秒到位；gait = \"run\" 跑；wave 一排比一排晚几秒；spin 整阵每秒转几度；go = [x, z] 整军推进几米", en = "Acts one after another: form, do, secs, move, gait, wave, spin, go"}
+acts = {type = "list", group = "动作", zh = "一段接一段：[{form, do, secs, move, gait, wave, spin, go}]。form 阵形 square/column/line/wedge/goose/scale/ring/bagua；do 到位后做什么 stand/guard/lunge/block/kneel/bow，喜庆的有 laugh 笑弯腰/cheer 蹦跳欢呼/jump 跳/chicken 小鸡舞/squat-dance 蹲踢舞/slip 滑倒，悲壮的有 cry 哭/collapse 撑不住跪倒/rise 爬起来/fall 倒下不动；move 走多少秒到位；gait = \"run\" 跑；wave 一排比一排晚几秒；spin 整阵每秒转几度；go = [x, z] 整军推进几米", en = "Acts one after another: form, do, secs, move, gait, wave, spin, go"}
 armies = {type = "list", group = "军队", zh = "多支军队：[{color, n, x, z, turn, gap, acts}]，turn = 180 面对面；写了它，上面几项就写在每支军队里", en = "Several armies, each with its own fields"}
 view = {type = "enum", values = ["front", "drill", "orbit", "reveal", "top"], default = "front", group = "镜头", zh = "机位：front 正面 / drill 低机位侧前 / orbit 绕着看 / reveal 从地面升到头顶（看清阵形）/ top 顶拍；也可用 cams 自己写", en = "Camera"}
 sky = {type = "enum", values = ["dawn", "day", "dusk"], default = "dawn", group = "镜头", zh = "天色", en = "Sky"}
 costume = {type = "text", group = "军队", zh = "士兵穿什么：library/costumes.toml 里的名字，如 战国·士兵甲", en = "Costume, by name from library/costumes.toml"}
 place = {type = "text", group = "镜头", zh = "布景：library/places.toml 里的名字，如 战国·军营", en = "Place, by name from library/places.toml"}
-mood = {type = "enum", values = ["", "festive"], default = "", group = "人物", zh = "调子：festive 喜庆（同一种人、同样的真人动作：大头、鲜亮的衣服、红脸蛋、每个兵都有表情）；要写 costume", en = "Mood: festive = big heads, bright clothes, every soldier has a face (needs a costume)"}
+tone = {type = "enum", values = ["", "严肃", "平实", "喜庆", "悲壮"], default = "", group = "人物", zh = "调子（library/tones.toml）：空 = 跟这一场、再跟项目默认走。管表情夸张程度、脸蛋、衣服鲜亮、天光；要写 costume", en = "Tone (library/tones.toml): empty = the scene's, else the project's"}
 decor = {type = "enum", values = ["", "lanterns"], default = "", group = "镜头", zh = "张灯结彩：lanterns 红灯笼", en = "Decoration"}
 confetti = {type = "number", group = "镜头", zh = "从第几秒开始撒彩纸", en = "Confetti from this second"}
-drops = {type = "list", group = "镜头", zh = "从天上掉下来的东西：[{kind = \"fish\" / \"drumstick\" / \"peel\", x, z, y, at, to = [x, z]}]，to = 弹到哪里", en = "Things that fall from the sky"}
+drops = {type = "list", group = "镜头", zh = "从天上掉下来的东西：[{kind = \"fish\" / \"drumstick\" / \"peel\" / \"helmet\", x, z, y, at, to = [x, z]}]，to = 弹到哪里", en = "Things that fall from the sky"}
 say_x = {type = "number", group = "镜头", zh = "说话的人在画面的哪里（0–1920）：气泡的尖角指向那里", en = "Where the speaker is on the picture (0-1920)"}
 leaders = {type = "list", group = "人物", zh = "有角色卡的关键人物：[{asset, look, x, z, turn, weapon = \"sword\", acts}]；do = \"command\" 举剑，at 秒落下", en = "People with a character card"}

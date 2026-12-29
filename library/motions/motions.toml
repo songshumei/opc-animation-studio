@@ -220,6 +220,7 @@ en = "Cry"
 clip = "79_72"
 from = 0.4
 to = 5.2
+join = true
 
 [sit]
 zh = "坐下"
@@ -243,7 +244,7 @@ from = 1.8
 to = 6.6
 loop = true
 
-# ---- merry (3D only so far) ----
+# ---- merry and grim (3D only so far) ----
 #   dim = "3d"   baked for the 3D army only;  join = true: repeats, the end eased into the start
 
 [laugh]
@@ -297,4 +298,12 @@ en = "Slip on a banana peel, feet in the air"
 clip = "90_17"
 from = 2.8
 to = 4.9
+dim = "3d"
+
+[fall]
+zh = "倒下不动"
+en = "Drop to the ground and lie still"
+clip = "90_18"
+from = 0.5
+to = 2.3
 dim = "3d"

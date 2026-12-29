@@ -20,13 +20,15 @@
  *   costume "战国·士兵甲" (in an army too: library/costumes.toml)     place "战国·军营" (library/places.toml)
  *   view    "front" | "drill" | "reveal" | "top" | "orbit": the camera; or cams = [{t, pos, look, fov}]
  *   sky     "dawn" | "dusk" | "day" | "bright"
- *   mood    "festive": the same people and the same motion, merry: big heads, bright clothes, rosy cheeks, every soldier has a face
- *           (acts carry face = "喜" for an army too); the sky is "bright" unless said otherwise. Needs a costume.
- *           do = laugh | cheer | jump | chicken | squat-dance | slip (falls once and stays down)
+ *   tone    "喜庆" | "严肃" | "平实" | "悲壮" (library/tones.toml; arrives here as _tone): how strongly faces move, cheeks, how bright the
+ *           clothes are, the sky. With a tone every soldier has a face (acts carry face = "喜" for an army too). Needs a costume.
+ *   heads   "big" | "real" (_big): one choice for the whole film, project.toml [defaults]
+ *           do = laugh | cheer | jump | chicken | squat-dance | cry; and once, staying as they end: slip | fall | collapse | rise
+ *           gait = "walk-sad": heads down
  *   flag    false (in an army): nobody carries the banner
  *   say_x   where on the picture (0..1920) the speaker is: the speech bubble points there
  *   carry   "bowl" (in an army or a leader): what the right hand holds instead of a weapon
- *   drops   [{kind = "fish" | "drumstick" | "peel", x, z, at = seconds, y = where it lands, to = [x, z]}]: falls from the sky; with `to` it bounces off to there
+ *   drops   [{kind = "fish" | "drumstick" | "peel" | "helmet", x, z, at = seconds, y = where it lands, to = [x, z]}]: falls from the sky; with `to` it bounces off to there
  *   decor   "lanterns": strings of red lanterns behind them;   confetti = seconds when it starts to rain
  */
 import React, {useLayoutEffect, useMemo, useRef} from 'react';
@@ -42,7 +44,8 @@ import LIB from './army-motions.json';
 type Mo = {loop: boolean; stride: number; frames: number[][]};
 const MO = (LIB as any).motions as Record<string, Mo>;
 const [HIP, SPN, NCK, HED, RSH, REL, RHA, LSH, LEL, LHA, RHP, RKN, RAN, RTO, LHP, LKN, LAN, LTO] = Array.from({length: 18}, (_, i) => i);
-const MERRY = new Set(['laugh', 'cheer', 'jump', 'chicken', 'squat-dance', 'slip']);
+const ONCE = new Set(['slip', 'fall', 'collapse', 'rise']);   // played once, they stay as it ends
+const MERRY = new Set(['laugh', 'cheer', 'jump', 'chicken', 'squat-dance', 'cry', ...ONCE]);   // the hands are free
 const LEG = 0.86;                       // metres to a leg length
 const rnd = (n: number) => { const s = Math.sin(n * 91.7 + 3.1) * 43758.5453; return s - Math.floor(s); };
 const sm = (t: number) => { t = clamp01(t); return t * t * (3 - 2 * t); };
@@ -147,6 +150,9 @@ function where(P: Plan, i: number, t: number): {x: number; z: number; ry: number
   return {x: x * c + z * n + a.go0[0] + (a.act.go?.[0] ?? 0) * gu, z: -x * n + z * c + a.go0[1] + (a.act.go?.[1] ?? 0) * gu, ry: to.ry + turned, k};
 }
 
+/** a feeling, held back or let go (tone.face) */
+const toned = (e: Feel, k: number): Feel => k === 1 ? e : {...e, brow: e.brow * k, lift: e.lift * k, eye: 1 + (e.eye - 1) * k, curve: e.curve * k, open: e.open * k, skew: e.skew * k};
+
 const sample = (m: Mo, x: number, out: Float32Array) => {
   const n = m.frames.length, i = m.loop ? ((x % n) + n) % n : Math.max(0, Math.min(n - 1, x)), p = m.frames[Math.floor(i)], q = m.frames[m.loop ? (Math.floor(i) + 1) % n : Math.min(n - 1, Math.floor(i) + 1)], w = i % 1;
   for (let j = 0; j < 54; j++) out[j] = p[j] + (q[j] - p[j]) * w;
@@ -220,11 +226,11 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
   const color = A.color ?? '#b8322a';
   // name -> [geometry, count, colour, double sided]
   const C: Costume | undefined = A._costume, K: Look | undefined = A._look, sword = A.weapon === 'sword';
-  const fest = !!A._fest && !!C, FK: Look | undefined = K ?? (fest ? {brow: 5.5} : undefined);   // FK: whoever has a face
+  const T = A._tone, fest = !!C && !!(T || A._big), big3 = !!C && !!A._big, FK: Look | undefined = K ?? (fest ? {brow: 5.5} : undefined);   // FK: whoever has a face
   const defs = useMemo(() => {
     const c = new THREE.Color(color), dark = c.clone().multiplyScalar(0.55), W = '#f6f1ea';
     if (C) {
-      const skin = K?.skin ?? '#f6ece0', hair = K?.hair ?? '#2a2228', w = (A._wide ?? 1) * (fest ? 1.12 : 1), H = C.len * 1.02, fl = C.len > 0.7 ? Math.max(0.62, C.flare) : C.flare;   // a long robe is never so narrow that the knees come through
+      const skin = K?.skin ?? '#f6ece0', hair = K?.hair ?? '#2a2228', w = (A._wide ?? 1) * (big3 ? 1.12 : 1), H = C.len * 1.02, fl = C.len > 0.7 ? Math.max(0.62, C.flare) : C.flare;   // a long robe is never so narrow that the knees come through
       const tube = (r0: number, r1: number, top: number, h: number, k = 10) => { const g = new THREE.CylinderGeometry(r0 * w, r1 * w, h, k, 1, true); g.translate(0, top - h / 2, 0); return g; };
       const V = {vertex: true};
       const o: Record<string, any[]> = {
@@ -268,14 +274,15 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
       } else o.eyes = [G.eyes, N, '#1c1a20'];
       if (FK) { o.headK = o.head; o.hatK = o.hat; delete o.head; delete o.hat; }
       if (fest) {
-        const e = new THREE.SphereGeometry(0.026, 8, 6), lively = (h: any) => { const c = new THREE.Color(h); c.offsetHSL(0, 0.16, 0.05); return c; };
+        const e = new THREE.SphereGeometry(0.026, 8, 6), lively = (h: any) => { const c = new THREE.Color(h); c.offsetHSL(0, T?.sat ?? 0, T?.light ?? 0); return c; };
         o.blush = [e, 2 * N, '#ff9d94']; o.glint = [e, 2 * N, '#ffffff'];
         for (const k of ['torso', 'skirt', 'armU', 'armL', 'plume', 'cloth', 'cape', 'belt', 'limbU']) if (o[k]) o[k][2] = lively(o[k][2]);
-        o.hand = [(() => { const g = G.hand.clone(); g.scale(1.3, 1.3, 1.3); return g; })(), 2 * N, skin];
-        o.limbU = [cyl(0.095, 0.1, 7), 2 * N, lively(C.robe)]; o.limbL = [cyl(0.08, 0.098, 7), 2 * N, o.limbL[2]];   // short sturdy legs; what shows under the coat is coat
+        if (big3) o.hand = [(() => { const g = G.hand.clone(); g.scale(1.3, 1.3, 1.3); return g; })(), 2 * N, skin];
+        if (big3) o.limbU = [cyl(0.095, 0.1, 7), 2 * N, lively(C.robe)]; if (big3) o.limbL = [cyl(0.08, 0.098, 7), 2 * N, o.limbL[2]];   // short sturdy legs; what shows under the coat is coat
         o.grin = [(() => { const h = new THREE.CircleGeometry(0.062, 18, Math.PI, Math.PI); return h; })(), N, '#8e1f2a', true]; o.teeth = [new THREE.PlaneGeometry(0.1, 0.017), N, '#ffffff', true]; o.tongue = [new THREE.CircleGeometry(0.03, 12), N, '#ff8a86', true];
         o.arc = [new THREE.TorusGeometry(0.031, 0.0085, 5, 12, Math.PI), 2 * N, '#1c1a20', true];
-        o.foot = [(() => { const g = G.foot.clone(); g.scale(1.3, 1.25, 1.12); return g; })(), 2 * N, C.boots];
+        o.tear = [e, 2 * N, '#8fd0f5'];
+        if (big3) o.foot = [(() => { const g = G.foot.clone(); g.scale(1.3, 1.25, 1.12); return g; })(), 2 * N, C.boots];
       }
       if (A.carry === 'bowl') o.bowl = [propGeometry([[new THREE.CylinderGeometry(0.17, 0.08, 0.12, 14), '#f4efe4', [0, 0.05, 0]], [new THREE.CylinderGeometry(0.174, 0.172, 0.025, 14), '#3f6fa8', [0, 0.1, 0]], [new THREE.SphereGeometry(0.15, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), '#fffdf6', [0, 0.1, 0], undefined, [1, 0.6, 1]]]), N, '#ffffff', false, V];
       return o as any as Record<string, [THREE.BufferGeometry, number, any, boolean?, any?]>;
@@ -283,7 +290,7 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
     return {torso: [G.torso, N, c], skirt: [G.skirt, N, dark, true], head: [G.head, N, W], helmet: [G.helmet, N, '#4a4650'], crest: [G.crest, N, c], eyes: [G.eyes, N, '#1c1a20'], limbU: [G.limbU, 2 * N, dark], limbL: [G.limbL, 2 * N, '#3a3238'],
       arm: [G.arm, 4 * N, W], hand: [G.hand, 2 * N, W], foot: [G.foot, 2 * N, '#2a2428'], spear: [G.spear, N, '#7a5230'], tip: [G.tip, N, '#e4e8ee'], plume: [G.plume, N, c], shield: [G.shield, N, dark, true], boss: [G.boss, N, '#d9b45a'],
       pole: [G.pole, N, '#5a3a22'], cloth: [G.cloth, N, c, true]} as Record<string, [THREE.BufferGeometry, number, any, boolean?, any?]>;
-  }, [G, N, color, JSON.stringify([C, K, A._wide, sword, fest, A.carry])]);
+  }, [G, N, color, JSON.stringify([C, K, A._wide, sword, T, big3, A.carry])]);
   const mats = useMemo(() => Object.fromEntries(Object.entries(defs).map(([k, d]) => [k, new THREE.MeshStandardMaterial({color: d[2], roughness: k === 'tip' || k === 'boss' ? 0.35 : 0.85, metalness: k === 'tip' || k === 'boss' || k === 'blade' ? 0.5 : 0, map: d[4]?.map ?? null, vertexColors: !!d[4]?.vertex, side: d[3] ? THREE.DoubleSide : THREE.FrontSide})])), [defs]);
   const refs = useRef<Record<string, THREE.InstancedMesh | null>>({});
   const feel: Feel | null = FK ? feelAt(A.acts, (a: any) => a.secs ?? 4, t, A.face) : null;
@@ -304,14 +311,14 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
       const e = 1 / 15, p = where(plan, i, t), p0 = where(plan, i, Math.max(0, t - e)), p1 = where(plan, i, t + e);
       const vx = p1.x - p0.x, vz = p1.z - p0.z, sp = Math.hypot(vx, vz) / (t < e ? e + t : 2 * e);
       const go = sm((sp - 0.12) / 0.5), P = plan[p.k], act = P.act, s = t - P.t0 - P.move;
-      const gait = MO[act.gait === 'run' || sp > 3.4 ? 'run' : 'march'];
+      const gait = MO[act.gait === 'run' || sp > 3.4 ? 'run' : MO[act.gait ?? '']?.loop ? act.gait! : 'march'];
       let ry = p.ry;
       if (go > 0) { let d = Math.atan2(vx, vz) - ry; d = Math.atan2(Math.sin(d), Math.cos(d)); ry += d * go; }
       // doing: the drill (each rank a little later), repeated
       const name = MO[act.do ?? 'stand'] ? act.do ?? 'stand' : 'stand', mo = MO[name], jit = (rnd(i) - 0.5) * 0.09;
-      const own = s - (act.wave ?? 0) * P.slots[i].rank + jit, len = mo.frames.length / 30, holds = name === 'kneel' || name === 'guard' || name === 'stand' || name === 'slip', merry = MERRY.has(name) ? sm(own / 0.35) * (1 - go) : 0;
+      const own = s - (act.wave ?? 0) * P.slots[i].rank + jit, len = mo.frames.length / 30, holds = name === 'kneel' || name === 'guard' || name === 'stand' || ONCE.has(name), merry = MERRY.has(name) ? sm(own / 0.35) * (1 - go) : 0;
       const u = own <= 0 ? 0 : holds ? own : own % len;
-      sample(mo, holds && name !== 'kneel' && name !== 'slip' ? ((u * 30 + rnd(i) * 40) % (2 * mo.frames.length - 2) >= mo.frames.length ? 2 * mo.frames.length - 2 - ((u * 30 + rnd(i) * 40) % (2 * mo.frames.length - 2)) : (u * 30 + rnd(i) * 40) % (2 * mo.frames.length - 2)) : u * 30, J);
+      sample(mo, holds && name !== 'kneel' && !ONCE.has(name) ? ((u * 30 + rnd(i) * 40) % (2 * mo.frames.length - 2) >= mo.frames.length ? 2 * mo.frames.length - 2 - ((u * 30 + rnd(i) * 40) % (2 * mo.frames.length - 2)) : (u * 30 + rnd(i) * 40) % (2 * mo.frames.length - 2)) : u * 30, J);
       // the first moment of an act blends from standing at ease
       const wIn = name === 'stand' ? 1 : sm(own / 0.35);
       if (wIn < 1) { sample(MO.stand, 0, O); for (let j = 0; j < 54; j++) J[j] = O[j] + (J[j] - O[j]) * wIn; }
@@ -338,14 +345,14 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
       if (cmd > 0) holdAt(RHA, REL, RSH, rs * (0.34 - 0.06 * fall), 0.95 - 0.6 * fall, 0.12 + 0.56 * fall, cmd);
       if (K) holdAt(LHA, LEL, LSH, -rs * 0.27, -0.14, 0.12, C?.armor ? 0.75 * (1 - go) * (1 - merry) : 0);
       const cr = Math.cos(ry), sr = Math.sin(ry), big = K ? A.s ?? 1.04 : 0.96 + rnd(i + 40) * 0.09;
-      const at = (j: number, v: THREE.Vector3) => v.set(p.x + (J[j * 3] * cr + J[j * 3 + 2] * sr) * LEG * big, (fest ? (j >= RHP || j === HIP ? J[j * 3 + 1] * 0.78 : J[j * 3 + 1] - J[1] * 0.22) : J[j * 3 + 1]) * LEG * big, p.z + (-J[j * 3] * sr + J[j * 3 + 2] * cr) * LEG * big);
+      const at = (j: number, v: THREE.Vector3) => v.set(p.x + (J[j * 3] * cr + J[j * 3 + 2] * sr) * LEG * big, (big3 ? (j >= RHP || j === HIP ? J[j * 3 + 1] * 0.78 : J[j * 3 + 1] - J[1] * 0.22) : J[j * 3 + 1]) * LEG * big, p.z + (-J[j * 3] * sr + J[j * 3 + 2] * cr) * LEG * big);
       F.set(sr, 0, cr);
       const bone = (nm: string, j0: number, j1: number, k = 1) => { at(j0, a); at(j1, b); Y.subVectors(b, a); const l = Y.length() || 1e-3; Y.multiplyScalar(1 / l); X.crossVectors(Y, F); if (X.lengthSq() < 1e-4) X.set(cr, 0, -sr); X.normalize(); Z.crossVectors(X, Y); M4.makeBasis(X.multiplyScalar(k), Y.clone().multiplyScalar(l), Z.multiplyScalar(k)); M4.setPosition(a); put(nm, M4); };
       const placed = (nm: string, q: THREE.Vector3, up: THREE.Vector3, fw: THREE.Vector3) => { Y.copy(up).normalize(); X.crossVectors(Y, fw).normalize(); Z.crossVectors(X, Y); M4.makeBasis(X, Y, Z); M4.setPosition(q); put(nm, M4); };
       const span = (nm: string, u: THREE.Vector3, v: THREE.Vector3) => { Y.subVectors(v, u); const l = Y.length() || 1e-3; Y.multiplyScalar(1 / l); X.crossVectors(Y, F); if (X.lengthSq() < 1e-4) X.set(cr, 0, -sr); X.normalize(); Z.crossVectors(X, Y); M4.makeBasis(X, Y.clone().multiplyScalar(l), Z); M4.setPosition(u); put(nm, M4); };
       bone('torso', HIP, NCK);
       at(HIP, a); at(SPN, b); const spine = b.clone().sub(a); placed('skirt', a, spine.lerp(new THREE.Vector3(0, 1, 0), 0.6), F);
-      at(NCK, a); at(HED, b); const nk = b.clone().sub(a).normalize(), hs = fest ? (K?.head ?? 1) * 1.72 : (K?.head ?? 1) * 1.16, hd = a.clone().addScaledVector(nk, fest ? 0.29 : 0.2);
+      at(NCK, a); at(HED, b); const nk = b.clone().sub(a).normalize(), hs = big3 ? (K?.head ?? 1) * 1.72 : (K?.head ?? 1) * 1.16, hd = a.clone().addScaledVector(nk, big3 ? 0.29 : 0.2);
       if (C) {
         at(HIP, a); at(NCK, b); const tr = b.clone().sub(a), up1 = tr.clone().normalize(), up2 = up1.clone().lerp(new THREE.Vector3(0, 1, 0), 0.75).normalize(), h0 = a.clone();
         placed('belt', h0, up1, F); placed('hem', h0, up2, F); Y.copy(up1); X.crossVectors(Y, F).normalize(); Z.crossVectors(X, Y); M4.makeBasis(X, Y.clone().multiplyScalar(tr.length()), Z); M4.setPosition(h0); put('collar', M4); put('shirt', M4); put('tie', M4);
@@ -365,12 +372,12 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
           Y.copy(nk).normalize(); X.crossVectors(Y, F).normalize(); Z.crossVectors(X, Y);
           const HM = new THREE.Matrix4().makeBasis(X, Y, Z).scale(new THREE.Vector3(hs, hs, hs)).setPosition(hd), q = new THREE.Quaternion(), eu = new THREE.Euler();
           const sub = (nm: string, x: number, y: number, z: number, rz = 0, sx = 1, sy = 1, sz = 1) => put(nm, HM.clone().multiply(M4.compose(new THREE.Vector3(x, y, z), q.setFromEuler(eu.set(0, x * 2.4, rz)), new THREE.Vector3(sx, sy, sz))));
-          const e = feel, blink = (Math.round(t * 30) + 11 + i * 37) % 97 < 4 && e.eye < 1.25 ? 0.12 : 1, joy = fest && e.curve > 0.45 ? 1 : 0, squint = joy && (rnd(i + 21) < 0.5 || name === 'laugh') ? 1 : 0, big1 = e.eye > 1.15 ? 1 : 0, es = fest ? 1.3 : 1;
+          const e = toned(feel, fest ? T?.face ?? 1 : 1), blink = (Math.round(t * 30) + 11 + i * 37) % 97 < 4 && e.eye < 1.25 ? 0.12 : 1, joy = fest && T?.grin !== false && e.curve > 0.45 ? 1 : 0, squint = joy && (rnd(i + 21) < 0.5 || name === 'laugh') ? 1 : 0, big1 = e.eye > 1.15 ? 1 : 0, es = big3 ? 1.3 : 1, bl = T?.blush ?? 0, wet = fest && e.tear > 0.3 ? 1 : 0;
           sub('headK', 0, 0, 0); sub('hatK', 0, 0, 0); sub('beard', 0, 0, 0);
           for (const d of [-1, 1]) {
             sub('white', d * 0.066, 0.004, 0.162, 0, big1 * 1.45 * es, big1 * 1.35 * es * e.eye * blink, big1 * 0.7);
             sub('eye', d * 0.066, 0.004 - e.gaze[1] * 0.004, big1 ? 0.176 : 0.165, 0, (big1 ? 0.72 : 0.95) * es * (1 - squint), (big1 ? 0.95 : 1.3 * (joy ? 1 : e.eye * (1 - 0.35 * e.lid))) * es * blink * (1 - squint), 0.6);
-            if (fest) { sub('blush', d * 0.112, -0.05, 0.138, 0, 1.25, 0.8, 0.45); sub('glint', d * 0.066 + 0.009, 0.018 * es, big1 ? 0.191 : 0.18, 0, 0.3 * (1 - squint), 0.34 * blink * (1 - squint), 0.25); sub('arc', d * 0.068, -0.006, 0.176, 0, 1.15 * squint, 1.2 * squint, squint); }
+            if (fest) { sub('blush', d * 0.112, -0.05, 0.138, 0, 1.25 * bl, 0.8 * bl, 0.45 * bl); const dr = (t * 0.7 + (d > 0 ? 0.5 : 0) + rnd(i)) % 1; sub('tear', d * 0.074, -0.035 - 0.085 * dr, 0.168 - 0.012 * dr, 0, 0.42 * wet, 0.75 * wet * Math.min(1, dr * 5), 0.4 * wet); sub('glint', d * 0.066 + 0.009, 0.018 * es, big1 ? 0.191 : 0.18, 0, 0.3 * (1 - squint), 0.34 * blink * (1 - squint), 0.25); sub('arc', d * 0.068, -0.006, 0.176, 0, 1.15 * squint, 1.2 * squint, squint); }
             sub('brow', d * 0.068, 0.068 + e.lift * 0.0045 + (d < 0 ? e.skew * 0.02 : 0), 0.166, d * (e.brow * Math.PI) / 180);
           }
           const cv = Math.abs(e.curve) < 0.12 ? 0.12 : e.curve, op = !joy && e.open > 0.06 ? 1 : 0;
@@ -405,6 +412,7 @@ const SKY: Record<string, {top: string; hor: string; warm: string; ground: strin
   dawn: {top: '#4f7fb5', hor: '#f0cfa4', warm: '#ffe0a0', ground: '#b99a70', sun: '#fff0d0', fog: '#e6c9a2', dir: [0.7, 0.75, 0.5], power: 2.6, amb: 0.5},
   dusk: {top: '#2b3050', hor: '#c9785a', warm: '#ff9a55', ground: '#8f6a4c', sun: '#ffc08a', fog: '#a96a56', dir: [-0.8, 0.5, 0.45], power: 2.8, amb: 0.42},
   bright: {top: '#2f8fe6', hor: '#8fd0f5', warm: '#fff6d8', ground: '#e3b56e', sun: '#fff8e6', fog: '#b9e2f5', dir: [0.35, 0.8, 0.8], power: 2.7, amb: 0.95},
+  grim: {top: '#39404f', hor: '#a78d80', warm: '#d99a70', ground: '#85715e', sun: '#ffdcb8', fog: '#94857e', dir: [-0.7, 0.55, 0.5], power: 2.1, amb: 0.5},
   day: {top: '#5f9bd8', hor: '#dfeaf2', warm: '#ffffff', ground: '#c2a878', sun: '#ffffff', fog: '#dfe6ea', dir: [0.4, 1, 0.45], power: 2.4, amb: 0.6},
 };
 
@@ -416,6 +424,7 @@ const Merry: React.FC<{P: any; t: number; R: number}> = ({P, t, R}) => {
       fish: propGeometry([[ball(0.2), '#7fb6d8', [0, 0, 0], undefined, [1.9, 0.95, 0.6]], [ball(0.17), '#eaf5fb', [0.02, -0.05, 0], undefined, [1.8, 0.8, 0.62]], [cone(0.17, 0.26), '#4f8fbd', [-0.46, 0, 0], [0, 0, -Math.PI / 2], [1, 1, 0.35]], [cone(0.1, 0.18), '#4f8fbd', [-0.03, 0.2, 0], [0, 0, 0.5], [1, 1, 0.3]], [ball(0.04), '#ffffff', [0.25, 0.05, 0.085]], [ball(0.022), '#1c1a20', [0.27, 0.05, 0.115]], [ball(0.04), '#ffffff', [0.25, 0.05, -0.085]], [ball(0.022), '#1c1a20', [0.27, 0.05, -0.115]]]),
       drumstick: propGeometry([[ball(0.16), '#c9762f', [0, 0.1, 0], undefined, [1, 1.25, 0.95]], [cy(0.03, 0.04, 0.28), '#fbf3e2', [0, -0.16, 0]], [ball(0.045), '#fbf3e2', [-0.03, -0.31, 0]], [ball(0.045), '#fbf3e2', [0.03, -0.31, 0]]]),
       peel: propGeometry([0, 1, 2, 3].map((i) => [cone(0.075, 0.34), i % 2 ? '#f7d23e' : '#ffe06a', [Math.sin(i * 1.57) * 0.13, 0.05, Math.cos(i * 1.57) * 0.13], [Math.cos(i * 1.57) * 1.25, 0, -Math.sin(i * 1.57) * 1.25], [1, 1, 0.5]] as Prt)),
+      helmet: propGeometry([[new THREE.SphereGeometry(0.24, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), '#4a4650', [0, 0.06, 0]], [new THREE.CylinderGeometry(0.262, 0.27, 0.055, 20), '#b0863e', [0, 0.045, 0]], [cone(0.045, 0.2), '#a03a30', [0, 0.38, 0]]]),
       lamp: propGeometry([[ball(0.42), '#e5322b', [0, 0, 0], undefined, [1, 0.82, 1]], [cy(0.2, 0.2, 0.1), '#f2b632', [0, 0.35, 0]], [cy(0.2, 0.2, 0.1), '#f2b632', [0, -0.35, 0]], [cy(0.05, 0.09, 0.42), '#f2b632', [0, -0.6, 0]], [cy(0.012, 0.012, 0.35), '#5a3a22', [0, 0.55, 0]]]),
       pole: propGeometry([[cy(0.08, 0.1, 5.4), '#b23a2c', [0, 2.7, 0]], [ball(0.16), '#f2b632', [0, 5.45, 0]]]),
       bit: new THREE.PlaneGeometry(0.13, 0.2),
@@ -441,11 +450,11 @@ const Merry: React.FC<{P: any; t: number; R: number}> = ({P, t, R}) => {
 export const ArmyScene: React.FC<SceneProps> = ({f, dur, params}) => {
   const P = params || {};
   const {width, height, fps} = useVideoConfig();
-  const _fest = P.mood === 'festive';
-  const leaders: any[] = (P.leaders ?? []).map((L: any) => ({_fest, spears: false, shields: false, ...L, n: 1}));
-  const armies: any[] = [...(P.armies?.length ? P.armies : [P]).filter((A: any) => A.n !== 0).map((A: any) => (_fest ? {...A, _fest} : A)), ...leaders];
+  const way = {...(P._tone && {_tone: P._tone}), ...(P._big && {_big: true})};
+  const leaders: any[] = (P.leaders ?? []).map((L: any) => ({...way, spears: false, shields: false, ...L, n: 1}));
+  const armies: any[] = [...(P.armies?.length ? P.armies : [P]).filter((A: any) => A.n !== 0).map((A: any) => ({...A, ...way})), ...leaders];
   const place = P._place;
-  const S = SKY[P.sky ?? (_fest ? 'bright' : place?.sky3)] ?? SKY.dawn, t = f / fps;
+  const S = SKY[P.sky ?? (P._tone?.sky || place?.sky3)] ?? SKY.dawn, t = f / fps;
   const u = f / Math.max(1, dur - 1), sh = useDraft() ? 1024 : 2048;
   // how wide the widest formation is: the cameras stand back accordingly
   const R = useMemo(() => { let r = 6; for (const A of armies) for (const p of planOf(A)) for (const s of p.slots) r = Math.max(r, Math.hypot(s.x + (A.x ?? 0), s.z + (A.z ?? 0))); return r; }, [JSON.stringify(armies)]);
@@ -457,7 +466,7 @@ export const ArmyScene: React.FC<SceneProps> = ({f, dur, params}) => {
     orbit: [{t: 0, pos: [R * 0.7, R * 0.4, R * 1.1], look: [0, 0, 0], fov: 42}, {t: 1, pos: [-R * 0.7, R * 0.95, R * 1.3], look: [0, 0, 0], fov: 42}],
   };
   const RA = useMemo(() => { let r = 6; for (const A of armies) for (const p of planOf(A)) for (const s of p.slots) r = Math.max(r, Math.abs(s.x + (A.x ?? 0)), Math.abs(s.z + (A.z ?? 0))); return r; }, [JSON.stringify(armies)]);
-  const earth = useEarthTex((_fest ? null : place?.ground3) ?? S.ground, false, 5, [150, 150]);
+  const earth = useEarthTex((P._tone?.sky ? null : place?.ground3) ?? S.ground, false, 5, [150, 150]);
   const box = R * 1.35;
   return (
     <AbsoluteFill style={{background: S.fog}}>
