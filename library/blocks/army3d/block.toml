@@ -19,3 +19,6 @@ acts = {type = "list", group = "动作", zh = "一段接一段：[{form, do, sec
 armies = {type = "list", group = "军队", zh = "多支军队：[{color, n, x, z, turn, gap, acts}]，turn = 180 面对面；写了它，上面几项就写在每支军队里", en = "Several armies, each with its own fields"}
 view = {type = "enum", values = ["front", "drill", "orbit", "reveal", "top"], default = "front", group = "镜头", zh = "机位：front 正面 / drill 低机位侧前 / orbit 绕着看 / reveal 从地面升到头顶（看清阵形）/ top 顶拍；也可用 cams 自己写", en = "Camera"}
 sky = {type = "enum", values = ["dawn", "day", "dusk"], default = "dawn", group = "镜头", zh = "天色", en = "Sky"}
+costume = {type = "text", group = "军队", zh = "士兵穿什么：library/costumes.toml 里的名字，如 战国·士兵甲", en = "Costume, by name from library/costumes.toml"}
+place = {type = "text", group = "镜头", zh = "布景：library/places.toml 里的名字，如 战国·军营", en = "Place, by name from library/places.toml"}
+leaders = {type = "list", group = "人物", zh = "有角色卡的关键人物：[{asset, look, x, z, turn, weapon = \"sword\", acts}]；do = \"command\" 举剑，at 秒落下", en = "People with a character card"}

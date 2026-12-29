@@ -43,6 +43,7 @@ import beats  # noqa: E402
 import project  # noqa: E402
 import blocks
 import fxlib  # noqa: E402
+import cards  # noqa: E402
 DRAFT_W = 1280  # --draft renders at this width (720p), at 15 fps
 BG_TEMPLATES = {"set", "stage", "dig", "battle"}  # templates that accept params.bg
 
@@ -104,7 +105,7 @@ def code_hashes():
             per[tpl] = base + _hash_files([three / "kit.tsx", comp_file[comp]])
     per["actor"] = base + _hash_files([src / "actor-motions.json"])   # the baked motion library
     if "army3d" in per:
-        per["army3d"] += _hash_files([three / "army-motions.json"])
+        per["army3d"] += _hash_files([three / "army-motions.json", three / "Place3d.tsx"])
     return lambda template: per.get(template, base)
 
 
@@ -591,6 +592,7 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
     st = script.get("style", {})
     done_imgs = {}
     sfx_events, ducks = [], []
+    card_seen = {}     # (scene, person) -> the look they wore there last
     prev_stick = None  # (background, camera) of the shot before, when it was a 火柴人 shot
     run_from = 0       # episode frame where the current run of same-place straight-cut 火柴人 shots starts
     import genres
@@ -734,6 +736,10 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
         else:
             prev_stick = None
             legacy_t0 = None
+        if template in cards.TEMPLATES:   # character cards, costumes, faces, places: names -> data
+            cn = []
+            params = cards.apply(params, template, cn, card_seen, ln.get("scene", ""))
+            notes += cn
         art = []
         if params.get("image") == "cover":   # 结束卡 (endcard): the episode's cover picture, staged like a project picture
             ci = cover_image(P)

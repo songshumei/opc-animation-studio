@@ -69,6 +69,9 @@ def list_assets(project: str | None = None):
     if project and any('template = "stick"' in f.read_text(encoding="utf-8")
                        for f in (PROJECTS / project / "episodes").glob("*/shots/*.toml")):
         char_style = "stick"
+    elif project and any('asset = "' in t and ('template = "actor"' in t or 'template = "army3d"' in t)
+                         for t in (f.read_text(encoding="utf-8") for f in (PROJECTS / project / "episodes").glob("*/shots/*.toml"))):
+        char_style = "actor"   # people with a character card (cards.py)
     return {"styles": d["styles"], "groups": d["groups"], "style": style, "char_style": char_style,
             "assets": [_view(k, v, style, used) for k, v in d["assets"].items()], "wanted": list(wanted.values())}
 

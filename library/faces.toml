@@ -1,0 +1,15 @@
+# 表情库 · Faces. Numbers, not drawings: each person's own brows, eyes and mouth move by these, so everybody stays
+# themselves whatever they feel, and one feeling can turn into another in the middle of a movement.
+#   brow  slant in degrees (+ = inner ends down, angry; - = inner ends up, sad)      lift  brows up (px)
+#   eye   how open (1 = normal)      lid  lower lid pushed up 0..1 (a smile, contempt)     gaze  pupils along / down [x, y]
+#   curve mouth corners (+ up, - down)      open  mouth open 0..1      wide  mouth width (1 = normal)
+#   skew  one brow and one corner higher (contempt)      sweat, tear  0..1
+
+calm = {zh = "平静", brow = 0, lift = 0, eye = 1, curve = 0, open = 0, wide = 1}
+joy = {zh = "喜", brow = -4, lift = 3, eye = 0.7, lid = 0.75, curve = 1, open = 0.35, wide = 1.25}
+anger = {zh = "怒", brow = 24, lift = -4, eye = 1.0, curve = -0.7, open = 0.4, wide = 1.15}
+sorrow = {zh = "哀", brow = -20, lift = 1, eye = 0.62, gaze = [0, 2], curve = -0.8, open = 0, wide = 0.85, tear = 1}
+fear = {zh = "惧", brow = -16, lift = 6, eye = 1.22, curve = -0.55, open = 0.25, wide = 0.8, sweat = 1}
+shock = {zh = "惊", brow = -5, lift = 10, eye = 1.45, curve = 0, open = 0.85, wide = 0.6}
+scorn = {zh = "轻蔑", brow = 6, lift = 0, eye = 0.5, gaze = [2, 1], curve = -0.12, open = 0, wide = 0.9, skew = 1}
+resolve = {zh = "坚定", brow = 12, lift = -2, eye = 0.92, curve = -0.18, open = 0, wide = 1.1}

@@ -137,7 +137,8 @@ def update(aid: str, fields: dict):
                # 提示词卡: generator dimensions, the final Chinese prompt (editable), what each segment was when generated
                # (to tell hand edits apart), the English prompt and the Chinese text it was made from, tags, parent card
                "dims", "prompt", "prompt_segs", "prompt_en", "en_src", "tags", "from",
-               "stick"}  # Q版火柴人 look (stick_cast.py)
+               "stick",  # Q版火柴人 look (stick_cast.py)
+               "card"}   # character card: face, build, colour, outfits (cards.py)
     with _lock:
         d = load()
         if aid not in d["assets"]:

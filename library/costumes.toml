@@ -1,0 +1,90 @@
+# 服饰库 · Costumes. One entry = one outfit, made of parts; the 2D acting figure (render/src/wardrobe.tsx) and the 3D army
+# (render/src/three/Army.tsx) both draw it from here. A new outfit is a new entry; code only for a new kind of part.
+#
+#   era / occasion   for finding it: court 朝服 | armor 铠甲 | uniform 制服军装 | daily 日常
+#   mark             the main colour; a character card replaces it with that person's own colour. "@mark" = use it here
+#   robe trim inner  the coat, its edges, the collar underneath;   len 0..1 how far down the legs it reaches;  flare 0..1
+#   sleeve           tight | wide;   pants, boots, belt = colours;   cape = colour (leave out = none)
+#   armor            {kind = "scale" | "plate", color, edge, shoulder = true, skirt = 0..1, bows = colour of the ribbon bows}
+#   hat              {kind = "forked" | "long" | "tall" | "knot" | "helmet" | "none", color, trim}
+#   source / guess   what is known from finds or texts, and what is our own reading. Always say which is which
+
+[warring-soldier]
+zh = "战国·士兵甲"
+en = "Warring States soldier"
+era = "战国"
+occasion = "armor"
+mark = "#9c3b2e"
+robe = "@mark"
+trim = "#e3d3b0"
+inner = "#efe4cc"
+len = 0.46
+flare = 0.5
+sleeve = "tight"
+pants = "#4a5a4c"
+boots = "#2b262a"
+belt = "#3a2a20"
+armor = {kind = "plate", color = "#54484a", edge = "#c9b48a", shoulder = true, skirt = 0.2}
+hat = {kind = "knot", color = "#b0473a"}
+source = "参照秦始皇陵步兵俑：及膝短衣、札甲、侧髻"
+guess = "颜色按队伍区分，是画面需要"
+
+[warring-officer]
+zh = "战国·军吏甲"
+en = "Warring States officer"
+era = "战国"
+occasion = "armor"
+mark = "#2f5d73"
+robe = "@mark"
+trim = "#e0cfa8"
+inner = "#efe4cc"
+len = 0.52
+flare = 0.5
+sleeve = "tight"
+pants = "#5a4a3a"
+boots = "#2b262a"
+belt = "#3a2a20"
+armor = {kind = "plate", color = "#4c4a52", edge = "#d6bf8c", shoulder = true, skirt = 0.24}
+hat = {kind = "long", color = "#2c262b", trim = "#a8863e"}
+source = "参照秦始皇陵军吏俑：板状长冠、札甲"
+guess = "配色"
+
+[warring-general]
+zh = "战国·将军甲"
+en = "Warring States general"
+era = "战国"
+occasion = "armor"
+mark = "#8e2b2b"
+robe = "@mark"
+trim = "#e8d2a0"
+inner = "#f3e8d0"
+len = 0.6
+flare = 0.62
+sleeve = "tight"
+pants = "#4a3a42"
+boots = "#241f24"
+belt = "#c79a3e"
+cape = "@mark"
+armor = {kind = "scale", color = "#4a4650", edge = "#c79a3e", shoulder = true, skirt = 0.3, bows = "#e6b45a"}
+hat = {kind = "forked", color = "#3a2f36", trim = "#c79a3e"}
+source = "参照秦始皇陵高级军吏俑（俗称将军俑）：双角状冠、细密鱼鳞甲、胸背花结"
+guess = "披风是为了远看认得出人，俑上没有"
+
+[warring-court]
+zh = "战国·朝服"
+en = "Warring States court robe"
+era = "战国"
+occasion = "court"
+mark = "#2e2a3a"
+robe = "@mark"
+trim = "#c79a3e"
+inner = "#f3e8d0"
+len = 0.94
+flare = 0.72
+sleeve = "wide"
+pants = "#2a2630"
+boots = "#1f1b22"
+belt = "#c79a3e"
+hat = {kind = "tall", color = "#221e28", trim = "#c79a3e"}
+source = "长衣参照马山一号楚墓出土衣物：交领右衽、长袖、宽缘边"
+guess = "高冠的样子和配色没有查到实物，按文献里的高冠推想"

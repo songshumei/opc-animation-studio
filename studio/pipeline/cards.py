@@ -1,0 +1,212 @@
+"""Character cards, costumes, faces, places: names in a shot -> plain data for the renderer (templates actor and army3d).
+
+    place = "战国·军营"                                   library/places.toml
+    actors / leaders = [{asset = "<id or name>", look = "战场", acts = [{do = "stand", face = "怒"}]}]
+    actors / armies  = [{costume = "战国·士兵甲"}]        library/costumes.toml, nobody in particular
+
+A character card is the "card" field of a 角色 in the asset library (workspace/library/assets/assets.json):
+    {"mark": "#8e2b2b",                                   the person's own colour, in every outfit
+     "build": {"h": 1.06, "w": 1.08},                     height and width, 1 = average
+     "face": {"brow": 7, "beard": "short", "scar": true, "hair": "#2a2228", "jaw": 1.1, ...},   what never changes (wardrobe.tsx Look)
+     "manner": {"lean": -3, "pace": 0.9, "swing": 0.8},   how they stand and walk
+     "looks": {"战场": {"costume": "warring-general"}, "晚年": {"costume": "...", "face": {"hair": "#d8d4cc"}}}}
+A shot says who, which look, what they do and feel; it cannot change the face, the build or the colour: that is what keeps
+a person the same in every shot, in 2D and in 3D. render(ids) draws the card's sheet, to be confirmed (定稿) in 资产.
+"""
+import colorsys
+import json
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import assets as A  # noqa: E402
+from paths import NODE, PUBLIC_LIBRARY, RENDER, node_env  # noqa: E402
+
+try:
+    import tomllib
+except ModuleNotFoundError:   # Python 3.10
+    import tomli as tomllib
+
+STYLE = "actor"
+TEMPLATES = ("actor", "army3d")
+STYLE_INFO = {"name": "会演戏的小人（引擎画，不花钱）", "engine": "actor", "figure": "", "scene": ""}
+FIXED = ("_look", "_costume", "_wide", "scarf", "skin", "color")
+
+
+def lib(name):
+    return tomllib.loads((PUBLIC_LIBRARY / f"{name}.toml").read_text(encoding="utf-8"))
+
+
+def pick(table, name, what):
+    """An entry by id or by its Chinese / English name."""
+    if name in table:
+        return name, table[name]
+    for k, v in table.items():
+        if name in (v.get("zh"), v.get("en")):
+            return k, v
+    raise RuntimeError(f"没有这个{what}：{name}（有：{'、'.join(v.get('zh', k) for k, v in table.items())}）")
+
+
+def costume(name, mark=None):
+    cid, c = pick(lib("costumes"), name, "服饰")
+    m = mark or c["mark"]
+
+    def fill(v):
+        return m if v == "@mark" else {k: fill(x) for k, x in v.items()} if isinstance(v, dict) else v
+    return cid, {k: fill(v) for k, v in c.items() if k not in ("zh", "en", "era", "occasion", "mark", "source", "guess")}
+
+
+def feelings(acts):
+    F = lib("faces")
+    out = []
+    for a in acts or []:
+        if isinstance(a.get("face"), str):
+            v = pick(F, a["face"], "表情")[1]
+            a = {**a, "face": {k: x for k, x in v.items() if k != "zh"}}
+        out.append(a)
+    return out
+
+
+def dress(x, db, notes, seen, key):
+    """One person (or one army) of a shot, with card, costume and faces filled in."""
+    x = dict(x)
+    if isinstance(x.get("face"), str):
+        x["face"] = {k: v for k, v in pick(lib("faces"), x["face"], "表情")[1].items() if k != "zh"}
+    if "acts" in x:
+        x["acts"] = feelings(x["acts"])
+    who = x.pop("asset", None)
+    look = x.pop("look", None)
+    if not who:
+        if x.get("costume"):
+            x["_cid"], x["_costume"] = costume(x.pop("costume"), x.get("color"))
+        return x
+    aid = A.find(who)
+    a = db.get(aid) or {}
+    card = a.get("card")
+    if not card:
+        raise RuntimeError(f"「{who}」没有角色卡（资产库里这个角色缺 card）")
+    name = a["name"]
+    st = A.state(aid, STYLE)
+    if st != "final":
+        notes.append(f"角色卡{'还没有定稿图' if st == 'missing' else '未定稿'}：{name}")
+    changed = [k for k in FIXED if k in x] + (["costume"] if "costume" in x else [])
+    if changed:
+        notes.append(f"{name} 的长相、衣服只能在角色卡上改，镜头里写的 {'、'.join(changed)} 没有用")
+        for k in changed:
+            x.pop(k)
+    looks = card["looks"]
+    look = look or next(iter(looks))
+    if look not in looks:
+        raise RuntimeError(f"{name} 的角色卡没有「{look}」这个造型（有：{'、'.join(looks)}）")
+    L = looks[look]
+    x["_cid"], x["_costume"] = costume(L["costume"], card.get("mark"))
+    x["_look"] = {**card.get("face", {}), **L.get("face", {})}
+    b, m = card.get("build", {}), card.get("manner", {})
+    x["_wide"] = b.get("w", 1)
+    x["s"] = round(x.get("s", 1) * b.get("h", 1), 3)
+    x["_who"] = aid
+    x["acts"] = [{**t, **({"lean": t.get("lean", 0) + m["lean"]} if m.get("lean") and t.get("do") in ("stand", "walk", "command", None) else {}),
+                  **({"rate": round(t.get("rate", 1) * m["pace"], 3)} if m.get("pace") and str(t.get("do", "")).startswith("walk") else {}),
+                  **({"swing": m["swing"]} if m.get("swing") and "swing" not in t and str(t.get("do", "")).startswith("walk") else {})}
+                 for t in x.get("acts", [])]
+    # the same scene: the same clothes from shot to shot
+    if seen.get((key, aid), look) != look:
+        notes.append(f"同一场戏里 {name} 换了造型：{seen[(key, aid)]} → {look}（换场景再换衣服，或者交代一下）")
+    seen[(key, aid)] = look
+    return x
+
+
+def close(c1, c2):
+    """Two marks that are easy to mix up at a distance."""
+    def lab(c):
+        h, l, s = colorsys.rgb_to_hls(*(int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)))
+        return h, l, s
+    a, b = lab(c1), lab(c2)
+    dh = min(abs(a[0] - b[0]), 1 - abs(a[0] - b[0]))
+    return (dh < 0.07 or min(a[2], b[2]) < 0.12) and abs(a[1] - b[1]) < 0.16
+
+
+def apply(params, template, notes, seen, scene=""):
+    """Names -> data. `seen` is kept by the caller through the episode; `scene` = the script's scene id of the shot."""
+    if template not in TEMPLATES:
+        return params
+    p = dict(params)
+    if p.get("place"):
+        p["_place"] = {k: v for k, v in pick(lib("places"), p["place"], "布景")[1].items() if k not in ("en", "era", "source", "guess")}
+    db = A.load()["assets"]
+    for k in ("actors", "armies", "leaders"):
+        if p.get(k):
+            p[k] = [dress(x, db, notes, seen, scene) for x in p[k]]
+    if template == "actor" and not p.get("actors") and (p.get("asset") or p.get("costume")):
+        p = dress(p, db, notes, seen, scene)
+    elif template == "army3d" and not p.get("armies") and p.get("costume"):
+        p["_cid"], p["_costume"] = costume(p.pop("costume"), p.get("color"))
+    people = list(dict.fromkeys(x["_who"] for k in ("actors", "leaders") for x in p.get(k, []) if x.get("_who")))
+    for i, a in enumerate(people):
+        for b in people[i + 1:]:
+            if close(db[a]["card"].get("mark", "#888888"), db[b]["card"].get("mark", "#888888")):
+                notes.append(f"{db[a]['name']} 和 {db[b]['name']} 的标志色太接近，远看分不清")
+    return p
+
+
+def render(ids):
+    """The sheet of each card: every look side by side with a few faces, and the same person in 3D."""
+    from PIL import Image
+    d = A.load()
+    if STYLE not in d["styles"]:
+        d["styles"][STYLE] = STYLE_INFO
+        A.save(d)
+    db = d["assets"]
+    tmp = Path(tempfile.mkdtemp(prefix="cards-"))
+    jobs, done = [], []
+    for aid in ids:
+        looks = list(db[aid]["card"]["looks"])
+        faces = ["calm", "anger", "joy", "fear", "resolve", "shock"]
+        full = [{"asset": aid, "look": k, "x": i * 330, "acts": [{"do": "stand", "secs": 9, "face": faces[i % 6], "gap": 330}]} for i, k in enumerate((looks * 3)[:3])]
+        head = [{"asset": aid, "look": looks[0], "x": i * 150, "acts": [{"do": "stand", "secs": 9, "face": faces[i], "gap": 150}]} for i in range(6)]
+        for n, tpl, par in (("full", "actor", {"mood": "dawn", "actors": full, "zoom": [1.75, 1.75], "rise": 200}),
+                            ("head", "actor", {"mood": "dawn", "actors": head, "zoom": [2.0, 2.0], "rise": 330}),
+                            ("three", "army3d", {"sky": "dawn", "n": 0, "leaders": [{"asset": aid, "look": k, "x": (i - (len(looks) - 1) / 2) * 1.5, "acts": [{"do": "stand", "secs": 9}]} for i, k in enumerate(looks)],
+                                                 "cams": [{"t": 0, "pos": [0.9, 1.5, 4.6], "look": [0, 0.95, 0], "fov": 34}, {"t": 1, "pos": [0.9, 1.5, 4.6], "look": [0, 0.95, 0], "fov": 34}]})):
+            spec = {"id": f"card-{aid}-{n}", "template": tpl, "dur": 60, "transition": "cut", "camera": {}, "overlays": [], "params": apply(par, tpl, [], {})}
+            jobs.append({"id": f"{aid}-{n}", "out": str(tmp / f"{aid}-{n}.png"), "at": 0.8, "scale": 0.5, "spec": spec})
+    (tmp / "jobs.json").write_text(json.dumps(jobs, ensure_ascii=False), encoding="utf-8")
+    subprocess.run([NODE, "scripts/render-shots.mjs", str(tmp / "jobs.json"), "--stills"], cwd=RENDER, env=node_env(), check=True, stdout=subprocess.DEVNULL)
+    for aid in ids:
+        W = Image.new("RGB", (1920, 1080), (18, 18, 24))
+        for i, n in enumerate(("full", "three", "head")):
+            im = Image.open(tmp / f"{aid}-{n}.png").convert("RGB")
+            W.paste(im if n != "head" else im.resize((1920, 1080)).crop((0, 250, 1920, 790)), ((i % 2) * 960, (i // 2) * 540))
+        out = A.adir(aid, STYLE)
+        out.mkdir(parents=True, exist_ok=True)
+        W.save(out / "sheet.png")
+        m = A.meta(aid, STYLE)
+        info = {"engine": "render/src/wardrobe.tsx", "card": db[aid]["card"], "t": time.strftime("%Y-%m-%d %H:%M:%S")}
+        if m.get("final") and (m.get("images", {}).get("sheet.png") or {}).get("card") != db[aid]["card"]:
+            m["final"], m["by"] = False, None   # the card changed: confirm again
+        m["images"] = {"sheet.png": info}
+        A._meta_save(aid, STYLE, m)
+        done.append(aid)
+    return done
+
+
+def check():
+    """The libraries themselves: every outfit complete and with its source, every place drawable."""
+    bad = []
+    for k in lib("costumes"):
+        c = lib("costumes")[k]
+        bad += [f"costumes.toml [{k}] 缺 {f}" for f in ("zh", "era", "occasion", "mark", "robe", "trim", "inner", "len", "sleeve", "pants", "boots", "belt", "hat", "source") if f not in c]
+    for k, p in lib("places").items():
+        bad += [f"places.toml [{k}] 缺 {f}" for f in ("zh", "ground", "layers", "source") if f not in p]
+    return bad
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["check"]:
+        b = check()
+        print("\n".join(b) or "服饰、表情、布景库没有问题")
+        sys.exit(1 if b else 0)
+    print(" ".join(render(sys.argv[1:] or [k for k, v in A.load()["assets"].items() if v.get("card")])))

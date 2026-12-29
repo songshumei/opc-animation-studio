@@ -8,3 +8,10 @@ dim = "2d"
 genres = []
 scope = "common"
 what = "侧面小人用全身演戏，一个人或几个人：走、搬、跪倒、打斗、争吵、拉扯、作揖、安慰、拥抱；真人动作，脚踩实不打滑；适合哲理和具体故事"
+
+[params]
+place = {type = "text", group = "场景", zh = "布景：library/places.toml 里的名字，如 战国·军营、战国·朝堂；不写 = 原来的山坡", en = "Place, by name from library/places.toml"}
+actors = {type = "list", group = "人物", zh = "人物：[{asset = 角色卡, look = 造型, x, dir, acts}]；没有卡的人写 costume = 服饰名，背景里的人加 extra = true。acts 里 face = 表情名、talk = true 说话", en = "People: character card + look, or a costume; acts carry face and talk"}
+zoom = {type = "list", group = "镜头", zh = "镜头远近 [开头, 结尾]", en = "Zoom, start and end"}
+focus = {type = "number", group = "镜头", zh = "只跟着第几个人（从 0 数）", en = "Follow this actor only"}
+rise = {type = "number", group = "镜头", zh = "镜头看多高：150 = 腰，300 = 脸", en = "Height the camera looks at"}

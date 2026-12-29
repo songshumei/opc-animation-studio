@@ -2,6 +2,8 @@ import React, {useMemo} from 'react';
 import {AbsoluteFill, useVideoConfig} from 'remotion';
 import {SceneProps} from './theme';
 import LIB from './actor-motions.json';
+import {Dressed, feelAt, tone} from './wardrobe';
+import {PlaceLayer, Place} from './places';
 
 /**
  * 会演戏的小人 actor (2026-12-29): one figure that acts with its whole body, seen from the side. The movement comes from the
@@ -13,6 +15,14 @@ import LIB from './actor-motions.json';
  * weapon = sword | spear | staff. Two people recorded together play "<id>.a" and "<id>.b" in the same act; leave out x of
  * the second one and it stands as far away as the real one did. hits = [{by = 0, at = 1.2, on = "hand" | "foot"}]: a burst
  * where that actor's blow lands (at = seconds). Without actors, the params below describe the only one.
+ *
+ * Who, dressed how, feeling what, where (names are looked up by pipeline/cards.py):
+ *   place = "战国·军营"                       library/places.toml
+ *   actors = [{asset = "白起", look = "战场"}]   a character card: face, build, colour and manner come from the card, always
+ *   actors = [{costume = "战国·士兵甲"}]         somebody without a card (a soldier, a passer-by)
+ *   acts = [{do = "stand", face = "怒", faceAt = 0.4, talk = true}]   library/faces.toml; kept until the next face
+ *   extra = true   people in the background: s = size, y = how far back (px); the camera does not follow them
+ *   focus = 0      the camera follows this actor only; rise = height it looks at (150; about 300 = the face)
  *
  * params:
  *   slope   0.16         the ground: how much it rises to the right (0 = flat)
@@ -26,6 +36,7 @@ import LIB from './actor-motions.json';
  *     load   0..1 how heavy it is to carry on: stoops, sinks at the knees, shorter and slower steps
  *     lean, head   extra degrees forward (minus = back / up); look = -1 looks back over the shoulder
  *     arms   "straps" holds the basket straps | "free"
+ *            "hold" stands a spear or staff on the ground beside you
  *     swing  1.6     how far the arms swing (1 = as recorded)
  *     take   40      size of the stone the hands close on (motions with a grab event); it lies where the hands reach
  *     arms   a held shape instead of the recorded arms: cup (hands together, a salute) hug akimbo point weep behind sword straps
@@ -57,7 +68,7 @@ const rnd = (n: number) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; 
 const ANKLE = 15;                              // ankle above the sole
 const FLAT = MOTIONS.stand ? (MOTIONS.stand.frames[0][I.nft] + MOTIONS.stand.frames[0][I.fft]) / 2 : 65;
 
-type Act = {do: string; secs?: number; rate?: number; mix?: number; load?: number; lean?: number; head?: number; look?: number; arms?: string; swing?: number; take?: number; shed?: number; hit?: number; seat?: boolean; gap?: number};
+type Act = {do: string; secs?: number; rate?: number; mix?: number; load?: number; lean?: number; head?: number; look?: number; arms?: string; swing?: number; take?: number; shed?: number; hit?: number; seat?: boolean; gap?: number; face?: any; faceAt?: number; talk?: boolean};
 type Frame = {
   hip: Pt; chest: Pt; neck: Pt; head: Pt; headA: number; spA: number; look: number;
   arms: [Pt, Pt, Pt][]; legs: [Pt, Pt, Pt][]; soles: number[];      // [near, far]
@@ -75,6 +86,7 @@ const ARMS: Record<string, (lean: number) => (number | null)[]> = {
   weep: (q) => [48 - q * 0.4, 158 - q * 0.4, 54 - q * 0.4, 152 - q * 0.4],
   behind: () => [-30, -8, -36, -14],
   sword: () => [62, 96, 40, 100],
+  hold: () => [22, 92, null, null],                                                    // a spear or a staff standing beside you
 };
 
 /** two bones from a to b; side = +1 bends forward (knee), -1 backward (elbow) */
@@ -379,8 +391,9 @@ export function castOf(P: any, dur: number): Role[] {
   const actAt = (r: Role, f: number): [Act | undefined, number] => { let t = 0; for (const a of r.P.acts || []) { const e = t + actSecs(a); if (f / 30 < e) return [a, f / 30 - t]; t = e; } return [(r.P.acts || []).slice(-1)[0], f / 30 - t]; };
   const shifts = roles.map(() => new Array(dur).fill(0));
   const pos = (r: Role, f: number) => r.ox + r.dir * r.show.frames[f].hip[0];
-  for (let i = 0; i + 1 < roles.length; i++) {
-    const A = roles[i], B = roles[i + 1], sg = Math.sign(pos(B, 0) - pos(A, 0)) || 1;
+  const main = roles.map((r, i) => i).filter((i) => !roles[i].P.extra);
+  for (let m = 0; m + 1 < main.length; m++) {
+    const i = main[m], i2 = main[m + 1], A = roles[i], B = roles[i2], sg = Math.sign(pos(B, 0) - pos(A, 0)) || 1;
     if (Math.abs(pos(B, 0) - pos(A, 0)) < 8) continue;
     let ex = Array.from({length: dur}, (_, f) => {
       const d = (pos(B, f) - pos(A, f)) * sg, [a, s] = actAt(A, f), [b] = actAt(B, f);
@@ -391,16 +404,17 @@ export function castOf(P: any, dur: number): Role[] {
       return Math.max(0, (a?.arms === 'hug' || b?.arms === 'hug' ? 64 : 104) - d);
     });
     for (const rad of [9, 7]) ex = ex.map((_, f) => { let s = 0, n = 0; for (let j = -rad; j <= rad; j++) { const w = rad + 1 - Math.abs(j); s += ex[cl(f + j, 0, dur - 1)] * w; n += w; } return s / n; });
-    ex.forEach((e, f) => { shifts[i][f] -= (sg * e) / 2 * A.dir; shifts[i + 1][f] += (sg * e) / 2 * B.dir; });
+    ex.forEach((e, f) => { shifts[i][f] -= (sg * e) / 2 * A.dir; shifts[i2][f] += (sg * e) / 2 * B.dir; });
   }
   return roles.map((r, i) => { const sl = (r.P.slope ?? 0) * r.dir; return {...r, show: perform({...r.P, x: 0, slope: sl}, dur, (x) => -sl * x, shifts[i])}; });
 }
 const speedOf = (a: Act) => Math.abs(a.rate ?? 1) * (1 - 0.32 * (a.load ?? 0));
 const actSecs = (a: Act) => a.secs ?? (a.do === 'stow' ? 1.1 : a.do === 'hold' ? 1 : (MOTIONS[a.do]?.frames.length ?? 30) / 30 / speedOf(a));
 
-const Weapon: React.FC<{kind: string; F: Frame}> = ({kind, F}) => {
+const Weapon: React.FC<{kind: string; F: Frame; rest?: number}> = ({kind, F, rest}) => {
   const a = F.arms[0], h = a[2], fa = (Math.atan2(h[0] - a[1][0], h[1] - a[1][1]) * 180) / Math.PI;
   if (kind === 'staff' || kind === 'spear') {
+    if (rest !== undefined) return <g><path d={poly([[h[0], rest], [h[0], rest - 430]])} stroke={INK} strokeWidth={13} strokeLinecap="round" /><path d={poly([[h[0], rest], [h[0], rest - 430]])} stroke="#8a5a30" strokeWidth={6} strokeLinecap="round" />{kind === 'spear' && <path d={`M${h[0] - 9},${rest - 430} l9,-44 l9,44Z`} fill="#d9dde4" stroke={INK} strokeWidth={4} strokeLinejoin="round" />}</g>;
     const g = F.arms[1][2], d = Math.hypot(h[0] - g[0], h[1] - g[1]);
     const ang = d > 26 ? (Math.atan2(h[0] - g[0], h[1] - g[1]) * 180) / Math.PI : fa + 20, p = add(h, dn(ang, 120)), q = add(h, dn(ang + 180, 110));
     return <g><path d={poly([q, p])} stroke={INK} strokeWidth={13} strokeLinecap="round" /><path d={poly([q, p])} stroke="#8a5a30" strokeWidth={6} strokeLinecap="round" />
@@ -475,7 +489,9 @@ const Player: React.FC<{role: Role; f: number; seat?: boolean}> = ({role, f}) =>
     <g>
       <ellipse cx={(sx0 + sx1) / 2} cy={G((sx0 + sx1) / 2) + 7} rx={(sx1 - sx0) / 2 + 14} ry={9} fill="#000" opacity={0.36} transform={`rotate(${sa} ${(sx0 + sx1) / 2} ${G((sx0 + sx1) / 2) + 7})`} />
       {stool}{ground}{loose}
-      <Person F={F} f={Math.round(f) + Math.round(role.ox)} scarf={P.scarf ?? '#c8382c'} back={back} strap={hasB && off < 0} held={held ?? (P.weapon ? <Weapon kind={P.weapon} F={F} /> : null)} skin={P.skin} />
+      {P._costume ? <Dressed F={F} was={show.frames[cl(Math.round(f) - 5, 0, show.frames.length - 1)]} f={Math.round(f) + Math.round(role.ox)} c={P._costume} k={P._look ?? {}} e={feelAt(P.acts, actSecs, f / 30, P.face)} wide={P._wide ?? 1} G={G} plain={!P._look}
+        talk={(() => { let t = 0; for (const a of (P.acts || []) as any[]) { const e = t + actSecs(a); if (f / 30 >= t && f / 30 < e) return !!a.talk; t = e; } return false; })()} flip={role.dir < 0} held={P.weapon ? <Weapon kind={P.weapon} F={F} rest={(() => { let t = 0; for (const a of (P.acts || []) as any[]) { const e = t + actSecs(a); if (f / 30 >= t && f / 30 < e) return a.arms === 'hold' ? G(F.hip[0]) : undefined; t = e; } return undefined; })()} /> : null} />
+      : <Person F={F} f={Math.round(f) + Math.round(role.ox)} scarf={P.scarf ?? '#c8382c'} back={back} strap={hasB && off < 0} held={held ?? (P.weapon ? <Weapon kind={P.weapon} F={F} /> : null)} skin={P.skin} />}
       {show.impact.map((i0, i) => { const a = f - i0; if (a < 0 || a > 26) return null; const k = a / 26, q = show.frames[cl(Math.round(i0), 0, show.frames.length - 1)].legs[0][1];
         return <g key={i} opacity={(1 - k) * 0.5}>{[-1, -0.5, 0.4, 1].map((d) => <circle key={d} cx={q[0] + d * (30 + 70 * k)} cy={G(q[0] + d * (30 + 70 * k)) - 6 - 24 * k * (1.4 - Math.abs(d))} r={8 + 20 * k} fill="#cbb9a4" />)}</g>; })}
     </g>
@@ -496,19 +512,22 @@ export const ActorScene: React.FC<SceneProps> = ({f, dur, params}) => {
   const G = (x: number) => -slope * x;
   const cast = useMemo(() => castOf(P, Math.max(1, Math.round(dur))), [JSON.stringify(P), dur]);
   const at = (r: Role, j: number) => r.show.frames[cl(Math.round(j), 0, r.show.frames.length - 1)];
-  const world = (r: Role, p: Pt): Pt => [r.ox + r.dir * p[0], G(r.ox) + p[1]];
-  const M = MOODS[P.mood] ?? MOODS.dusk;
+  const world = (r: Role, p: Pt): Pt => [r.ox + r.dir * p[0] * (r.P.s ?? 1), G(r.ox) + p[1] * (r.P.s ?? 1)];
+  const place: Place | undefined = P._place;
+  const M = MOODS[P.mood ?? place?.sky] ?? MOODS.dusk;
+  const lead = P.focus !== undefined ? [cast[P.focus]] : cast.filter((r) => !r.P.extra);
   const t = f / Math.max(1, dur - 1);
   // camera: follows the middle of everybody, smoothly
   const zs: number[] = P.zoom ?? [1, 1], z = lerp(zs[0], zs[zs.length - 1], sm(t)) * (W / 1920);
   let cx = 0, n = 0;
-  for (let j = -24; j <= 24; j++) { const w = 25 - Math.abs(j); for (const r of cast) { cx += world(r, at(r, f + j).hip)[0] * w; n += w; } }
-  cx = cx / n + (P.lead ?? (cast.length > 1 ? 0 : 200));
+  for (let j = -24; j <= 24; j++) { const w = 25 - Math.abs(j); for (const r of lead) { cx += world(r, at(r, f + j).hip)[0] * w; n += w; } }
+  cx = cx / n + (P.lead ?? (cast.length > 1 || place ? 0 : 200));
   const hits = (P.hits || []).map((h: any) => { const r = cast[h.by ?? 0], hf = h.at * 30, F = at(r, hf); return {f: hf, p: world(r, h.on === 'foot' ? F.legs[h.side === 'far' ? 1 : 0][2] : [Math.max(F.arms[0][2][0], F.arms[1][2][0]), F.arms[F.arms[0][2][0] > F.arms[1][2][0] ? 0 : 1][2][1]])}; });
   const hit = [...cast.flatMap((r) => r.show.impact), ...hits.map((h: any) => h.f)].map((i) => f - i).find((x) => x >= 0 && x < 14);
   const shake = hit === undefined ? 0 : Math.sin(hit * 2.1) * 7 * Math.exp(-hit / 4);
   const cy = G(cx) - (P.rise ?? 150) + shake;
   const cam = `translate(${W / 2},${H * 0.56}) scale(${z}) translate(${-cx},${-cy})`;
+  const line = H * 0.56 + (G(cx) - cy) * z;   // the ground under the people, on the screen
   const span = W / z / 2 + 120, x0 = Math.floor((cx - span) / 60), x1 = Math.ceil((cx + span) / 60);
   const uid = 'ac' + React.useId().replace(/[^a-zA-Z0-9]/g, '');
   const ridge = (k: number, y: number, amp: number, seed: number) => {
@@ -526,11 +545,20 @@ export const ActorScene: React.FC<SceneProps> = ({f, dur, params}) => {
           <linearGradient id={uid + 'h'} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={M.hill} /><stop offset="1" stopColor="#0e0d14" /></linearGradient>
           <radialGradient id={uid + 'v'} cx="0.5" cy="0.5" r="0.75"><stop offset="0.6" stopColor="#000" stopOpacity={0} /><stop offset="1" stopColor="#000" stopOpacity={0.26} /></radialGradient>
         </defs>
+        {place?.indoor && <g><defs><linearGradient id={uid + 'w'} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={place.wall![0]} /><stop offset="1" stopColor={place.wall![1]} /></linearGradient></defs><rect width={W} height={H} fill={`url(#${uid}w)`} /></g>}
+        {!place?.indoor && <g>
         <circle cx={W * 0.8} cy={H * 0.34} r={H * 0.75} fill={`url(#${uid}s)`} />
         {P.mood !== 'storm' && <circle cx={W * 0.8} cy={H * 0.34} r={H * 0.052} fill={M.sun} opacity={0.9} />}
         <path d={ridge(0.08, 760, 170, 3)} fill={M.far[0]} opacity={0.65} />
         <path d={ridge(0.18, 860, 150, 17)} fill={M.far[1]} opacity={0.8} />
+        </g>}
+        {place && <g>
+          <defs><linearGradient id={uid + 'g'} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={place.ground[0]} /><stop offset="0.55" stopColor={place.ground[1]} /><stop offset="1" stopColor={tone(place.ground[1], 0.6)} /></linearGradient></defs>
+          <rect y={line - 74 * z} width={W} height={H + 400} fill={`url(#${uid}g)`} />
+          {place.layers.filter((l) => l.depth < 1).map((l, i) => <PlaceLayer key={i} L={l} cx={cx} z={z} line={line} W={W} f={f} flag={P.flag ?? '#8e2b2b'} haze={place.indoor ? undefined : M.sky[2]} />)}
+        </g>}
         <g transform={cam}>
+          {!place && <g>
           <path d={`M${cx - span},${G(cx - span)} L${cx + span},${G(cx + span)} L${cx + span},${G(cx) + 1400} L${cx - span},${G(cx) + 1400}Z`} fill={`url(#${uid}h)`} />
           <path d={`M${cx - span},${G(cx - span)} L${cx + span},${G(cx + span)}`} stroke={M.rim} strokeWidth={5} opacity={0.75} />
           {Array.from({length: x1 - x0 + 1}, (_, i) => x0 + i).map((i) => {
@@ -539,10 +567,11 @@ export const ActorScene: React.FC<SceneProps> = ({f, dur, params}) => {
               {r > 0.55 && <path d={`M${gx},${y} q-3,-14 -10,-20 M${gx + 3},${y} q0,-16 3,-24 M${gx + 6},${y} q4,-12 11,-16`} stroke={M.rim} strokeWidth={3} fill="none" strokeLinecap="round" opacity={0.55} />}
               {r < 0.6 && <ellipse cx={gx} cy={y + 34 + r * 240} rx={10 + r * 40} ry={4 + r * 9} fill={M.grass} transform={`rotate(${sa} ${gx} ${y + 34 + r * 240})`} />}
             </g>;
-          })}
-          {[...cast].map((r, i) => ({r, z: r.P.z ?? -i})).sort((a, b) => a.z - b.z).map(({r}, i) => <g key={i} transform={`translate(${r.ox},${G(r.ox)}) scale(${r.dir},1)`}><Player role={r} f={f} /></g>)}
+          })}</g>}
+          {[...cast].map((r, i) => ({r, z: r.P.z ?? (r.P.extra ? -100 - (r.P.y ?? 0) : -i)})).sort((a, b) => a.z - b.z).map(({r}, i) => <g key={i} transform={`translate(${r.ox},${G(r.ox) - (r.P.y ?? 0)}) scale(${r.dir * (r.P.s ?? 1)},${r.P.s ?? 1})`}><Player role={r} f={f} /></g>)}
           {hits.map((h: any, i: number) => (f >= h.f && f < h.f + 9 ? <Burst key={i} x={h.p[0]} y={h.p[1]} k={(f - h.f) / 9} /> : null))}
         </g>
+        {place?.layers.filter((l) => l.depth > 1).map((l, i) => <PlaceLayer key={'n' + i} L={l} cx={cx} z={z} line={line} W={W} f={f} flag={P.flag ?? '#8e2b2b'} />)}
         <rect width={W} height={H} fill={`url(#${uid}v)`} />
       </svg>
     </AbsoluteFill>
