@@ -242,3 +242,59 @@ clip = "138_01"
 from = 1.8
 to = 6.6
 loop = true
+
+# ---- merry (3D only so far) ----
+#   dim = "3d"   baked for the 3D army only;  join = true: repeats, the end eased into the start
+
+[laugh]
+zh = "笑弯了腰"
+en = "Laugh, doubled over"
+clip = "14_17"
+from = 0.6
+to = 6.9
+dim = "3d"
+join = true
+
+[cheer]
+zh = "蹦跳欢呼"
+en = "Jump and cheer"
+clip = "22_16"
+from = 0.9
+to = 3.15
+dim = "3d"
+join = true
+
+[jump]
+zh = "跳起来"
+en = "Jump for joy"
+clip = "13_41"
+from = 0.6
+to = 2.5
+dim = "3d"
+join = true
+
+[chicken]
+zh = "小鸡舞"
+en = "Chicken dance"
+clip = "20_01"
+from = 0.5
+to = 10.2
+dim = "3d"
+join = true
+
+[squat-dance]
+zh = "蹲踢舞"
+en = "Squat-kick dance"
+clip = "90_30"
+from = 4.4
+to = 9.4
+dim = "3d"
+join = true
+
+[slip]
+zh = "滑倒，两脚朝天"
+en = "Slip on a banana peel, feet in the air"
+clip = "90_17"
+from = 2.8
+to = 4.9
+dim = "3d"

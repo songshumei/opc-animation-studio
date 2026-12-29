@@ -6,11 +6,15 @@
 
 | 调子 | 用什么 | 样子 |
 |---|---|---|
-| 喜庆、搞笑、轻松讲解 | `template = "stick"`，项目 `[defaults] figure = "cover"`，`[params] bounce = 1.4` | 大头圆脸、表情夸张、一弹一跳；笑点靠反差：刚说「不许笑」，鱼就砸头上 |
+| 喜庆、搞笑 | `template = "army3d"`，`[params] mood = "festive"` | 和军阵同一种三维小人、同样的真人动作，只是大头、衣服鲜亮、红脸蛋、每个兵都有表情；笑点靠反差：刚说「不许笑」，鱼就砸头上 |
 | 严肃、动情、打斗、哲理 | `template = "actor"`（下面几节） | 真人比例、真人动作，侧脸 |
 | 大军 | `template = "army3d"` | 三维 |
 
 同一场戏里不混用两种小人；要换调子，在换场时换。
+
+**喜庆戏（mood = "festive"）**：人写 `leaders`（有角色卡的）和 `armies`（写 `costume`，一个人也可以，`n = 1`）。动作 `do` 除了操练那几种，还有 laugh 笑弯腰、cheer 蹦跳欢呼、jump 跳、chicken 小鸡舞、squat-dance 蹲踢舞、slip 滑倒两脚朝天。表情 `face = "喜"` 对整队也有效。道具：`carry = "bowl"` 端着碗；`drops` 天上掉东西（fish、drumstick、peel）；`decor = "lanterns"` 挂灯笼；`confetti = 0` 撒彩纸；`say_x` 气泡指向谁。一队人笑要错开（`wave = 0.7`），不然一起弯腰，只看见后脑勺。滑倒要侧着拍（`turn = 80` 左右）。
+
+`template = "stick"` 的平面大头小人是另一套画法，只在旧项目和平面讲解里用；喜庆的故事戏不要再用它。
 
 大头小人也认角色卡和服饰库：`actors = [{asset = "秦岳", look = "战场", x = …, acts = [...]}, {costume = "战国·士兵甲", …}]`。同一张卡，严肃、喜庆、三维三种画法都是同一个人（标志色、胡子、疤、造型一致）。动作和表情仍用大头小人自己的词（`pose = "cheer"`、`face = "happy"`），布景用 `bg`。
 

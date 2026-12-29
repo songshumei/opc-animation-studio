@@ -164,7 +164,7 @@ def bake_pair(m, src):
 
 
 # the 3D army plays these: whole joint positions, the body facing +z, hips over the origin, in leg lengths
-ARMY = ["stand", "march", "run", "guard", "lunge", "block", "kneel", "bow"]
+ARMY = ["stand", "march", "run", "guard", "lunge", "block", "kneel", "bow", "laugh", "cheer", "jump", "chicken", "squat-dance", "slip"]
 JOINTS = ["Hips", "Spine1", "Neck1", "Head_end", "RightArm", "RightForeArm", "RightHand", "LeftArm", "LeftForeArm", "LeftHand",
           "RightUpLeg", "RightLeg", "RightFoot", "RightToeBase", "LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase"]
 OUT3 = STUDIO / "render" / "src" / "three" / "army-motions.json"
@@ -198,6 +198,11 @@ def bake3(m, src, n_loop):
         for k in range(5):
             w = (k + 1) / 6
             Q[len(Q) - 5 + k] = Q[len(Q) - 5 + k] * (1 - w) + Q[0] * w
+    if m.get("join"):                                      # it repeats: the last third of a second leads back to the start
+        for k in range(10):
+            w = (k + 1) / 11
+            w = w * w * (3 - 2 * w)
+            Q[len(Q) - 10 + k] = Q[len(Q) - 10 + k] * (1 - w) + Q[0] * w
     return {"loop": bool(n_loop), "stride": round(stride, 3), "frames": [[round(float(v), 2) for v in f.reshape(-1)] for f in Q]}
 
 
@@ -206,13 +211,15 @@ def main():
     out = {}
     for k, m in tomllib.loads(LIST.read_text(encoding="utf-8")).items():
         print(k, m.get("clip") or m["pair"])
+        if m.get("dim") == "3d":
+            continue
         if "pair" in m:
             out[k + ".a"], out[k + ".b"] = bake_pair(m, src)
             print("    gap", out[k + ".a"]["gap"])
         else:
             out[k] = bake(m, src)
     defs = tomllib.loads(LIST.read_text(encoding="utf-8"))
-    army = {k: bake3(defs[k], src, out[k]["at"]) for k in ARMY}
+    army = {k: bake3(defs[k], src, out.get(k, {}).get("at")) for k in ARMY}
     for v in out.values():
         v.pop("at", None)
     OUT3.write_text(json.dumps({"joints": JOINTS, "motions": army}, separators=(",", ":")))

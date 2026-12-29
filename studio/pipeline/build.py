@@ -748,6 +748,9 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
             cn = []
             params = cards.apply(params, template, cn, card_seen, ln.get("scene", ""))
             notes += cn
+            for x in subs + ([sub] if sub else []):   # a 3D shot says itself where on the picture the speaker is
+                if template == "army3d" and x.get("who") and params.get("say_x") is not None:
+                    x["say_x"] = params["say_x"]
         art = []
         if params.get("image") == "cover":   # 结束卡 (endcard): the episode's cover picture, staged like a project picture
             ci = cover_image(P)
