@@ -1,0 +1,16 @@
+# 示例镜头：夜景地图。从佛罗里达拉到古巴，加油机绕圈，三架战机飞向哈瓦那，命中，时间戳翻动。
+template = "nightmap"
+
+[params]
+region = "caribbean"
+view = [{at = 0, c = [-81.5, 26.0], w = 11}, {at = 0.5, c = [-81.5, 24.5], w = 9}]
+tilt = 30
+focus = "CUB"
+stamps = [{at = 0, text = "12月27–28日"}, {at = 0.45, text = "凌晨 3:00"}]
+legend = "示意航线"
+places = [{name = "哈瓦那", show = 0.05, sub = "凌晨 3:00", subAt = 0.55}, {name = "坦帕", side = "left", show = 0.05}]
+flights = [
+  {kind = "tanker", orbit = {c = [-84.5, 26.5], r = 0.7, deg = 320}, at = 0.0, len = 0.9, n = 2, label = "加油机", stay = true},
+  {kind = "fighter", from = [-84.0, 28.5], to = "哈瓦那", at = 0.15, len = 0.45, n = 3, spread = 0.35, label = "F-35"},
+]
+blasts = [{at = "哈瓦那", t = 0.6, size = 1}]

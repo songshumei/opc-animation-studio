@@ -33,4 +33,6 @@ Animation Studio is MIT-licensed (see `LICENSE`). It builds on, adapts or bundle
 ## Map data / 地图
 
 - Natural Earth (public domain) — `studio/render/public/geo/north-china.json`.
+- Natural Earth 10m land, countries and populated places (public domain) — `studio/render/public/geo/nightmap-*.json`.
+- NASA Earth Observatory, Black Marble 2016 night lights (public domain; Wikimedia Commons copy "The earth at night") — `studio/render/public/geo/nightmap-*-lights-*.png`.
 - Terrain relief from Jiangshan Atlas (https://github.com/DeanChensj/jiangshan-map, GPL-3.0) is **not** included; `studio/pipeline/relief.py` can build it locally. Credit it wherever it is shown.

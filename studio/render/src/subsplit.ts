@@ -1,6 +1,6 @@
 /**
  * Subtitles are always ONE line: a long narration line is cut into pieces of at most SUB_MAX characters,
- * at punctuation where possible and never inside 【】《》“”「」（）, and the pieces follow each other in time
+ * at punctuation where possible and never inside 【】《》“”「」（） or a run of letters and digits, and the pieces follow each other in time
  * in proportion to their length (plus a little for each pause mark), roughly matching the voice.
  */
 export const SUB_MAX = 22;
@@ -19,8 +19,11 @@ const depths = (cs: string[]) => {
     else if (CLOSE.includes(c)) k = Math.max(0, k - 1);
     d.push(k);
   }
+  // nor inside a run of letters and digits (F-35A, GBU-39, 2.4G): a cut there splits one word across two subtitles
+  for (let i = 1; i < cs.length; i++) if (WORD.test(cs[i - 1]) && WORD.test(cs[i])) d[i] = Math.max(d[i], 1);
   return d;
 };
+const WORD = /[A-Za-z0-9.\-]/;
 
 /** Cut a clause with no usable punctuation into near-equal pieces, nudging cuts out of brackets. */
 const cutEven = (s: string, max: number): string[] => {

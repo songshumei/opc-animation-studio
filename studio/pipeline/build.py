@@ -880,7 +880,7 @@ BEAT_PAUSE = 0.6        # seconds, the most a pause between lines grows so the n
 BEAT_MIN_SHOT = 15      # frames
 
 ASPECTS = {"16:9": (1920, 1080), "9:16": (1080, 1920)}
-PORTRAIT_OK = {"layers"}   # templates drawn for any frame size; the others assume 1920x1080
+PORTRAIT_OK = {"layers", "nightmap"}   # templates drawn for any frame size; the others assume 1920x1080
 
 
 def aspect_size(meta, proj):
