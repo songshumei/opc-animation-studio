@@ -9,6 +9,11 @@ import LIB from './actor-motions.json';
  * proportions, puts the feet (or knees, hands) on the ground and lets them carry the body, so nothing slides, and bends
  * the same movement by how heavy things are. No face to read: only a dot for an eye.
  *
+ * Several people: actors = [{x, dir, scarf, weapon, acts = [...]}, ...] (the first is nearest to us; z = 1 puts one in front). dir = -1 faces left.
+ * weapon = sword | spear | staff. Two people recorded together play "<id>.a" and "<id>.b" in the same act; leave out x of
+ * the second one and it stands as far away as the real one did. hits = [{by = 0, at = 1.2, on = "hand" | "foot"}]: a burst
+ * where that actor's blow lands (at = seconds). Without actors, the params below describe the only one.
+ *
  * params:
  *   slope   0.16         the ground: how much it rises to the right (0 = flat)
  *   mood    "dusk"       light: dusk | storm | dawn
@@ -23,12 +28,16 @@ import LIB from './actor-motions.json';
  *     arms   "straps" holds the basket straps | "free"
  *     swing  1.6     how far the arms swing (1 = as recorded)
  *     take   40      size of the stone the hands close on (motions with a grab event); it lies where the hands reach
+ *     arms   a held shape instead of the recorded arms: cup (hands together, a salute) hug akimbo point weep behind sword straps
+ *     hit    0.8     struck this many seconds into the act: recoils
+ *     gap    240     how far apart the two stand during this act (px between the hips; default: at least 104, a hug 64)
+ *     seat   true    draw the stool being sat on
  *     shed   0.5     seconds into this act when the basket slides off and rolls away down the slope
  */
 
 type Pt = [number, number];
 const CH: string[] = (LIB as any).channels;
-type Motion = {fps: number; loop: boolean; events: Record<string, number>; frames: number[][]};
+type Motion = {fps: number; loop: boolean; events: Record<string, number>; frames: number[][]; hips: number[]; gaps?: number[]};
 const MOTIONS: Record<string, Motion> = (LIB as any).motions;
 export const ACTOR_MOTIONS = Object.keys(MOTIONS);
 const I: Record<string, number> = Object.fromEntries(CH.map((c, i) => [c, i]));
@@ -48,7 +57,7 @@ const rnd = (n: number) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; 
 const ANKLE = 15;                              // ankle above the sole
 const FLAT = MOTIONS.stand ? (MOTIONS.stand.frames[0][I.nft] + MOTIONS.stand.frames[0][I.fft]) / 2 : 65;
 
-type Act = {do: string; secs?: number; rate?: number; mix?: number; load?: number; lean?: number; head?: number; look?: number; arms?: string; swing?: number; take?: number; shed?: number};
+type Act = {do: string; secs?: number; rate?: number; mix?: number; load?: number; lean?: number; head?: number; look?: number; arms?: string; swing?: number; take?: number; shed?: number; hit?: number; seat?: boolean; gap?: number};
 type Frame = {
   hip: Pt; chest: Pt; neck: Pt; head: Pt; headA: number; spA: number; look: number;
   arms: [Pt, Pt, Pt][]; legs: [Pt, Pt, Pt][]; soles: number[];      // [near, far]
@@ -57,6 +66,17 @@ type Frame = {
 type Stone = {r: number; grab: number; stow: number; slot: number; at: Pt; seed: number};
 type Show = {frames: Frame[]; stones: Stone[]; shed: number; impact: number[]; slip: number};
 
+/** held arm shapes: upper arm and forearm, near side then far side, for a given lean of the chest (null = as recorded) */
+const ARMS: Record<string, (lean: number) => (number | null)[]> = {
+  cup: (q) => [58 - q * 0.35, 112 - q * 0.35, 66 - q * 0.35, 104 - q * 0.35],        // 作揖: hands together in front of the chest
+  hug: (q) => [68 - q * 0.3, 100 - q * 0.3, 84 - q * 0.3, 72 - q * 0.3],
+  akimbo: () => [-38, 62, -30, 66],
+  point: () => [84, 90, null, null],
+  weep: (q) => [48 - q * 0.4, 158 - q * 0.4, 54 - q * 0.4, 152 - q * 0.4],
+  behind: () => [-30, -8, -36, -14],
+  sword: () => [62, 96, 40, 100],
+};
+
 /** two bones from a to b; side = +1 bends forward (knee), -1 backward (elbow) */
 const ik = (a: Pt, b: Pt, l1: number, l2: number, side: number): Pt => {
   const dx = b[0] - a[0], dy = b[1] - a[1], d = cl(Math.hypot(dx, dy), Math.abs(l1 - l2) + 1, l1 + l2 - 0.5);
@@ -64,7 +84,7 @@ const ik = (a: Pt, b: Pt, l1: number, l2: number, side: number): Pt => {
   return [a[0] + Math.sin(base + side * k) * l1, a[1] + Math.cos(base + side * k) * l1];
 };
 
-export function perform(P: any, dur: number, G: (x: number) => number): Show {
+export function perform(P: any, dur: number, G: (x: number) => number, shift?: number[]): Show {
   const acts: Act[] = P.acts?.length ? P.acts : [{do: 'stand', secs: dur / 30}];
   const slopeA = (Math.atan(P.slope ?? 0) * 180) / Math.PI;
   const speed = (a: Act) => (a.rate ?? 1) * (1 - 0.32 * (a.load ?? 0));
@@ -87,6 +107,12 @@ export function perform(P: any, dur: number, G: (x: number) => number): Show {
     const a = raw(k - 1, secs[k - 1] + s);
     return a.map((v, j) => lerp(v, near(b[j], v), w));
   }
+  const hipOf = (k: number, s: number): number => {
+    const a = acts[k], m = MOTIONS[a.do];
+    const here = !m ? (k ? hipOf(k - 1, secs[k - 1]) : 1) : m.hips[Math.floor(m.loop ? (((s * 30 * speed(a)) % m.frames.length) + m.frames.length) % m.frames.length : cl(s * 30 * speed(a), 0, m.frames.length - 1))];
+    const w = k ? sm(s / (a.mix ?? 0.35)) : 1;
+    return w >= 1 ? here : lerp(hipOf(k - 1, secs[k - 1] + s), here, w);
+  };
   const val = (k: number, s: number, f: (a: Act) => number, t = 0.5) => (k ? lerp(f(acts[k - 1]), f(acts[k]), sm(s / t)) : f(acts[0]));
 
   const frames: Frame[] = [];
@@ -132,6 +158,20 @@ export function perform(P: any, dur: number, G: (x: number) => number): Show {
       p[I[c + 'ua']] = lerp(p[I[c + 'ua']], near(p[I.sp2] * 0.6 - 18 + o, p[I[c + 'ua']]), st);
       p[I[c + 'fa']] = lerp(p[I[c + 'fa']], near(p[I.sp2] * 0.6 + 116 + o, p[I[c + 'fa']]), st);
     }
+    for (const [name, sh] of Object.entries(ARMS)) {
+      const w = val(k, s, (a) => (a.arms === name ? 1 : 0), 0.45);
+      if (w > 0) sh(p[I.sp2]).forEach((g, i) => { if (g !== null) { const ch = ['nua', 'nfa', 'fua', 'ffa'][i]; p[I[ch]] = lerp(p[I[ch]], near(g, p[I[ch]]), w); } });
+    }
+    // struck: the head snaps back, the body follows, then it swings back
+    acts.forEach((a, i) => {
+      if (a.hit === undefined) return;
+      const h = t - start[i] - a.hit;
+      if (h < 0 || h > 1.6) return;
+      const e = Math.sin(Math.min(1, h / 0.12) * Math.PI / 2) * Math.exp(-Math.max(0, h - 0.12) * 3.2);
+      p[I.head] -= 46 * e; p[I.sp2] -= 34 * e; p[I.sp1] -= 14 * e;
+      p[I.nua] += 38 * e; p[I.fua] += 52 * e; p[I.nfa] += 60 * e; p[I.ffa] += 66 * e;
+      p[I.fth] -= 14 * e; p[I.fsh] -= 26 * e; p[I.nsh] -= 10 * e;
+    });
     // a stone goes from the hands over the shoulder into the basket
     if (acts[k].do === 'stow') {
       const q = cl(s / secs[k]), keys: [number, number, number][] = [[0, 0, 0], [0.18, 18, 104], [0.48, 112, 172], [0.68, 158, 236], [0.8, 160, 240], [1, 30, 70]];
@@ -170,8 +210,15 @@ export function perform(P: any, dur: number, G: (x: number) => number): Show {
     }
     last = {pts, w};
     hipY.push(low);
-    poses.push({p, chest, neck, sh, legs, arms, low, X, pts, spA, look: val(k, s, (a) => a.look ?? 1, 0.45)});
+    poses.push({hh: hipOf(k, s), p, chest, neck, sh, legs, arms, low, X, pts, spA, look: val(k, s, (a) => a.look ?? 1, 0.45)});
   }
+  // a crouch or a kneel goes down as far as it did in life (bones that pointed at us look too long from the side)
+  poses.forEach((q, f) => {
+    const want = q.hh * (L.th + L.sh) * 0.98, d = q.hh < 0.86 ? cl(q.low - want, 0, 70) * sm((0.86 - q.hh) / 0.12) : 0;
+    if (d <= 0) return;
+    q.legs.forEach((l: any) => { const up = Math.max(0, d - Math.max(0, q.low - Math.max(l.heel[1], l.toe[1]))); l.an = [l.an[0], l.an[1] - up]; l.heel = [l.heel[0], l.heel[1] - up]; l.toe = [l.toe[0], l.toe[1] - up]; });
+    q.low -= d; hipY[f] = q.low;
+  });
   // the second pass: onto the real ground
   const drop: number[] = poses.map((q) => {
     let d = 0;
@@ -187,12 +234,12 @@ export function perform(P: any, dur: number, G: (x: number) => number): Show {
   // even out the way forward (support passing from a foot to a knee must not jolt the body) ...
   const xs = blur(poses.map((q, f) => q.X - (f ? poses[f - 1].X : q.X)), 3);
   let run = poses[0].X;
-  poses.forEach((q, f) => { run += xs[f]; q.X = run; });
+  poses.forEach((q, f) => { run += xs[f]; q.X = run + (shift ? shift[f] : 0); });
   // ... and hold every planted foot exactly where it came down; once it lifts, it eases back to its own path
   const lock: {on: boolean; at: number; off: number}[] = [{on: false, at: 0, off: 0}, {on: false, at: 0, off: 0}];
   poses.forEach((q) => q.legs.forEach((l: any, i: number) => {
     const k = lock[i], x = q.X + l.an[0], down = q.low - Math.max(l.heel[1], l.toe[1]) < 6 && Math.abs(l.so) < 24;
-    if (down) { if (!k.on) k.at = x + k.off; k.on = true; k.off = cl(k.at - x, -34, 34); }
+    if (down) { if (!k.on) k.at = x + k.off; k.on = true; k.off = cl(k.at - x, -46, 46); }
     else { k.on = false; k.off *= 0.78; }
     l.an = [l.an[0] + k.off, l.an[1]];
   }));
@@ -278,10 +325,10 @@ const footD = (an: Pt, so: number) => { const r = (x: number, y: number): Pt => 
 const legItems = (l: [Pt, Pt, Pt], so: number) => [{d: poly([l[0], l[1], l[2]]), w: L.legW}, {d: footD(l[2], so), w: 21}];
 const armItems = (a: [Pt, Pt, Pt]) => [{d: poly([a[0], a[1], a[2]]), w: L.armW}, {d: poly([a[2], add(a[2], [0.1, 0])]), w: L.armW + 5}];
 
-const Person: React.FC<{F: Frame; f: number; scarf: string; back?: React.ReactNode; strap?: boolean; held?: React.ReactNode}> = ({F, f, scarf, back, strap, held}) => {
+const Person: React.FC<{F: Frame; f: number; scarf: string; back?: React.ReactNode; strap?: boolean; held?: React.ReactNode; skin?: string}> = ({F, f, scarf, back, strap, held, skin = '#fbf8f4'}) => {
   const top = add(F.neck, up(F.spA, -10));
   const torso = `M${F.hip[0]},${F.hip[1]} Q${F.chest[0]},${F.chest[1]} ${top[0]},${top[1]}`;
-  const lk = F.look, blink = f % 104 < 4;
+  const lk = F.look, blink = ((f % 104) + 104) % 104 < 4;
   const under = add(F.chest, up(F.spA + 90, L.body / 2 - 5));
   const b = F.scarf;
   return <g>
@@ -290,12 +337,12 @@ const Person: React.FC<{F: Frame; f: number; scarf: string; back?: React.ReactNo
     <path d={poly(b)} fill="none" stroke={INK} strokeWidth={21} strokeLinecap="round" strokeLinejoin="round" />
     <path d={poly(b)} fill="none" stroke={scarf} strokeWidth={13} strokeLinecap="round" strokeLinejoin="round" />
     {back}
-    <Part items={[{d: torso, w: L.body}, ...legItems(F.legs[0], F.soles[0]), {d: poly([F.neck, F.head]), w: 24}, {d: poly([F.head, add(F.head, [0.1, 0])]), w: L.headR * 2}]} c="#fbf8f4" />
+    <Part items={[{d: torso, w: L.body}, ...legItems(F.legs[0], F.soles[0]), {d: poly([F.neck, F.head]), w: 24}, {d: poly([F.head, add(F.head, [0.1, 0])]), w: L.headR * 2}]} c={skin} />
     {strap && <path d={`M${add(F.neck, up(F.spA - 90, 17)).join(',')} Q${add(under, up(F.spA, 28)).join(',')} ${add(F.chest, up(F.spA - 90, 22)).join(',')}`} fill="none" stroke="#6e471f" strokeWidth={8} strokeLinecap="round" />}
     <g transform={`translate(${F.neck[0]},${F.neck[1]}) rotate(${F.spA})`}><rect x={-23} y={-13} width={46} height={19} rx={9} fill={scarf} stroke={INK} strokeWidth={4.5} /></g>
     <g transform={`translate(${F.head[0]},${F.head[1]}) rotate(${F.headA - 8}) scale(${lk},1)`}><ellipse cx={17} cy={-1} rx={4.2} ry={blink ? 0.9 : 6.2} fill={INK} /></g>
     {held}
-    <Part items={armItems(F.arms[0])} c="#fbf8f4" />
+    <Part items={armItems(F.arms[0])} c={skin} />
   </g>;
 };
 
@@ -305,32 +352,71 @@ const MOODS: Record<string, {sky: string[]; sun: string; sunA: number; far: stri
   dawn: {sky: ['#5f8fc0', '#f3c79a', '#ffe9b8'], sun: '#fff6d8', sunA: 0.95, far: ['#a99bb0', '#7f7c9c'], hill: '#4a4a63', rim: '#ffdf9e', grass: '#5e5f77'},
 };
 
-export const ActorScene: React.FC<SceneProps> = ({f, dur, params}) => {
-  const P = params || {};
-  const {width: W, height: H} = useVideoConfig();
-  const slope = P.slope ?? 0;
-  const G = (x: number) => -slope * x;
-  const show = useMemo(() => perform(P, Math.max(1, Math.round(dur)), G), [JSON.stringify(P), dur]);
-  const fi = cl(Math.round(f), 0, show.frames.length - 1), F = show.frames[fi];
-  const M = MOODS[P.mood] ?? MOODS.dusk;
-  const t = f / Math.max(1, dur - 1);
-  // camera: follows the body, smoothly
-  const zs: number[] = P.zoom ?? [1, 1], z = lerp(zs[0], zs[zs.length - 1], sm(t)) * (W / 1920);
-  let cx = 0, n = 0;
-  for (let j = -24; j <= 24; j++) { const w = 25 - Math.abs(j); cx += show.frames[cl(fi + j, 0, show.frames.length - 1)].hip[0] * w; n += w; }
-  cx = cx / n + (P.lead ?? 200);
-  const hit = show.impact.map((i) => f - i).find((x) => x >= 0 && x < 14);
-  const shake = hit === undefined ? 0 : Math.sin(hit * 2.1) * 7 * Math.exp(-hit / 4);
-  const cy = G(cx) - (P.rise ?? 150) + shake;
-  const cam = `translate(${W / 2},${H * 0.56}) scale(${z}) translate(${-cx},${-cy})`;
-  const span = W / z / 2 + 120, x0 = Math.floor((cx - span) / 60), x1 = Math.ceil((cx + span) / 60);
-  const uid = 'ac' + React.useId().replace(/[^a-zA-Z0-9]/g, '');
-  const ridge = (k: number, y: number, amp: number, seed: number) => {
-    let s = '';
-    for (let i = -1; i <= 25; i++) { const wx = i * 100 + Math.floor((cx * k) / 100) * 100, h = (rnd(wx / 100 + seed) + rnd(Math.floor(wx / 300) + seed * 2)) * amp; s += (i < 0 ? 'M' : 'L') + ((wx - cx * k) * (W / 1920)).toFixed(1) + ',' + ((y - h) * (H / 1080)).toFixed(1); }
-    return s + `L${W * 1.4},${H} L-200,${H}Z`;
-  };
+/** one actor's part of the stage: who, where, which way, and what the whole performance is */
+type Role = {P: any; show: Show; ox: number; dir: number};
 
+/** Works out everybody's performance, and stands two people who play a recorded pair as far apart as they really were. */
+export function castOf(P: any, dur: number): Role[] {
+  const list: any[] = P.actors?.length ? P.actors.map((a: any) => ({slope: P.slope ?? 0, ...a})) : [{...P, x: 0}];
+  const roles: Role[] = list.map((a) => {
+    const dir = a.dir ?? 1, sl = (a.slope ?? 0) * dir;
+    return {P: a, dir, ox: a.x ?? 0, show: perform({...a, x: 0, slope: sl}, dur, (x) => -sl * x)};
+  });
+  // a pair: the first act "<id>.b" of a later actor finds the "<id>.a" that starts at the same time
+  const starts = (a: any) => { let t = 0; return (a.acts || []).map((x: any) => { const s = t; t += actSecs(x); return {do: x.do, t: s}; }); };
+  roles.forEach((r, j) => {
+    const mine = starts(r.P).find((x: any) => /\.b$/.test(x.do));
+    if (!mine || r.P.x !== undefined) return;
+    roles.slice(0, j).forEach((o) => {
+      const other = starts(o.P).find((x: any) => x.do === mine.do.replace(/\.b$/, '.a'));
+      if (!other) return;
+      const f = Math.min(dur - 1, Math.round(Math.max(mine.t, other.t) * 30)), gap = MOTIONS[mine.do].gaps![0] * (L.th + L.sh);
+      r.ox = o.ox + o.dir * o.show.frames[f].hip[0] + o.dir * gap - r.dir * r.show.frames[f].hip[0];
+    });
+  });
+  if (roles.length < 2) return roles;
+  // keep their distance: nobody walks through anybody; a recorded pair stays as far apart as it did; gap = a distance asked for
+  const actAt = (r: Role, f: number): [Act | undefined, number] => { let t = 0; for (const a of r.P.acts || []) { const e = t + actSecs(a); if (f / 30 < e) return [a, f / 30 - t]; t = e; } return [(r.P.acts || []).slice(-1)[0], f / 30 - t]; };
+  const shifts = roles.map(() => new Array(dur).fill(0));
+  const pos = (r: Role, f: number) => r.ox + r.dir * r.show.frames[f].hip[0];
+  for (let i = 0; i + 1 < roles.length; i++) {
+    const A = roles[i], B = roles[i + 1], sg = Math.sign(pos(B, 0) - pos(A, 0)) || 1;
+    if (Math.abs(pos(B, 0) - pos(A, 0)) < 8) continue;
+    let ex = Array.from({length: dur}, (_, f) => {
+      const d = (pos(B, f) - pos(A, f)) * sg, [a, s] = actAt(A, f), [b] = actAt(B, f);
+      const asked = b?.gap ?? a?.gap;
+      if (asked !== undefined) return asked - d;
+      const g = a && MOTIONS[a.do]?.gaps;
+      if (g && b?.do === a!.do.replace(/\.a$/, '.b')) return Math.max(70, g[cl(Math.round(s * 30 * speedOf(a!)), 0, g.length - 1)] * (L.th + L.sh)) - d;
+      return Math.max(0, (a?.arms === 'hug' || b?.arms === 'hug' ? 64 : 104) - d);
+    });
+    for (const rad of [9, 7]) ex = ex.map((_, f) => { let s = 0, n = 0; for (let j = -rad; j <= rad; j++) { const w = rad + 1 - Math.abs(j); s += ex[cl(f + j, 0, dur - 1)] * w; n += w; } return s / n; });
+    ex.forEach((e, f) => { shifts[i][f] -= (sg * e) / 2 * A.dir; shifts[i + 1][f] += (sg * e) / 2 * B.dir; });
+  }
+  return roles.map((r, i) => { const sl = (r.P.slope ?? 0) * r.dir; return {...r, show: perform({...r.P, x: 0, slope: sl}, dur, (x) => -sl * x, shifts[i])}; });
+}
+const speedOf = (a: Act) => Math.abs(a.rate ?? 1) * (1 - 0.32 * (a.load ?? 0));
+const actSecs = (a: Act) => a.secs ?? (a.do === 'stow' ? 1.1 : a.do === 'hold' ? 1 : (MOTIONS[a.do]?.frames.length ?? 30) / 30 / speedOf(a));
+
+const Weapon: React.FC<{kind: string; F: Frame}> = ({kind, F}) => {
+  const a = F.arms[0], h = a[2], fa = (Math.atan2(h[0] - a[1][0], h[1] - a[1][1]) * 180) / Math.PI;
+  if (kind === 'staff' || kind === 'spear') {
+    const g = F.arms[1][2], d = Math.hypot(h[0] - g[0], h[1] - g[1]);
+    const ang = d > 26 ? (Math.atan2(h[0] - g[0], h[1] - g[1]) * 180) / Math.PI : fa + 20, p = add(h, dn(ang, 120)), q = add(h, dn(ang + 180, 110));
+    return <g><path d={poly([q, p])} stroke={INK} strokeWidth={13} strokeLinecap="round" /><path d={poly([q, p])} stroke="#8a5a30" strokeWidth={6} strokeLinecap="round" />
+      {kind === 'spear' && <g transform={`translate(${p[0]},${p[1]}) rotate(${-ang})`}><path d="M-9,0 L0,40 L9,0Z" fill="#d9dde4" stroke={INK} strokeWidth={4} strokeLinejoin="round" /></g>}</g>;
+  }
+  return <g transform={`translate(${h[0]},${h[1]}) rotate(${-(fa + 38)})`}>
+    <path d="M-5,8 L-5,104 L0,120 L5,104 L5,8Z" fill="#e6eaf0" stroke={INK} strokeWidth={4} strokeLinejoin="round" />
+    <path d="M-15,8 L15,8" stroke={INK} strokeWidth={13} strokeLinecap="round" /><path d="M-15,8 L15,8" stroke="#c79a3e" strokeWidth={6} strokeLinecap="round" />
+    <path d="M0,4 L0,-22" stroke={INK} strokeWidth={13} strokeLinecap="round" /><path d="M0,4 L0,-22" stroke="#7a2f24" strokeWidth={6} strokeLinecap="round" />
+  </g>;
+};
+
+/** One person with what they carry, in their own space (they face right, x = 0 where they start). */
+const Player: React.FC<{role: Role; f: number; seat?: boolean}> = ({role, f}) => {
+  const {show, P} = role, slope = (P.slope ?? 0) * role.dir, G = (x: number) => -slope * x;
+  const F = show.frames[cl(Math.round(f), 0, show.frames.length - 1)];
   // the basket: on the back, then sliding off and rolling down the slope
   const base: number[] = P.basket || [];
   const inB = base.map((r, i) => ({r, seed: i + 5, n: i}));
@@ -371,7 +457,65 @@ export const ActorScene: React.FC<SceneProps> = ({f, dur, params}) => {
       <g transform={`translate(${x},${my}) rotate(${a}) translate(0,52)`}><Basket stones={[]} /></g>
     </g>;
   }
+  // a stool under whoever sits
+  const acts: Act[] = P.acts || [];
+  let t0 = 0, stool: React.ReactNode = null;
+  acts.forEach((a) => {
+    const end = t0 + actSecs(a);
+    if (a.seat) {
+      const S = show.frames[cl(Math.round(a.do === 'sit' ? (end - 0.15) * 30 : t0 * 30 + 6), 0, show.frames.length - 1)], h = G(S.hip[0]) - S.hip[1] - L.body / 2 + 2;
+      stool = <g transform={`translate(${S.hip[0] - 4},${G(S.hip[0])})`} stroke={INK} strokeWidth={5} strokeLinejoin="round">
+        <path d={`M-26,${-h + 6} L-34,0 L-22,0 L-16,${-h + 6}Z M26,${-h + 6} L34,0 L22,0 L16,${-h + 6}Z`} fill="#6e471f" /><rect x={-42} y={-h} width={84} height={14} rx={5} fill="#a8743c" /></g>;
+    }
+    t0 = end;
+  });
   const feet = [...F.legs.map((l) => l[2][0]), F.hip[0]], sx0 = Math.min(...feet) - 26, sx1 = Math.max(...feet) + 44;
+  const sa = (-Math.atan(slope) * 180) / Math.PI;
+  return (
+    <g>
+      <ellipse cx={(sx0 + sx1) / 2} cy={G((sx0 + sx1) / 2) + 7} rx={(sx1 - sx0) / 2 + 14} ry={9} fill="#000" opacity={0.36} transform={`rotate(${sa} ${(sx0 + sx1) / 2} ${G((sx0 + sx1) / 2) + 7})`} />
+      {stool}{ground}{loose}
+      <Person F={F} f={Math.round(f) + Math.round(role.ox)} scarf={P.scarf ?? '#c8382c'} back={back} strap={hasB && off < 0} held={held ?? (P.weapon ? <Weapon kind={P.weapon} F={F} /> : null)} skin={P.skin} />
+      {show.impact.map((i0, i) => { const a = f - i0; if (a < 0 || a > 26) return null; const k = a / 26, q = show.frames[cl(Math.round(i0), 0, show.frames.length - 1)].legs[0][1];
+        return <g key={i} opacity={(1 - k) * 0.5}>{[-1, -0.5, 0.4, 1].map((d) => <circle key={d} cx={q[0] + d * (30 + 70 * k)} cy={G(q[0] + d * (30 + 70 * k)) - 6 - 24 * k * (1.4 - Math.abs(d))} r={8 + 20 * k} fill="#cbb9a4" />)}</g>; })}
+    </g>
+  );
+};
+
+/** The mark of a blow: a burst where the fist or foot lands (hits = [{by, at, on: "hand" | "foot"}]) */
+const Burst: React.FC<{x: number; y: number; k: number}> = ({x, y, k}) => (
+  <g transform={`translate(${x},${y}) scale(${0.7 + k * 0.7})`} opacity={1 - k * k}>
+    {Array.from({length: 8}, (_, i) => { const a = (i / 8) * Math.PI * 2 + 0.3, r0 = 16 + 26 * k, r1 = 34 + 44 * k + (i % 2) * 14; return <path key={i} d={`M${Math.cos(a) * r0},${Math.sin(a) * r0} L${Math.cos(a) * r1},${Math.sin(a) * r1}`} stroke="#fff3cf" strokeWidth={8 * (1 - k) + 2} strokeLinecap="round" />; })}
+  </g>
+);
+
+export const ActorScene: React.FC<SceneProps> = ({f, dur, params}) => {
+  const P = params || {};
+  const {width: W, height: H} = useVideoConfig();
+  const slope = P.slope ?? 0;
+  const G = (x: number) => -slope * x;
+  const cast = useMemo(() => castOf(P, Math.max(1, Math.round(dur))), [JSON.stringify(P), dur]);
+  const at = (r: Role, j: number) => r.show.frames[cl(Math.round(j), 0, r.show.frames.length - 1)];
+  const world = (r: Role, p: Pt): Pt => [r.ox + r.dir * p[0], G(r.ox) + p[1]];
+  const M = MOODS[P.mood] ?? MOODS.dusk;
+  const t = f / Math.max(1, dur - 1);
+  // camera: follows the middle of everybody, smoothly
+  const zs: number[] = P.zoom ?? [1, 1], z = lerp(zs[0], zs[zs.length - 1], sm(t)) * (W / 1920);
+  let cx = 0, n = 0;
+  for (let j = -24; j <= 24; j++) { const w = 25 - Math.abs(j); for (const r of cast) { cx += world(r, at(r, f + j).hip)[0] * w; n += w; } }
+  cx = cx / n + (P.lead ?? (cast.length > 1 ? 0 : 200));
+  const hits = (P.hits || []).map((h: any) => { const r = cast[h.by ?? 0], hf = h.at * 30, F = at(r, hf); return {f: hf, p: world(r, h.on === 'foot' ? F.legs[h.side === 'far' ? 1 : 0][2] : [Math.max(F.arms[0][2][0], F.arms[1][2][0]), F.arms[F.arms[0][2][0] > F.arms[1][2][0] ? 0 : 1][2][1]])}; });
+  const hit = [...cast.flatMap((r) => r.show.impact), ...hits.map((h: any) => h.f)].map((i) => f - i).find((x) => x >= 0 && x < 14);
+  const shake = hit === undefined ? 0 : Math.sin(hit * 2.1) * 7 * Math.exp(-hit / 4);
+  const cy = G(cx) - (P.rise ?? 150) + shake;
+  const cam = `translate(${W / 2},${H * 0.56}) scale(${z}) translate(${-cx},${-cy})`;
+  const span = W / z / 2 + 120, x0 = Math.floor((cx - span) / 60), x1 = Math.ceil((cx + span) / 60);
+  const uid = 'ac' + React.useId().replace(/[^a-zA-Z0-9]/g, '');
+  const ridge = (k: number, y: number, amp: number, seed: number) => {
+    let s = '';
+    for (let i = -1; i <= 25; i++) { const wx = i * 100 + Math.floor((cx * k) / 100) * 100, h = (rnd(wx / 100 + seed) + rnd(Math.floor(wx / 300) + seed * 2)) * amp; s += (i < 0 ? 'M' : 'L') + ((wx - cx * k) * (W / 1920)).toFixed(1) + ',' + ((y - h) * (H / 1080)).toFixed(1); }
+    return s + `L${W * 1.4},${H} L-200,${H}Z`;
+  };
   const sa = (-Math.atan(slope) * 180) / Math.PI;
 
   return (
@@ -387,7 +531,6 @@ export const ActorScene: React.FC<SceneProps> = ({f, dur, params}) => {
         <path d={ridge(0.08, 760, 170, 3)} fill={M.far[0]} opacity={0.65} />
         <path d={ridge(0.18, 860, 150, 17)} fill={M.far[1]} opacity={0.8} />
         <g transform={cam}>
-          {ground}
           <path d={`M${cx - span},${G(cx - span)} L${cx + span},${G(cx + span)} L${cx + span},${G(cx) + 1400} L${cx - span},${G(cx) + 1400}Z`} fill={`url(#${uid}h)`} />
           <path d={`M${cx - span},${G(cx - span)} L${cx + span},${G(cx + span)}`} stroke={M.rim} strokeWidth={5} opacity={0.75} />
           {Array.from({length: x1 - x0 + 1}, (_, i) => x0 + i).map((i) => {
@@ -397,11 +540,8 @@ export const ActorScene: React.FC<SceneProps> = ({f, dur, params}) => {
               {r < 0.6 && <ellipse cx={gx} cy={y + 34 + r * 240} rx={10 + r * 40} ry={4 + r * 9} fill={M.grass} transform={`rotate(${sa} ${gx} ${y + 34 + r * 240})`} />}
             </g>;
           })}
-          <ellipse cx={(sx0 + sx1) / 2} cy={G((sx0 + sx1) / 2) + 7} rx={(sx1 - sx0) / 2 + 14} ry={9} fill="#000" opacity={0.4} transform={`rotate(${sa} ${(sx0 + sx1) / 2} ${G((sx0 + sx1) / 2) + 7})`} />
-          {loose}
-          <Person F={F} f={Math.round(f)} scarf={P.scarf ?? '#c8382c'} back={back} strap={hasB && off < 0} held={held} />
-          {show.impact.map((i0, i) => { const a = f - i0; if (a < 0 || a > 26) return null; const k = a / 26, q = show.frames[cl(Math.round(i0), 0, show.frames.length - 1)].legs[0][1];
-            return <g key={i} opacity={(1 - k) * 0.6}>{[-1, -0.5, 0.4, 1].map((d) => <circle key={d} cx={q[0] + d * (30 + 70 * k)} cy={G(q[0] + d * (30 + 70 * k)) - 6 - 24 * k * (1.4 - Math.abs(d))} r={8 + 20 * k} fill={M.rim} />)}</g>; })}
+          {[...cast].map((r, i) => ({r, z: r.P.z ?? -i})).sort((a, b) => a.z - b.z).map(({r}, i) => <g key={i} transform={`translate(${r.ox},${G(r.ox)}) scale(${r.dir},1)`}><Player role={r} f={f} /></g>)}
+          {hits.map((h: any, i: number) => (f >= h.f && f < h.f + 9 ? <Burst key={i} x={h.p[0]} y={h.p[1]} k={(f - h.f) / 9} /> : null))}
         </g>
         <rect width={W} height={H} fill={`url(#${uid}v)`} />
       </svg>

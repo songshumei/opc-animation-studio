@@ -87,8 +87,9 @@ def _smooth(z, w, sigma):
     return np.convolve(pad(z * w), k, "valid") / np.maximum(np.convolve(pad(w), k, "valid"), 1e-6)
 
 
-def bake(m, src):
-    names, pos = load(src / f"{m['clip']}.bvh")
+def bake(m, src, clip=None, line=None):
+    """line = the way from this person to the other one (two people recorded together)."""
+    names, pos = load(src / f"{clip or m['clip']}.bvh")
     a, b = int(m["from"] * FPS), min(int(m["to"] * FPS) + 1, len(pos))
     ix = {n: i for i, n in enumerate(names)}
     flat = lambda n: pos[a:b, ix[n]][:, [0, 2]]
@@ -99,6 +100,9 @@ def bake(m, src):
     fac = fac * (1 if fac @ toe >= 0 else -1)
     if m.get("loop"):
         fac = flat("Hips")[-1] - flat("Hips")[0]
+    turned = line is not None and fac @ line < 0           # stands with the back to the other
+    if line is not None:
+        fac = line
     d = fac / np.hypot(*fac) * (-1 if m.get("flip") else 1)
     cols = []
     for ch in CH:
@@ -111,7 +115,7 @@ def bake(m, src):
     A = np.stack(cols, 1)
     A -= np.round(A[0] / 360) * 360
     c = {n: i for i, n in enumerate(CH)}
-    for s in "nf":                                         # knees and elbows only bend one way
+    for s in "" if turned else "nf":                       # knees and elbows only bend one way
         A[:, c[s + "sh"]] = np.minimum(A[:, c[s + "sh"]], A[:, c[s + "th"]] - 2)
         A[:, c[s + "fa"]] = np.maximum(A[:, c[s + "fa"]], A[:, c[s + "ua"]] + 4)
     if m.get("reverse"):
@@ -130,16 +134,89 @@ def bake(m, src):
             if i - 8 + k >= 0:
                 L[n - 8 + k] = L[n - 8 + k] * (1 - w) + A[i - 8 + k] * w
         print(f"    loop {n / FPS:.2f}s, join error {e:.1f} deg")
-        A = L
-    return {"fps": FPS, "loop": bool(m.get("loop")), "events": m.get("events", {}), "frames": [[round(float(x), 1) for x in r] for r in A]}
+        A, i0 = L, i
+    # how high the hips are (1 = standing), so that a crouch or a kneel gets all the way down
+    H = pos[:, names.index("Hips"), 1] - np.minimum(pos[:, names.index("LeftToeBase"), 1], pos[:, names.index("RightToeBase"), 1]).min()
+    leg = sum(np.linalg.norm(pos[0, ix[p]] - pos[0, ix[q]]) for p, q in (("LeftUpLeg", "LeftLeg"), ("LeftLeg", "LeftFoot")))
+    hips = (H[a:b] / leg)[::-1 if m.get("reverse") else 1]
+    if m.get("loop"):
+        hips = hips[i0:i0 + len(A)]
+    return {"at": [i0, len(A)] if m.get("loop") else None, "hips": [round(float(h), 2) for h in hips], "fps": FPS, "loop": bool(m.get("loop")), "events": m.get("events", {}), "frames": [[round(float(x), 1) for x in r] for r in A]}
+
+
+def bake_pair(m, src):
+    """Both people square to the line between them. gap = how far apart the hips are at the start and the end, in leg lengths."""
+    P = []
+    for c in m["pair"]:
+        names, pos = load(src / f"{c}.bvh")
+        a, b = int(m["from"] * FPS), int(m["to"] * FPS) + 1
+        P.append(pos[a:b, names.index("Hips")][:, [0, 2]])
+        leg = sum(np.linalg.norm(pos[0, names.index(p)] - pos[0, names.index(q)]) for p, q in (("LeftUpLeg", "LeftLeg"), ("LeftLeg", "LeftFoot")))
+    n = min(map(len, P))
+    v = P[1][:n] - P[0][:n]
+    line = v.mean(0)
+    gap = v @ line / np.hypot(*line) / leg * m.get("reach", 1)
+    A, B = bake(m, src, m["pair"][0], line), bake(m, src, m["pair"][1], -line)
+    for x in (A, B):
+        x["gap"] = [round(float(gap[0]), 2), round(float(gap[-1]), 2)]
+        x["gaps"] = [round(float(g), 2) for g in gap]
+    return A, B
+
+
+# the 3D army plays these: whole joint positions, the body facing +z, hips over the origin, in leg lengths
+ARMY = ["stand", "march", "run", "guard", "lunge", "block", "kneel", "bow"]
+JOINTS = ["Hips", "Spine1", "Neck1", "Head_end", "RightArm", "RightForeArm", "RightHand", "LeftArm", "LeftForeArm", "LeftHand",
+          "RightUpLeg", "RightLeg", "RightFoot", "RightToeBase", "LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase"]
+OUT3 = STUDIO / "render" / "src" / "three" / "army-motions.json"
+
+
+def bake3(m, src, n_loop):
+    """stride = how far one cycle of a loop carries the body (leg lengths)."""
+    names, pos = load(src / f"{m['clip']}.bvh")
+    a, b = int(m["from"] * FPS), min(int(m["to"] * FPS) + 1, len(pos))
+    ix = [names.index(j) for j in JOINTS]
+    leg = sum(np.linalg.norm(pos[0, names.index(p)] - pos[0, names.index(q)]) for p, q in (("LeftUpLeg", "LeftLeg"), ("LeftLeg", "LeftFoot")))
+    floor = np.minimum(pos[:, names.index("LeftToeBase"), 1], pos[:, names.index("RightToeBase"), 1]).min()
+    if n_loop:
+        a, b = a + n_loop[0], a + n_loop[0] + n_loop[1]
+    P = pos[a:b][:, ix] / leg
+    P[:, :, 1] -= floor / leg
+    lr = P[:, JOINTS.index("LeftUpLeg")] - P[:, JOINTS.index("RightUpLeg")]
+    d = np.array([-lr[:, 2].mean(), lr[:, 0].mean()])
+    toe = (P[:, 13] - P[:, 12] + P[:, 17] - P[:, 16]).mean(0)[[0, 2]]
+    d *= 1 if d @ toe >= 0 else -1
+    stride = 0.0
+    if n_loop:
+        go = (P[-1, 0] - P[0, 0])[[0, 2]] * len(P) / (len(P) - 1)
+        stride, d = float(np.hypot(*go)), go
+        P[:, :, [0, 2]] -= (np.arange(len(P)) / len(P))[:, None, None] * go
+    d /= np.hypot(*d)
+    c = P[0, 0, [0, 2]] if not n_loop else P[:, 0, [0, 2]].mean(0)
+    x, z = P[:, :, 0] - c[0], P[:, :, 2] - c[1]
+    Q = np.stack([x * d[1] - z * d[0], P[:, :, 1], x * d[0] + z * d[1]], 2)
+    if n_loop:                                             # ease the end into the start
+        for k in range(5):
+            w = (k + 1) / 6
+            Q[len(Q) - 5 + k] = Q[len(Q) - 5 + k] * (1 - w) + Q[0] * w
+    return {"loop": bool(n_loop), "stride": round(stride, 3), "frames": [[round(float(v), 2) for v in f.reshape(-1)] for f in Q]}
 
 
 def main():
     src = Path(sys.argv[1])
     out = {}
     for k, m in tomllib.loads(LIST.read_text(encoding="utf-8")).items():
-        print(k, m["clip"])
-        out[k] = bake(m, src)
+        print(k, m.get("clip") or m["pair"])
+        if "pair" in m:
+            out[k + ".a"], out[k + ".b"] = bake_pair(m, src)
+            print("    gap", out[k + ".a"]["gap"])
+        else:
+            out[k] = bake(m, src)
+    defs = tomllib.loads(LIST.read_text(encoding="utf-8"))
+    army = {k: bake3(defs[k], src, out[k]["at"]) for k in ARMY}
+    for v in out.values():
+        v.pop("at", None)
+    OUT3.write_text(json.dumps({"joints": JOINTS, "motions": army}, separators=(",", ":")))
+    print(OUT3.name, OUT3.stat().st_size // 1024, "KB", {k: v["stride"] for k, v in army.items() if v["loop"]})
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps({"channels": CH, "motions": out}, separators=(",", ":")))
     print(OUT, OUT.stat().st_size // 1024, "KB")

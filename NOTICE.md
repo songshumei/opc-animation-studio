@@ -39,4 +39,4 @@ Animation Studio is MIT-licensed (see `LICENSE`). It builds on, adapts or bundle
 
 ## Motion data / 动作数据
 
-- Carnegie Mellon University Graphics Lab Motion Capture Database (http://mocap.cs.cmu.edu, funded by NSF EIA-0196217; no restrictions on use), BVH conversion by Bruce Hahne — joint angles of a few clips in `studio/render/src/actor-motions.json`, listed in `library/motions/motions.toml`.
+- Carnegie Mellon University Graphics Lab Motion Capture Database (http://mocap.cs.cmu.edu, funded by NSF EIA-0196217; no restrictions on use), BVH conversion by Bruce Hahne — joint angles of a few clips in `studio/render/src/actor-motions.json` and `studio/render/src/three/army-motions.json`, listed in `library/motions/motions.toml`.

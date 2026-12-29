@@ -103,6 +103,8 @@ def code_hashes():
         if comp in comp_file:
             per[tpl] = base + _hash_files([three / "kit.tsx", comp_file[comp]])
     per["actor"] = base + _hash_files([src / "actor-motions.json"])   # the baked motion library
+    if "army3d" in per:
+        per["army3d"] += _hash_files([three / "army-motions.json"])
     return lambda template: per.get(template, base)
 
 

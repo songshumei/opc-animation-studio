@@ -599,6 +599,7 @@ import {CodeScene} from "./code";
 import {IotScene} from "./iot";
 import {NightMap} from "./nightmap";
 import {ActorScene} from "./actor";
+import {ArmyScene} from './three/Army';
 export const SCENES: Record<string, React.FC<SceneProps>> = {
   layers: LayersScene,   // 分层动画（B 模式底座）
   whiteboard: WhiteboardScene, // 白板图解（B9）
@@ -630,6 +631,7 @@ export const SCENES: Record<string, React.FC<SceneProps>> = {
   hexmap: HexMapScene,
   nightmap: NightMap,   // 夜景地图：现代世界夜景、航线、空袭（时事；横竖屏）
   actor: ActorScene,     // 会演戏的小人：真人动作（动作库）、脚踩实、负重变形
+  army3d: ArmyScene,     // 军阵：几百个有四肢的士兵，操练、变阵、八卦阵
   set: SetScene,
   counter: Counter,
   box: Box,

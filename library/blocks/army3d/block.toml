@@ -1,0 +1,21 @@
+# 画面积木 · 3D·军阵（army3d）：镜头写 template = "army3d"。全部参数见 studio/render/src/three/Army.tsx 开头
+
+zh = "3D·军阵操练"
+en = "3D army drill"
+layer = "scene"
+shelves = ["action", "people"]
+dim = "3d"
+genres = ["history"]
+scope = "common"
+what = "几百个有四肢的士兵一起动：齐步走、弓步刺、举盾、跪、拜，阵形之间走着变（方阵、纵队、锥形、雁行、鱼鳞、圆阵、八卦阵），两军也能对冲"
+
+[params]
+n = {type = "number", default = 192, group = "军队", zh = "人数（八卦阵至少 240，416 最好看；人越多渲得越慢）", en = "Soldiers (bagua: 240 or more)"}
+color = {type = "color", default = "#b8322a", group = "军队", zh = "军衣和旗的颜色", en = "Colour"}
+gap = {type = "number", default = 1.3, group = "军队", zh = "人和人的间距（米）；要弓步、刺就给 1.6 以上", en = "Spacing in metres"}
+spears = {type = "bool", default = true, group = "军队", zh = "拿长矛", en = "Spears"}
+shields = {type = "bool", default = true, group = "军队", zh = "拿盾", en = "Shields"}
+acts = {type = "list", group = "动作", zh = "一段接一段：[{form, do, secs, move, gait, wave, spin, go}]。form 阵形 square/column/line/wedge/goose/scale/ring/bagua；do 到位后做什么 stand/guard/lunge/block/kneel/bow；move 走多少秒到位；gait = \"run\" 跑；wave 一排比一排晚几秒；spin 整阵每秒转几度；go = [x, z] 整军推进几米", en = "Acts one after another: form, do, secs, move, gait, wave, spin, go"}
+armies = {type = "list", group = "军队", zh = "多支军队：[{color, n, x, z, turn, gap, acts}]，turn = 180 面对面；写了它，上面几项就写在每支军队里", en = "Several armies, each with its own fields"}
+view = {type = "enum", values = ["front", "drill", "orbit", "reveal", "top"], default = "front", group = "镜头", zh = "机位：front 正面 / drill 低机位侧前 / orbit 绕着看 / reveal 从地面升到头顶（看清阵形）/ top 顶拍；也可用 cams 自己写", en = "Camera"}
+sky = {type = "enum", values = ["dawn", "day", "dusk"], default = "dawn", group = "镜头", zh = "天色", en = "Sky"}

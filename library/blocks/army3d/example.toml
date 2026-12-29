@@ -1,0 +1,11 @@
+# 示例镜头：方阵走成八卦阵，镜头升到头顶
+template = "army3d"
+
+[params]
+view = "reveal"
+n = 416
+acts = [
+  {form = "square", do = "stand", secs = 0.5},
+  {form = "bagua", do = "guard", move = 3.5, secs = 4.5},
+  {do = "stand", spin = 5, secs = 9},
+]

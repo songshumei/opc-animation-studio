@@ -3,6 +3,8 @@
 #   clip      CMU file; from / to = seconds in it;  flip = the person faces the other way in it
 #   loop      a cycle: the baker looks for the best place to join inside from..to
 #   reverse   play it backwards
+#   pair      ["18_03", "19_03"]: two people recorded together; gives <id>.a (left) and <id>.b (right), who face each other;
+#             the player sets them as far apart as they really stood
 #   events    moments of the clip (seconds from `from`), e.g. grab = the hands close on the thing
 
 [walk]
@@ -67,3 +69,176 @@ en = "Stand"
 clip = "111_08"
 from = 11.5
 to = 12.7
+
+# ---- fighting ----
+
+[run]
+zh = "跑"
+en = "Run"
+clip = "09_01"
+from = 0.0
+to = 1.2
+loop = true
+
+[guard]
+zh = "摆架势"
+en = "On guard"
+clip = "144_20"
+from = 1.6
+to = 3.0
+
+[punch]
+zh = "出拳"
+en = "Punch"
+clip = "143_23"
+from = 2.1
+to = 3.3
+events = {hit = 0.55}
+
+[combo]
+zh = "连环拳"
+en = "Punches, high and low"
+clip = "144_20"
+from = 3.0
+to = 8.4
+events = {hit = 0.8}
+
+[kick]
+zh = "前踢"
+en = "Front kick"
+clip = "144_05"
+from = 0.6
+to = 5.2
+events = {hit = 2.4}
+
+[block]
+zh = "格挡"
+en = "Block"
+clip = "144_07"
+from = 0.5
+to = 3.4
+
+[lunge]
+zh = "弓步冲拳"
+en = "Lunge punch"
+clip = "144_17"
+from = 3.3
+to = 6.4
+events = {hit = 1.3}
+
+[sword]
+zh = "舞剑"
+en = "Swordplay"
+clip = "02_07"
+from = 1.0
+to = 9.6
+
+# ---- between two people ----
+
+[quarrel]
+zh = "争吵"
+en = "Quarrel"
+pair = ["18_11", "19_11"]
+from = 7.0
+to = 12.2
+
+[pull]
+zh = "拉扯"
+en = "One pulls, one resists"
+pair = ["18_03", "19_03"]
+from = 0.2
+to = 4.8
+
+[comfort]
+zh = "跪下安慰"
+en = "Kneels to comfort the one who weeps"
+pair = ["22_03", "23_03"]
+from = 0.0
+to = 6.6
+
+[shoulder]
+zh = "扶肩"
+en = "A hand on the shoulder"
+pair = ["22_04", "23_04"]
+from = 0.2
+to = 4.2
+
+[shelter]
+zh = "挡在身前保护"
+en = "Shelters the other"
+pair = ["22_10", "23_10"]
+from = 0.0
+to = 4.2
+
+[help-up]
+zh = "拉起来"
+en = "Pulls the other up from a seat"
+pair = ["22_02", "23_02"]
+from = 0.3
+to = 2.6
+
+[talk]
+zh = "交谈"
+en = "Talk, explaining with the hands"
+pair = ["18_08", "19_08"]
+from = 1.0
+to = 9.0
+
+[handshake]
+zh = "握手"
+en = "Shake hands"
+pair = ["18_01", "19_01"]
+from = 0.2
+to = 2.3
+
+# ---- alone ----
+
+[bow]
+zh = "鞠躬"
+en = "Bow"
+clip = "113_02"
+from = 0.2
+to = 3.0
+
+[kneel]
+zh = "单膝跪"
+en = "Down on one knee"
+clip = "144_17"
+from = 8.3
+to = 9.5
+
+[argue]
+zh = "指手画脚地争"
+en = "Argue, waving the hands"
+clip = "80_48"
+from = 1.8
+to = 8.0
+
+[cry]
+zh = "哭"
+en = "Cry"
+clip = "79_72"
+from = 0.4
+to = 5.2
+
+[sit]
+zh = "坐下"
+en = "Sit down"
+clip = "143_18"
+from = 0.4
+to = 2.1
+
+[wave]
+zh = "挥手"
+en = "Wave"
+clip = "141_16"
+from = 0.5
+to = 4.0
+
+[march]
+zh = "齐步走"
+en = "March"
+clip = "138_01"
+from = 1.8
+to = 6.6
+loop = true
