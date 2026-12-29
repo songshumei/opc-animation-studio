@@ -166,7 +166,7 @@ def render(ids):
         looks = list(db[aid]["card"]["looks"])
         faces = ["calm", "anger", "joy", "fear", "resolve", "shock"]
         full = [{"asset": aid, "look": k, "x": i * 330, "acts": [{"do": "stand", "secs": 9, "face": faces[i % 6], "gap": 330}]} for i, k in enumerate((looks * 3)[:3])]
-        head = [{"asset": aid, "look": looks[0], "x": i * 150, "acts": [{"do": "stand", "secs": 9, "face": faces[i], "gap": 150}]} for i in range(6)]
+        head = [{"asset": aid, "look": looks[0], "x": i * 150, "acts": [{"do": "stand", "secs": 9, "face": faces[i], "gap": 150, **({"turn": 1} if i == 5 else {})}]} for i in range(6)]
         for n, tpl, par in (("full", "actor", {"mood": "dawn", "actors": full, "zoom": [1.75, 1.75], "rise": 200}),
                             ("head", "actor", {"mood": "dawn", "actors": head, "zoom": [2.0, 2.0], "rise": 330}),
                             ("three", "army3d", {"sky": "dawn", "n": 0, "leaders": [{"asset": aid, "look": k, "x": (i - (len(looks) - 1) / 2) * 1.5, "acts": [{"do": "stand", "secs": 9}]} for i, k in enumerate(looks)],

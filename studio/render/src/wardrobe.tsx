@@ -38,39 +38,47 @@ export function feelAt(acts: any[], secs: (a: any) => number, t: number, first?:
   return cur;
 }
 
-/** Eyes, brows, mouth, beard: turned a little towards us, so both eyes show. Units: the head is a circle of radius 35. */
-export const Face: React.FC<{k: Look; e: Feel; f: number; talk?: boolean; flip?: boolean}> = ({k, e, f, talk, flip}) => {   // flip: he faces left, the picture is mirrored: a scar stays on his own right cheek
+const Nose: React.FC<{skin: string}> = ({skin}) => <g><path d="M26,-8 L34.5,-6 Q36,1 41,5.5 Q42,10.5 33,10.5 L26,10Z" fill={skin} /><path d="M34.8,-7 Q36,1 41,5.5 Q42.5,10.5 34,10.8" fill="none" stroke={INK} strokeWidth={4.2} strokeLinecap="round" strokeLinejoin="round" /></g>;
+/** Eyes, brows, mouth, beard. The face looks where the body goes: a profile (turn = 0: nose, one eye, one brow, half a mouth).
+ *  turn up to 1 brings it round to us, only for somebody who speaks to the audience. Units: the head is a circle of radius 35. */
+export const Face: React.FC<{k: Look; e: Feel; f: number; talk?: boolean; flip?: boolean; turn?: number}> = ({k, e, f, talk, flip, turn = 0}) => {   // flip: he faces left, the picture is mirrored: a scar stays on his own right cheek
+  const T = cl(turn), at = (p: number, q: number) => p + (q - p) * T;
   const blink = ((f % 97) + 97) % 97 < 4 && e.eye < 1.25 ? 0.12 : 1;
-  const hair = k.hair ?? '#2a2228', bw = k.brow ?? 5, bl = k.browLen ?? 8, es = k.eye ?? 1, pale = parseInt(hair.slice(1, 3), 16) > 150;   // white hair needs an outline on a white face
-  const eye = (x: number, w: number, q: number) => {
-    const h = 6.6 * e.eye * es * blink, id = q > 0 ? 1 : 0;
+  const hair = k.hair ?? '#2a2228', skin = k.skin ?? '#fbf3e6', bw = k.brow ?? 5, bl = k.browLen ?? 8, es = k.eye ?? 1, pale = parseInt(hair.slice(1, 3), 16) > 150;   // white hair needs an outline on a white face
+  const ring = e.eye > 1.15;
+  const eye = (id: string, x: number, w: number) => {
+    const h = 7 * e.eye * es * blink;
     return <g key={'eye' + id} transform={`translate(${x},-3)`}>
-      {e.eye > 1.15 && <ellipse rx={7 * w} ry={h + 1.2} fill="#fff" stroke={INK} strokeWidth={1.8} />}
-      <ellipse cx={e.gaze[0]} cy={e.gaze[1]} rx={(e.eye > 1.15 ? 3.6 : 4.1) * w} ry={Math.max(0.9, e.eye > 1.15 ? 4.8 * blink : h)} fill={INK} />
-      {e.lid > 0.1 && <path d={`M${-8 * w},${7 - 5.5 * e.lid} Q0,${1 - 7 * e.lid} ${8 * w},${7 - 5.5 * e.lid} L${8 * w},9 L${-8 * w},9Z`} fill={k.skin ?? '#fbf3e6'} />}
+      {ring && <ellipse rx={7 * w} ry={h + 1.2} fill="#fff" stroke={INK} strokeWidth={1.8} />}
+      <ellipse cx={e.gaze[0] * w + (ring ? (1 - T) * 1.8 : 0)} cy={e.gaze[1]} rx={(ring ? 3.6 : 4.3) * w} ry={Math.max(0.9, ring ? 4.8 * blink : h)} fill={INK} />
+      {e.lid > 0.1 && <path d={`M${-8 * w},${7 - 5.5 * e.lid} Q0,${1 - 7 * e.lid} ${8 * w},${7 - 5.5 * e.lid} L${8 * w},9 L${-8 * w},9Z`} fill={skin} />}
       {e.lid > 0.1 && <path d={`M${-7 * w},${6 - 4 * e.lid} Q0,${1 - 7 * e.lid} ${7 * w},${6 - 4 * e.lid}`} stroke={INK} strokeWidth={3} fill="none" strokeLinecap="round" />}
     </g>;
   };
-  // the inner ends are the ones next to the nose (x = 12)
-  const brow = (x: number, side: number) => <g key={'brow' + side} transform={`translate(${x},${-16 - e.lift * 0.8 - (side < 0 ? e.skew * 5 : 0)}) rotate(${-side * e.brow}) scale(${side > 0 ? 0.8 : 1},1)`} fill="none" strokeLinecap="round">
+  // the inner end of a brow is the one next to the nose
+  const brow = (id: string, x: number, side: number, w: number) => <g key={'brow' + id} transform={`translate(${x},${-16 - e.lift * 0.8 - (side < 0 ? e.skew * 5 : 0)}) rotate(${-side * e.brow}) scale(${w},1)`} fill="none" strokeLinecap="round">
     {pale && <path d={`M${-bl},0.8 Q0,-3.5 ${bl},0.4`} stroke={INK} strokeWidth={bw + 3.4} />}<path d={`M${-bl},0.8 Q0,-3.5 ${bl},0.4`} stroke={hair} strokeWidth={bw} /></g>;
-  const op = cl(e.open + (talk ? 0.25 + 0.45 * Math.abs(Math.sin(f * 0.52) * Math.sin(f * 0.23 + 1)) : 0)), mw = 8.5 * e.wide, c = e.curve * 5;
-  const L: Pt = [-mw, -c + (e.skew ? -1 : 0)], R: Pt = [mw * 0.9, -c - e.skew * 4];
-  const beard = k.beard ?? 'none';
+  const op = cl(e.open + (talk ? 0.25 + 0.45 * Math.abs(Math.sin(f * 0.52) * Math.sin(f * 0.23 + 1)) : 0)), c = e.curve * 5;
+  // the mouth: the far half goes round the edge of the face in profile
+  const mx = at(31, 12), ml = at(15, 8.5) * e.wide, mr = at(0, 7.6) * e.wide;
+  const L: Pt = [-ml, -c - (e.skew ? 1 : 0)], R: Pt = [mr, -c * at(0.15, 1) - e.skew * 4 * T];
+  const beard = k.beard ?? 'none', far = cl((T - 0.35) / 0.65);
+  const long: Record<string, string> = T < 0.5 ? {long: 'M0,17 Q10,27 20,26 Q28,26 33,20 Q42,48 33,82 Q28,92 22,84 Q4,52 0,17Z', short: 'M-12,2 Q-8,22 8,25 L16,25 Q26,28 34,21 Q42,32 32,45 Q20,52 6,42 Q-12,28 -12,2Z'}
+    : {long: 'M-14,18 Q-8,30 6,31 Q22,32 30,18 Q32,48 16,84 Q10,92 6,84 Q-12,50 -14,18Z', short: 'M-26,8 Q-20,24 -4,25 L4,22 Q12,27 20,22 L30,14 Q31,32 18,45 Q8,51 -4,43 Q-22,32 -26,8Z'};
   return <g>
-    {beard === 'long' && <path d="M-14,18 Q-8,30 6,31 Q22,32 30,18 Q32,48 16,84 Q10,92 6,84 Q-12,50 -14,18Z" fill={hair} stroke={INK} strokeWidth={4} strokeLinejoin="round" />}
-    {beard === 'short' && <path d="M-26,8 Q-20,24 -4,25 L4,22 Q12,27 20,22 L30,14 Q31,32 18,45 Q8,51 -4,43 Q-22,32 -26,8Z" fill={hair} stroke={INK} strokeWidth={4} strokeLinejoin="round" />}
-    {eye(-1, 1, -1)}{eye(23, 0.82, 1)}
-    {brow(-2, -1)}{brow(22, 1)}
-    <path d="M14,1 q4,5 -1,7" stroke={INK} strokeWidth={2.6} fill="none" strokeLinecap="round" opacity={0.75} />
-    <g transform="translate(12,19)">
-      {op > 0.06 ? <path d={`M${S(L)} Q0,${-c * 0.2 - 3 * op} ${S(R)} Q${mw * 0.7},${5 + 9 * op} 0,${4 + 9 * op} Q${-mw * 0.8},${5 + 9 * op} ${S(L)}Z`} fill="#6a2226" stroke={INK} strokeWidth={2.8} strokeLinejoin="round" />
-        : <path d={`M${S(L)} Q0,${c * 0.9} ${S(R)}`} stroke={INK} strokeWidth={3.2} fill="none" strokeLinecap="round" />}
+    {long[beard] && <path d={long[beard]} fill={hair} stroke={INK} strokeWidth={4} strokeLinejoin="round" />}
+    {T < 0.5 ? <Nose skin={skin} />
+      : <path d="M14,1 q4,5 -1,7" stroke={INK} strokeWidth={2.6} fill="none" strokeLinecap="round" opacity={0.75} />}
+    {eye('n', at(19, -1), at(0.86, 1))}{far > 0 && eye('f', at(36, 23), 0.82 * far)}
+    {brow('n', at(18, -2), -1, at(1.08, 1))}{far > 0 && brow('f', at(34, 22), 1, 0.8 * far)}
+    <g transform={`translate(${mx},19)`}>
+      {op > 0.06 ? <path d={`M${S(L)} Q${(L[0] + R[0]) / 2},${-c * 0.2 - 3 * op} ${S(R)} Q${R[0] + at(-1, -1)},${5 + 9 * op} ${(L[0] + R[0]) / 2},${4 + 9 * op} Q${L[0] * 0.8},${5 + 9 * op} ${S(L)}Z`} fill="#6a2226" stroke={INK} strokeWidth={2.8} strokeLinejoin="round" />
+        : <path d={`M${S(L)} Q${(L[0] + R[0]) / 2},${c * 0.9} ${S(R)}`} stroke={INK} strokeWidth={3.4} fill="none" strokeLinecap="round" />}
     </g>
-    {(beard === 'moustache' || beard === 'short') && <path d="M12,11 Q4,9 -5,16 M12,11 Q20,9 27,15" stroke={hair} strokeWidth={4.4} fill="none" strokeLinecap="round" />}
-    {k.scar && <path d={flip ? "M31,-6 L28,11" : "M-16,-9 L-10,12 M-18,3 l9,-3"} stroke="#b0524a" strokeWidth={2.8} fill="none" strokeLinecap="round" />}
-    {e.sweat > 0.2 && <path d={`M-20,${-14 + ((f * 0.5) % 16)} q-5,8 0,10 q5,-2 0,-10z`} fill="#bfe3f5" stroke={INK} strokeWidth={1.8} opacity={e.sweat} />}
-    {e.tear > 0.2 && <path d={`M-3,${8 + ((f * 0.6) % 18)} q-4,7 0,9 q4,-2 0,-9z`} fill="#bfe3f5" stroke={INK} strokeWidth={1.6} opacity={e.tear} />}
+    {(beard === 'moustache' || beard === 'short') && <path d={T < 0.5 ? 'M33,13 Q22,10 11,18' : 'M12,11 Q4,9 -5,16 M12,11 Q20,9 27,15'} stroke={hair} strokeWidth={4.6} fill="none" strokeLinecap="round" />}
+    {k.scar && (!flip || T >= 0.5) && <path d={T < 0.5 ? 'M4,-3 L8,11' : flip ? 'M31,-6 L28,11' : 'M-16,-9 L-10,12 M-18,3 l9,-3'} stroke="#b0524a" strokeWidth={2.8} fill="none" strokeLinecap="round" />}
+    {e.sweat > 0.2 && <path d={`M${at(0, -20)},${-14 + ((f * 0.5) % 16)} q-5,8 0,10 q5,-2 0,-10z`} fill="#bfe3f5" stroke={INK} strokeWidth={1.8} opacity={e.sweat} />}
+    {e.tear > 0.2 && <path d={`M${at(16, -3)},${8 + ((f * 0.6) % 18)} q-4,7 0,9 q4,-2 0,-9z`} fill="#bfe3f5" stroke={INK} strokeWidth={1.6} opacity={e.tear} />}
   </g>;
 };
 
@@ -92,8 +100,8 @@ export const Hat: React.FC<{hat: Costume['hat']; hair: string}> = ({hat, hair}) 
 type FrameLike = {hip: Pt; chest: Pt; neck: Pt; head: Pt; headA: number; spA: number; look: number; arms: Pt[][]; legs: Pt[][]; soles: number[]};
 
 /** The whole dressed person. `was` = the same person a moment ago (cloth hangs behind the movement); G = height of the ground. */
-export const Dressed: React.FC<{F: FrameLike; was: FrameLike; f: number; c: Costume; k: Look; e: Feel; wide?: number; talk?: boolean; held?: React.ReactNode; G: (x: number) => number; plain?: boolean; flip?: boolean}> =
-({F, was, f, c, k, e, wide = 1, talk, held, G, plain, flip}) => {
+export const Dressed: React.FC<{F: FrameLike; was: FrameLike; f: number; c: Costume; k: Look; e: Feel; wide?: number; talk?: boolean; held?: React.ReactNode; G: (x: number) => number; plain?: boolean; flip?: boolean; turn?: number}> =
+({F, was, f, c, k, e, wide = 1, talk, held, G, plain, flip, turn = 0}) => {
   const uid = 'wd' + React.useId().replace(/[^a-zA-Z0-9]/g, '');
   const skin = k.skin ?? '#fbf3e6', B = 27 * wide, vx = cl((F.hip[0] - was.hip[0]) / 5, -14, 14), wind = Math.sin(f * 0.07) * 2;
   const o = (w: number, col: string, d: string, key?: string) => <g key={key} fill="none" strokeLinecap="round" strokeLinejoin="round"><path d={d} stroke={INK} strokeWidth={w + 9} /><path d={d} stroke={col} strokeWidth={w} /></g>;
@@ -174,9 +182,10 @@ export const Dressed: React.FC<{F: FrameLike; was: FrameLike; f: number; c: Cost
     </g>
     <g transform={`translate(${hd[0]},${hd[1]}) rotate(${F.headA - 6}) scale(${F.look * hs},${hs})`}>
       <path d={`M0,-35 C22,-35 36,-18 35,2 C34,20 ${jaw * 0.62},36 4,36 C${-jaw * 0.75},36 -35,20 -35,0 C-35,-20 -20,-35 0,-35Z`} fill={skin} stroke={INK} strokeWidth={4.6} />
-      <path d="M-20,-1 q-9,-3 -8,6 q2,8 9,5" fill={skin} stroke={INK} strokeWidth={3} />
-      {plain ? <g><ellipse cx={0} cy={-2} rx={3.8} ry={5.6} fill={INK} /><ellipse cx={22} cy={-2} rx={3.2} ry={5.6} fill={INK} /></g> : <Face k={k} e={e} f={f} talk={talk} flip={flip !== F.look < 0} />}
+      
+      {plain ? <g><Nose skin={skin} /><ellipse cx={19} cy={-2} rx={3.9} ry={6} fill={INK} /></g> : <Face k={k} e={e} f={f} talk={talk} flip={flip !== F.look < 0} turn={turn} />}
       <Hat hat={c.hat} hair={hair} />
+      <path d={turn < 0.5 ? 'M-9,-3 q-9,-4 -9,6 q1,9 9,6 q4,-6 0,-12' : 'M-20,-1 q-9,-3 -8,6 q2,8 9,5'} fill={skin} stroke={INK} strokeWidth={3} strokeLinejoin="round" />
     </g>
     {held}
     {arm(0)}

@@ -21,6 +21,7 @@ import {PlaceLayer, Place} from './places';
  *   actors = [{asset = "白起", look = "战场"}]   a character card: face, build, colour and manner come from the card, always
  *   actors = [{costume = "战国·士兵甲"}]         somebody without a card (a soldier, a passer-by)
  *   acts = [{do = "stand", face = "怒", faceAt = 0.4, talk = true}]   library/faces.toml; kept until the next face
+ *   turn = 1       in an act: the face turns to us (speaking to the audience). Leave out = a profile, the face looks where the body goes
  *   extra = true   people in the background: s = size, y = how far back (px); the camera does not follow them
  *   focus = 0      the camera follows this actor only; rise = height it looks at (150; about 300 = the face)
  *
@@ -68,7 +69,7 @@ const rnd = (n: number) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; 
 const ANKLE = 15;                              // ankle above the sole
 const FLAT = MOTIONS.stand ? (MOTIONS.stand.frames[0][I.nft] + MOTIONS.stand.frames[0][I.fft]) / 2 : 65;
 
-type Act = {do: string; secs?: number; rate?: number; mix?: number; load?: number; lean?: number; head?: number; look?: number; arms?: string; swing?: number; take?: number; shed?: number; hit?: number; seat?: boolean; gap?: number; face?: any; faceAt?: number; talk?: boolean};
+type Act = {do: string; secs?: number; rate?: number; mix?: number; load?: number; lean?: number; head?: number; look?: number; arms?: string; swing?: number; take?: number; shed?: number; hit?: number; seat?: boolean; gap?: number; face?: any; faceAt?: number; talk?: boolean; turn?: number};
 type Frame = {
   hip: Pt; chest: Pt; neck: Pt; head: Pt; headA: number; spA: number; look: number;
   arms: [Pt, Pt, Pt][]; legs: [Pt, Pt, Pt][]; soles: number[];      // [near, far]
@@ -411,6 +412,9 @@ export function castOf(P: any, dur: number): Role[] {
 const speedOf = (a: Act) => Math.abs(a.rate ?? 1) * (1 - 0.32 * (a.load ?? 0));
 const actSecs = (a: Act) => a.secs ?? (a.do === 'stow' ? 1.1 : a.do === 'hold' ? 1 : (MOTIONS[a.do]?.frames.length ?? 30) / 30 / speedOf(a));
 
+/** how far the face is turned to us: 0 = it looks where the body goes; an act may ask for turn = 1 (speaking to the audience) */
+const turnAt = (acts: any[], t: number) => { let v = acts[0]?.turn ?? 0, t0 = 0; acts.forEach((a, i) => { if (i) v = lerp(v, a.turn ?? 0, sm((t - t0) / 0.25)); t0 += actSecs(a); }); return v; };
+
 const Weapon: React.FC<{kind: string; F: Frame; rest?: number}> = ({kind, F, rest}) => {
   const a = F.arms[0], h = a[2], fa = (Math.atan2(h[0] - a[1][0], h[1] - a[1][1]) * 180) / Math.PI;
   if (kind === 'staff' || kind === 'spear') {
@@ -490,7 +494,7 @@ const Player: React.FC<{role: Role; f: number; seat?: boolean}> = ({role, f}) =>
       <ellipse cx={(sx0 + sx1) / 2} cy={G((sx0 + sx1) / 2) + 7} rx={(sx1 - sx0) / 2 + 14} ry={9} fill="#000" opacity={0.36} transform={`rotate(${sa} ${(sx0 + sx1) / 2} ${G((sx0 + sx1) / 2) + 7})`} />
       {stool}{ground}{loose}
       {P._costume ? <Dressed F={F} was={show.frames[cl(Math.round(f) - 5, 0, show.frames.length - 1)]} f={Math.round(f) + Math.round(role.ox)} c={P._costume} k={P._look ?? {}} e={feelAt(P.acts, actSecs, f / 30, P.face)} wide={P._wide ?? 1} G={G} plain={!P._look}
-        talk={(() => { let t = 0; for (const a of (P.acts || []) as any[]) { const e = t + actSecs(a); if (f / 30 >= t && f / 30 < e) return !!a.talk; t = e; } return false; })()} flip={role.dir < 0} held={P.weapon ? <Weapon kind={P.weapon} F={F} rest={(() => { let t = 0; for (const a of (P.acts || []) as any[]) { const e = t + actSecs(a); if (f / 30 >= t && f / 30 < e) return a.arms === 'hold' ? G(F.hip[0]) : undefined; t = e; } return undefined; })()} /> : null} />
+        talk={(() => { let t = 0; for (const a of (P.acts || []) as any[]) { const e = t + actSecs(a); if (f / 30 >= t && f / 30 < e) return !!a.talk; t = e; } return false; })()} flip={role.dir < 0} turn={turnAt(P.acts || [], f / 30)} held={P.weapon ? <Weapon kind={P.weapon} F={F} rest={(() => { let t = 0; for (const a of (P.acts || []) as any[]) { const e = t + actSecs(a); if (f / 30 >= t && f / 30 < e) return a.arms === 'hold' ? G(F.hip[0]) : undefined; t = e; } return undefined; })()} /> : null} />
       : <Person F={F} f={Math.round(f) + Math.round(role.ox)} scarf={P.scarf ?? '#c8382c'} back={back} strap={hasB && off < 0} held={held ?? (P.weapon ? <Weapon kind={P.weapon} F={F} /> : null)} skin={P.skin} />}
       {show.impact.map((i0, i) => { const a = f - i0; if (a < 0 || a > 26) return null; const k = a / 26, q = show.frames[cl(Math.round(i0), 0, show.frames.length - 1)].legs[0][1];
         return <g key={i} opacity={(1 - k) * 0.5}>{[-1, -0.5, 0.4, 1].map((d) => <circle key={d} cx={q[0] + d * (30 + 70 * k)} cy={G(q[0] + d * (30 + 70 * k)) - 6 - 24 * k * (1.4 - Math.abs(d))} r={8 + 20 * k} fill="#cbb9a4" />)}</g>; })}
