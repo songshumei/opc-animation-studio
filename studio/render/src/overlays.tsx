@@ -210,8 +210,22 @@ const pieceHits = (text: string, p0: number, p1: number, accents: number[]) => {
   });
 };
 
-/** Where a subtitle's pieces start and end (shot-local frames): long narration is shown piece by piece, timed by length. */
-const pieceSpans = (pieces: string[], from: number, to: number) => {
+/** Where a subtitle's pieces start and end (shot-local frames): long narration is shown piece by piece, timed by length;
+ * with the voice's word timings (marks: [char index in text, frames after `from`]) each piece starts when its first word is said. */
+type Marks = [number, number][];
+const pieceSpans = (pieces: string[], from: number, to: number, text?: string, marks?: Marks) => {
+  if (marks && marks.length && text) {
+    let pos = 0;
+    const starts = pieces.map((p) => {
+      const core = p.replace(/^[，。、；：！？,.;:!?\s]+/, '').slice(0, 2);
+      const i = core ? text.indexOf(core, pos) : -1;
+      const ci = i >= 0 ? i : pos;
+      pos = ci + Math.max(1, p.length - 1);
+      const m = marks.filter((k) => k[0] <= ci).pop() ?? marks[0];
+      return from + m[1];
+    });
+    return starts.map((p0, i) => [i === 0 ? from : p0, i + 1 < starts.length ? starts[i + 1] : to - 6] as const);
+  }
   const w = pieces.map(pieceWeight);
   const unit = Math.max(1, to - 6 - from) / (w.reduce((a, b) => a + b, 0) || 1);
   let acc = 0;
@@ -233,7 +247,7 @@ const markedPulse = (text: string, f: number, p0: number, p1: number, accents: n
   });
 };
 
-export const Subtitle: React.FC<{text: string; f: number; from: number; to: number; accents?: number[]; look?: {font?: string; size?: number}}> = ({text, f, from, to, accents, look}) => {
+export const Subtitle: React.FC<{text: string; f: number; from: number; to: number; accents?: number[]; look?: {font?: string; size?: number}; marks?: Marks}> = ({text, f, from, to, accents, look, marks}) => {
   // 9:16: shorter lines, and higher up (the bottom of a phone screen is covered by the app's buttons and captions)
   const {width, height} = useVideoConfig();
   const tall = height > width;
@@ -242,8 +256,10 @@ export const Subtitle: React.FC<{text: string; f: number; from: number; to: numb
   const total = w.reduce((a, b) => a + b, 0) || 1;
   const pos = ((f - from) / Math.max(1, to - 6 - from)) * total;
   let i = 0;
-  for (let acc = w[0]; i < pieces.length - 1 && pos >= acc; acc += w[++i]);
-  const [p0, p1] = pieceSpans(pieces, from, to)[i];   // when this piece shows, and when it gives way
+  const spans = pieceSpans(pieces, from, to, text, marks);
+  if (marks && marks.length) while (i < pieces.length - 1 && f >= spans[i + 1][0]) i++;
+  else for (let acc = w[0]; i < pieces.length - 1 && pos >= acc; acc += w[++i]);
+  const [p0, p1] = spans[i];   // when this piece shows, and when it gives way
   return (
     <div style={{position: 'absolute', left: 0, right: 0, bottom: tall ? 400 : 56, display: 'flex', justifyContent: 'center'}}>
       <div style={{fontFamily: SUB_FONTS[look?.font ?? 'sans'] ?? FONT, fontSize: (look?.size ?? 44) * (tall ? 54 / 44 : 1), fontWeight: 700, color: C.white, textAlign: 'center', lineHeight: 1.45, whiteSpace: 'nowrap',

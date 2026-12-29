@@ -37,7 +37,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from paths import (FFMPEG, LIBRARY, MEDIA, NODE, PROJECTS, PUBLIC, RENDER, ROOT, node_env, render_env,  # noqa: E402
                    episode_cache, episode_dir, episode_export, parse_episode)
-from voice import FPS, LINE_GAP, SEG_GAP, TAIL, make_sfx, tts  # noqa: E402
+from voice import FPS, LINE_GAP, SEG_GAP, TAIL, make_sfx, tts, words_of  # noqa: E402
 import voice  # noqa: E402
 import beats  # noqa: E402
 import project  # noqa: E402
@@ -294,6 +294,12 @@ def hit_offset(o):
     return o.get("len", 45) if o.get("type") == "counter" else 0
 
 
+def _sub_marks(tm):
+    """Word timings for the subtitle (pieces change when their first word is said), only when the voice has them."""
+    mk = _marks(tm)
+    return {"marks": [list(m) for m in mk]} if mk else {}
+
+
 def _sub_extra(ln, st=None):
     """How a line shows on screen besides plain narration subtitles:
     who  = a character speaks: a speech bubble in the picture (no subtitle, no name tag)
@@ -500,7 +506,8 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
         # whole frames per line, so a change to one line never shifts the rounding of the lines after it
         f0 = t
         f1 = f0 + round(span * FPS)
-        timing[ln["id"]] = {"from": f0, "to": f1, "speech": round(d * FPS), "audio": f, "line": ln}
+        timing[ln["id"]] = {"from": f0, "to": f1, "speech": round(d * FPS), "audio": f, "line": ln,
+                            "tts": (text, vc, meta["rate"]) if f else None}
         if cut is not None and cut < f0:
             timing[ln["id"]]["cut"] = cut
         t = f1
@@ -642,7 +649,7 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
                 break
             if (l2["id"] == ln["id"] or (past_own and t2["from"] >= s["_from"])) and l2.get("speak", True):
                 lf = t2["from"] - s["_from"]
-                subs.append({"text": l2["text"], "from": lf, "to": lf + t2["speech"] + 6, **_sub_extra(l2, st)})
+                subs.append({"text": l2["text"], "from": lf, "to": lf + t2["speech"] + 6, **_sub_extra(l2, st), **_sub_marks(t2)})
             if not past_own:  # the HUD time is the shot's own line's (lines it carries later don't move it)
                 for k, f in hud_fields:
                     if k in l2:
@@ -668,6 +675,7 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
             lf = tm["from"] - s["_from"]
             sub = {"text": ln["text"], "from": lf, "to": lf + tm["speech"] + 6}
             sub.update(_sub_extra(ln, st))
+            sub.update(_sub_marks(tm))
         if template == "set":  # a character's speech bubble points at that character, when the shot shows them
             for x in subs + ([sub] if sub else []):
                 if x.get("who"):
@@ -737,9 +745,11 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
             else:
                 params = {k: v for k, v in params.items() if k != "image"}
         params = stage_art(params, proj, art)
+        params = at_words(params, s, timing, lines)
         if size != ASPECTS["16:9"] and template not in PORTRAIT_OK:
             raise RuntimeError(f"竖屏（9:16）目前只支持 {' / '.join(sorted(PORTRAIT_OK))} 模板：镜头 {s['id']} 用的是 {template}")
-        overlays = s.get("overlays", [])
+        overlays = at_words(s.get("overlays", []), s, timing, lines)
+        sfx_list = at_words(s.get("sfx", []), s, timing, lines)
         shake_moved = None
         if bm:
             t0s, t1s = s["_from"] / FPS, (s["_from"] + s["_dur"]) / FPS
@@ -792,7 +802,7 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
         if s.get("grade", pack_grade) is False:   # no film grade (vignette, light leak, grain): paper and flat styles
             spec["grade"] = False
         prev_pic = {k: spec[k] for k in ("template", "dur", "camera", "params", "freeze", "grade") if k in spec}
-        for e in s.get("sfx", []):
+        for e in sfx_list:
             at = e.get("at", 0)
             if shake_moved and abs(at - shake_moved[0]) <= 0.02:   # the sound that goes with the shake moves with it
                 at += shake_moved[1] - shake_moved[0]
@@ -878,6 +888,71 @@ def layer_sources(spec):
 BEAT_WINDOW = 0.25      # seconds, a cut inside a line
 BEAT_PAUSE = 0.6        # seconds, the most a pause between lines grows so the next line starts on a beat (one beat at 100 bpm)
 BEAT_MIN_SHOT = 15      # frames
+
+
+# 跟词走 (2026-12-29): a time in a shot can be written as the moment a word is said, "@轰炸" or "@轰炸+0.3" (seconds
+# after it; -0.2 before). Any string of that form anywhere in [params], [[overlays]] or [[sfx]] becomes the share of the
+# shot (0..1) where it falls. Words come from the voice's word timings (voice.words_of).
+WORD_AT = re.compile(r"^@(.+?)([+-]\d+(?:\.\d+)?)?$")
+
+
+def _marks(tm, make=False):
+    """[(char index in the line's text, frames after the line starts)] for each spoken word, or None."""
+    if not tm.get("tts"):
+        return None
+    if "_marks" in tm and (tm["_marks"] is not None or not make):
+        return tm["_marks"]
+    ws = words_of(tm["tts"][0], tm["audio"], tm["tts"][1], tm["tts"][2]) if make else None
+    if not make:
+        import voice as _v
+        wf = _v.words_path(tm["audio"])
+        ws = __import__("json").loads(wf.read_text(encoding="utf-8")) if wf.exists() else None
+    if not ws:
+        tm["_marks"] = None
+        return None
+    raw = tm["line"]["text"]
+    out, pos = [], 0
+    for start, _len, w in ws:
+        i = raw.find(w, pos)
+        if i < 0:   # a word the 发音表 changed: keep the order, place it where we are
+            i = pos
+        else:
+            pos = i + len(w)
+        out.append((i, round(start * FPS)))
+    tm["_marks"] = out
+    return out
+
+
+def _word_frame(word, s, timing, lines):
+    """Episode frame where `word` is said in this shot's own line, else in another line heard during the shot."""
+    own = [l for l in lines if l["id"] == s["line"]]
+    rest = [l for l in lines if l["id"] != s["line"] and timing[l["id"]]["from"] < s["_from"] + s["_dur"]
+            and timing[l["id"]]["to"] > s["_from"]]
+    for l in own + rest:
+        tm = timing[l["id"]]
+        i = l["text"].find(word)
+        if i < 0:
+            continue
+        mk = _marks(tm, make=True)
+        if not mk:
+            raise RuntimeError(f"镜头 {s['id']}：「@{word}」要逐词时间，但这句配音没有（{l['id']}）")
+        k = max([m for m in mk if m[0] <= i] or [mk[0]], key=lambda m: m[0])
+        return tm["from"] + k[1]
+    raise RuntimeError(f"镜头 {s['id']}：「@{word}」在这个镜头听到的旁白里找不到")
+
+
+def at_words(obj, s, timing, lines):
+    """Every "@word[+secs]" string in obj -> the share of the shot where that word is said (rounded to 0.0001)."""
+    if isinstance(obj, dict):
+        return {k: at_words(v, s, timing, lines) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [at_words(v, s, timing, lines) for v in obj]
+    if isinstance(obj, str) and obj.startswith("@"):
+        m = WORD_AT.match(obj)
+        if m:
+            fr = _word_frame(m.group(1), s, timing, lines) + round(float(m.group(2) or 0) * FPS)
+            return round((fr - s["_from"]) / max(1, s["_dur"]), 4)
+    return obj
 
 ASPECTS = {"16:9": (1920, 1080), "9:16": (1080, 1920)}
 PORTRAIT_OK = {"layers", "nightmap"}   # templates drawn for any frame size; the others assume 1920x1080

@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useId, useState} from 'react';
 import {AbsoluteFill, Img, continueRender, delayRender, staticFile, useVideoConfig} from 'remotion';
 import {FONT, SceneProps} from './theme';
 
@@ -9,7 +9,7 @@ import {FONT, SceneProps} from './theme';
  * nightmap-<region>-lights.png, made by pipeline/nightmap.py from Natural Earth and NASA (both public domain);
  * regions in library/geo/nightmap/regions.toml.
  *
- * Times (at, len, show ...) are shares of the shot, 0..1. A point is a place name of the region ("哈瓦那", "Tampa")
+ * Times (at, len, show ...) are shares of the shot, 0..1, or "@词" = when the narration says that word (build.py at_words). A point is a place name of the region ("哈瓦那", "Tampa")
  * or [lon, lat] (west and south negative).
  *
  * params:
@@ -25,7 +25,8 @@ import {FONT, SceneProps} from './theme';
  *   stamps   [{at = 0, text = "12月27–28日"}, {at = 0.5, text = "凌晨 3:00"}]  the time stamp, top centre
  *   legend   "示意航线"   a dashed line and this text under the stamp (routes that are not real tracks)
  *   flights  [{kind = "fighter", from = [-85, 29], to = "哈瓦那", at = 0.3, len = 0.3, n = 3, label = "F-35"}]
- *            kind fighter | tanker | plane; n planes in a row (gap degrees apart); bend = how much the route arcs
+ *            kind fighter | tanker | plane; end = when they arrive (instead of len, e.g. end = "@轰炸");
+ *            n planes in a row (gap degrees apart); bend = how much the route arcs
  *            (share of its length, minus = the other way); trail "dash" (default for fighters) | "solid" | "none";
  *            stay = true keeps the planes at the end, else they fade out; orbit = {c = point, r = 0.8, deg = 300}
  *            instead of from/to: the planes circle (tankers waiting); glow "warm" | "cool"; labelSide "left" puts the
@@ -100,6 +101,9 @@ export const NightMap: React.FC<SceneProps> = ({f, dur, params}) => {
   const P = params || {};
   const {width: W, height: H} = useVideoConfig();
   const d = useData(P.region || 'caribbean');
+  // SVG ids must be unique on the page: the workbench shows several copies of a shot at once (some hidden), and a
+  // url(#id) that lands on a hidden copy draws nothing (Cuba lost its fill, the trails their glow)
+  const uid = 'nm' + useId().replace(/[^a-zA-Z0-9]/g, '');
   if (!d) return <AbsoluteFill style={{background: '#040914'}} />;
   const t = f / Math.max(1, dur - 1);
   const u = Math.min(W, H) / 1080;          // type and line unit
@@ -169,7 +173,7 @@ export const NightMap: React.FC<SceneProps> = ({f, dur, params}) => {
   const planes: React.ReactNode[] = [];
   const trails: React.ReactNode[] = [];
   (P.flights || []).forEach((fl: any, fi: number) => {
-    const at = fl.at ?? 0, len = fl.len ?? 0.3;
+    const at = fl.at ?? 0, len = fl.end !== undefined ? Math.max(0.02, fl.end - at) : fl.len ?? 0.3;
     const p = (t - at) / len;
     const fadeOut = fl.stay ? 1 : 1 - smooth((p - 1) / 0.25);
     const fadeIn = smooth(p / 0.06);
@@ -179,7 +183,7 @@ export const NightMap: React.FC<SceneProps> = ({f, dur, params}) => {
     const kind = fl.kind || 'plane';
     const warm = (fl.glow ?? (kind === 'fighter' ? 'warm' : 'cool')) === 'warm';
     const trail = fl.trail ?? (kind === 'fighter' ? 'dash' : 'solid');
-    const size = (fl.size ?? (kind === 'tanker' ? 30 : kind === 'fighter' ? 26 : 26)) * u;
+    const size = (fl.size ?? (kind === 'tanker' ? 46 : 42)) * u;
     // the route in lon/lat: a quadratic curve, or a circle
     let route: (s: number) => Pt;
     let rlen: number;
@@ -222,12 +226,12 @@ export const NightMap: React.FC<SceneProps> = ({f, dur, params}) => {
         trails.push(
           <path key={`tr${fi}-${k}`} d={s} fill="none" stroke={warm ? '#ffe2b8' : '#8ff3ff'} strokeWidth={(trail === 'dash' ? 2.2 : 1.8) * u}
             strokeDasharray={trail === 'dash' ? `${7 * u} ${7 * u}` : undefined} strokeLinecap="round" opacity={0.75 * op}
-            filter="url(#nmGlowS)" />,
+            filter={`url(#${uid}GlowS)`} />,
         );
       }
       planes.push(
         <g key={`pl${fi}-${k}`} transform={`translate(${x},${y}) rotate(${ang}) scale(${size * sc})`} opacity={op}>
-          <circle r={1.6} fill={warm ? 'url(#nmWarm)' : 'url(#nmCool)'} />
+          <circle r={1.6} fill={warm ? `url(#${uid}Warm)` : `url(#${uid}Cool)`} />
           <path d={kind === 'tanker' || kind === 'plane' ? TANKER : FIGHTER} fill="#ffffff" stroke={warm ? '#ffd9a0' : '#bff8ff'} strokeWidth={0.05} />
         </g>,
       );
@@ -235,10 +239,10 @@ export const NightMap: React.FC<SceneProps> = ({f, dur, params}) => {
         // beside the lead plane, on the side away from the rest of the row; left of the path when that is clearer
         const a = ((ang - 90) * Math.PI) / 180;
         const sideSign = fl.labelSide === 'left' ? -1 : 1;
-        const off = size * (2.2 + (fl.spread ? (n - 1) * 0.9 : 0));
+        const off = size * (1.5 + (fl.spread ? (n - 1) * 0.45 : 0));
         const lx = x - Math.sin(a) * off * sideSign, ly = y + Math.cos(a) * off * sideSign;
         planes.push(
-          <text key={`pll${fi}`} x={lx} y={ly + 9 * u} textAnchor={lx < x ? 'end' : 'start'} fill="#ffffff" fontSize={25 * u} fontFamily={FONT} fontWeight={600}
+          <text key={`pll${fi}`} x={lx} y={ly + 9 * u} textAnchor={lx < x ? 'end' : 'start'} fill="#ffffff" fontSize={32 * u} fontFamily={FONT} fontWeight={700}
             stroke="#040914" strokeWidth={4 * u} paintOrder="stroke" opacity={op}>{fl.label}</text>,
         );
       }
@@ -262,9 +266,9 @@ export const NightMap: React.FC<SceneProps> = ({f, dur, params}) => {
           return r > 0 && r < 1 ? <ellipse key={j} cx={x} cy={y} rx={(30 + 190 * r) * z} ry={(30 + 190 * r) * z * Math.cos(th)} fill="none"
             stroke="#ffb35c" strokeWidth={3 * u * (1 - r)} opacity={(1 - r) * 0.9} /> : null;
         })}
-        <circle cx={x} cy={y - 26 * z * cl(secs / 2)} r={(40 + 30 * cl(secs / 3)) * z} fill="url(#nmSmoke)" opacity={0.6 * cl(secs / 0.8)} />
-        <circle cx={x} cy={y} r={95 * z} fill="url(#nmFire)" opacity={Math.max(glow, 0.3 * ember)} />
-        <circle cx={x} cy={y} r={(30 + 60 * flash) * z} fill="#fff6dc" opacity={flash} filter="url(#nmGlowL)" />
+        <circle cx={x} cy={y - 26 * z * cl(secs / 2)} r={(40 + 30 * cl(secs / 3)) * z} fill={`url(#${uid}Smoke)`} opacity={0.6 * cl(secs / 0.8)} />
+        <circle cx={x} cy={y} r={95 * z} fill={`url(#${uid}Fire)`} opacity={Math.max(glow, 0.3 * ember)} />
+        <circle cx={x} cy={y} r={(30 + 60 * flash) * z} fill="#fff6dc" opacity={flash} filter={`url(#${uid}GlowL)`} />
         <circle cx={x} cy={y} r={7 * z} fill="#ffd28a" opacity={0.7 + 0.3 * ember} />
       </g>
     );
@@ -288,7 +292,7 @@ export const NightMap: React.FC<SceneProps> = ({f, dur, params}) => {
     const tagOp = smooth((t - (z.at ?? 0) - 0.08) / 0.06);
     return (
       <g key={'z' + i}>
-        <path d={s} fill="none" stroke={col} strokeWidth={3 * u} strokeDasharray={`${14 * u} ${10 * u}`} opacity={0.9} filter="url(#nmGlowS)" />
+        <path d={s} fill="none" stroke={col} strokeWidth={3 * u} strokeDasharray={`${14 * u} ${10 * u}`} opacity={0.9} filter={`url(#${uid}GlowS)`} />
         {z.text && <g opacity={tagOp}>
           <rect x={top[0] - (z.text.length * 30 + 36) * u / 2} y={top[1] - 30 * u} width={(z.text.length * 30 + 36) * u} height={50 * u} rx={8 * u}
             fill="#2a0806" fillOpacity={0.85} stroke={col} strokeWidth={2 * u} />
@@ -384,21 +388,21 @@ export const NightMap: React.FC<SceneProps> = ({f, dur, params}) => {
         </div>
         <svg width={W} height={H} style={{position: 'absolute', left: 0, top: 0, overflow: 'visible'}}>
           <defs>
-            <filter id="nmGlowS" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation={2.5 * u} result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
-            <filter id="nmGlowM" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation={6 * u} /></filter>
-            <filter id="nmGlowL" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation={14 * u} /></filter>
-            <radialGradient id="nmWarm"><stop offset="0" stopColor="#ffcf8a" stopOpacity={0.85} /><stop offset="1" stopColor="#ff9a3c" stopOpacity={0} /></radialGradient>
-            <radialGradient id="nmCool"><stop offset="0" stopColor="#9ff6ff" stopOpacity={0.75} /><stop offset="1" stopColor="#38d9ff" stopOpacity={0} /></radialGradient>
-            <radialGradient id="nmFire"><stop offset="0" stopColor="#fff3c4" stopOpacity={1} /><stop offset="0.25" stopColor="#ffb04a" stopOpacity={0.85} /><stop offset="1" stopColor="#ff5a14" stopOpacity={0} /></radialGradient>
-            <radialGradient id="nmSmoke"><stop offset="0" stopColor="#b9b4ad" stopOpacity={0.55} /><stop offset="1" stopColor="#6f6a66" stopOpacity={0} /></radialGradient>
-            <linearGradient id="nmAmber" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#c9832c" /><stop offset="1" stopColor="#7a3f0e" /></linearGradient>
+            <filter id={uid + 'GlowS'} x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation={2.5 * u} result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
+            <filter id={uid + 'GlowM'} x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation={6 * u} /></filter>
+            <filter id={uid + 'GlowL'} x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation={14 * u} /></filter>
+            <radialGradient id={uid + 'Warm'}><stop offset="0" stopColor="#ffcf8a" stopOpacity={0.85} /><stop offset="1" stopColor="#ff9a3c" stopOpacity={0} /></radialGradient>
+            <radialGradient id={uid + 'Cool'}><stop offset="0" stopColor="#9ff6ff" stopOpacity={0.75} /><stop offset="1" stopColor="#38d9ff" stopOpacity={0} /></radialGradient>
+            <radialGradient id={uid + 'Fire'}><stop offset="0" stopColor="#fff3c4" stopOpacity={1} /><stop offset="0.25" stopColor="#ffb04a" stopOpacity={0.85} /><stop offset="1" stopColor="#ff5a14" stopOpacity={0} /></radialGradient>
+            <radialGradient id={uid + 'Smoke'}><stop offset="0" stopColor="#b9b4ad" stopOpacity={0.55} /><stop offset="1" stopColor="#6f6a66" stopOpacity={0} /></radialGradient>
+            <linearGradient id={uid + 'Amber'} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#c9832c" /><stop offset="1" stopColor="#7a3f0e" /></linearGradient>
           </defs>
           {/* focus country: amber, the lights show through */}
-          {focusD && <path d={focusD} fill="url(#nmAmber)" opacity={0.72 * focusIn} style={{mixBlendMode: 'screen'}} />}
+          {focusD && <path d={focusD} fill={`url(#${uid}Amber)`} opacity={0.72 * focusIn} style={{mixBlendMode: 'screen'}} />}
           {/* coasts: a wide soft glow and a thin bright line */}
-          <path d={coastD} fill="none" stroke="#1d8fff" strokeWidth={stroke * 5} opacity={0.45} filter="url(#nmGlowM)" />
+          <path d={coastD} fill="none" stroke="#1d8fff" strokeWidth={stroke * 5} opacity={0.45} filter={`url(#${uid}GlowM)`} />
           <path d={coastD} fill="none" stroke="#5cc8ff" strokeWidth={stroke} opacity={0.9} strokeLinejoin="round" />
-          {focusD && <path d={focusD} fill="none" stroke="#ffcf73" strokeWidth={stroke * 5} opacity={0.6 * focusIn} filter="url(#nmGlowM)" />}
+          {focusD && <path d={focusD} fill="none" stroke="#ffcf73" strokeWidth={stroke * 5} opacity={0.6 * focusIn} filter={`url(#${uid}GlowM)`} />}
           {focusD && <path d={focusD} fill="none" stroke="#ffe1a0" strokeWidth={stroke * 1.2} opacity={focusIn} strokeLinejoin="round" />}
           {label}
           {zones}
@@ -412,13 +416,13 @@ export const NightMap: React.FC<SceneProps> = ({f, dur, params}) => {
       {horizon && (
         <svg width={W} height={H} style={{position: 'absolute', left: 0, top: 0}}>
           <defs>
-            <radialGradient id="nmLimb" cx={cx} cy={limbTop + R} r={R + 40 * u} gradientUnits="userSpaceOnUse">
+            <radialGradient id={uid + 'Limb'} cx={cx} cy={limbTop + R} r={R + 40 * u} gradientUnits="userSpaceOnUse">
               <stop offset={(R - 70 * u) / (R + 40 * u)} stopColor="#3aa0ff" stopOpacity={0} />
               <stop offset={R / (R + 40 * u)} stopColor="#5fb8ff" stopOpacity={0.55} />
               <stop offset="1" stopColor="#1a4a99" stopOpacity={0} />
             </radialGradient>
           </defs>
-          <circle cx={cx} cy={limbTop + R} r={R + 40 * u} fill="url(#nmLimb)" />
+          <circle cx={cx} cy={limbTop + R} r={R + 40 * u} fill={`url(#${uid}Limb)`} />
         </svg>
       )}
       {stampEls}

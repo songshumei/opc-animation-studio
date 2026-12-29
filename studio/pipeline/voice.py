@@ -66,6 +66,34 @@ def make_sfx():
 VOICE_ALIAS = {"en-US-AndrewNeural": "en-US-AndrewMultilingualNeural"}
 
 
+def words_path(path):
+    return path.with_suffix(".words.json")
+
+
+def _save_words(meta, out):
+    """edge-tts boundary lines (one JSON per line, offsets in 100 ns) -> [[start s, length s, word], ...]."""
+    import json
+    ws = []
+    for row in meta.read_text(encoding="utf-8").splitlines():
+        if row.strip():
+            m = json.loads(row)
+            if m.get("type") == "WordBoundary":
+                ws.append([round(m["offset"] / 1e7, 3), round(m["duration"] / 1e7, 3), m["text"]])
+    out.write_text(json.dumps(ws, ensure_ascii=False), encoding="utf-8")
+    meta.unlink(missing_ok=True)
+
+
+def words_of(text, path, voice, rate, make=True):
+    """When each word of a voiced line is said: [[start s, length s, word], ...]. A line voiced before word timings
+    were kept is voiced again once (make=True), so the words and the audio match; None if there are none."""
+    import json
+    wf = words_path(path)
+    if not wf.exists() and make:
+        path.unlink(missing_ok=True)
+        tts(text, path, voice, rate)
+    return json.loads(wf.read_text(encoding="utf-8")) if wf.exists() else None
+
+
 def tts(text, path, voice, rate, tries=6):
     """Synthesise once; the file name carries a hash of text+voice+rate, so edits re-voice only what changed.
     The free service sometimes closes the connection before any audio: wait a little and try again."""
@@ -76,7 +104,10 @@ def tts(text, path, voice, rate, tries=6):
         if path.exists() and path.stat().st_size > 0:
             break
         try:
-            asyncio.run(edge_tts.Communicate(text, voice, rate=rate).save(str(path)))
+            # word timings come with the audio (逐词时间, 2026-12-29): <name>.words.json, see words_of
+            meta = path.with_suffix(".meta.tmp")
+            asyncio.run(edge_tts.Communicate(text, voice, rate=rate, boundary="WordBoundary").save(str(path), str(meta)))
+            _save_words(meta, words_path(path))
         except Exception:  # noqa: BLE001  (edge_tts raises several kinds of connection errors)
             path.unlink(missing_ok=True)
             if k == tries - 1:
