@@ -837,3 +837,22 @@
 .pw-tpl:hover { color: var(--fg); border-color: var(--fg-muted); }
 .bb-example summary { cursor: pointer; display: flex; align-items: center; gap: 8px; }
 .bb-example pre { font-size: 11px; white-space: pre-wrap; background: rgba(127,127,127,.1); padding: 6px; border-radius: 4px; max-height: 260px; overflow: auto; }
+
+/* 人物与布景 (Cast.tsx) */
+.ct-row { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.ct-pic { flex: none; object-fit: cover; border-radius: 4px; background: rgba(127,127,127,.15); }
+.ct-pic.places { width: 72px; height: 40px; }
+.ct-pic.costumes { width: 34px; height: 44px; }
+.ct-dot { width: 18px; height: 18px; border-radius: 50%; margin: 0 8px; flex: none; }
+.ct-name { flex: 1; min-width: 0; }
+.ct-draft { color: var(--warn); font-size: 12px; margin-left: 6px; }
+.ct-faces { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--border); padding-top: 6px; }
+.ct-face { display: flex; justify-content: space-between; gap: 8px; }
+.ct-box { position: fixed; top: 48px; right: 12px; bottom: 36px; width: min(520px, 46vw); z-index: 60; background: var(--vscode-editor-background, #1e1e1e); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 8px 30px rgba(0,0,0,.45); display: flex; flex-direction: column; font-size: 12px; }
+.ct-eras { padding: 6px 10px; }
+.ct-grid { flex: 1; min-height: 0; overflow: auto; display: grid; gap: 8px; padding: 4px 10px; align-content: start; }
+.ct-grid.costumes { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+.ct-grid.places { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.ct-card img { width: 100%; border-radius: 4px; display: block; margin-bottom: 4px; }
+.ct-card .ct-draft { margin-left: 0; }
+.ct-info { border-top: 1px solid var(--border); padding: 8px 10px; min-height: 84px; line-height: 1.5; }

@@ -1,0 +1,23 @@
+{
+ "costumes/han-court": "6c5f880cb2f9",
+ "costumes/han-general": "e94a3a560fd6",
+ "costumes/han-soldier": "eb46fc90b07f",
+ "costumes/modern-casual": "7558f2acd66c",
+ "costumes/modern-suit": "cf62faa1756e",
+ "costumes/modern-uniform": "fe81765837cd",
+ "costumes/tang-court": "75d45b7f598d",
+ "costumes/tang-general": "176586ae5ee7",
+ "costumes/warring-commoner": "d4f09054a7a0",
+ "costumes/warring-court": "1debdae83577",
+ "costumes/warring-general": "9857dfcfe3be",
+ "costumes/warring-officer": "c7d4599b42ef",
+ "costumes/warring-soldier": "611341b8ac45",
+ "places/battlefield": "285af93a8a95",
+ "places/city-gate": "985659aebb3a",
+ "places/market": "8e7d156ca7b2",
+ "places/modern-street": "bef2879b2233",
+ "places/study": "8f7742c5e012",
+ "places/warring-camp": "f0760177315b",
+ "places/warring-court": "deada8577bee",
+ "places/wilds": "c7bef8429f9a"
+}

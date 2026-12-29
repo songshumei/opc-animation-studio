@@ -5,6 +5,7 @@ import React from 'react';
 import {ShotEditor} from '../editors/ShotEditor';
 import {Episode, Series} from './model';
 import {BoardBox} from './Tree';
+import {CastPanel} from './Cast';
 import {tx} from '../i18n';
 import {shotNo, lineNo} from './shotno';
 
@@ -36,6 +37,7 @@ export function Props({S, ep, sel, setHost, onClose}: {
       {shot && sc && (
         <div className="pp-shot">
           {carriedBy && <div className="pp-note dim">{tx('这一句没有自己的镜头，接着用上一个镜头 {0}', shotNo(ep, carriedBy))}</div>}
+          <CastPanel key={'c' + shot} project={S.id} episode={ep.id} shot={shot} no={shotNo(ep, shot)} />
           <BoardBox key={shot} e={ep} sc={sc} id={shot} pickShot={() => {}} lines={sc.lines.filter((l) => l.shots.includes(shot))} />
           <div className="pp-editor"><ShotEditor key={shot} project={S.id} episode={ep.id} shot={shot} no={shotNo(ep, shot)} lineNo={lineNo(ep, ep.st?.shots.find((s) => s.id === shot)?.line ?? '')} tabKey={`wb-shot:${S.id}/${ep.id}/${shot}`} compact /></div>
         </div>

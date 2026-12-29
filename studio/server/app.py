@@ -922,6 +922,8 @@ from . import qc_api  # noqa: E402
 from . import effects_api  # noqa: E402
 app.include_router(qc_api.router)
 app.include_router(effects_api.router)
+from . import cast_api  # noqa: E402
+app.include_router(cast_api.router)
 from . import transfer_api  # noqa: E402
 app.include_router(transfer_api.router)
 
@@ -932,6 +934,7 @@ app.mount("/files/exports", StaticFiles(directory=EXPORTS, check_dir=False), nam
 app.mount("/files/media", StaticFiles(directory=MEDIA, check_dir=False), name="media")
 app.mount("/rp", StaticFiles(directory=PUBLIC), name="render-public")   # Remotion staticFile() base (window.remotion_staticBase)
 app.mount("/files/blocks", StaticFiles(directory=blocks.BOX, check_dir=False), name="blocks")   # 积木箱 previews (repo library/blocks)
+app.mount("/files/cast", StaticFiles(directory=cast_api.cards.PREVIEWS, check_dir=False), name="cast")   # pictures of the costumes and places
 app.mount("/files/effects", StaticFiles(directory=fxlib.LIB, check_dir=False), name="effects")   # 特效库 previews (repo library/effects: tied to the renderer code)
 app.mount("/files/docs", StaticFiles(directory=ROOT / "docs", check_dir=False), name="docs")   # 使用手册 (the 帮助 tab) and its pictures
 @app.get("/assets/{name:path}")

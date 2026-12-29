@@ -11,9 +11,10 @@ A character card is the "card" field of a 角色 in the asset library (workspace
      "manner": {"lean": -3, "pace": 0.9, "swing": 0.8},   how they stand and walk
      "looks": {"战场": {"costume": "warring-general"}, "晚年": {"costume": "...", "face": {"hair": "#d8d4cc"}}}}
 A shot says who, which look, what they do and feel; it cannot change the face, the build or the colour: that is what keeps
-a person the same in every shot, in 2D and in 3D. render(ids) draws the card's sheet, to be confirmed (定稿) in 资产.
+a person the same in every shot, in 2D and in 3D. previews() draws the gallery pictures. render(ids) draws the card's sheet, to be confirmed (定稿) in 资产.
 """
 import colorsys
+import hashlib
 import json
 import re
 import subprocess
@@ -34,6 +35,7 @@ except ModuleNotFoundError:   # Python 3.10
 STYLE = "actor"
 TEMPLATES = ("actor", "army3d")
 STYLE_INFO = {"name": "会演戏的小人（引擎画，不花钱）", "engine": "actor", "figure": "", "scene": ""}
+PREVIEWS = PUBLIC_LIBRARY / "previews"   # pictures for the picker: costumes/<id>.jpg, places/<id>.jpg, _index.json (what they were drawn from)
 FIXED = ("_look", "_costume", "_wide", "scarf", "skin", "color")
 
 
@@ -196,6 +198,40 @@ def render(ids):
     return done
 
 
+def _stamp(kind, k):
+    return hashlib.sha1(json.dumps(lib(kind)[k], ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12]
+
+
+def previews(every=False):
+    """A picture of each costume and place for the workbench's gallery; only the new and changed ones unless `every`."""
+    from PIL import Image
+    idx = PREVIEWS / "_index.json"
+    have = json.loads(idx.read_text()) if idx.exists() else {}
+    todo = [(kind, k) for kind in ("costumes", "places") for k in lib(kind) if every or have.get(f"{kind}/{k}") != _stamp(kind, k) or not (PREVIEWS / kind / f"{k}.jpg").exists()]
+    if not todo:
+        return []
+    tmp, jobs = Path(tempfile.mkdtemp(prefix="previews-")), []
+    for kind, k in todo:
+        if kind == "costumes":
+            par = {"mood": "day", "zoom": [2.1, 2.1], "rise": 205, "lead": 0, "actors": [{"costume": k, "acts": [{"do": "stand", "secs": 9}]}]}
+        else:   # somebody of the time stands there, for the size of things
+            era = lib("places")[k].get("era")
+            who = next((c for c, v in lib("costumes").items() if v["era"] == era), None) or "warring-commoner"
+            par = {"place": k, "zoom": [1, 1], "actors": [{"costume": who, "acts": [{"do": "stand", "secs": 9}]}]}
+        jobs.append({"id": f"{kind}-{k}", "out": str(tmp / f"{kind}-{k}.png"), "at": 0.5, "scale": 0.5,
+                     "spec": {"id": f"pv-{k}", "template": "actor", "dur": 60, "transition": "cut", "camera": {}, "overlays": [], "params": apply(par, "actor", [], {})}})
+    (tmp / "jobs.json").write_text(json.dumps(jobs, ensure_ascii=False), encoding="utf-8")
+    subprocess.run([NODE, "scripts/render-shots.mjs", str(tmp / "jobs.json"), "--stills"], cwd=RENDER, env=node_env(), check=True, stdout=subprocess.DEVNULL)
+    for kind, k in todo:
+        im = Image.open(tmp / f"{kind}-{k}.png").convert("RGB")
+        im = im.crop((280, 0, 680, 540)).resize((240, 324)) if kind == "costumes" else im.resize((480, 270))
+        (PREVIEWS / kind).mkdir(parents=True, exist_ok=True)
+        im.save(PREVIEWS / kind / f"{k}.jpg", quality=86)
+        have[f"{kind}/{k}"] = _stamp(kind, k)
+    idx.write_text(json.dumps(dict(sorted(have.items())), indent=1) + "\n")
+    return [f"{a}/{b}" for a, b in todo]
+
+
 def check():
     """The libraries themselves: every outfit complete and with its source, every place drawable."""
     bad = []
@@ -212,6 +248,10 @@ def check():
         bad += [f"places.toml [{k}] three 里没有：{x}" for x in p.get("three", []) if x not in kinds3]
     for k, p in lib("places").items():
         bad += [f"places.toml [{k}] 缺 {f}" for f in ("zh", "ground", "layers", "source") if f not in p]
+    have = json.loads((PREVIEWS / "_index.json").read_text()) if (PREVIEWS / "_index.json").exists() else {}
+    old = [f"{kind}/{k}" for kind in ("costumes", "places") for k in lib(kind) if have.get(f"{kind}/{k}") != _stamp(kind, k)]
+    if old:
+        bad.append(f"图库里这些图没画或过期了，跑 cards.py previews：{'、'.join(old)}")
     return bad
 
 
@@ -220,4 +260,7 @@ if __name__ == "__main__":
         b = check()
         print("\n".join(b) or "服饰、表情、布景库没有问题")
         sys.exit(1 if b else 0)
+    if sys.argv[1:2] == ["previews"]:
+        print(" ".join(previews("--all" in sys.argv)) or "图库的图都是最新的")
+        sys.exit(0)
     print(" ".join(render(sys.argv[1:] or [k for k, v in A.load()["assets"].items() if v.get("card")])))
