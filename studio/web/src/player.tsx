@@ -147,7 +147,9 @@ export function musicPieces(m: MusicClip, from: number, dur: number, ducks?: [nu
  *  at most 70% of the window high, centred. */
 export const frameSize = (spec: any): [number, number] => (Array.isArray(spec?.size) ? spec.size : [1920, 1080]);
 const frameStyle = ([w, h]: [number, number]): React.CSSProperties =>
-  h > w ? {height: '70vh', aspectRatio: `${w} / ${h}`, margin: '0 auto', display: 'block', background: '#000'} : {width: '100%', aspectRatio: `${w} / ${h}`, background: '#000'};
+  // a tall frame never grows past the box it sits in (--pv-h, set by the workbench preview): a 9:16 picture higher than
+  // the preview box had its bottom half cut off, where the subject and the subtitles are (2026-12-29)
+  h > w ? {height: 'min(70vh, var(--pv-h, 70vh))', aspectRatio: `${w} / ${h}`, margin: '0 auto', display: 'block', background: '#000'} : {width: '100%', aspectRatio: `${w} / ${h}`, background: '#000'};
 
 export const ShotPlayer: React.FC<{st: EpStatus; shot: ShotStatus; blocks: boolean}> = ({st, shot, blocks}) => {
   const [fw, fh] = frameSize(shot.spec);

@@ -404,7 +404,7 @@ export function Workbench({project}: {project: string}) {
   const ppWide = Math.max(260, Math.min(ppW, rightW - TREE_MIN - 4));
   const stage = (
     <div className="pw-stage" ref={stageRef} style={portrait ? {flex: `0 0 ${split * 100}%`, minHeight: 0} : {flex: `0 0 ${sp * 100}%`, minWidth: 0}}>
-      <div className="pw-pvbox" ref={pvBox} style={hasTl ? {flex: '0 0 auto', maxHeight: pvMax} : {flex: 1}}>
+      <div className="pw-pvbox" ref={pvBox} style={{...(hasTl ? {flex: '0 0 auto', maxHeight: pvMax} : {flex: 1}), ['--pv-h' as any]: `${Math.max(160, pvMax - 24)}px`}}>
         <div style={{width: '100%', maxWidth: pvW + 24, margin: '0 auto'}}>{preview}</div>
       </div>
       {hasTl && <div className="pw-sash h" onMouseDown={dragPv} title={tx('上下拖动，调整预览和轨道的高度')} />}
