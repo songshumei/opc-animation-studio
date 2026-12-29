@@ -1,0 +1,69 @@
+# 动作库 · Motions: real people's movement (CMU motion capture, no restrictions on use), seen from the side.
+# Baked by studio/pipeline/motions.py into studio/render/src/actor-motions.json; the actor block plays them (do = "<id>").
+#   clip      CMU file; from / to = seconds in it;  flip = the person faces the other way in it
+#   loop      a cycle: the baker looks for the best place to join inside from..to
+#   reverse   play it backwards
+#   events    moments of the clip (seconds from `from`), e.g. grab = the hands close on the thing
+
+[walk]
+zh = "走"
+en = "Walk"
+clip = "91_29"
+from = 3.4
+to = 8.2
+loop = true
+
+[walk-sad]
+zh = "低头走"
+en = "Dejected walk"
+clip = "91_14"
+from = 3.4
+to = 9.0
+loop = true
+
+[walk-light]
+zh = "轻快地走"
+en = "Easy walk"
+clip = "91_23"
+from = 3.8
+to = 8.6
+loop = true
+
+[pickup]
+zh = "弯腰搬起"
+en = "Pick up from the ground"
+clip = "111_17"
+from = 0.45
+to = 3.3
+events = {grab = 1.25}
+
+[squat-lift]
+zh = "蹲下搬起"
+en = "Squat and lift"
+clip = "115_06"
+from = 0.35
+to = 1.5
+events = {grab = 0.55}
+
+[collapse]
+zh = "撑不住，跪倒"
+en = "Give way, down on hands and knees"
+clip = "114_02"      # the rise, played backwards: it ends in the very pose the rise starts from
+from = 7.3
+to = 10.7
+reverse = true
+events = {impact = 1.5}
+
+[rise]
+zh = "从跪趴站起来"
+en = "Up from hands and knees"
+clip = "114_02"
+from = 7.3
+to = 11.4
+
+[stand]
+zh = "站着"
+en = "Stand"
+clip = "111_08"
+from = 11.5
+to = 12.7

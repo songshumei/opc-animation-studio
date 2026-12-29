@@ -102,6 +102,7 @@ def code_hashes():
     for tpl, comp in re.findall(r"^\s*(\w+): (\w+),?\s*(?://.*)?$", scenes, re.M):   # a line may end in a // comment
         if comp in comp_file:
             per[tpl] = base + _hash_files([three / "kit.tsx", comp_file[comp]])
+    per["actor"] = base + _hash_files([src / "actor-motions.json"])   # the baked motion library
     return lambda template: per.get(template, base)
 
 

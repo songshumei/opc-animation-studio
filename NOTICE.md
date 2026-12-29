@@ -36,3 +36,7 @@ Animation Studio is MIT-licensed (see `LICENSE`). It builds on, adapts or bundle
 - Natural Earth 10m land, countries and populated places (public domain) — `studio/render/public/geo/nightmap-*.json`.
 - NASA Earth Observatory, Black Marble 2016 night lights (public domain; Wikimedia Commons copy "The earth at night") — `studio/render/public/geo/nightmap-*-lights-*.png`.
 - Terrain relief from Jiangshan Atlas (https://github.com/DeanChensj/jiangshan-map, GPL-3.0) is **not** included; `studio/pipeline/relief.py` can build it locally. Credit it wherever it is shown.
+
+## Motion data / 动作数据
+
+- Carnegie Mellon University Graphics Lab Motion Capture Database (http://mocap.cs.cmu.edu, funded by NSF EIA-0196217; no restrictions on use), BVH conversion by Bruce Hahne — joint angles of a few clips in `studio/render/src/actor-motions.json`, listed in `library/motions/motions.toml`.

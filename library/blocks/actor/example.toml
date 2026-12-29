@@ -1,0 +1,14 @@
+# 示例镜头：走上坡，弯腰搬起石头，举过肩放进背篓
+template = "actor"
+
+[params]
+slope = 0.16
+mood = "dusk"
+zoom = [1.4, 1.65]
+basket = [26, 27, 28, 26]
+acts = [
+  {do = "walk", secs = 2.7, load = 0.08},
+  {do = "pickup", take = 40, load = 0.1},
+  {do = "stow", secs = 1.2, load = 0.15},
+  {do = "walk", secs = 1.6, load = 0.32, arms = "straps"},
+]

@@ -1,0 +1,10 @@
+# 画面积木 · 会演戏的小人（actor）：镜头写 template = "actor"。全部参数见 studio/render/src/actor.tsx 开头；动作表 library/motions/motions.toml
+
+zh = "会演戏的小人"
+en = "Acting figure"
+layer = "scene"
+shelves = ["people", "action"]
+dim = "2d"
+genres = []
+scope = "common"
+what = "侧面小人用全身演戏：真人动作（走、搬、跪倒、爬起），脚踩实不打滑，越背越弯；适合哲理和具体故事"

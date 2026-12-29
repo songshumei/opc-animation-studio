@@ -598,6 +598,7 @@ import {Chip3d} from "./three/Chip3d";
 import {CodeScene} from "./code";
 import {IotScene} from "./iot";
 import {NightMap} from "./nightmap";
+import {ActorScene} from "./actor";
 export const SCENES: Record<string, React.FC<SceneProps>> = {
   layers: LayersScene,   // 分层动画（B 模式底座）
   whiteboard: WhiteboardScene, // 白板图解（B9）
@@ -628,6 +629,7 @@ export const SCENES: Record<string, React.FC<SceneProps>> = {
   geo: GeoMap,
   hexmap: HexMapScene,
   nightmap: NightMap,   // 夜景地图：现代世界夜景、航线、空袭（时事；横竖屏）
+  actor: ActorScene,     // 会演戏的小人：真人动作（动作库）、脚踩实、负重变形
   set: SetScene,
   counter: Counter,
   box: Box,
