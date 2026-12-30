@@ -130,6 +130,8 @@ def dress(x, db, notes, seen, key):
     x["_wide"] = b.get("w", 1)
     x["s"] = round(x.get("s", 1) * b.get("h", 1), 3)
     x["_who"] = aid
+    if card.get("badge"):
+        x.setdefault("badge", card["badge"])        # (badge = false in the shot: without it)
     x["acts"] = [{**t, **({"lean": t.get("lean", 0) + m["lean"]} if m.get("lean") and t.get("do") in ("stand", "walk", "command", None) else {}),
                   **({"rate": round(t.get("rate", 1) * m["pace"], 3)} if m.get("pace") and str(t.get("do", "")).startswith("walk") else {}),
                   **({"swing": m["swing"]} if m.get("swing") and "swing" not in t and str(t.get("do", "")).startswith("walk") else {})}
@@ -149,6 +151,8 @@ def has_card(x, db):
 def _mixed(people, db, notes):
     for i, a in enumerate(people):
         for b in people[i + 1:]:
+            if db[a]["card"].get("badge") and db[a]["card"].get("badge") == db[b]["card"].get("badge"):
+                continue   # the same badge: one side, dressed alike on purpose
             if close(db[a]["card"].get("mark", "#888888"), db[b]["card"].get("mark", "#888888")):
                 notes.append(f"{db[a]['name']} 和 {db[b]['name']} 的标志色太接近，远看分不清")
 
@@ -176,7 +180,7 @@ def close(c1, c2):
         return h, l, s
     a, b = lab(c1), lab(c2)
     dh = min(abs(a[0] - b[0]), 1 - abs(a[0] - b[0]))
-    return (dh < 0.07 or min(a[2], b[2]) < 0.12) and abs(a[1] - b[1]) < 0.16
+    return (dh < 0.07 and min(a[2], b[2]) >= 0.12 or max(a[2], b[2]) < 0.25) and abs(a[1] - b[1]) < 0.16
 
 
 def moves3():
@@ -598,7 +602,7 @@ def apply(params, template, notes, seen, scene=""):
     db = A.load()["assets"]
     for k in ("actors", "armies", "leaders"):
         if p.get(k):
-            p[k] = [dress(x, db, notes, seen, scene) for x in p[k]]
+            p[k] = [dress(x, db, notes, seen, (scene, params.get("place"))) for x in p[k]]   # (elsewhere they may have changed)
     if template == "actor" and not p.get("actors") and (p.get("asset") or p.get("costume")):
         p = dress(p, db, notes, seen, scene)
     elif template == "army3d" and not p.get("armies") and p.get("costume"):

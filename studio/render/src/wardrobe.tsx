@@ -8,6 +8,7 @@ import React from 'react';
 export type Pt = [number, number];
 export type Costume = {
   robe: string; trim: string; inner: string; len: number; flare: number; sleeve: 'tight' | 'wide'; pants: string; boots: string; belt?: string; cape?: string;
+  wrap?: 'straight' | 'spiral' | 'none'; pattern?: 'lozenge';
   collar?: 'cross' | 'round' | 'suit' | 'open' | 'stand'; cuff?: string; tie?: string; shoes?: boolean;
   armor?: {kind: 'scale' | 'plate'; mirror?: string; color: string; edge: string; shoulder?: boolean; skirt?: number; bows?: string};
   hat: {kind: string; color: string; trim?: string};
@@ -103,6 +104,8 @@ export const Hat: React.FC<{hat: Costume['hat']; hair: string}> = ({hat, hair}) 
   const short = <path d="M29,-19 Q38,-45 6,-47 Q-38,-47 -38,-6 L-34,12 L-23,8 Q-24,-8 -13,-15 Q2,-12 12,-22 Q20,-17 29,-19Z" fill={hair} {...st} />;
   if (hat.kind === 'short') return short;
   if (hat.kind === 'peaked') return <g>{short}<path d="M-38,-18 Q-50,-54 -8,-60 Q38,-66 39,-40 L32,-24 Q-4,-36 -38,-18Z" fill={c} {...st} /><path d="M-38,-19 Q-4,-38 32,-26" stroke={INK} strokeWidth={13} fill="none" /><path d="M-38,-19 Q-4,-38 32,-26" stroke={t} strokeWidth={6} fill="none" /><path d="M26,-29 Q50,-26 54,-14 Q40,-18 28,-17Z" fill={tone(c, 0.55)} {...st} /></g>;
+  if (hat.kind === 'mian') return <g>{cap}<path d="M-20,-34 L-18,-58 L22,-54 L20,-32Z" fill={c} {...st} /><path d="M-44,-66 L46,-54" stroke={INK} strokeWidth={13} /><path d="M-44,-66 L46,-54" stroke={t} strokeWidth={6} />{[-40, 38, 44].map((x) => <path key={x} d={`M${x},-58 v22`} stroke={t} strokeWidth={4} strokeDasharray="3 4" />)}</g>;
+  if (hat.kind === 'bun') return <g>{cap}<circle cx={-34} cy={-20} r={15} fill={hair} {...st} /><path d="M-50,-30 L-20,-14" stroke={c} strokeWidth={5} strokeLinecap="round" /></g>;
   if (hat.kind === 'none') return cap;
   return <g>{cap}<circle cx={-10} cy={-46} r={13} fill={hair} {...st} /><path d="M-22,-37 Q-10,-32 2,-38" stroke={INK} strokeWidth={9} fill="none" strokeLinecap="round" /><path d="M-22,-37 Q-10,-32 2,-38" stroke={c} strokeWidth={5} fill="none" strokeLinecap="round" /></g>;
 };

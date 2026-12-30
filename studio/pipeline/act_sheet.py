@@ -100,10 +100,17 @@ def half_done(people, dur):
     return out
 
 
+def by_name(names, known):
+    """The names a beat gives, as the shot knows them: an alias or an asset id counts too."""
+    db = A.load()["assets"]
+    return [n if n in known else (db.get(A.find(n)) or {}).get("name", n) for n in names]
+
+
 def picture_faults(beats, looks, people):
     """looks: what the renderer said of each beat (Army.tsx Probe)."""
     out, before = [], None
     known = {n for n, _ in people}
+    beats = [{**b, "who": by_name(b.get("who", []), known), "back": by_name(b.get("back", []), known)} for b in beats]
     for i, (b, L) in enumerate(zip(beats, looks), 1):
         if L is None:
             continue

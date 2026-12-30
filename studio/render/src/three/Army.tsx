@@ -38,6 +38,9 @@
  *   costume "战国·士兵甲" (in an army too: library/costumes.toml)     place "战国·军营" (library/places.toml)
  *   arrow   in an act: seconds into it when an arrow hits them in the chest; or {at = 0.1, from = 20, rise = 10}: from their left, coming down (degrees); or a list. It stays in them.
  *   reach   with do = "shoot" | "shoot-high": how many metres on the arrow comes down (24 / 60); aim = height there, metres (0)
+ *   badge   "魏" or {text = "魏", color = "#2f6fb3"} on a leader, a person of a duo or an army: a card on a ribbon before the chest; badge_off = 3.2: seconds when it is taken off
+ *   flags   [{text = "魏", color = "#2f6fb3", x, z, h = 4.4, turn = 0}]: banners with a character on them, waving
+ *   rain    true, or {at = 2, dark = 0.7}: it rains from then on, and gets darker
  *   arrows  [{at = 1, secs = 1.5, n = 60, x = 0, z = 0, w = 8, d = 5, from = 0}]: a rain of arrows on so wide and deep a patch, coming from there (degrees, 0 = from the camera side)
  *   view    "front" | "drill" | "reveal" | "top" | "orbit": the camera; or cams = [{t, pos, look, fov}]
  *   sky     "dawn" | "dusk" | "day" | "bright"
@@ -66,6 +69,7 @@ import {Costume, Feel, feelAt, Look, tone} from '../wardrobe';
 import {Ext, floorAt, roomOf} from './Places';
 import {Place3d} from './Place3d';
 import {BESIDE, Gait, gaitFor, horseParts, horsePose, joint, leanOf, MOUNT, MOUNTING, MOUTH, riderAt, SEAT, SIZE, strideOf, THROWN} from './horse';
+import {lapels, RINGS, ROUND, robeTex, skirt, sleeve, sleeveTex, smooth, SRINGS, SROUND, still, trunk, tubeGeo} from './drape';
 import LIB from './army-motions.json';
 
 type Mo = {loop: boolean; stride: number; frames: number[][]; once?: boolean; hands?: boolean; blade?: boolean; sway?: boolean; hits?: (number | number[])[]; exact?: boolean; seat?: number[]; back?: boolean; prop?: string; work?: number[]; impact?: number; give?: number; rise?: number; ladder?: number[]; aboard?: boolean; drop?: {at: number; secs: number; to: number}; tied?: boolean; release?: number[]; loft?: number; tip?: {at: number; secs: number}; over?: number[]; plunge?: number[]};
@@ -348,9 +352,22 @@ const hatGeo = (h: Costume['hat'], hair: string) => {
   else if (h.kind === 'wrap') P.push([new THREE.SphereGeometry(0.212, 12, 7, 0, Math.PI * 2, 0, Math.PI * 0.5), h.color, [0, 0.03, -0.018], [-0.22, 0, 0]], [cone(0.05, 0.12), tone(h.color, 0.8), [-0.045, 0.02, -0.24], [0, 0, 1.2]], [cone(0.05, 0.12), tone(h.color, 0.8), [0.045, 0.02, -0.24], [0, 0, -1.2]]);
   else if (h.kind === 'peaked') P.push([new THREE.CylinderGeometry(0.245, 0.2, 0.09, 14), h.color, [0, 0.16, -0.01], [-0.06, 0, 0]], [new THREE.CylinderGeometry(0.203, 0.205, 0.05, 14), t, [0, 0.095, -0.006], [-0.06, 0, 0]], [bx(0.22, 0.014, 0.12), tone(h.color, 0.5), [0, 0.07, 0.225], [0.3, 0, 0]]);
   else if (h.kind === 'helmet') P.push([new THREE.SphereGeometry(0.212, 12, 7, 0, Math.PI * 2, 0, Math.PI * 0.55), h.color, [0, 0.02, -0.014]], [cone(0.04, 0.16), t, [0, 0.28, -0.01]]);
+  else if (h.kind === 'mian') {   // 冕: a board, higher at the back, strings of beads before and behind
+    P.push([new THREE.CylinderGeometry(0.13, 0.17, 0.14, 12), h.color, [0, 0.2, -0.02], [-0.06, 0, 0]], [new THREE.CylinderGeometry(0.172, 0.176, 0.03, 12), t, [0, 0.14, -0.015], [-0.06, 0, 0]], [bx(0.25, 0.022, 0.42), h.color, [0, 0.285, 0], [0.09, 0, 0]], [bx(0.255, 0.012, 0.425), t, [0, 0.27, 0], [0.09, 0, 0]]);
+    for (const d of [-1, 1]) for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) P.push([new THREE.SphereGeometry(0.0125, 6, 4), j % 2 ? '#f4efe4' : t, [(i - 2.5) * 0.043, 0.285 - d * 0.024 - 0.03 - j * 0.028, d * 0.202]]);
+  } else if (h.kind === 'bun') P.push([new THREE.SphereGeometry(0.212, 12, 9, 0, Math.PI * 2, 0, Math.PI * 0.55), hair, [0, 0.012, -0.03], [-0.52, 0, 0]], [new THREE.SphereGeometry(0.1, 10, 8), hair, [0, 0.12, -0.2], undefined, [1.1, 0.9, 0.9]], [new THREE.CylinderGeometry(0.009, 0.009, 0.34, 6), h.color, [0, 0.14, -0.2], [0, 0, Math.PI / 2]], [new THREE.SphereGeometry(0.024, 8, 6), t, [0.17, 0.14, -0.2]], [new THREE.SphereGeometry(0.024, 8, 6), t, [-0.17, 0.14, -0.2]]);
   else if (h.kind === 'knot') P.push([new THREE.SphereGeometry(0.072, 8, 6), hair, [0.03, 0.225, -0.03]], [new THREE.CylinderGeometry(0.055, 0.062, 0.035, 8), h.color, [0.027, 0.178, -0.03]]);
   return propGeometry(P);
 };
+/** cloth or card with a character on it */
+const wordTex = (text: string, color: string, w: number, h: number, edge = '#f4e6c4', ink = '#fff8e8') => {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!, L = [...text];
+  g.fillStyle = color; g.fillRect(0, 0, w, h); g.strokeStyle = edge; g.lineWidth = w * 0.05; g.strokeRect(w * 0.045, w * 0.045, w * 0.91, h - w * 0.09);
+  const q = Math.min(w * 0.72, (h * 0.8) / L.length); g.fillStyle = ink; g.font = `bold ${q}px "Noto Serif SC", "Noto Serif CJK SC", serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  L.forEach((s, i) => g.fillText(s, w / 2, h / 2 + (i - (L.length - 1) / 2) * q * 1.06 + q * 0.04));
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+};
+const badgeOf = (A: any) => A.badge ? {color: '#2f6fb3', ...(typeof A.badge === 'string' ? {text: A.badge} : A.badge)} : null;
 const beardGeo = (k: Look) => {
   const h = k.hair ?? '#2a2228', P: Prt[] = [], b = k.beard ?? 'none', bx = (a: number, c: number, d: number) => new THREE.BoxGeometry(a, c, d);
   if (b === 'long') P.push([new THREE.ConeGeometry(0.095, 0.4, 7), h, [0, -0.27, 0.13], [Math.PI - 0.12, 0, 0], [1, 1, 0.5]]);
@@ -390,24 +407,31 @@ const Army: React.FC<{A: any; t: number; y?: number}> = ({A, t, y: Y0 = 0}) => {
   const props = useMemo(() => [...new Set(plan.map((p) => propOf(p.act)).filter((n) => n && PROPS[n]))] as string[], [plan]);
   const shotsMax = useMemo(() => Math.min(6, plan.reduce((n, p) => { const m = MO[bowOf(p.act)]; return n + (m?.release ? Math.ceil(((p.secs - (p.act.arms ? 0 : p.move)) * (p.act.speed ?? 1)) / (m.frames.length / 30)) : 0); }, 0)), [plan]);
   const hitsOf = useMemo(() => plan.flatMap((p) => (p.act.arrow === undefined ? [] : [p.act.arrow].flat()).map((h: any) => ({from: 0, rise: 8, ...(typeof h === 'number' ? {} : h), t: p.t0 + (typeof h === 'number' ? h : h.at ?? 0.1)}))), [plan]);
+  const DRAPED = !!C && C.len >= 0.3, SOFT = useMemo<any>(() => (DRAPED && !A.mount && N <= 40 ? {skirt: tubeGeo(N, RINGS, ROUND), sleeve: tubeGeo(2 * N, SRINGS, SROUND), tasset: C!.armor?.skirt ? tubeGeo(N, RINGS, ROUND) : null, map: {}} : null), [DRAPED, !!A.mount, N, !!C?.armor?.skirt]);
   const defs = useMemo(() => {
     const c = new THREE.Color(color), dark = c.clone().multiplyScalar(0.55), W = '#f6f1ea';
     if (C) {
       const skin = K?.skin ?? '#f6ece0', hair = K?.hair ?? '#2a2228', w = (A._wide ?? 1) * (big3 ? 1.12 : 1), H = C.len * 1.02, fl = C.len > 0.7 ? Math.max(0.62, C.flare) : C.flare;   // a long robe is never so narrow that the knees come through
       const tube = (r0: number, r1: number, top: number, h: number, k = 10) => { const g = new THREE.CylinderGeometry(r0 * w, r1 * w, h, k, 1, true); g.translate(0, top - h / 2, 0); return g; };
-      const V = {vertex: true};
+      const V = {vertex: true}, shoe = (() => { const g = new THREE.SphereGeometry(1, 14, 10), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), z = p.getZ(i); p.setXYZ(i, p.getX(i) * 0.062 * (1 + 0.12 * z), Math.max(-0.035, y * (0.07 - 0.02 * z)), z * 0.145); } g.translate(0, -0.03, 0.07); g.computeVertexNormals(); return g; })();
       const o: Record<string, any[]> = {
-        torso: [cyl(0.17 * w, 0.215 * w, 9), N, C.robe], skirt: [tube(0.175, 0.235 + fl * 0.16 * (C.len / 0.6), 0.08, H + 0.08), N, C.robe, true], hem: [tube(0.232 + fl * 0.156 * (C.len / 0.6), 0.24 + fl * 0.163 * (C.len / 0.6), -H + 0.05, 0.055), N, C.trim, true],
-        belt: [tube(0.2, 0.2, 0.075, 0.06), N, C.belt, true], collar: [(() => { const kd = C.collar ?? 'cross', bx = (a: number, h: number, x: number, y: number, z: number, rz = 0) => { const g = new THREE.BoxGeometry(a, h, 0.02); g.rotateZ(rz); g.translate(x, y, z * w); return g; };
+        torso: [trunk(w), N, C.robe], skirt: [tube(0.175, 0.235 + fl * 0.16 * (C.len / 0.6), 0.08, H + 0.08), N, C.robe, true], hem: [tube(0.232 + fl * 0.156 * (C.len / 0.6), 0.24 + fl * 0.163 * (C.len / 0.6), -H + 0.05, 0.055), N, C.trim, true],
+        belt: [tube(0.213, 0.216, 0.085, 0.075, 20), N, C.belt, true], collar: [(() => { const kd = C.collar ?? 'cross', bx = (a: number, h: number, x: number, y: number, z: number, rz = 0) => { const g = new THREE.BoxGeometry(a, h, 0.02); g.rotateZ(rz); g.translate(x, y, z * w); return g; };
           if (kd === 'round' || kd === 'stand') { const g = new THREE.TorusGeometry(0.115 * w, kd === 'stand' ? 0.034 : 0.022, 6, 14); g.rotateX(Math.PI / 2 + 0.12); g.translate(0, 1.045, 0.012); return g; }
           if (kd === 'suit') return mergeGeometries([bx(0.04, 0.36, -0.052, 0.8, 0.212, 0.26), bx(0.04, 0.36, 0.052, 0.8, 0.212, -0.26)])!;
           if (kd === 'open') return mergeGeometries([bx(0.035, 0.9, -0.075, 0.52, 0.208, 0.03), bx(0.035, 0.9, 0.075, 0.52, 0.208, -0.03)])!;
-          const a = new THREE.BoxGeometry(0.05, 0.62, 0.02); a.rotateZ(-0.24); a.translate(-0.005, 0.68, 0.2 * w); const b = new THREE.BoxGeometry(0.045, 0.3, 0.02); b.rotateZ(0.32); b.translate(-0.035, 0.84, 0.196 * w); return mergeGeometries([a, b])!; })(), N, C.collar === 'suit' ? tone(C.robe, 0.6) : C.trim],
-        head: [G.head, N, skin], hat: [hatGeo(C.hat, hair), N, '#ffffff', false, V], limbU: [G.limbU, 2 * N, C.pants], limbL: [G.limbL, 2 * N, C.boots], foot: [G.foot, 2 * N, C.boots],
+          return lapels(w, 0.012, 0.09); })(), N, C.collar === 'suit' ? tone(C.robe, 0.6) : C.trim, true], ...((C.collar ?? 'cross') === 'cross' ? {collar2: [lapels(w, 0.007, 0.07, 0.065), N, C.inner, true]} : {}),
+        head: [G.head, N, skin], hat: [hatGeo(C.hat, hair), N, '#ffffff', false, V], limbU: [G.limbU, 2 * N, C.pants], limbL: [G.limbL, 2 * N, C.boots], foot: [shoe, 2 * N, C.boots],
         armU: [cyl(0.075 * w, 0.075 * w, 7), 2 * N, C.robe], armL: [C.sleeve === 'wide' ? cyl(0.085, 0.155, 9) : cyl(0.07 * w, 0.062 * w, 7), 2 * N, C.robe, true], cuff: [C.sleeve === 'wide' ? cyl(0.15, 0.162, 9) : cyl(0.068 * w, 0.066 * w, 7), 2 * N, C.trim, true], hand: [G.hand, 2 * N, skin],
         spear: [G.spear, N, '#7a5230'], tip: [G.tip, N, '#e4e8ee'], plume: [G.plume, N, C.robe], shield: [G.shield, N, tone(C.robe, 0.6), true], boss: [G.boss, N, '#d9b45a'], pole: [G.pole, N, '#5a3a22'], cloth: [G.cloth, N, C.robe, true],
       };
       if (C.len > 0.7) o.limbU[2] = tone(C.robe, 0.7);   // whatever shows inside a long robe is robe
+      const BD = badgeOf(A);
+      if (BD) {   // a card on a ribbon round the neck
+        const bx = (a: number, b: number, c: number) => new THREE.BoxGeometry(a, b, c);
+        o.badge = [propGeometry([[bx(0.17, 0.21, 0.014), '#f7f3e8', [0, 0, 0]], [bx(0.05, 0.03, 0.02), '#c9ccd2', [0, 0.115, 0]], [bx(0.02, 0.24, 0.006), BD.color, [-0.052, 0.225, -0.012], [-0.16, 0, 0.42]], [bx(0.02, 0.24, 0.006), BD.color, [0.052, 0.225, -0.012], [-0.16, 0, -0.42]]]), N, '#ffffff', false, V];
+        o.badge2 = [(() => { const g = new THREE.PlaneGeometry(0.15, 0.19); g.translate(0, 0, 0.0085); return g; })(), N, '#ffffff', false, {map: wordTex(BD.text ?? '', BD.color, 150, 190)}];
+      }
       if (C.shoes) o.limbL = [cyl(0.09, 0.08, 7), 2 * N, C.pants];
       if (!C.belt) delete o.belt;
       if (C.cuff) o.cuff[2] = C.cuff;
@@ -441,11 +465,17 @@ const Army: React.FC<{A: any; t: number; y?: number}> = ({A, t, y: Y0 = 0}) => {
         o.blush = [e, 2 * N, '#ff9d94']; o.glint = [e, 2 * N, '#ffffff'];
         for (const k of ['torso', 'skirt', 'armU', 'armL', 'plume', 'cloth', 'cape', 'belt', 'limbU']) if (o[k]) o[k][2] = lively(o[k][2]);
         if (big3) o.hand = [(() => { const g = G.hand.clone(); g.scale(1.3, 1.3, 1.3); return g; })(), 2 * N, skin];
-        if (big3) o.limbU = [cyl(0.095, 0.1, 7), 2 * N, lively(C.robe)]; if (big3) o.limbL = [cyl(0.08, 0.098, 7), 2 * N, o.limbL[2]];   // short sturdy legs; what shows under the coat is coat
+        if (big3) o.limbU = [cyl(0.095, 0.1, 7), 2 * N, lively(C.robe)]; if (big3) o.limbL = [C.len > 0.7 ? cyl(0.062, 0.085, 9) : cyl(0.08, 0.098, 10), 2 * N, o.limbL[2]];   // short sturdy legs; what shows under the coat is coat
         o.grin = [(() => { const h = new THREE.CircleGeometry(0.062, 18, Math.PI, Math.PI); return h; })(), N, '#8e1f2a', true]; o.teeth = [new THREE.PlaneGeometry(0.1, 0.017), N, '#ffffff', true]; o.tongue = [new THREE.CircleGeometry(0.03, 12), N, '#ff8a86', true];
         o.arc = [new THREE.TorusGeometry(0.031, 0.0085, 5, 12, Math.PI), 2 * N, '#1c1a20', true];
         o.tear = [e, 2 * N, '#8fd0f5'];
-        if (big3) o.foot = [(() => { const g = G.foot.clone(); g.scale(1.3, 1.25, 1.12); return g; })(), 2 * N, C.boots];
+        if (big3) o.foot = [(() => { const g = shoe.clone(); g.scale(1.3, 1.25, 1.12); return g; })(), 2 * N, C.boots];
+      }
+      if (DRAPED) {   // cloth that follows the legs and arms (drape.ts); in a big crowd or on horseback it is the same cut, but stiff
+        const hex = (h: any) => '#' + new THREE.Color(h).getHexString(), robe = hex(o.skirt[2]), wrap = C.wrap ?? ((C.collar ?? 'cross') === 'cross' ? 'straight' : 'none'), map = robeTex(robe, C.trim, C.len < 0.7 && wrap === 'spiral' ? 'straight' : wrap, C.pattern, C.len * 0.75);
+        delete o.hem;
+        if (SOFT) { SOFT.map = {skirt: map, sleeve: sleeveTex(robe, C.cuff ?? C.trim, C.sleeve === 'wide', C.pattern), tasset: C.armor?.skirt ? plateTex(C.armor.kind, C.armor.color, C.armor.edge) : null}; for (const k of ['skirt', 'armU', 'armL', 'cuff', 'tasset']) delete o[k]; }
+        else o.skirt = [still(C.len, w, C.flare, 0.72), N, '#ffffff', true, {map}];
       }
       if (shotsMax) o.shaft = [ARROW(), N * shotsMax, '#ffffff', false, V];
       if (hitsOf.length) o.stuck = [ARROW(), hitsOf.length * N, '#ffffff', false, V];
@@ -456,9 +486,10 @@ const Army: React.FC<{A: any; t: number; y?: number}> = ({A, t, y: Y0 = 0}) => {
     return {torso: [G.torso, N, c], skirt: [G.skirt, N, dark, true], head: [G.head, N, W], helmet: [G.helmet, N, '#4a4650'], crest: [G.crest, N, c], eyes: [G.eyes, N, '#1c1a20'], limbU: [G.limbU, 2 * N, dark], limbL: [G.limbL, 2 * N, '#3a3238'],
       arm: [G.arm, 4 * N, W], hand: [G.hand, 2 * N, W], foot: [G.foot, 2 * N, '#2a2428'], spear: [G.spear, N, '#7a5230'], tip: [G.tip, N, '#e4e8ee'], plume: [G.plume, N, c], shield: [G.shield, N, dark, true], boss: [G.boss, N, '#d9b45a'],
       pole: [G.pole, N, '#5a3a22'], cloth: [G.cloth, N, c, true]} as Record<string, [THREE.BufferGeometry, number, any, boolean?, any?]>;
-  }, [G, N, color, JSON.stringify([C, K, A._wide, sword, T, big3, A.carry, props]), shotsMax, hitsOf]);
+  }, [G, N, color, JSON.stringify([C, K, A._wide, sword, T, big3, A.carry, A.badge, props]), shotsMax, hitsOf]);
   if (A.mount && !defs['h-body']) { for (const [k, g] of Object.entries(horseParts(A.coat ?? 'bay'))) defs[k] = [g, /thigh|shin|hoof/.test(k) ? 4 * N : N, '#ffffff', false, {vertex: true}]; const rein = new THREE.CylinderGeometry(0.009, 0.009, 1, 4); rein.translate(0, 0.5, 0); defs['h-rein'] = [rein, 2 * N, '#3a2015']; }
   const mats = useMemo(() => Object.fromEntries(Object.entries(defs).map(([k, d]) => [k, new THREE.MeshStandardMaterial({color: d[2], roughness: k === 'tip' || k === 'boss' ? 0.35 : 0.85, metalness: k === 'tip' || k === 'boss' || k === 'blade' ? 0.5 : 0, map: d[4]?.map ?? null, vertexColors: !!d[4]?.vertex, side: d[3] ? THREE.DoubleSide : THREE.FrontSide})])), [defs]);
+  const softs = useMemo(() => (SOFT ? ['skirt', 'sleeve', 'tasset'].filter((k) => SOFT[k]).map((k) => ({k, geo: SOFT[k] as THREE.BufferGeometry, mat: new THREE.MeshStandardMaterial({map: SOFT.map[k], roughness: 0.88, side: THREE.DoubleSide})})) : []), [defs]);
   const refs = useRef<Record<string, THREE.InstancedMesh | null>>({});
   const feel: Feel | null = FK ? feelAt(A.acts, (a: any) => a.secs ?? 4, t, A.face) : null;
   // how far everyone has walked by each tenth of a second: the step of the legs follows it
@@ -653,11 +684,19 @@ const Army: React.FC<{A: any; t: number; y?: number}> = ({A, t, y: Y0 = 0}) => {
       if (fr > 0) hd.y += Math.max(0, 0.188 * hs - hd.y) * fr;   // the head lies on the ground, not in it
       if (C) {
         at(HIP, a); at(NCK, b); const tr = b.clone().sub(a), up1 = tr.clone().normalize(), up2 = fall0(up1, 0.75).normalize(), h0 = a.clone();
-        placed('belt', h0, up1, FH); placed('hem', h0, up2, FH); Y.copy(up1); X.crossVectors(Y, FC).normalize(); Z.crossVectors(X, Y); M4.makeBasis(X, Y.clone().multiplyScalar(tr.length()), Z); M4.setPosition(h0); put('collar', M4); put('shirt', M4); put('tie', M4);
+        placed('belt', h0, up1, FH); placed('hem', h0, up2, FH); Y.copy(up1); X.crossVectors(Y, FC).normalize(); Z.crossVectors(X, Y); M4.makeBasis(X, Y.clone().multiplyScalar(tr.length()), Z); M4.setPosition(h0); put('collar', M4); put('collar2', M4); put('shirt', M4); put('tie', M4);
         if (C.armor) {
           span('plate', h0.clone().addScaledVector(up1, 0.03), h0.clone().addScaledVector(tr, 0.8)); span('rim', h0.clone().addScaledVector(tr, 0.785), h0.clone().addScaledVector(tr, 0.83)); placed('tasset', h0, up2, FH);
           for (const d of [1, -1]) placed('disc', h0.clone().addScaledVector(tr, 0.58).addScaledVector(FC, d * 0.226 * (A._wide ?? 1)), up1, FC.clone().multiplyScalar(d));
           for (const d of [1, -1]) placed('bow', h0.clone().addScaledVector(tr, 0.6).addScaledVector(FC, d * 0.245), up1, FC.clone().multiplyScalar(d));
+        }
+        if (A.badge) { const off = A.badge_off != null && t >= A.badge_off, lean1 = up1.clone().addScaledVector(FC, 0.12); for (const nm of ['badge', 'badge2']) { if (off) put(nm, zero); else placed(nm, h0.clone().addScaledVector(tr, 0.42).addScaledVector(FC, (C.armor ? 0.262 : 0.236) * (A._wide ?? 1) * (big3 ? 1.12 : 1)), lean1, FC); } }
+        if (SOFT) {
+          const q = (j: number) => at(j, new THREE.Vector3()), k1 = 0.022 / (2 / 15), blow = new THREE.Vector3(-vx * k1 * 2 + 0.006 * Math.sin(t * 1.7 + i), 0, -vz * k1 * 2 + 0.006 * Math.cos(t * 1.3 + i * 2)); if (blow.length() > 0.09) blow.setLength(0.09);
+          const LG = {hip: h0, up: up1, fw: FH, r: [q(RHP), q(RKN), q(RAN)], l: [q(LHP), q(LKN), q(LAN)]}, W1 = (A._wide ?? 1) * (big3 ? 1.12 : 1);
+          skirt(SOFT.skirt.attributes.position.array, i, LG, Math.min(0.94, C.len), W1, C.flare, i * 1.7 + 0.6, 0, blow);
+          if (SOFT.tasset) skirt(SOFT.tasset.attributes.position.array, i, LG, C.armor!.skirt! + 0.06, W1, C.flare, i * 1.7 + 0.6, 0.026, undefined, 0.8);
+          sleeve(SOFT.sleeve.attributes.position.array, 2 * i, q(RSH), q(REL), q(RHA), W1, C.sleeve === 'wide' ? 0.17 : 0, FC, i); sleeve(SOFT.sleeve.attributes.position.array, 2 * i + 1, q(LSH), q(LEL), q(LHA), W1, C.sleeve === 'wide' ? 0.17 : 0, FC, i + 2);
         }
         if (C.cape) placed('cape', h0.clone().addScaledVector(tr, 0.95).addScaledVector(FC, -0.17), UPS.clone().addScaledVector(FC, 0.16 + (riding ? 0.45 : 0.12) * ride + 0.035 * Math.sin(t * 1.9 + i)), FC);
         for (const [s0, e0, h1] of [[RSH, REL, RHA], [LSH, LEL, LHA]]) {
@@ -772,9 +811,11 @@ dv.lerp(at(TIP, new THREE.Vector3()).sub(q).normalize(), act.arms ? 1 : wIn * (1
       if (flag) { const sway = Math.sin(t * 2 + i) * 0.05, uu = new THREE.Vector3(sway, 1, 0); placed('pole', q, uu, F); const wd = new THREE.Vector3(Math.sin(t * 1.7 + i) * 0.35, 0, 1); placed('cloth', q, uu, wd); } else { put('pole', zero); put('cloth', zero); }
     }
     for (const r of Object.values(refs.current)) if (r) r.instanceMatrix.needsUpdate = true;
+    if (SOFT) { smooth(SOFT.skirt, RINGS, ROUND); smooth(SOFT.sleeve, SRINGS, SROUND); if (SOFT.tasset) smooth(SOFT.tasset, RINGS, ROUND); }
   });
   return <group position={[A.x ?? 0, Y0, A.z ?? 0]} rotation={[0, ((A.turn ?? 0) * Math.PI) / 180, 0]}>
     {Object.entries(defs).map(([k, d]) => <instancedMesh key={k} ref={(r) => { refs.current[k] = r; }} args={[d[0], mats[k], d[1]]} frustumCulled={false} castShadow receiveShadow />)}
+    {softs.map((s) => <mesh key={'soft-' + s.k} geometry={s.geo} material={s.mat} frustumCulled={false} castShadow receiveShadow />)}
   </group>;
 };
 
@@ -849,6 +890,36 @@ const Work: React.FC<{A: any; P: Plan; t: number}> = ({A, P, t}) => {
     <Bit g={['box', [0.95, 0.04, 0.17]]} p={[0.12, top - 0.02, 0]} c="#d3a868" /><Bit g={['box', [0.16, 0.04, 0.5]]} p={[-0.02, top + 0.018, 0.05]} c="#c4955a" />
     {[0, 0.16, 0.3, 0.44].map((u, i) => <React.Fragment key={i}><Bit g={['cyl', [0.006, 0.006, i ? 0.02 : 0.05, 6]]} p={[u, top + (i ? 0.01 : 0.06), 0]} c="#9aa0a8" /><Bit g={['cyl', [0.015, 0.015, 0.006, 8]]} p={[u, top + (i ? 0.02 : 0.085), 0]} c="#b9bfc6" /></React.Fragment>)}
   </group></group>;
+};
+/** a banner with a character on it, on a pole */
+const Banner: React.FC<{b: any; t: number; seed: number}> = ({b, t, seed}) => {
+  const h = b.h ?? 4.4, w = b.w ?? 1.15, l = b.l ?? 1.9, geo = useMemo(() => new THREE.PlaneGeometry(w, l, 10, 8), [w, l]), base = useMemo(() => (geo.attributes.position.array as Float32Array).slice(), [geo]), map = useMemo(() => wordTex(b.text ?? '', b.color ?? '#2f6fb3', 256, Math.round((256 * l) / w)), [b.text, b.color, w, l]);
+  useLayoutEffect(() => {
+    const p = geo.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) { const x = base[i * 3], y = base[i * 3 + 1], u = (x + w / 2) / w, v = 0.5 - y / l; p.setZ(i, (0.05 + 0.13 * u) * (0.35 + v) * Math.sin(t * 2.6 + seed * 1.7 - u * 2.8 - v * 1.5)); }
+    p.needsUpdate = true; geo.computeVertexNormals();
+  });
+  return <group position={[b.x ?? 0, b.y ?? 0, b.z ?? 0]} rotation={[0, ((b.turn ?? 0) * Math.PI) / 180, 0]}>
+    <mesh position={[0, h / 2, 0]} castShadow><cylinderGeometry args={[0.035, 0.045, h, 8]} /><meshStandardMaterial color="#5a3a22" roughness={0.9} /></mesh>
+    <mesh position={[0, h + 0.05, 0]} castShadow><coneGeometry args={[0.07, 0.2, 8]} /><meshStandardMaterial color="#d9b45a" roughness={0.5} metalness={0.3} /></mesh>
+    <mesh position={[w / 2 + 0.03, h - 0.14, 0]} rotation={[0, 0, Math.PI / 2]} castShadow><cylinderGeometry args={[0.022, 0.022, w + 0.16, 6]} /><meshStandardMaterial color="#5a3a22" roughness={0.9} /></mesh>
+    <mesh geometry={geo} position={[w / 2 + 0.05, h - 0.16 - l / 2, 0]} castShadow><meshStandardMaterial map={map} side={THREE.DoubleSide} roughness={0.9} /></mesh>
+  </group>;
+};
+/** rain: long thin drops, slanting, and small rings where they hit the ground */
+const Wet: React.FC<{t: number; at: number; R: number}> = ({t, at, R}) => {
+  const n = 1500, ref = useRef<THREE.InstancedMesh>(null), rings = useRef<THREE.InstancedMesh>(null), W = Math.max(9, R * 1.3), H = 7, ringGeo = useMemo(() => { const g = new THREE.TorusGeometry(1, 0.07, 4, 14); g.rotateX(Math.PI / 2); return g; }, []), k = clamp01((t - at) / 1.2);
+  useLayoutEffect(() => {
+    const M = new THREE.Matrix4(), tilt = new THREE.Matrix4().makeRotationZ(0.13);
+    for (let i = 0; i < n; i++) {
+      const v = 9 + 4 * rnd(i * 3), y = H - ((t * v + rnd(i) * H * 5) % H), x = (rnd(i * 7 + 1) - 0.5) * 2 * W + y * 0.13, z = (rnd(i * 5 + 2) - 0.5) * 2 * W + 1.5;
+      ref.current!.setMatrixAt(i, i < n * k ? M.copy(tilt).setPosition(x, y, z) : M.makeScale(0, 0, 0));
+    }
+    for (let i = 0; i < 160; i++) { const c = 0.45, a = t / c + rnd(i), u = a % 1, q = Math.floor(a), s = 0.015 + 0.06 * u; rings.current!.setMatrixAt(i, i < 160 * k ? M.makeScale(s, 1, s).setPosition((rnd(i * 11 + q * 3) - 0.5) * 2 * W, 0.012, (rnd(i * 13 + q * 5) - 0.5) * 2 * W + 1.5) : M.makeScale(0, 0, 0)); }
+    ref.current!.instanceMatrix.needsUpdate = true; rings.current!.instanceMatrix.needsUpdate = true;
+  });
+  return <><instancedMesh ref={ref} args={[undefined, undefined, n]} frustumCulled={false}><cylinderGeometry args={[0.0055, 0.0055, 0.42, 4]} /><meshBasicMaterial color="#dfe8f2" transparent opacity={0.5} /></instancedMesh>
+    <instancedMesh ref={rings} args={[undefined, undefined, 160]} frustumCulled={false}><primitive object={ringGeo} attach="geometry" /><meshBasicMaterial color="#e8eef6" transparent opacity={0.3} /></instancedMesh></>;
 };
 /** a rain of arrows: they come down one after another and stay in the ground (none where somebody stands: who is hit gets an `arrow` in their act) */
 const Rain: React.FC<{a: any; t: number; seed: number; near: (t: number) => number[][]}> = ({a, t, seed, near}) => {
@@ -991,7 +1062,8 @@ export const ArmyScene: React.FC<SceneProps> = ({f, dur, params}) => {
   const armies: any[] = [...(P.armies?.length ? P.armies : [P]).filter((A: any) => A.n !== 0).map((A: any) => ({...A, ...way})), ...leaders].map((A, k) => (P._probe ? {...A, _k: k} : A));
   const place = P._place;
   // indoors the place keeps its own light, a tone only makes it stronger or weaker
-  const S0 = SKY[P.sky ?? ((!place?.room && P._tone?.sky) || place?.sky3)] ?? SKY.dawn, dim = place?.room ? {grim: 0.72, bright: 1.18}[P._tone?.sky as string] ?? 1 : 1, S = dim === 1 ? S0 : {...S0, power: S0.power * dim, amb: S0.amb * dim}, t = f / fps;
+  const S0 = SKY[P.sky ?? ((!place?.room && P._tone?.sky) || place?.sky3)] ?? SKY.dawn, dim = place?.room ? {grim: 0.72, bright: 1.18}[P._tone?.sky as string] ?? 1 : 1, t = f / fps, wetAt = P.rain ? (P.rain === true ? -9 : P.rain.at ?? 0) : null, wet = wetAt === null ? 0 : clamp01((t - wetAt) / 1.2) * (1 - (P.rain?.dark ?? 0.62)),
+    grey = (c: string) => wet ? '#' + new THREE.Color(c).lerp(new THREE.Color('#59616c'), Math.min(1, wet * 1.9)).getHexString() : c, S = dim === 1 && !wet ? S0 : {...S0, power: S0.power * dim * (1 - wet), amb: S0.amb * dim * (1 - wet * 0.35), top: grey(S0.top), hor: grey(S0.hor), warm: grey(S0.warm), fog: grey(S0.fog)};
   const u = f / Math.max(1, dur - 1), sh = useDraft() ? 1024 : 2048;
   // how wide the widest formation is: the cameras stand back accordingly
   const R = useMemo(() => { let r = 6; for (const A of armies) for (const p of planOf(A)) for (const s of p.slots) r = Math.max(r, Math.hypot(s.x + (A.x ?? 0), s.z + (A.z ?? 0))); return r; }, [JSON.stringify(armies)]);
@@ -1023,6 +1095,8 @@ export const ArmyScene: React.FC<SceneProps> = ({f, dur, params}) => {
         {!room && <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow><circleGeometry args={[Math.max(380, R * 10), 48]} /><meshStandardMaterial map={earth} roughness={1} /></mesh>}
         {place?.three?.length > 0 && <Place3d kinds={place.three} R={RA} f={f} flag={P.flag ?? leaders[0]?._costume?.robe ?? P.color ?? '#8e2b2b'} haze={S.hor} e={e} room={room} colors={place.colors} open={!!room && keys.some((q) => (q.pos?.[1] ?? 0) > room.h - 0.1)} />}
         <Merry P={P} t={t} R={RA} />
+        {(P.flags ?? []).map((b: any, i: number) => <Banner key={'b' + i} b={b} t={t} seed={i} />)}
+        {wetAt !== null && t > wetAt && <Wet t={t} at={wetAt} R={Math.min(R, 14)} />}
         {(P.arrows ?? []).map((a: any, i: number) => <Rain key={'a' + i} a={a} t={t} seed={i * 131} near={(s) => armies.flatMap((A, k) => { const q = ((A.turn ?? 0) * Math.PI) / 180, c = Math.cos(q), s1 = Math.sin(q); return plans[k][0].slots.map((_, j) => { const w = where(plans[k], j, s); return [(A.x ?? 0) + w.x * c + w.z * s1, (A.z ?? 0) - w.x * s1 + w.z * c]; }); })} />)}
         {armies.map((A, i) => <Army key={i} A={A} t={t} y={lift(A, i)} />)}
         {armies.map((A, i) => (A.n === 1 && A.acts?.some((a: any) => MO[a.do]?.seat || MO[a.do]?.hits || MO[a.do]?.blade || MO[a.do]?.drop || MO[a.arms]?.drop || A.on || a.steps || worksAt(a) || propOf(a) === 'feast') ? <Things key={'t' + i} A={A} t={t} y={lift(A, i)} /> : null))}

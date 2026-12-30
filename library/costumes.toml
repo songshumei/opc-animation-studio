@@ -5,10 +5,11 @@
 #   mark             the main colour; a character card replaces it with that person's own colour. "@mark" = use it here
 #   robe trim inner  the coat, its edges, the collar underneath;   len 0..1 how far down the legs it reaches;  flare 0..1
 #   collar           cross 交领 (default) | round 圆领 | suit 翻领 + shirt (tie = colour) | open 敞怀 | stand 立领 with buttons
+#   wrap             straight 直裾 (the overlap falls straight; default with a cross collar) | spiral 曲裾 (winds round the body) | none;   pattern = "lozenge" 菱纹 woven in
 #   sleeve           tight | wide;   pants, boots, belt = colours (no belt = leave out);   cape = colour (leave out = none)
 #   cuff             colour of the cuffs when it is not the trim;   shoes = true: low shoes, the trousers reach the ankle
 #   armor            {kind = "scale" | "plate", color, edge, shoulder = true, skirt = 0..1, bows = colour of the ribbon bows, mirror = colour of the round breast plates}
-#   hat              {kind = "forked" 双角冠 | "long" 长冠 | "tall" 高冠 | "knot" 发髻 | "helmet" | "jinxian" 进贤冠 | "wubian" 武弁 | "futou" 幞头 | "dome" 兜鍪 | "wrap" 头巾 | "short" 短发 | "peaked" 大檐帽 | "none", color, trim}
+#   hat              {kind = "mian" 冕旒 | "bun" 妇人发髻 | "forked" 双角冠 | "long" 长冠 | "tall" 高冠 | "knot" 发髻 | "helmet" | "jinxian" 进贤冠 | "wubian" 武弁 | "futou" 幞头 | "dome" 兜鍪 | "wrap" 头巾 | "short" 短发 | "peaked" 大檐帽 | "none", color, trim}
 #   source / guess   what is known from finds or texts, and what is our own reading. Always say which is which
 
 [warring-soldier]
@@ -83,6 +84,8 @@ trim = "#c79a3e"
 inner = "#f3e8d0"
 len = 0.94
 flare = 0.72
+wrap = "straight"
+pattern = "lozenge"
 sleeve = "wide"
 pants = "#2a2630"
 boots = "#1f1b22"
@@ -121,6 +124,7 @@ trim = "@mark"
 inner = "#f3e8d0"
 len = 0.93
 flare = 0.66
+wrap = "spiral"
 sleeve = "wide"
 pants = "#2a2630"
 boots = "#1f1b22"
@@ -271,3 +275,45 @@ boots = "#e9e4da"
 shoes = true
 hat = {kind = "short", color = "#2a2228"}
 source = "现代常见样式"
+
+[warring-king]
+zh = "战国·冕服"
+en = "Zhou king and Warring States ruler"
+era = "战国"
+occasion = "court"
+mark = "#2e2a3a"
+robe = "@mark"
+trim = "#d9b45a"
+inner = "#f3e8d0"
+len = 0.96
+flare = 0.8
+wrap = "spiral"
+pattern = "lozenge"
+sleeve = "wide"
+pants = "#2a2630"
+boots = "#8e2b2b"
+belt = "#b23a2c"
+hat = {kind = "mian", color = "#221e28", trim = "#d9b45a"}
+source = "《周礼·弁师》：天子冕十二旒，五采玉；《礼记·玉藻》：玄冕前后垂旒"
+guess = "先秦冕没有实物，样子按汉以后的图推想；旒只画了六串，袍色按国家区分"
+
+[warring-woman]
+zh = "战国·妇人"
+en = "Warring States woman"
+era = "战国"
+occasion = "daily"
+mark = "#8a6f7c"
+robe = "@mark"
+trim = "#e6d3b0"
+inner = "#f3e8d0"
+len = 0.95
+flare = 0.7
+wrap = "spiral"
+pattern = "lozenge"
+sleeve = "wide"
+pants = "#5a4a50"
+boots = "#3a2c30"
+belt = "#b0566a"
+hat = {kind = "bun", color = "#d9b45a", trim = "#c9505a"}
+source = "深衣和脑后低髻参照长沙陈家大山楚墓人物龙凤帛画里的女子"
+guess = "衣料颜色、发簪"
