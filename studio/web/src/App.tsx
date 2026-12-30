@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {api, connect, loadProjects, progText, store, jobProg} from './api';
 import {FileEditor} from './editors/ShotEditor';
 import {activate, ask, closeTab, closeTabs, Dialog, errToast, openAI, openHelp, restoreTabs, toast, Toasts, useStore, useTabs} from './ui';
@@ -75,6 +75,21 @@ export function App() {
   });
   const [theme, setTheme] = useState(document.documentElement.dataset.theme);
   const [width, setWidth] = useState(() => Number(localStorage.getItem('sidebar-w')) || 300);
+  // more tabs than fit: the wheel scrolls them left / right, and the active one is always brought into view
+  const bar = useRef<HTMLDivElement>(null), anyTab = t.tabs.length > 0;
+  useEffect(() => {   // React's wheel handler is passive
+    const el = bar.current;
+    if (!el) return;
+    const f = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey || el.scrollWidth <= el.clientWidth) return;
+      e.preventDefault();
+      const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      el.scrollLeft += e.deltaMode === 1 ? d * 33 : d;   // Firefox counts in lines
+    };
+    el.addEventListener('wheel', f, {passive: false});
+    return () => el.removeEventListener('wheel', f);
+  }, [anyTab]);
+  useEffect(() => { bar.current?.querySelector('.tab.active')?.scrollIntoView({block: 'nearest', inline: 'nearest'}); }, [t.active, t.tabs.length]);
   // right-click menu on a tab: 关闭 / 关闭其他 / 关闭右侧 / 全部关闭
   const [tabMenu, setTabMenu] = useState<{x: number; y: number; key: string} | null>(null);
   useEffect(() => {
@@ -195,7 +210,7 @@ export function App() {
       <div id="sash" onMouseDown={dragSash} />
       <main id="main">
         {t.tabs.length > 0 && (
-          <div id="tabbar">
+          <div id="tabbar" ref={bar}>
             {t.tabs.map((tab) => (
               <div key={tab.key} className={`tab ${tab.key === t.active ? 'active' : ''} ${t.dirty[tab.key] ? 'dirty' : ''}`}
                 onClick={() => activate(tab.key)} onMouseDown={(e) => e.button === 1 && (e.preventDefault(), closeTab(tab.key))}
