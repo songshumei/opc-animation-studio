@@ -33,6 +33,7 @@
 | 递、接 | `hand-over` | 递的在前 |
 | 背人 | `piggyback-up` 背上 → `piggyback` 走 → `piggyback-down` 放下 | 背上的在前 |
 | 把人抱上担架 | `stretcher-load` → `stretcher-up` | 三个人，伤者先躺在担架旁边 |
+| 放箭、万箭齐发、箭雨、中箭 | `shoot`、`shoot-high`，镜头上 `arrows`，人物上 `arrow` | 写法见「射箭」 |
 | 守城的人从墙头摔下 | `on = "wall"`，`wall-fall` | 中箭、被推都用它 |
 | 抬担架 | `stretcher-up` → `stretcher` → `stretcher-down` | 三个人：躺着的、前面抬的、后面抬的 |
 | 从梯子上摔下来 | `ladder` 后接 `fall-off` | 躺着接写 `fall-off`，爬起来 `get-up` |
@@ -65,6 +66,5 @@
 | 描述里写了 | 现在没有 | 先用 |
 |---|---|---|
 | 捂脸、抹泪 | 单独的捂脸 | `cry` |
-| 从墙上摔下来、翻墙下去 | 没有 | 切镜头，下一镜人在地上 `fall` |
 
 用了顶替，就在回复里说一句「这里用了什么代替」，并把缺的动作记进交接文档，等着补。

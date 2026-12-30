@@ -588,7 +588,7 @@ def pack(Q):
     return [[round(float(v) * UNIT) for v in f.reshape(-1)] for f in Q]
 
 
-META = ("once", "arms", "legs", "hands", "blade", "hits", "sway", "exact", "back", "prop", "impact", "give", "drop", "tied", "tip")
+META = ("once", "arms", "legs", "hands", "blade", "hits", "sway", "exact", "back", "prop", "impact", "give", "drop", "tied", "tip", "release", "loft")
 people = lambda m: ".a .b .c".split() if m.get("three") else [".a", ".b"] if both(m) else [""]   # noqa: E731
 both = lambda m: "pair" in m or "cast" in m or m.get("made") == "duel" or m.get("two")   # noqa: E731  for two people
 

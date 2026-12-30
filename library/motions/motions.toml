@@ -1043,13 +1043,14 @@ arms = true
 [shoot]
 zh = "拉弓射箭"
 en = "Draw a bow and shoot"
-clip = "79_86"
-from = 0.8
-to = 4.7
+made = "poses"
 dim = "3d"
 group = "打斗"
 hands = true
 prop = "bow"
+exact = true
+release = [1.05, 2.55]
+loft = 0.03
 
 [tai-chi]
 zh = "太极"
@@ -1690,3 +1691,15 @@ group = "走跑"
 hands = true
 once = true
 exact = true
+
+[shoot-high]
+zh = "朝天放箭"
+en = "Shoot high, over a distance"
+made = "poses"
+dim = "3d"
+group = "打斗"
+hands = true
+prop = "bow"
+exact = true
+release = [1.05, 2.55]
+loft = 0.2

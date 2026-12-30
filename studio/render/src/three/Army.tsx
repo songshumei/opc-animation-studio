@@ -36,6 +36,9 @@
  *           gap = 1.6: metres between the two while each does their own (without it they stand where the next motion for two begins, often very close).
  *           pipeline/cards.py turns a duo into two leaders (do = "quarrel.a" / "quarrel.b", _base = where they stand, _step = seconds to step there)
  *   costume "战国·士兵甲" (in an army too: library/costumes.toml)     place "战国·军营" (library/places.toml)
+ *   arrow   in an act: seconds into it when an arrow hits them in the chest; or {at = 0.1, from = 20, rise = 10}: from their left, coming down (degrees); or a list. It stays in them.
+ *   reach   with do = "shoot" | "shoot-high": how many metres on the arrow comes down (24 / 60); aim = height there, metres (0)
+ *   arrows  [{at = 1, secs = 1.5, n = 60, x = 0, z = 0, w = 8, d = 5, from = 0}]: a rain of arrows on so wide and deep a patch, coming from there (degrees, 0 = from the camera side)
  *   view    "front" | "drill" | "reveal" | "top" | "orbit": the camera; or cams = [{t, pos, look, fov}]
  *   sky     "dawn" | "dusk" | "day" | "bright"
  *   tone    "喜庆" | "严肃" | "平实" | "悲壮" (library/tones.toml; arrives here as _tone): how strongly faces move, cheeks, how bright the
@@ -65,7 +68,7 @@ import {Place3d} from './Place3d';
 import {BESIDE, Gait, gaitFor, horseParts, horsePose, joint, leanOf, MOUNT, MOUNTING, MOUTH, riderAt, SEAT, SIZE, strideOf, THROWN} from './horse';
 import LIB from './army-motions.json';
 
-type Mo = {loop: boolean; stride: number; frames: number[][]; once?: boolean; hands?: boolean; blade?: boolean; sway?: boolean; hits?: (number | number[])[]; exact?: boolean; seat?: number[]; back?: boolean; prop?: string; work?: number[]; impact?: number; give?: number; rise?: number; ladder?: number[]; aboard?: boolean; drop?: {at: number; secs: number; to: number}; tied?: boolean; tip?: {at: number; secs: number}; over?: number[]; plunge?: number[]};
+type Mo = {loop: boolean; stride: number; frames: number[][]; once?: boolean; hands?: boolean; blade?: boolean; sway?: boolean; hits?: (number | number[])[]; exact?: boolean; seat?: number[]; back?: boolean; prop?: string; work?: number[]; impact?: number; give?: number; rise?: number; ladder?: number[]; aboard?: boolean; drop?: {at: number; secs: number; to: number}; tied?: boolean; release?: number[]; loft?: number; tip?: {at: number; secs: number}; over?: number[]; plunge?: number[]};
 const MO = (LIB as any).motions as Record<string, Mo>;
 for (const m of Object.values(MO)) m.frames = m.frames.map((f) => Array.from(f, (v) => v / (LIB as any).unit));   // whole thousandths of a leg in the file
 const [HIP, SPN, NCK, HED, RSH, REL, RHA, LSH, LEL, LHA, RHP, RKN, RAN, RTO, LHP, LKN, LAN, LTO] = Array.from({length: 18}, (_, i) => i), LOOK = 18, TIP = 19, NJ = 60;
@@ -143,7 +146,7 @@ function assign(from: Slot[], to: Slot[]): number[] {
   return map;
 }
 
-type Act = {work?: boolean; _up?: boolean; form?: string; do?: string; secs?: number; move?: number; gait?: string; wave?: number; spin?: number; go?: number[]; face?: any; faceAt?: number; at?: number; arms?: string; prop?: string; speed?: number; size?: number; mirror?: boolean; _base?: number[]; _step?: number; _stay?: boolean; _pace?: number[]; head?: string; _since?: number; steps?: number; wall?: boolean; horse?: string; _on?: number; _tied?: boolean};
+type Act = {arrow?: any; reach?: number; aim?: number; work?: boolean; _up?: boolean; form?: string; do?: string; secs?: number; move?: number; gait?: string; wave?: number; spin?: number; go?: number[]; face?: any; faceAt?: number; at?: number; arms?: string; prop?: string; speed?: number; size?: number; mirror?: boolean; _base?: number[]; _step?: number; _stay?: boolean; _pace?: number[]; head?: string; _since?: number; steps?: number; wall?: boolean; horse?: string; _on?: number; _tied?: boolean};
 type Plan = {t0: number; act: Act; slots: Slot[]; from: Slot[] | null; move: number; secs: number; spin0: number; go0: number[]; up: number; up0: number; cyc: number; cyc0: number}[];
 /** how large somebody is */
 const bigOf = (A: any, i: number) => (A._look ? A.s ?? 1.04 : 0.96 + rnd(i + 40) * 0.09);
@@ -224,7 +227,7 @@ const amplify = (J: Float32Array, k: number) => {
     for (let c = 0; c < 3; c++) J[b * 3 + c] = J[a * 3 + c] + (v[c] / m) * l;
   }
 };
-const DRILL = new Set(['lunge', 'block', 'guard', 'shoot', 'command', 'bow', 'kneel', 'stand']);   // (cards.py DRILL warns of a wave in the first four)
+const DRILL = new Set(['lunge', 'block', 'guard', 'shoot', 'shoot-high', 'command', 'bow', 'kneel', 'stand']);   // (cards.py DRILL warns of a wave in the first four)
 const TMP = new Float32Array(NJ);
 const LIMBS = [[RSH, REL, RHA], [LSH, LEL, LHA], [RHP, RKN, RAN], [LHP, LKN, LAN]], UARM = [0.5, -0.7, 0.5], THIGH = [0.15, -0.85, 0.5];
 const SIDE = Array.from({length: 8}, () => new THREE.Vector3()), S1 = new THREE.Vector3(), S2 = new THREE.Vector3(), W0 = new THREE.Vector3(), D1 = new THREE.Vector3(), D2 = new THREE.Vector3(), TURN = new THREE.Quaternion(), HEADTURN = new THREE.Quaternion();
@@ -310,6 +313,9 @@ const tableAt = (P: Plan, i: number, n: string, k: number, big3: boolean) => {
   at.y = (h - sink - (big3 ? hip * SQ : 0)) * k - (n === 'drum' ? 0.1 : 0.03);
   return {at, ry: q1.ry};
 };
+/** the motion that lets go of an arrow in this act, if there is one */
+const bowOf = (act: Act) => [act.arms, act.do].find((n) => n && MO[n]?.release) ?? '';
+const ARROW = () => propGeometry([[PR.cyl(0.009, 0.009, 0.8, 5), WOOD, [0, 0.4, 0]], [new THREE.ConeGeometry(0.024, 0.08, 6), IRON, [0, 0.83, 0]], [PR.box(0.05, 0.1, 0.004), '#e5322b', [0, 0.06, 0]], [PR.box(0.004, 0.1, 0.05), '#e5322b', [0, 0.06, 0]]]);
 const propOf = (act: Act) => act.prop ?? MO[act.arms ?? '']?.prop ?? MO[act.do ?? '']?.prop ?? MO[act.gait ?? '']?.prop;
 
 // ---------------- clothes, hats and faces ----------------
@@ -382,6 +388,8 @@ const Army: React.FC<{A: any; t: number; y?: number}> = ({A, t, y: Y0 = 0}) => {
   const C: Costume | undefined = A._costume, K: Look | undefined = A._look, sword = A.weapon === 'sword';
   const T = A._tone, fest = !!C && !!(T || A._big), big3 = !!C && !!A._big, FK: Look | undefined = K ?? (fest ? {brow: 5.5} : undefined);   // FK: whoever has a face
   const props = useMemo(() => [...new Set(plan.map((p) => propOf(p.act)).filter((n) => n && PROPS[n]))] as string[], [plan]);
+  const shotsMax = useMemo(() => Math.min(6, plan.reduce((n, p) => { const m = MO[bowOf(p.act)]; return n + (m?.release ? Math.ceil(((p.secs - (p.act.arms ? 0 : p.move)) * (p.act.speed ?? 1)) / (m.frames.length / 30)) : 0); }, 0)), [plan]);
+  const hitsOf = useMemo(() => plan.flatMap((p) => (p.act.arrow === undefined ? [] : [p.act.arrow].flat()).map((h: any) => ({from: 0, rise: 8, ...(typeof h === 'number' ? {} : h), t: p.t0 + (typeof h === 'number' ? h : h.at ?? 0.1)}))), [plan]);
   const defs = useMemo(() => {
     const c = new THREE.Color(color), dark = c.clone().multiplyScalar(0.55), W = '#f6f1ea';
     if (C) {
@@ -439,14 +447,16 @@ const Army: React.FC<{A: any; t: number; y?: number}> = ({A, t, y: Y0 = 0}) => {
         o.tear = [e, 2 * N, '#8fd0f5'];
         if (big3) o.foot = [(() => { const g = G.foot.clone(); g.scale(1.3, 1.25, 1.12); return g; })(), 2 * N, C.boots];
       }
+      if (shotsMax) o.shaft = [ARROW(), N * shotsMax, '#ffffff', false, V];
+      if (hitsOf.length) o.stuck = [ARROW(), hitsOf.length * N, '#ffffff', false, V];
       if (A.carry === 'bowl') o.bowl = [propGeometry([[new THREE.CylinderGeometry(0.17, 0.08, 0.12, 14), '#f4efe4', [0, 0.05, 0]], [new THREE.CylinderGeometry(0.174, 0.172, 0.025, 14), '#3f6fa8', [0, 0.1, 0]], [new THREE.SphereGeometry(0.15, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), '#fffdf6', [0, 0.1, 0], undefined, [1, 0.6, 1]]]), N, '#ffffff', false, V];
-      for (const n of props) { o['prop-' + n] = [propGeometry(PROPS[n].make()), N, '#ffffff', true, V]; if (n === 'bow') { const st = new THREE.CylinderGeometry(0.004, 0.004, 1, 4); st.translate(0, 0.5, 0); o.string = [st, 2 * N, '#f4efe4']; o.arrow = [propGeometry([[PR.cyl(0.009, 0.009, 0.8, 5), WOOD, [0, 0.4, 0]], [new THREE.ConeGeometry(0.024, 0.08, 6), IRON, [0, 0.83, 0]], [PR.box(0.05, 0.1, 0.004), '#e5322b', [0, 0.06, 0]]]), N, '#ffffff', false, V]; } }
+      for (const n of props) { o['prop-' + n] = [propGeometry(PROPS[n].make()), N, '#ffffff', true, V]; if (n === 'bow') { const st = new THREE.CylinderGeometry(0.004, 0.004, 1, 4); st.translate(0, 0.5, 0); o.string = [st, 2 * N, '#f4efe4']; o.arrow = [ARROW(), N, '#ffffff', false, V]; } }
       return o as any as Record<string, [THREE.BufferGeometry, number, any, boolean?, any?]>;
     }
     return {torso: [G.torso, N, c], skirt: [G.skirt, N, dark, true], head: [G.head, N, W], helmet: [G.helmet, N, '#4a4650'], crest: [G.crest, N, c], eyes: [G.eyes, N, '#1c1a20'], limbU: [G.limbU, 2 * N, dark], limbL: [G.limbL, 2 * N, '#3a3238'],
       arm: [G.arm, 4 * N, W], hand: [G.hand, 2 * N, W], foot: [G.foot, 2 * N, '#2a2428'], spear: [G.spear, N, '#7a5230'], tip: [G.tip, N, '#e4e8ee'], plume: [G.plume, N, c], shield: [G.shield, N, dark, true], boss: [G.boss, N, '#d9b45a'],
       pole: [G.pole, N, '#5a3a22'], cloth: [G.cloth, N, c, true]} as Record<string, [THREE.BufferGeometry, number, any, boolean?, any?]>;
-  }, [G, N, color, JSON.stringify([C, K, A._wide, sword, T, big3, A.carry, props])]);
+  }, [G, N, color, JSON.stringify([C, K, A._wide, sword, T, big3, A.carry, props]), shotsMax, hitsOf]);
   if (A.mount && !defs['h-body']) { for (const [k, g] of Object.entries(horseParts(A.coat ?? 'bay'))) defs[k] = [g, /thigh|shin|hoof/.test(k) ? 4 * N : N, '#ffffff', false, {vertex: true}]; const rein = new THREE.CylinderGeometry(0.009, 0.009, 1, 4); rein.translate(0, 0.5, 0); defs['h-rein'] = [rein, 2 * N, '#3a2015']; }
   const mats = useMemo(() => Object.fromEntries(Object.entries(defs).map(([k, d]) => [k, new THREE.MeshStandardMaterial({color: d[2], roughness: k === 'tip' || k === 'boss' ? 0.35 : 0.85, metalness: k === 'tip' || k === 'boss' || k === 'blade' ? 0.5 : 0, map: d[4]?.map ?? null, vertexColors: !!d[4]?.vertex, side: d[3] ? THREE.DoubleSide : THREE.FrontSide})])), [defs]);
   const refs = useRef<Record<string, THREE.InstancedMesh | null>>({});
@@ -719,11 +729,34 @@ dv.lerp(at(TIP, new THREE.Vector3()).sub(q).normalize(), act.arms ? 1 : wIn * (1
             placed(nm, q0, UP.clone().multiplyScalar(Math.cos(a)).addScaledVector(ahead, Math.sin(a)), ahead.clone().multiplyScalar(Math.cos(a)).addScaledVector(UP, -Math.sin(a)));
           } else placed(nm, q0, UP, ahead); }
         else {   // the bow: from the left hand, away from the right one
-          const d = l.clone().sub(r), far = d.length(), aim = far > 0.25 ? d.normalize() : F.clone(); placed(nm, l, UP.clone().addScaledVector(aim, -UP.dot(aim)), aim);
-          const u = UP.clone().addScaledVector(aim, -UP.dot(aim)).normalize(), nock = l.clone().addScaledVector(aim, -Math.max(0.18, Math.min(0.62, far)));
+          const rl = MO[bowOf(act)]?.release, len = MO[bowOf(act)]?.frames.length / 30, bs = Math.max(0, act.arms ? t - P.t0 : own) * (act.speed ?? 1) % len, on1 = rl ? sm((bs - rl[0] + 0.25) / 0.25) * (1 - sm((bs - rl[1] - 0.5) / 0.4)) : 1, pulls = !rl || (bs >= rl[0] && bs < rl[1]);
+          const d = l.clone().sub(r), far = d.length(), aim = (far > 0.05 ? d.normalize() : F.clone()).multiplyScalar(on1).addScaledVector(F.clone().addScaledVector(UP, -0.35).normalize(), 1 - on1).normalize(); placed(nm, l, UP.clone().addScaledVector(aim, -UP.dot(aim)), aim);
+          const u = UP.clone().addScaledVector(aim, -UP.dot(aim)).normalize(), nock = l.clone().addScaledVector(aim, -(pulls ? Math.max(0.285, Math.min(0.68, far)) : 0.285));
           for (const d1 of [1, -1]) { const e = l.clone().addScaledVector(aim, -0.285).addScaledVector(u, d1 * 0.52); span('string', nock, e); }
-          if (far > 0.3) placed('arrow', nock, aim, u); else put('arrow', zero);
+          if (rl ? pulls : far > 0.3) placed('arrow', nock, aim, u); else put('arrow', zero);
         }
+      }
+      if (shotsMax) {   // the arrows that have left the bow: they fly, and stay where they come down
+        let n = 0;
+        plan.forEach((x) => { const nm = bowOf(x.act), m = MO[nm]; if (!m?.release) return;
+          const sp1 = x.act.speed ?? 1, len = m.frames.length / 30, t0 = x.t0 + (riding && !x.act.arms || x.act.arms ? 0 : x.move) + (x.act.arms ? 0 : (x.act.wave ?? 0) * x.slots[i].rank + (x.act._step ?? 0)) + (x.act._step || x.act._base ? 0 : (rnd(i) - 0.5) * (DRILL.has(nm) ? 0.02 : 0.09));
+          for (let c = 0; c < shotsMax; c++) {
+            const tl = t0 + (c * len + m.release[1]) / sp1; if (tl > x.t0 + x.secs || t < tl || n >= shotsMax) continue;
+            const q = where(plan, i, tl), b = x.act._base ?? [0, 0], high = m.loft! > 0.1, far = (x.act.reach ?? (high ? 60 : 24)) * (1 + (high ? 0.16 : 0.03) * (rnd(i * 7 + c) - 0.5)), side = (rnd(i * 3 + c + 5) - 0.5) * far * 0.03, u = Math.min(1, (t - tl) / (far / (high ? 22 : 30)));
+            const c1 = Math.cos(q.ry), s1 = Math.sin(q.ry), y0 = (1.4 - 1.15 * (big3 ? SQ : 0)) * L1 + q.y, y1 = x.act.aim ?? 0.02, h = far * m.loft!, bx = b[0] * L1, bz = b[1] * L1;
+            const go1 = (v: number) => { const z = bz + 0.3 + (far - 0.3) * v, sx = bx + side * v; return new THREE.Vector3(q.x + sx * c1 + z * s1, y0 + (y1 - y0) * v + 4 * h * v * (1 - v), q.z - sx * s1 + z * c1); };
+            const dir1 = go1(Math.min(1, u) + 0.005).sub(go1(u - 0.005)).normalize(), tip1 = go1(u); placed('shaft', tip1.addScaledVector(dir1, u < 1 ? 0 : -0.72), dir1, new THREE.Vector3(c1, 0, -s1)); n++;
+          } });
+        while (n++ < shotsMax) put('shaft', zero);
+      }
+      if (hitsOf.length) {   // the arrows that hit them: in flight just before, then in the chest wherever it goes
+        const lo = at(SPN, new THREE.Vector3()), hi = at(NCK, new THREE.Vector3()), up1 = hi.clone().sub(lo).normalize(), sd = at(LSH, new THREE.Vector3()).sub(at(RSH, new THREE.Vector3())).normalize(), fw = sd.clone().cross(up1).normalize();
+        hitsOf.forEach((h, n) => {
+          const left = h.t - t; if (left > 0.7) { put('stuck', zero); return; }
+          const a1 = (h.from * Math.PI) / 180, e1 = (h.rise * Math.PI) / 180, din = fw.clone().multiplyScalar(-Math.cos(a1) * Math.cos(e1)).addScaledVector(sd, -Math.sin(a1) * Math.cos(e1)).addScaledVector(up1, -Math.sin(e1));
+          const c1 = lo.clone().lerp(hi, 0.2 + 0.3 * (rnd(n + 3) - 0.5)).addScaledVector(sd, 0.1 * (rnd(n + 8) - 0.5)), quiver = left < 0 ? 0.05 * Math.sin(left * 70) * Math.exp(left * 9) : 0;
+          placed('stuck', c1.addScaledVector(din, -0.78 - Math.max(0, left) * 30), din.clone().addScaledVector(up1, quiver).normalize(), sd);
+        });
       }
       if (HP) {
         const cH = Math.cos(ryH), sH = Math.sin(ryH), W = new THREE.Matrix4().makeRotationY(ryH).setPosition(hp.x, hp.y, hp.z).multiply(new THREE.Matrix4().makeScale(SIZE, SIZE, SIZE)), sd = new THREE.Vector3(cH, 0, -sH), FHr = new THREE.Vector3(sH, 0, cH), w = (v: THREE.Vector3) => v.clone().applyMatrix4(W);
@@ -816,6 +849,28 @@ const Work: React.FC<{A: any; P: Plan; t: number}> = ({A, P, t}) => {
     <Bit g={['box', [0.95, 0.04, 0.17]]} p={[0.12, top - 0.02, 0]} c="#d3a868" /><Bit g={['box', [0.16, 0.04, 0.5]]} p={[-0.02, top + 0.018, 0.05]} c="#c4955a" />
     {[0, 0.16, 0.3, 0.44].map((u, i) => <React.Fragment key={i}><Bit g={['cyl', [0.006, 0.006, i ? 0.02 : 0.05, 6]]} p={[u, top + (i ? 0.01 : 0.06), 0]} c="#9aa0a8" /><Bit g={['cyl', [0.015, 0.015, 0.006, 8]]} p={[u, top + (i ? 0.02 : 0.085), 0]} c="#b9bfc6" /></React.Fragment>)}
   </group></group>;
+};
+/** a rain of arrows: they come down one after another and stay in the ground (none where somebody stands: who is hit gets an `arrow` in their act) */
+const Rain: React.FC<{a: any; t: number; seed: number; near: (t: number) => number[][]}> = ({a, t, seed, near}) => {
+  const n = Math.min(400, a.n ?? 60), ref = useRef<THREE.InstancedMesh>(null), geo = useMemo(ARROW, []);
+  const L = useMemo(() => Array.from({length: n}, (_, i) => {
+    const r = (k: number) => rnd(i * 5 + k + seed), at = (a.at ?? 1) + (a.secs ?? 1.5) * (0.5 + (r(0) + r(9) - 1) * 0.5), x = (a.x ?? 0) + (r(1) - 0.5) * (a.w ?? 8), z = (a.z ?? 0) + (r(2) - 0.5) * (a.d ?? 5), way = (((a.from ?? 0) + (r(3) - 0.5) * 10) * Math.PI) / 180, down = ((48 + 14 * r(4)) * Math.PI) / 180;
+    const bx = Math.sin(way), bz = Math.cos(way), len = 2.1 / Math.tan(down);   // over the ground, as long as it is lower than a head: nobody may stand there
+    const free = near(at).every((q) => { const s = Math.max(0, Math.min(len, (q[0] - x) * bx + (q[1] - z) * bz)); return Math.hypot(q[0] - x - s * bx, q[1] - z - s * bz) > 0.7; });
+    return {at, x, z, dir: new THREE.Vector3(-bx * Math.cos(down), -Math.sin(down), -bz * Math.cos(down)), free};
+  }), [JSON.stringify(a), seed]);
+  useLayoutEffect(() => {
+    const M = new THREE.Matrix4(), X = new THREE.Vector3(), Z = new THREE.Vector3();
+    L.forEach((q, i) => {
+      const left = q.at - t; if (!q.free || left > 1.2) { ref.current!.setMatrixAt(i, M.makeScale(0, 0, 0)); return; }
+      const d = q.dir.clone(); if (left < 0) d.x += 0.06 * Math.sin(left * 60) * Math.exp(left * 8);
+      X.set(d.z, 0, -d.x).normalize(); Z.crossVectors(X, d).normalize(); X.crossVectors(d, Z);
+      M.makeBasis(X, d, Z).setPosition(q.x - d.x * (0.74 + 26 * Math.max(0, left)), -d.y * (0.74 + 26 * Math.max(0, left)), q.z - d.z * (0.74 + 26 * Math.max(0, left)));
+      ref.current!.setMatrixAt(i, M);
+    });
+    ref.current!.instanceMatrix.needsUpdate = true;
+  });
+  return <instancedMesh ref={ref} args={[geo, undefined, n]} frustumCulled={false} castShadow><meshStandardMaterial vertexColors roughness={0.8} /></instancedMesh>;
 };
 /** the top of a wall under somebody who defends it: they stand at the edge, in the gap between two merlons */
 const Rampart: React.FC<{h: number}> = ({h}) => <group>
@@ -968,6 +1023,7 @@ export const ArmyScene: React.FC<SceneProps> = ({f, dur, params}) => {
         {!room && <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow><circleGeometry args={[Math.max(380, R * 10), 48]} /><meshStandardMaterial map={earth} roughness={1} /></mesh>}
         {place?.three?.length > 0 && <Place3d kinds={place.three} R={RA} f={f} flag={P.flag ?? leaders[0]?._costume?.robe ?? P.color ?? '#8e2b2b'} haze={S.hor} e={e} room={room} colors={place.colors} open={!!room && keys.some((q) => (q.pos?.[1] ?? 0) > room.h - 0.1)} />}
         <Merry P={P} t={t} R={RA} />
+        {(P.arrows ?? []).map((a: any, i: number) => <Rain key={'a' + i} a={a} t={t} seed={i * 131} near={(s) => armies.flatMap((A, k) => { const q = ((A.turn ?? 0) * Math.PI) / 180, c = Math.cos(q), s1 = Math.sin(q); return plans[k][0].slots.map((_, j) => { const w = where(plans[k], j, s); return [(A.x ?? 0) + w.x * c + w.z * s1, (A.z ?? 0) - w.x * s1 + w.z * c]; }); })} />)}
         {armies.map((A, i) => <Army key={i} A={A} t={t} y={lift(A, i)} />)}
         {armies.map((A, i) => (A.n === 1 && A.acts?.some((a: any) => MO[a.do]?.seat || MO[a.do]?.hits || MO[a.do]?.blade || MO[a.do]?.drop || MO[a.arms]?.drop || A.on || a.steps || worksAt(a) || propOf(a) === 'feast') ? <Things key={'t' + i} A={A} t={t} y={lift(A, i)} /> : null))}
         {P._probe && <Probe t={t} />}

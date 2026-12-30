@@ -238,6 +238,13 @@ def _climbs(x, who, alone=True):
             raise RuntimeError(f"{who}：mount 现在只有 horse（马）")
         if x.get("coat") and x["coat"] not in COATS:
             raise RuntimeError(f"{who}：马的毛色 coat 只能是 {'、'.join(COATS)}")
+    for a in A:
+        for h in [a["arrow"]] if isinstance(a.get("arrow"), (int, float, dict)) else a.get("arrow", []):
+            at = h.get("at", .1) if isinstance(h, dict) else h
+            if not isinstance(at, (int, float)) or not 0 <= at < a.get("secs", 99):
+                raise RuntimeError(f"{who}：arrow 写这一段里第几秒中箭，要小于这一段的 secs")
+        if "reach" in a and (not any("shoot" in str(a.get(k)) for k in ("do", "arms")) or not 3 <= a["reach"] <= 200):
+            raise RuntimeError(f"{who}：reach 是箭飞多少米落地（3 到 200），只和 shoot、shoot-high 一起写")
     if x.get("on"):
         if x["on"] != "wall" or not alone or x.get("mount"):
             raise RuntimeError(f"{who}：on 只能写 \"wall\"（一开始就站在墙头），写在 leaders 里，不能骑马")
