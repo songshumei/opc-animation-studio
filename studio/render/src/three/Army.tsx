@@ -198,6 +198,7 @@ const amplify = (J: Float32Array, k: number) => {
     for (let c = 0; c < 3; c++) J[b * 3 + c] = J[a * 3 + c] + (v[c] / m) * l;
   }
 };
+const DRILL = new Set(['lunge', 'block', 'guard', 'shoot', 'command', 'bow', 'kneel', 'stand']);   // (cards.py DRILL warns of a wave in the first four)
 const TMP = new Float32Array(NJ);
 const LIMBS = [[RSH, REL, RHA], [LSH, LEL, LHA], [RHP, RKN, RAN], [LHP, LKN, LAN]], UARM = [0.5, -0.7, 0.5], THIGH = [0.15, -0.85, 0.5];
 const SIDE = Array.from({length: 8}, () => new THREE.Vector3()), S1 = new THREE.Vector3(), S2 = new THREE.Vector3(), W0 = new THREE.Vector3(), D1 = new THREE.Vector3(), D2 = new THREE.Vector3(), TURN = new THREE.Quaternion();
@@ -416,7 +417,7 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
       let ry = p.ry;
       if (go > 0) { let d = Math.atan2(vx, vz) + (gait.back ? Math.PI : 0) - ry; d = Math.atan2(Math.sin(d), Math.cos(d)); ry += d * go; }
       // doing: the drill (each rank a little later), repeated
-      const name = MO[act.do ?? 'stand'] ? act.do ?? 'stand' : 'stand', step = act._step ?? 0, jit = (rnd(i) - 0.5) * 0.09;
+      const name = MO[act.do ?? 'stand'] ? act.do ?? 'stand' : 'stand', step = act._step ?? 0, jit = (rnd(i) - 0.5) * (DRILL.has(name) ? 0.02 : 0.09);   // a drill is done as one
       const own = s - (act.wave ?? 0) * P.slots[i].rank + (step || act._base ? 0 : jit) - step, merry = merryOf(name) || (act.arms && merryOf(act.arms)) ? (step ? 1 : sm(own / 0.35)) * (act.arms ? 1 : 1 - go) : 0;
       pose(act, own, i, J, ample);
       // the first moment of an act: on from how the last one ended (from standing at ease, if there was none or they marched here)

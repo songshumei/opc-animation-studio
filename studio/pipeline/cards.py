@@ -37,6 +37,7 @@ TEMPLATES = ("actor", "army3d")
 STYLE_INFO = {"name": "会演戏的小人（引擎画，不花钱）", "engine": "actor", "figure": "", "scene": ""}
 PREVIEWS = PUBLIC_LIBRARY / "previews"   # pictures for the picker: costumes/<id>.jpg, places/<id>.jpg, _index.json (what they were drawn from)
 TONE = ("face", "act", "grin", "blush", "sat", "light", "sky")   # what a tone sets, and a scene or shot may fine-tune
+DRILL = ("lunge", "block", "guard", "shoot")   # what a body of soldiers does as one
 FIXED = ("_look", "_costume", "_wide", "scarf", "skin", "color")
 
 
@@ -302,6 +303,10 @@ def apply(params, template, notes, seen, scene=""):
         if template == "army3d" and not p["_place"].get("three"):
             notes.append(f"布景「{p['_place'].get('zh')}」还没有三维的样子，这里只会是空地")
     if template == "army3d":
+        for x in p.get("armies") or [p]:
+            late = [a["do"] for a in x.get("acts", []) if a.get("wave") and a.get("do") in DRILL]
+            if late:
+                notes.append(f"队列动作「{late[0]}」写了 wave：士兵会一排比一排晚，不是一起动。要整齐就去掉 wave")
         p = _acting(p)
         if p.get("tone"):
             p["_tone"] = tone(p.pop("tone"))
