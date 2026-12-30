@@ -906,13 +906,12 @@ prop = "hoe"
 [sweep]
 zh = "扫地"
 en = "Sweep"
-clip = "79_55"
-from = 1.2
-to = 4.8
+made = "poses"
 dim = "3d"
 group = "干活"
 hands = true
 prop = "broom"
+exact = true
 
 [cut]
 zh = "切菜"
@@ -964,26 +963,22 @@ prop = "sapling"
 [hammer]
 zh = "敲钉子"
 en = "Hammer"
-clip = "62_07"
-from = 2.3
-to = 7.0
+made = "poses"
 dim = "3d"
 group = "干活"
 hands = true
 prop = "hammer"
-calm = 3
+exact = true
 
 [saw]
 zh = "锯木头"
 en = "Saw"
-clip = "62_03"
-from = 3.6
-to = 8.6
+made = "poses"
 dim = "3d"
 group = "干活"
 hands = true
 prop = "saw"
-calm = 3
+exact = true
 
 [push]
 zh = "推重物"

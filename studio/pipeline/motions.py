@@ -374,7 +374,7 @@ def poses(name, src):
     """Key poses of library/motions/poses.toml -> one person's frames, or two people's."""
     d = tomllib.loads(LIST.with_name("poses.toml").read_text(encoding="utf-8"))[name]
     S = _stander(src)
-    out = [choreo.perform([{"yaw": 0, **k} if n == 0 else k for n, k in enumerate(d[p])], S, reach)[:, :19] for p in (("a", "b") if "a" in d else ("keys",))]
+    out = [choreo.perform([{"yaw": 0, **k} if n == 0 else k for n, k in enumerate(d[p])], S, reach)[:, :20 if any("bl" in k for k in d[p]) else 19] for p in (("a", "b") if "a" in d else ("keys",))]
     return out if len(out) == 2 else out[0]
 
 
@@ -569,6 +569,21 @@ def tremble(F):
     return float(np.median(off))
 
 
+def fidget(F, fps=FPS):
+    """A hand that works in tiny quick strokes looks like a cramp, however real the recording: how many a second, if they are shorter than 12 cm (else 0)."""
+    A, top = np.array(F, float).reshape(len(F), -1, 3), 0.0
+    for h in (RHA, LHA):
+        x = (A[:, h] - A[:, 0]) / UNIT * 0.86
+        n = 9
+        slow = np.stack([np.convolve(np.pad(x[:, c], n, mode="edge"), np.ones(2 * n + 1) / (2 * n + 1), "valid") for c in range(3)], 1)
+        s = (x - slow) @ np.linalg.svd(x - slow, full_matrices=False)[2][0]
+        at = [i for i in range(1, len(s) - 1) if (s[i] - s[i - 1]) * (s[i + 1] - s[i]) < 0]
+        go = [g for a, b in zip(at, at[1:]) if (g := abs(s[b] - s[a])) > 0.01]
+        if len(go) > 3 and np.median(go) < 0.12:
+            top = max(top, len(go) / 2 / (len(A) / fps))
+    return top
+
+
 def pack(Q):
     return [[round(float(v) * UNIT) for v in f.reshape(-1)] for f in Q]
 
@@ -671,6 +686,9 @@ def main():
     bad = {k: round(t, 2) for k, v in army.items() if (t := tremble(v["frames"])) > 0.6}
     if bad:
         raise SystemExit(f"these shake (degrees a frame): {bad}")
+    cramp = {k: round(f, 1) for k, v in army.items() if not v["loop"] and (f := fidget(v["frames"])) > 3}
+    if cramp:
+        raise SystemExit(f"tiny quick strokes, it will look like a cramp (a second): {cramp}: write them as key poses (poses.toml)")
     OUT3.write_text(json.dumps({"unit": UNIT, "joints": JOINTS, "motions": army}, separators=(",", ":")))
     print(OUT3.name, OUT3.stat().st_size // 1024, "KB", len(army), {k: v["stride"] for k, v in army.items() if v["loop"]})
     catalogue(defs, army)

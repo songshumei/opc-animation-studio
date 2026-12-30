@@ -470,7 +470,7 @@ const Army: React.FC<{A: any; t: number; y?: number}> = ({A, t, y: Y0 = 0}) => {
       if (p0.k !== p.k && MO[plan[p.k].act.do ?? '']?.over) Object.assign(p0, p); if (p1.k !== p.k && MO[plan[p1.k].act.do ?? '']?.over) Object.assign(p1, p);
       const vx = p1.x - p0.x, vz = p1.z - p0.z, sp = Math.hypot(vx, vz) / (t < e ? e + t : 2 * e);
       const P = plan[p.k], act = P.act, riding = !!A.mount && act._on !== 0 && act._on !== 3, s = t - P.t0 - (riding ? 0 : P.move);   // (a rider does it while the horse runs)
-      const gait = MO[act.gait === 'run' || sp > 3.4 ? 'run' : MO[act.gait ?? '']?.loop ? act.gait! : 'march'];
+      const gait = MO[act.gait === 'run' || sp > 3.4 ? 'run' : MO[act.gait ?? '']?.loop ? act.gait! : A.n !== 1 ? 'march' : act.go && P.move && Math.hypot(act.go[0], act.go[1]) / P.move > 1.7 ? 'hurry' : 'walk'];   // a troop marches in step; one person just walks, or hurries
       const own0 = (gait.stride * LEG * 30) / gait.frames.length, slow = own0 < 0.6 ? own0 / 0.9 : 1; let go = sm((sp - 0.12 * slow) / (0.5 * slow));   // somebody who crawls is under way long before a walker is
       let ry = p.ry;
       const tiedTo = p.k > 0 && plan[p.k - 1].act._tied ? plan[p.k - 1] : null, pace = act._pace ? (p.k === 0 || plan[p.k - 1].act._pace || tiedTo ? 1 : sm((t - P.t0) / 0.8)) : 0, walks = go;   // two who walk arm in arm: side by side also before the first step and after the last
@@ -769,7 +769,7 @@ const Shards: React.FC<{at: [number, number, number]; s: number; col: string; se
   return <mesh key={i} position={[Math.sin(a) * r, 0.018 + Math.max(0, f < 1 ? vy * s - 4.9 * s * s : 0), Math.cos(a) * r]} rotation={[-Math.PI / 2 + 6 * (1 - f) * (rnd(i) - 0.3), 8 * (1 - f) * rnd(i + 5), a]} castShadow><circleGeometry args={[0.04 + 0.035 * rnd(i * 7 + seed), 3 + (i % 3)]} /><meshStandardMaterial color={i % 3 ? col : tone(col, 0.75)} side={THREE.DoubleSide} roughness={0.8} /></mesh>; })}</group>;
 // ---------------- what somebody works on ----------------
 /** how far on from the right hand the tool works, metres */
-const WORKS: Record<string, number> = {chop: 0.6, saw: 0.36, hammer: 0.4};
+const WORKS: Record<string, number> = {chop: 0.6, saw: 0.26, hammer: 0.4};
 const worksAt = (a: Act) => a.work === false ? undefined : [a.arms, a.do].find((n) => n && WORKS[n]);
 /** where the tool meets the work (metres, seen from the person), the way it points there, and when it comes down */
 const contact = (A: any, act: Act, nm: string) => {
@@ -810,7 +810,7 @@ const Work: React.FC<{A: any; P: Plan; t: number}> = ({A, P, t}) => {
       {on && Array.from({length: 14}, (_, i) => { const u = (s * 1.9 + i / 14) % 1, h = (y - 0.1) * (1 - u * u); return <Bit key={'d' + i} g={['box', [0.016, 0.016, 0.016]]} p={[(rnd(i) - 0.5) * 0.16 * u, h, (rnd(i + 7) - 0.4) * 0.22 * u]} c="#ecd29c" />; })}
     </group></group>;
   }
-  const top = C.low - 0.175;   // a bench with a board on it, and nails
+  const top = C.low - 0.21;   // a bench with a board on it, and nails
   return <group position={[q.x, 0, q.z]} rotation={[0, q.ry, 0]}><group position={[x, 0, z]}>
     <Bit g={['box', [1.2, 0.05, 0.34]]} p={[0.1, top - 0.065, 0.03]} c="#7a4f2c" />{[-1, 1].flatMap((a) => [-1, 1].map((b) => <Bit key={`${a}${b}`} g={['box', [0.055, top - 0.09, 0.055]]} p={[0.1 + a * 0.5, (top - 0.09) / 2, 0.03 + b * 0.12]} c="#5a3a20" />))}
     <Bit g={['box', [0.95, 0.04, 0.17]]} p={[0.12, top - 0.02, 0]} c="#d3a868" /><Bit g={['box', [0.16, 0.04, 0.5]]} p={[-0.02, top + 0.018, 0.05]} c="#c4955a" />
