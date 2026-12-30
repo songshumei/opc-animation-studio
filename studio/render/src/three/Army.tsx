@@ -35,6 +35,7 @@
  *           gait = "walk-sad": heads down
  *   flag    false (in an army): nobody carries the banner
  *   say_x   where on the picture (0..1920) the speaker is: the speech bubble points there
+ *   prop    in an act: what the hands work with ("axe", "bow", "cup"…, PROPS); a motion brings its own, prop = "" leaves the hands empty
  *   carry   "bowl" (in an army or a leader): what the right hand holds instead of a weapon
  *   drops   [{kind = "fish" | "drumstick" | "peel" | "helmet", x, z, at = seconds, y = where it lands, to = [x, z]}]: falls from the sky; with `to` it bounces off to there
  *   decor   "lanterns": strings of red lanterns behind them;   confetti = seconds when it starts to rain
@@ -49,7 +50,7 @@ import {Costume, Feel, feelAt, Look, tone} from '../wardrobe';
 import {Place3d} from './Place3d';
 import LIB from './army-motions.json';
 
-type Mo = {loop: boolean; stride: number; frames: number[][]; once?: boolean; hands?: boolean; blade?: boolean; sway?: boolean; hits?: (number | number[])[]; exact?: boolean; seat?: number[]};
+type Mo = {loop: boolean; stride: number; frames: number[][]; once?: boolean; hands?: boolean; blade?: boolean; sway?: boolean; hits?: (number | number[])[]; exact?: boolean; seat?: number[]; back?: boolean; prop?: string; work?: number[]};
 const MO = (LIB as any).motions as Record<string, Mo>;
 const [HIP, SPN, NCK, HED, RSH, REL, RHA, LSH, LEL, LHA, RHP, RKN, RAN, RTO, LHP, LKN, LAN, LTO] = Array.from({length: 18}, (_, i) => i), LOOK = 18, TIP = 19, NJ = 60;
 const ONCE = new Set(['slip', 'fall', 'collapse', 'rise']);   // played once, they stay as it ends
@@ -126,7 +127,7 @@ function assign(from: Slot[], to: Slot[]): number[] {
   return map;
 }
 
-type Act = {form?: string; do?: string; secs?: number; move?: number; gait?: string; wave?: number; spin?: number; go?: number[]; face?: any; faceAt?: number; at?: number; arms?: string; speed?: number; size?: number; mirror?: boolean; _base?: number[]; _step?: number};
+type Act = {form?: string; do?: string; secs?: number; move?: number; gait?: string; wave?: number; spin?: number; go?: number[]; face?: any; faceAt?: number; at?: number; arms?: string; prop?: string; speed?: number; size?: number; mirror?: boolean; _base?: number[]; _step?: number};
 type Plan = {t0: number; act: Act; slots: Slot[]; from: Slot[] | null; move: number; secs: number; spin0: number; go0: number[]}[];
 
 function planOf(A: any): Plan {
@@ -217,6 +218,38 @@ const pose = (act: Act, own: number, i: number, out: Float32Array, ample = 1) =>
 };
 const shift = (J: Float32Array, act: Act) => { if (act._base) for (let j = 0; j < 20; j++) { J[j * 3] += act._base[0]; J[j * 3 + 2] += act._base[1]; } };
 
+// ---------------- what the hands work with ----------------
+/** how: two = along both hands, the head past the left one (tail: past the right one);  fore = on from the right forearm;  cup = upright in the right hand;
+ *  left = upright in the left hand;  arms = lies between the hands;  table = stands before them, as high as the hands work;  bow = drawn from the left hand to the right */
+type PropDef = {how: 'two' | 'fore' | 'cup' | 'arms' | 'table' | 'bow' | 'push'; make: () => Prt[]};
+const WOOD = '#8a5a30', DARKW = '#5a3a20', IRON = '#aeb4bd';
+const PR = {
+  box: (a: number, b: number, c: number) => new THREE.BoxGeometry(a, b, c), cyl: (r0: number, r1: number, h: number, n = 10) => new THREE.CylinderGeometry(r0, r1, h, n),
+  table: (w: number, d: number): Prt[] => [[new THREE.BoxGeometry(w, 0.06, d), WOOD, [0, -0.03, 0]], ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => [new THREE.BoxGeometry(0.06, 1.2, 0.06), DARKW, [x * (w / 2 - 0.06), -0.66, z * (d / 2 - 0.06)]] as Prt)],
+};
+const PROPS: Record<string, PropDef> = {
+  axe: {how: 'two', make: () => [[PR.cyl(0.02, 0.024, 0.95), WOOD, [0, 0.2, 0]], [PR.box(0.04, 0.13, 0.24), IRON, [0, 0.6, 0.09]]]},
+  hoe: {how: 'two', make: () => [[PR.cyl(0.018, 0.022, 1.35), WOOD, [0, 0.25, 0]], [PR.box(0.18, 0.03, 0.24), IRON, [0, 0.92, 0.11], [0.35, 0, 0]]]},
+  broom: {how: 'two', make: () => [[PR.cyl(0.016, 0.02, 1.2), WOOD, [0, 0.2, 0]], [new THREE.ConeGeometry(0.17, 0.42, 9), '#c9a45a', [0, 0.92, 0], [Math.PI, 0, 0], [1, 1, 0.5]]]},
+  oar: {how: 'two', make: () => [[PR.cyl(0.018, 0.022, 1.5), WOOD, [0, 0.3, 0]], [PR.box(0.17, 0.42, 0.03), WOOD, [0, 1.2, 0]]]},
+  sapling: {how: 'arms', make: () => [[PR.cyl(0.018, 0.028, 1.1), DARKW, [0, 0.1, 0]], [new THREE.SphereGeometry(0.24, 9, 7), '#5f9a4a', [0, 0.72, 0]], [new THREE.SphereGeometry(0.17, 9, 7), '#74b05a', [0.12, 0.92, 0.04]], [new THREE.SphereGeometry(0.13, 9, 7), '#6b4a30', [0, -0.5, 0], undefined, [1, 0.8, 1]]]},
+  hammer: {how: 'fore', make: () => [[PR.cyl(0.016, 0.018, 0.34), WOOD, [0, 0.12, 0]], [PR.box(0.07, 0.07, 0.17), IRON, [0, 0.29, 0]]]},
+  saw: {how: 'fore', make: () => [[PR.box(0.035, 0.12, 0.06), DARKW, [0, 0.02, 0]], [PR.box(0.012, 0.6, 0.11), IRON, [0, 0.36, 0]]]},
+  brush: {how: 'fore', make: () => [[PR.cyl(0.016, 0.016, 0.42), WOOD, [0, 0.12, 0]], [new THREE.ConeGeometry(0.032, 0.12, 8), '#1c1a20', [0, 0.38, 0]]]},
+  rod: {how: 'fore', make: () => [[PR.cyl(0.008, 0.02, 2.3), '#b98d4a', [0, 1.0, 0]], [PR.cyl(0.004, 0.004, 1.3, 4), '#f4efe4', [0, 1.72, 0.45], [1.0, 0, 0]]]},
+  needle: {how: 'arms', make: () => [[PR.box(0.34, 0.02, 0.26), '#c9695a', [0, -0.03, 0.05]], [PR.box(0.3, 0.2, 0.02), '#c9695a', [0, -0.13, 0.17]]]},
+  cup: {how: 'cup', make: () => [[PR.cyl(0.06, 0.045, 0.1), '#8a5a3a', [0, 0.03, 0.03]], [PR.cyl(0.053, 0.053, 0.012), '#f1e3b8', [0, 0.078, 0.03]]]},
+  bowl: {how: 'cup', make: () => [[PR.cyl(0.12, 0.06, 0.09, 14), '#f4efe4', [0, 0.03, 0.04]], [new THREE.SphereGeometry(0.1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), '#fffdf6', [0, 0.07, 0.04], undefined, [1, 0.6, 1]]]},
+  baby: {how: 'arms', make: () => [[new THREE.CapsuleGeometry(0.11, 0.24, 4, 10), '#e7a1a8', [0, 0.05, 0.05], [0, 0, Math.PI / 2]], [new THREE.SphereGeometry(0.095, 12, 9), '#fbf6ee', [0.24, 0.1, 0.06]], [new THREE.SphereGeometry(0.1, 12, 7, 0, Math.PI * 2, 0, Math.PI / 2), '#e7a1a8', [0.255, 0.11, 0.05], [0, 0, -0.9]]]},
+  board: {how: 'table', make: () => [...PR.table(1.1, 0.55), [PR.box(0.5, 0.04, 0.32), '#d9b27a', [0, 0.02, 0]], [PR.cyl(0.035, 0.035, 0.24), '#6fae4f', [0.08, 0.075, 0], [0, 0, 1.57]], [PR.cyl(0.03, 0.03, 0.16), '#e8803a', [-0.14, 0.07, 0.05], [0, 0.5, 1.57]]]},
+  dough: {how: 'table', make: () => [...PR.table(1.1, 0.55), [new THREE.SphereGeometry(0.16, 14, 9), '#f3e6c8', [0, 0.05, 0], undefined, [1.25, 0.5, 1]]]},
+  qin: {how: 'table', make: () => [...PR.table(1.3, 0.42), [PR.box(1.15, 0.06, 0.2), '#3a241a', [0, 0.05, 0]], ...[-2, -1, 0, 1, 2].map((i) => [PR.box(1.1, 0.004, 0.004), '#f1e3b8', [0, 0.084, i * 0.03]] as Prt)]},
+  drum: {how: 'table', make: () => [[PR.cyl(0.34, 0.34, 0.42, 18), '#b23a2c', [0, -0.22, 0]], [PR.cyl(0.35, 0.35, 0.02, 18), '#f1e6cf', [0, 0, 0]], [PR.cyl(0.355, 0.355, 0.04, 18), '#d9b45a', [0, -0.05, 0]], ...[0, 1, 2].map((i) => [PR.box(0.05, 0.9, 0.05), DARKW, [Math.sin(i * 2.09) * 0.27, -0.72, Math.cos(i * 2.09) * 0.27]] as Prt)]},
+  crate: {how: 'push', make: () => [[PR.box(0.95, 0.72, 0.72), WOOD, [0, 0.36, 0]], ...[0.05, 0.67].map((y) => [PR.box(0.99, 0.07, 0.76), DARKW, [0, y, 0]] as Prt), ...[-0.46, 0.46].map((x) => [PR.box(0.07, 0.72, 0.76), DARKW, [x, 0.36, 0]] as Prt)]},
+  bow: {how: 'bow', make: () => [[new THREE.TorusGeometry(0.62, 0.016, 6, 20, 2.0), DARKW, [0, 0, -0.62], [0, -Math.PI / 2, -1]]]},
+};
+const propOf = (act: Act) => act.prop ?? MO[act.arms ?? '']?.prop ?? MO[act.do ?? '']?.prop ?? MO[act.gait ?? '']?.prop;
+
 // ---------------- clothes, hats and faces ----------------
 /** rows of scales or plates, repeated round the body */
 const plateTex = (kind: string, color: string, edge: string) => {
@@ -286,6 +319,7 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
   // name -> [geometry, count, colour, double sided]
   const C: Costume | undefined = A._costume, K: Look | undefined = A._look, sword = A.weapon === 'sword';
   const T = A._tone, fest = !!C && !!(T || A._big), big3 = !!C && !!A._big, FK: Look | undefined = K ?? (fest ? {brow: 5.5} : undefined);   // FK: whoever has a face
+  const props = useMemo(() => [...new Set(plan.map((p) => propOf(p.act)).filter((n) => n && PROPS[n]))] as string[], [plan]);
   const defs = useMemo(() => {
     const c = new THREE.Color(color), dark = c.clone().multiplyScalar(0.55), W = '#f6f1ea';
     if (C) {
@@ -344,12 +378,13 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
         if (big3) o.foot = [(() => { const g = G.foot.clone(); g.scale(1.3, 1.25, 1.12); return g; })(), 2 * N, C.boots];
       }
       if (A.carry === 'bowl') o.bowl = [propGeometry([[new THREE.CylinderGeometry(0.17, 0.08, 0.12, 14), '#f4efe4', [0, 0.05, 0]], [new THREE.CylinderGeometry(0.174, 0.172, 0.025, 14), '#3f6fa8', [0, 0.1, 0]], [new THREE.SphereGeometry(0.15, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), '#fffdf6', [0, 0.1, 0], undefined, [1, 0.6, 1]]]), N, '#ffffff', false, V];
+      for (const n of props) { o['prop-' + n] = [propGeometry(PROPS[n].make()), N, '#ffffff', true, V]; if (n === 'bow') { const st = new THREE.CylinderGeometry(0.004, 0.004, 1, 4); st.translate(0, 0.5, 0); o.string = [st, 2 * N, '#f4efe4']; o.arrow = [propGeometry([[PR.cyl(0.009, 0.009, 0.8, 5), WOOD, [0, 0.4, 0]], [new THREE.ConeGeometry(0.024, 0.08, 6), IRON, [0, 0.83, 0]], [PR.box(0.05, 0.1, 0.004), '#e5322b', [0, 0.06, 0]]]), N, '#ffffff', false, V]; } }
       return o as any as Record<string, [THREE.BufferGeometry, number, any, boolean?, any?]>;
     }
     return {torso: [G.torso, N, c], skirt: [G.skirt, N, dark, true], head: [G.head, N, W], helmet: [G.helmet, N, '#4a4650'], crest: [G.crest, N, c], eyes: [G.eyes, N, '#1c1a20'], limbU: [G.limbU, 2 * N, dark], limbL: [G.limbL, 2 * N, '#3a3238'],
       arm: [G.arm, 4 * N, W], hand: [G.hand, 2 * N, W], foot: [G.foot, 2 * N, '#2a2428'], spear: [G.spear, N, '#7a5230'], tip: [G.tip, N, '#e4e8ee'], plume: [G.plume, N, c], shield: [G.shield, N, dark, true], boss: [G.boss, N, '#d9b45a'],
       pole: [G.pole, N, '#5a3a22'], cloth: [G.cloth, N, c, true]} as Record<string, [THREE.BufferGeometry, number, any, boolean?, any?]>;
-  }, [G, N, color, JSON.stringify([C, K, A._wide, sword, T, big3, A.carry])]);
+  }, [G, N, color, JSON.stringify([C, K, A._wide, sword, T, big3, A.carry, props])]);
   const mats = useMemo(() => Object.fromEntries(Object.entries(defs).map(([k, d]) => [k, new THREE.MeshStandardMaterial({color: d[2], roughness: k === 'tip' || k === 'boss' ? 0.35 : 0.85, metalness: k === 'tip' || k === 'boss' || k === 'blade' ? 0.5 : 0, map: d[4]?.map ?? null, vertexColors: !!d[4]?.vertex, side: d[3] ? THREE.DoubleSide : THREE.FrontSide})])), [defs]);
   const refs = useRef<Record<string, THREE.InstancedMesh | null>>({});
   const feel: Feel | null = FK ? feelAt(A.acts, (a: any) => a.secs ?? 4, t, A.face) : null;
@@ -370,10 +405,11 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
     for (let i = 0; i < N; i++) {
       const e = 1 / 15, p = where(plan, i, t), p0 = where(plan, i, Math.max(0, t - e)), p1 = where(plan, i, t + e);
       const vx = p1.x - p0.x, vz = p1.z - p0.z, sp = Math.hypot(vx, vz) / (t < e ? e + t : 2 * e);
-      const go = sm((sp - 0.12) / 0.5), P = plan[p.k], act = P.act, s = t - P.t0 - P.move;
+      const P = plan[p.k], act = P.act, s = t - P.t0 - P.move;
       const gait = MO[act.gait === 'run' || sp > 3.4 ? 'run' : MO[act.gait ?? '']?.loop ? act.gait! : 'march'];
+      const own0 = (gait.stride * LEG * 30) / gait.frames.length, slow = own0 < 0.6 ? own0 / 0.9 : 1, go = sm((sp - 0.12 * slow) / (0.5 * slow));   // somebody who crawls is under way long before a walker is
       let ry = p.ry;
-      if (go > 0) { let d = Math.atan2(vx, vz) - ry; d = Math.atan2(Math.sin(d), Math.cos(d)); ry += d * go; }
+      if (go > 0) { let d = Math.atan2(vx, vz) + (gait.back ? Math.PI : 0) - ry; d = Math.atan2(Math.sin(d), Math.cos(d)); ry += d * go; }
       // doing: the drill (each rank a little later), repeated
       const name = MO[act.do ?? 'stand'] ? act.do ?? 'stand' : 'stand', step = act._step ?? 0, jit = (rnd(i) - 0.5) * 0.09;
       const own = s - (act.wave ?? 0) * P.slots[i].rank + (step || act._base ? 0 : jit) - step, merry = merryOf(name) || (act.arms && merryOf(act.arms)) ? (step ? 1 : sm(own / 0.35)) * (act.arms ? 1 : 1 - go) : 0;
@@ -482,11 +518,28 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
       const q = a.clone();
       if (spear) { const M = dir.clone(); for (const nm of ['spear', 'tip', 'plume']) placed(nm, q, M, side); } else for (const nm of ['spear', 'tip', 'plume']) put(nm, zero);
       if (shield) { at(LHA, b); b.addScaledVector(F, 0.09); for (const nm of ['shield', 'boss']) placed(nm, b.clone(), UP, F); } else for (const nm of ['shield', 'boss']) put(nm, zero);
-      if (sword) { const up = new THREE.Vector3(0, 1, 0), rest = new THREE.Vector3(0, -0.75, 0).addScaledVector(F, 0.65), dv = rest.lerp(up, cmd).lerp(F.clone().addScaledVector(up, 0.12), fall).normalize();
+      if (sword && propOf(act)) { put('blade', zero); put('hilt', zero); } else if (sword) { const up = new THREE.Vector3(0, 1, 0), rest = new THREE.Vector3(0, -0.75, 0).addScaledVector(F, 0.65), dv = rest.lerp(up, cmd).lerp(F.clone().addScaledVector(up, 0.12), fall).normalize();
         if (MO[name].blade || MO[act.arms ?? '']?.blade) {   // the form says where it points
 dv.lerp(at(TIP, new THREE.Vector3()).sub(q).normalize(), act.arms ? 1 : wIn * (1 - go)).normalize();
         }
          for (const nm of ['blade', 'hilt']) placed(nm, q, dv, side); }
+      for (const n of props) {   // only while they do it
+        const how = PROPS[n].how, nm = 'prop-' + n, r = at(RHA, new THREE.Vector3()), l = at(LHA, new THREE.Vector3()), walk = go > 0.5, w0 = MO[walk ? act.gait ?? '' : MO[act.arms ?? '']?.prop ? act.arms! : name], on = propOf(act) === n && (walk ? !!w0?.prop || !!act.arms : wIn > 0.6 || (B && propOf(B.act) === n));
+        if (!on) { put(nm, zero); if (n === 'bow') { put('string', zero); put('string', zero); put('arrow', zero); } continue; }
+        const fore = at(TIP, new THREE.Vector3()).sub(r).normalize(), mid = r.clone().add(l).multiplyScalar(0.5);
+        if (how === 'two') { const d = l.clone().sub(r), far = d.length(); placed(nm, r, fore.clone().multiplyScalar(1 - sm((far - 0.05) / 0.15)).addScaledVector(d.normalize(), sm((far - 0.05) / 0.15)), F); }
+        else if (how === 'fore') placed(nm, r, fore, UP.clone().multiplyScalar(-1).addScaledVector(F, -0.2));
+        else if (how === 'cup') { const tip = sm((r.y - J[NCK * 3 + 1] * LEG * big * 0.9) / 0.15); placed(nm, r, UP.clone().addScaledVector(F, n === 'cup' ? -0.9 * tip : 0), F); }
+        else if (how === 'arms') { const sd = l.clone().sub(r).setY(0).normalize(); placed(nm, mid, UP, n === 'sapling' ? F : sd.cross(UP)); }
+        else if (how === 'push') placed(nm, new THREE.Vector3(mid.x, 0, mid.z).addScaledVector(F, 0.4), UP, F);
+        else if (how === 'table') { const [h, z] = w0?.work ?? [0.9, 0.45], q0 = new THREE.Vector3(p.x, 0, p.z).addScaledVector(F, z * LEG * big + 0.05); if (act._base) q0.add(new THREE.Vector3(act._base[0] * cr + act._base[1] * sr, 0, -act._base[0] * sr + act._base[1] * cr).multiplyScalar(LEG * big)); q0.y = (h - (big3 ? J[1] * SQ : 0)) * LEG * big - (n === 'drum' ? 0.1 : 0.03); placed(nm, q0, UP, F); }
+        else {   // the bow: from the left hand, away from the right one
+          const d = l.clone().sub(r), far = d.length(), aim = far > 0.25 ? d.normalize() : F.clone(); placed(nm, l, UP.clone().addScaledVector(aim, -UP.dot(aim)), aim);
+          const u = UP.clone().addScaledVector(aim, -UP.dot(aim)).normalize(), nock = l.clone().addScaledVector(aim, -Math.max(0.18, Math.min(0.62, far)));
+          for (const d1 of [1, -1]) { const e = l.clone().addScaledVector(aim, -0.285).addScaledVector(u, d1 * 0.52); span('string', nock, e); }
+          if (far > 0.3) placed('arrow', nock, aim, u); else put('arrow', zero);
+        }
+      }
       if (A.carry) placed('bowl', a.clone().addScaledVector(F, 0.08), UP, F);
       if (flag) { const sway = Math.sin(t * 2 + i) * 0.05, uu = new THREE.Vector3(sway, 1, 0); placed('pole', q, uu, F); const wd = new THREE.Vector3(Math.sin(t * 1.7 + i) * 0.35, 0, 1); placed('cloth', q, uu, wd); } else { put('pole', zero); put('cloth', zero); }
     }

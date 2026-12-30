@@ -369,6 +369,21 @@ def held(Q, at):
 MADE = {"salute": salute, "kowtow": kowtow, "sword": sword}
 
 
+def cycle(P, lo=20, hi=62):
+    """The stretch of a walk that joins best with itself (start, length): the same pose again, facing the same way, some way on."""
+    Q, best = P.copy(), None
+    Q[:, :, [0, 2]] -= P[:, :1, [0, 2]]
+    for n in range(lo, min(hi, len(P) - 6)):
+        e = np.abs(Q[:-n] - Q[n:]).mean((1, 2))
+        e = np.convolve(e, np.ones(5) / 5, "valid")
+        far = np.linalg.norm((P[n:, 0] - P[:-n, 0])[:, [0, 2]], axis=1)[:len(e)]
+        e = np.where(far > 0.25, e, 9)
+        i = int(e.argmin())
+        if best is None or e[i] < best[0]:
+            best = (float(e[i]), i, n)
+    return best
+
+
 def free(m, src, at=None):
     """One person."""
     if m.get("made"):
@@ -377,13 +392,22 @@ def free(m, src, at=None):
     if at:
         a, b = a + at[0] / FPS, a + (at[0] + at[1] - 1) / FPS
     P = take(src, m["clip"], a, b)
+    if m.get("loop") and not at:
+        err, i, n = cycle(P, *m.get("cycle", (20, 62)))
+        print(f"    {m['clip']} cycle {n / FPS:.2f}s from {a + i / FPS:.1f}, join error {err:.3f}")
+        P, at = P[i:i + n], (i, n)
     if not at:
-        Q = put(P, P[0, 0, [0, 2]], facing(P, m.get("face_frames", 8)))
+        if m.get("rate"):
+            i = np.arange(0, len(P) - 1, m["rate"])
+            k = i.astype(int)
+            P = P[k] + (P[k + 1] - P[k]) * (i - k)[:, None, None]
+        d = (P[-1, 0] - P[0, 0])[[0, 2]] if m.get("way") == "go" else facing(P, m.get("face_frames", 8))
+        Q = put(P, P[0, 0, [0, 2]], d / np.hypot(*d))
         Q = held(Q, m["hold"]) if m.get("hold") else Q
         return {"frames": Q if m.get("once") else join(Q)}
     go = (P[-1, 0] - P[0, 0])[[0, 2]] * len(P) / (len(P) - 1)
     P[:, :, [0, 2]] -= (np.arange(len(P)) / len(P))[:, None, None] * go
-    return {"loop": True, "stride": round(float(np.hypot(*go)), 3), "frames": join(put(P, P[:, 0, [0, 2]].mean(0), go / np.hypot(*go)), 5)}
+    return {"loop": True, "stride": round(float(np.hypot(*go)), 3), "frames": join(put(P, P[:, 0, [0, 2]].mean(0), go / np.hypot(*go) * (-1 if m.get("back") else 1)), 5)}
 
 
 def two(m, src):
@@ -404,11 +428,19 @@ def two(m, src):
         P = [take(src, c, m["from"], m.get("to3", m["to"]), sum(L) / 2) for c in m["pair"]]
         n = min(map(len, P))
         P = [p[:n] for p in P]
-        line = (P[1][:, 0] - P[0][:, 0]).mean(0)[[0, 2]]
+        line = (P[1][:, 0] - P[0][:, 0])[:5 if m.get("line") == "start" else None].mean(0)[[0, 2]]
         line /= np.hypot(*line)
         mid = (P[0][:, 0] + P[1][:, 0]).mean(0)[[0, 2]] / 2
         Q = [put(P[0], mid, line), put(P[1], mid, -line)]
-    if m.get("apart"):                                     # big heads need more room than the two had
+    if m.get("line") == "start":                           # they circle: apart along the line between them at every moment
+        v = Q[1][:, 0, [0, 2]] * -1 - Q[0][:, 0, [0, 2]]
+        far = np.linalg.norm(v, axis=1, keepdims=True)
+        more = v / np.maximum(far, 0.3) * np.clip(m.get("room", 1.0) - far, 0, 1) / 2
+        k = np.ones(9) / 9
+        more = np.stack([np.convolve(np.pad(more[:, c], 4, mode="edge"), k, "valid") for c in (0, 1)], 1)
+        for q in Q:                                         # (each in their own view: the same shift reads the same way in both)
+            q[:, :, [0, 2]] -= more[:, None]
+    elif m.get("apart"):                                   # big heads need more room than the two had
         for q in Q:
             q[:, :, 2] -= m["apart"] / 2
     if m.get("touch"):                                     # the wrists were recorded, the hands meet between them
@@ -429,14 +461,44 @@ def two(m, src):
                 more[j, RHA, 1] += y
                 more[j, REL, 1] += y * 0.45
             Q[i] = np.concatenate([q, more])
-    return Q
+    return [held(q, m["hold"]) for q in Q] if m.get("hold") else Q
 
 
 def pack(Q):
     return [[round(float(v), 2) for v in f.reshape(-1)] for f in Q]
 
 
-META = ("once", "arms", "legs", "hands", "blade", "hits", "sway", "exact")
+META = ("once", "arms", "legs", "hands", "blade", "hits", "sway", "exact", "back", "prop")
+
+
+DOC = STUDIO.parent / "skills" / "animation-studio" / "references" / "zh-CN" / "acting.md"
+PROP = {"axe": "斧", "hoe": "锄", "broom": "扫帚", "oar": "桨", "sapling": "树苗", "hammer": "锤", "saw": "锯", "brush": "毛笔", "rod": "鱼竿", "needle": "布", "cup": "杯",
+        "bowl": "碗", "baby": "襁褓", "board": "砧板和桌", "dough": "面团和桌", "qin": "琴和桌", "drum": "鼓", "crate": "箱子", "bow": "弓箭"}
+
+
+def catalogue(defs, army):
+    """The table of motions in acting.md, written again from what there is."""
+    order, rows = [], {}
+    for k, m in defs.items():
+        v = army.get(k) or army[k + ".a"]
+        two_ = k not in army
+        t = ["两人一组，写在 duos"] if two_ else []
+        if v["loop"]:
+            t.append("走法，写在 `gait`；能换上身" + ("；面朝前、往后退" if m.get("back") else ""))
+        t += ["能配在别的下身上"] if m.get("arms") else []
+        t += ["能换上身"] if m.get("legs") else []
+        t += ["做完停在最后一个姿势"] if m.get("once") and not two_ else []
+        t += ["自带" + PROP[m["prop"]]] if m.get("prop") else []
+        t += ["配 `weapon = \"sword\"`"] if m.get("blade") else []
+        t += ["会自动放凳子"] if m.get("seat") else []
+        rows.setdefault(m["group"], []).append(f"`{k}` {m['zh']} | {len(v['frames']) / FPS:.1f} 秒；{'、'.join(t) or '全身一起做'} |")
+    head = "| 类别 | 动作 | 说明 |\n|---|---|---|\n"
+    s = DOC.read_text(encoding="utf-8")
+    i = s.index(head) + len(head)
+    j = s.index("\n\n", i)
+    out = [f"| {g if n == 0 else ''} | {r}" for g, L in rows.items() for n, r in enumerate(L)]
+    DOC.write_text(s[:i] + "\n".join(out) + s[j:], encoding="utf-8")
+    print(DOC.name, len(defs), "motions")
 
 
 def main():
@@ -468,6 +530,9 @@ def main():
             v.update({x: m[x] for x in META if x in m})
             if m.get("made") == "duel":
                 v["hits"] = choreo.HITS
+            if m.get("prop"):                            # where the hands work: how high, how far in front
+                H = np.array(v["frames"])
+                v["work"] = [round(float(np.percentile(np.minimum(H[:, RHA * 3 + 1], H[:, LHA * 3 + 1]), 15)), 2), round(float(np.median(H[:, RHA * 3 + 2] + H[:, LHA * 3 + 2]) / 2), 2)]
             if m.get("seat") in (True, n[-1:]):          # where the stool stands: under the hips when they are lowest
                 H = np.array(v["frames"])[:, :3]
                 low = H[H[:, 1] < H[:, 1].min() + 0.06].mean(0)
@@ -476,6 +541,7 @@ def main():
         v.pop("at", None)
     OUT3.write_text(json.dumps({"joints": JOINTS, "motions": army}, separators=(",", ":")))
     print(OUT3.name, OUT3.stat().st_size // 1024, "KB", len(army), {k: v["stride"] for k, v in army.items() if v["loop"]})
+    catalogue(defs, army)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps({"channels": CH, "motions": out}, separators=(",", ":")))
     print(OUT, OUT.stat().st_size // 1024, "KB")

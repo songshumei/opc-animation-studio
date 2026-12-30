@@ -202,6 +202,10 @@ def _go_together(act, who):
     for k, v in (("do", do), ("arms", arms), ("gait", act.get("gait"))):
         if v and v not in M and not (k == "do" and v == "command"):
             raise RuntimeError(f"{who}：没有「{v}」这个动作（{k}）。" + ("双人动作写在 duos 里。" if v + ".a" in M else f"有：{'、'.join(names)}"))
+    if act.get("prop"):
+        have = re.findall(r"^  (\w+): \{how:", (RENDER / "src/three/Army.tsx").read_text(encoding="utf-8"), re.M)
+        if act["prop"] not in have:
+            raise RuntimeError(f"{who}：没有「{act['prop']}」这种道具。有：{'、'.join(have)}（空着手写 prop = \"\"）")
     if act.get("gait") and not M[act["gait"]]["loop"]:
         raise RuntimeError(f"{who}：gait 只能是走法：{'、'.join(k for k in names if M[k]['loop'])}")
     if arms:

@@ -52,7 +52,7 @@ clip = "111_17"
 from = 0.45
 to = 3.3
 events = {grab = 1.25}
-group = "干活说话"
+group = "干活"
 once = true
 hands = true
 
@@ -63,7 +63,7 @@ clip = "115_06"
 from = 0.35
 to = 1.5
 events = {grab = 0.55}
-group = "干活说话"
+group = "干活"
 once = true
 hands = true
 
@@ -75,7 +75,7 @@ from = 7.3
 to = 10.7
 reverse = true
 events = {impact = 1.5}
-group = "悲伤倒地"
+group = "坐躺绊"
 once = true
 hands = true
 
@@ -85,7 +85,7 @@ en = "Up from hands and knees"
 clip = "114_02"
 from = 7.3
 to = 11.4
-group = "悲伤倒地"
+group = "坐躺绊"
 once = true
 hands = true
 
@@ -301,7 +301,7 @@ en = "Argue, waving the hands"
 clip = "80_48"
 from = 1.8
 to = 8.0
-group = "干活说话"
+group = "说话手势"
 arms = true
 hands = true
 
@@ -312,7 +312,7 @@ clip = "79_72"
 from = 0.4
 to = 5.2
 join = true
-group = "悲伤倒地"
+group = "情绪"
 arms = true
 hands = true
 exact = true
@@ -358,7 +358,7 @@ from = 0.6
 to = 6.9
 dim = "3d"
 join = true
-group = "欢喜"
+group = "情绪"
 arms = true
 hands = true
 
@@ -370,7 +370,7 @@ from = 0.9
 to = 3.15
 dim = "3d"
 join = true
-group = "欢喜"
+group = "情绪"
 arms = true
 hands = true
 
@@ -382,7 +382,7 @@ from = 0.6
 to = 2.5
 dim = "3d"
 join = true
-group = "欢喜"
+group = "玩乐"
 hands = true
 
 [chicken]
@@ -393,7 +393,7 @@ from = 0.5
 to = 10.2
 dim = "3d"
 join = true
-group = "欢喜"
+group = "舞蹈"
 arms = true
 hands = true
 
@@ -405,7 +405,7 @@ from = 4.4
 to = 9.4
 dim = "3d"
 join = true
-group = "欢喜"
+group = "舞蹈"
 legs = true
 hands = true
 
@@ -416,7 +416,7 @@ clip = "90_17"
 from = 2.8
 to = 4.9
 dim = "3d"
-group = "悲伤倒地"
+group = "坐躺绊"
 once = true
 hands = true
 
@@ -427,7 +427,7 @@ clip = "90_18"
 from = 0.5
 to = 2.3
 dim = "3d"
-group = "悲伤倒地"
+group = "坐躺绊"
 once = true
 hands = true
 
@@ -491,3 +491,968 @@ dim = "3d"
 group = "舞蹈"
 once = true
 hands = true
+
+# ---- 2026-12-30, second batch (3D only) ----
+#   back      they go backwards, facing where they came from;   prop  what is in the hands (Army.tsx PROPS; act.prop = "" for empty hands)
+#   way       "go": forward is where the motion carries them, not where the hips look at the start
+#   rate      played faster than it was recorded;   line = "start"  the two circle: their line is the one they begin on, and they keep `room` leg lengths between them
+
+[sneak]
+zh = "蹑手蹑脚"
+en = "Sneak"
+clip = "120_09"
+from = 1.8
+to = 9.6
+dim = "3d"
+group = "走跑"
+loop = true
+
+[limp]
+zh = "拖着伤腿走"
+en = "Drag a bad leg"
+clip = "91_25"
+from = 3.0
+to = 24.0
+dim = "3d"
+group = "走跑"
+loop = true
+
+[clutch]
+zh = "捂着肚子走"
+en = "Walk, hurt in the stomach"
+clip = "91_26"
+from = 3.0
+to = 16.0
+dim = "3d"
+group = "走跑"
+loop = true
+
+[drunk]
+zh = "醉步"
+en = "Drunken walk"
+clip = "91_09"
+from = 3.0
+to = 43.0
+dim = "3d"
+group = "走跑"
+loop = true
+cycle = [40, 100]
+
+[old-man]
+zh = "老人弯腰走"
+en = "Old man's walk"
+clip = "137_33"
+from = 1.5
+to = 24.0
+dim = "3d"
+group = "走跑"
+loop = true
+
+[swagger]
+zh = "大摇大摆"
+en = "Swagger"
+clip = "91_33"
+from = 2.0
+to = 21.0
+dim = "3d"
+group = "走跑"
+loop = true
+
+[scared-walk]
+zh = "战战兢兢地走"
+en = "Frightened walk"
+clip = "91_32"
+from = 4.0
+to = 29.0
+dim = "3d"
+group = "走跑"
+loop = true
+
+[angry-walk]
+zh = "怒冲冲地走"
+en = "Angry walk"
+clip = "17_01"
+from = 0.0
+to = 52.0
+dim = "3d"
+group = "走跑"
+loop = true
+
+[happy-walk]
+zh = "高兴地走"
+en = "Happy walk"
+clip = "142_08"
+from = 2.0
+to = 24.0
+dim = "3d"
+group = "走跑"
+loop = true
+
+[shy-walk]
+zh = "害羞地走"
+en = "Shy walk"
+clip = "91_20"
+from = 3.0
+to = 20.0
+dim = "3d"
+group = "走跑"
+loop = true
+
+[hurry]
+zh = "赶路"
+en = "Hurry"
+clip = "91_17"
+from = 2.0
+to = 12.0
+dim = "3d"
+group = "走跑"
+loop = true
+
+[back-away]
+zh = "倒退着走"
+en = "Walk backwards"
+clip = "111_01"
+from = 0.0
+to = 8.2
+dim = "3d"
+group = "走跑"
+loop = true
+back = true
+
+[crawl]
+zh = "爬着走"
+en = "Crawl"
+clip = "111_03"
+from = 4.4
+to = 10.0
+dim = "3d"
+group = "走跑"
+loop = true
+
+[stop-short]
+zh = "急停"
+en = "Stop short"
+clip = "16_08"
+from = 0.0
+to = 1.7
+dim = "3d"
+group = "走跑"
+hands = true
+once = true
+
+[leap-over]
+zh = "跑着跳过去"
+en = "Run and leap over"
+clip = "127_25"
+from = 0.1
+to = 1.5
+dim = "3d"
+group = "过障碍"
+hands = true
+once = true
+
+[duck-under]
+zh = "跑着钻过去"
+en = "Run and duck under"
+clip = "127_29"
+from = 0.1
+to = 1.5
+dim = "3d"
+group = "过障碍"
+hands = true
+once = true
+
+[dive-roll]
+zh = "扑地翻滚"
+en = "Dive and roll"
+clip = "127_23"
+from = 0.1
+to = 2.2
+dim = "3d"
+group = "过障碍"
+hands = true
+once = true
+
+[scared]
+zh = "害怕发抖"
+en = "Scared"
+clip = "79_73"
+from = 1.0
+to = 6.6
+dim = "3d"
+group = "情绪"
+hands = true
+arms = true
+sway = true
+
+[startled]
+zh = "吓得蹦开"
+en = "Startled, jumps away"
+clip = "120_15"
+from = 6.2
+to = 11.0
+dim = "3d"
+group = "情绪"
+hands = true
+once = true
+
+[overjoyed]
+zh = "高兴得手舞足蹈"
+en = "Overjoyed"
+clip = "79_69"
+from = 0.8
+to = 6.0
+dim = "3d"
+group = "情绪"
+hands = true
+
+[sad]
+zh = "伤心垂头"
+en = "Sad"
+clip = "79_71"
+from = 0.7
+to = 7.8
+dim = "3d"
+group = "情绪"
+hands = true
+
+[cold]
+zh = "冻得搓手"
+en = "Freezing"
+clip = "80_41"
+from = 1.6
+to = 7.8
+dim = "3d"
+group = "情绪"
+hands = true
+arms = true
+sway = true
+
+[think]
+zh = "托腮沉思"
+en = "The thinker"
+clip = "74_12"
+from = 0.0
+to = 2.4
+dim = "3d"
+group = "情绪"
+hands = true
+once = true
+seat = true
+
+[teach]
+zh = "讲课比划"
+en = "Teach"
+clip = "80_14"
+from = 1.4
+to = 12.8
+dim = "3d"
+group = "说话手势"
+hands = true
+arms = true
+
+[direct]
+zh = "挥手指挥"
+en = "Direct people"
+clip = "13_27"
+from = 1.6
+to = 13.0
+dim = "3d"
+group = "说话手势"
+hands = true
+arms = true
+
+[peer]
+zh = "猫腰张望"
+en = "Peer about, crouching"
+clip = "139_01"
+from = 1.2
+to = 9.0
+dim = "3d"
+group = "说话手势"
+hands = true
+
+[wait]
+zh = "等得不耐烦"
+en = "Wait, restless"
+clip = "137_28"
+from = 7.0
+to = 21.0
+dim = "3d"
+group = "说话手势"
+hands = true
+
+[eat]
+zh = "端碗吃饭"
+en = "Eat"
+clip = "79_12"
+from = 1.0
+to = 7.2
+dim = "3d"
+group = "吃喝起居"
+hands = true
+arms = true
+prop = "bowl"
+
+[drink]
+zh = "喝水"
+en = "Drink"
+clip = "79_38"
+from = 0.6
+to = 4.2
+dim = "3d"
+group = "吃喝起居"
+hands = true
+arms = true
+prop = "cup"
+
+[gulp]
+zh = "仰头痛饮"
+en = "Drain a cup"
+clip = "79_33"
+from = 0.8
+to = 4.4
+dim = "3d"
+group = "吃喝起居"
+hands = true
+arms = true
+prop = "cup"
+
+[yawn]
+zh = "伸懒腰打哈欠"
+en = "Stretch and yawn"
+clip = "143_30"
+from = 0.2
+to = 2.9
+dim = "3d"
+group = "吃喝起居"
+hands = true
+arms = true
+
+[comb]
+zh = "梳头"
+en = "Comb the hair"
+clip = "79_84"
+from = 0.6
+to = 6.6
+dim = "3d"
+group = "吃喝起居"
+hands = true
+arms = true
+
+[dress]
+zh = "穿外衣"
+en = "Put on a coat"
+clip = "79_23"
+from = 0.8
+to = 5.5
+dim = "3d"
+group = "吃喝起居"
+hands = true
+arms = true
+
+[write]
+zh = "提笔写字"
+en = "Write on a wall"
+clip = "79_31"
+from = 0.6
+to = 4.3
+dim = "3d"
+group = "吃喝起居"
+hands = true
+arms = true
+prop = "brush"
+
+[baby]
+zh = "抱着孩子哄"
+en = "Hold a baby"
+clip = "79_89"
+from = 0.8
+to = 6.4
+dim = "3d"
+group = "吃喝起居"
+hands = true
+arms = true
+prop = "baby"
+
+[chop]
+zh = "劈柴"
+en = "Chop wood"
+clip = "79_01"
+from = 0.4
+to = 4.0
+dim = "3d"
+group = "干活"
+hands = true
+prop = "axe"
+
+[dig]
+zh = "锄地"
+en = "Dig"
+clip = "79_04"
+from = 0.8
+to = 6.9
+dim = "3d"
+group = "干活"
+hands = true
+prop = "hoe"
+
+[sweep]
+zh = "扫地"
+en = "Sweep"
+clip = "79_55"
+from = 1.2
+to = 4.8
+dim = "3d"
+group = "干活"
+hands = true
+prop = "broom"
+
+[cut]
+zh = "切菜"
+en = "Chop vegetables"
+clip = "79_10"
+from = 0.6
+to = 5.5
+dim = "3d"
+group = "干活"
+hands = true
+arms = true
+prop = "board"
+
+[knead]
+zh = "和面"
+en = "Knead dough"
+clip = "79_14"
+from = 0.3
+to = 5.5
+dim = "3d"
+group = "干活"
+hands = true
+arms = true
+prop = "dough"
+
+[sew]
+zh = "缝衣"
+en = "Sew"
+clip = "79_05"
+from = 1.4
+to = 7.8
+dim = "3d"
+group = "干活"
+hands = true
+arms = true
+prop = "needle"
+
+[plant]
+zh = "栽树"
+en = "Plant a tree"
+clip = "79_26"
+from = 1.0
+to = 8.2
+dim = "3d"
+group = "干活"
+hands = true
+prop = "sapling"
+
+[hammer]
+zh = "敲钉子"
+en = "Hammer"
+clip = "62_07"
+from = 2.3
+to = 7.0
+dim = "3d"
+group = "干活"
+hands = true
+prop = "hammer"
+
+[saw]
+zh = "锯木头"
+en = "Saw"
+clip = "62_03"
+from = 3.6
+to = 8.6
+dim = "3d"
+group = "干活"
+hands = true
+prop = "saw"
+
+[push]
+zh = "推重物"
+en = "Push something heavy"
+clip = "81_05"
+from = 3.4
+to = 10.4
+cycle = [36, 75]
+dim = "3d"
+group = "干活"
+loop = true
+prop = "crate"
+
+[drag]
+zh = "倒着拖重物"
+en = "Drag something heavy"
+clip = "81_08"
+from = 3.8
+to = 11.4
+dim = "3d"
+group = "干活"
+loop = true
+back = true
+prop = "crate"
+
+[row]
+zh = "划船"
+en = "Row"
+clip = "79_95"
+from = 0.8
+to = 7.1
+dim = "3d"
+group = "干活"
+hands = true
+arms = true
+prop = "oar"
+
+[fish]
+zh = "钓鱼"
+en = "Fish"
+clip = "79_34"
+from = 0.8
+to = 5.5
+dim = "3d"
+group = "干活"
+hands = true
+arms = true
+once = true
+prop = "rod"
+
+[knock]
+zh = "拍门"
+en = "Bang on a door"
+clip = "82_16"
+from = 1.2
+to = 9.8
+dim = "3d"
+group = "干活"
+hands = true
+arms = true
+
+[shoot]
+zh = "拉弓射箭"
+en = "Draw a bow and shoot"
+clip = "79_86"
+from = 0.8
+to = 4.7
+dim = "3d"
+group = "打斗"
+hands = true
+prop = "bow"
+
+[tai-chi]
+zh = "太极"
+en = "Tai chi"
+clip = "12_04"
+from = 62.0
+to = 77.0
+dim = "3d"
+group = "打斗"
+hands = true
+rate = 1.6
+
+[karate]
+zh = "打一套拳"
+en = "A set of blows and stances"
+clip = "135_01"
+from = 24.0
+to = 34.2
+dim = "3d"
+group = "打斗"
+hands = true
+
+[flying-kick]
+zh = "飞踢"
+en = "Flying kick"
+clip = "90_05"
+from = 0.9
+to = 3.5
+dim = "3d"
+group = "打斗"
+hands = true
+once = true
+way = "go"
+
+[dodge]
+zh = "躲闪"
+en = "Dodge"
+clip = "76_03"
+from = 1.0
+to = 8.8
+dim = "3d"
+group = "打斗"
+hands = true
+
+[throw]
+zh = "投掷"
+en = "Throw"
+clip = "111_33"
+from = 12.8
+to = 14.4
+dim = "3d"
+group = "打斗"
+hands = true
+arms = true
+
+[backflip]
+zh = "后空翻"
+en = "Backflip"
+clip = "88_01"
+from = 0.0
+to = 1.6
+dim = "3d"
+group = "打斗"
+hands = true
+once = true
+
+[face-plant]
+zh = "直挺挺扑倒"
+en = "Fall flat on the face"
+clip = "90_16"
+from = 2.0
+to = 4.4
+dim = "3d"
+group = "坐躺绊"
+hands = true
+once = true
+
+[lie-down]
+zh = "躺下"
+en = "Lie down"
+clip = "111_12"
+from = 0.3
+to = 10.0
+dim = "3d"
+group = "坐躺绊"
+hands = true
+once = true
+
+[get-up]
+zh = "从地上爬起来"
+en = "Get up from lying"
+clip = "140_08"
+from = 0.8
+to = 5.8
+dim = "3d"
+group = "坐躺绊"
+hands = true
+once = true
+
+[sit-ground]
+zh = "坐在地上歇着"
+en = "Sit on the ground"
+clip = "82_05"
+from = 0.0
+to = 10.0
+dim = "3d"
+group = "坐躺绊"
+hands = true
+sway = true
+
+[stumble]
+zh = "踉跄"
+en = "Stumble"
+clip = "104_13"
+from = 0.3
+to = 4.4
+dim = "3d"
+group = "坐躺绊"
+hands = true
+once = true
+way = "go"
+
+[qin]
+zh = "弹琴"
+en = "Play the zither"
+clip = "79_19"
+from = 0.8
+to = 5.2
+dim = "3d"
+group = "玩乐"
+hands = true
+arms = true
+prop = "qin"
+
+[drum]
+zh = "打鼓"
+en = "Drum"
+clip = "79_18"
+from = 0.8
+to = 5.9
+dim = "3d"
+group = "玩乐"
+hands = true
+arms = true
+prop = "drum"
+
+[cartwheel]
+zh = "侧手翻"
+en = "Cartwheels"
+clip = "87_05"
+from = 0.0
+to = 3.9
+dim = "3d"
+group = "玩乐"
+hands = true
+once = true
+way = "go"
+
+[hopscotch]
+zh = "跳房子"
+en = "Hopscotch"
+clip = "143_31"
+from = 0.4
+to = 3.0
+dim = "3d"
+group = "玩乐"
+hands = true
+once = true
+
+[monkey]
+zh = "学猴子"
+en = "Play the monkey"
+clip = "79_49"
+from = 0.9
+to = 7.6
+dim = "3d"
+group = "玩乐"
+hands = true
+
+[ballet]
+zh = "芭蕾：大跳和旋转"
+en = "Ballet: grand jete and turn"
+clip = "05_17"
+from = 2.2
+to = 8.2
+dim = "3d"
+group = "舞蹈"
+hands = true
+once = true
+
+[arabesque]
+zh = "芭蕾：迎风展翅"
+en = "Ballet: arabesque"
+clip = "05_09"
+from = 4.3
+to = 9.3
+dim = "3d"
+group = "舞蹈"
+hands = true
+once = true
+
+[pirouette]
+zh = "芭蕾：转圈踢腿"
+en = "Ballet: turning leaps"
+clip = "05_18"
+from = 9.9
+to = 15.0
+dim = "3d"
+group = "舞蹈"
+hands = true
+once = true
+
+[modern]
+zh = "现代舞：翻身、旋转、腾跃"
+en = "Modern dance: wheel, spin, leap"
+clip = "05_06"
+from = 0.0
+to = 5.4
+dim = "3d"
+group = "舞蹈"
+hands = true
+once = true
+
+[modern-fold]
+zh = "现代舞：舒展再蜷缩"
+en = "Modern dance: open, then curl in"
+clip = "49_10"
+from = 0.4
+to = 5.0
+dim = "3d"
+group = "舞蹈"
+hands = true
+once = true
+
+[modern-lean]
+zh = "现代舞：探身亮相"
+en = "Modern dance: lean and reach"
+clip = "49_12"
+from = 1.6
+to = 6.4
+dim = "3d"
+group = "舞蹈"
+hands = true
+once = true
+
+[whirl]
+zh = "旋转舞"
+en = "Whirling dance"
+clip = "55_01"
+from = 0.0
+to = 9.0
+dim = "3d"
+group = "舞蹈"
+hands = true
+
+[lambada]
+zh = "伦巴达"
+en = "Lambada"
+clip = "55_02"
+from = 4.0
+to = 10.0
+dim = "3d"
+group = "舞蹈"
+hands = true
+
+[charleston]
+zh = "查尔斯顿舞"
+en = "Charleston"
+clip = "93_03"
+from = 0.4
+to = 3.1
+dim = "3d"
+group = "舞蹈"
+hands = true
+
+[breakdance-floor]
+zh = "霹雳舞：地板动作"
+en = "Breakdance: floor work"
+clip = "85_12"
+from = 18.0
+to = 28.6
+dim = "3d"
+group = "舞蹈"
+hands = true
+once = true
+
+[moonwalk]
+zh = "太空步"
+en = "Moonwalk"
+clip = "90_32"
+from = 2.0
+to = 6.0
+dim = "3d"
+group = "舞蹈"
+loop = true
+back = true
+
+[high-five]
+zh = "击掌"
+en = "High five"
+pair = ["20_11", "21_11"]
+from = 0.75
+to = 1.4
+dim = "3d"
+group = "双人"
+hands = true
+once = true
+apart = 0.4
+hold = [[0.55, 0.35]]
+
+[bump]
+zh = "撞上人"
+en = "Stumble into somebody"
+pair = ["22_12", "23_12"]
+from = 0.0
+to = 2.4
+dim = "3d"
+group = "双人"
+hands = true
+once = true
+apart = 0.3
+
+[share-drink]
+zh = "递酒同饮"
+en = "Pass a drink, both drink"
+pair = ["22_13", "23_13"]
+from = 0.0
+to = 7.6
+dim = "3d"
+group = "双人"
+hands = true
+sway = true
+prop = "cup"
+
+[wrestle]
+zh = "掰手腕较劲"
+en = "Arm wrestle"
+pair = ["22_17", "23_17"]
+from = 0.4
+to = 6.6
+dim = "3d"
+group = "双人"
+hands = true
+once = true
+apart = 0.15
+
+[stare-down]
+zh = "俯身逼视"
+en = "Lean over and stare down"
+pair = ["22_18", "23_18"]
+from = 0.0
+to = 4.4
+dim = "3d"
+group = "双人"
+hands = true
+once = true
+seat = "b"
+apart = 0.3
+
+[menace]
+zh = "扬手要打人"
+en = "Threaten to strike"
+pair = ["22_20", "23_20"]
+from = 0.0
+to = 3.1
+dim = "3d"
+group = "双人"
+hands = true
+once = true
+seat = "b"
+apart = 0.2
+
+[last-seat]
+zh = "抢座位"
+en = "Scramble for the last seat"
+pair = ["18_13", "19_13"]
+from = 0.2
+to = 3.8
+dim = "3d"
+group = "双人"
+hands = true
+once = true
+seat = "b"
+
+[salsa]
+zh = "萨尔萨双人舞"
+en = "Salsa"
+pair = ["60_05", "61_05"]
+from = 2.6
+to = 12.0
+dim = "3d"
+group = "双人"
+hands = true
+once = true
+line = "start"
+room = 1.05
+
+[salsa-turns]
+zh = "萨尔萨：连续转圈"
+en = "Salsa: turn after turn"
+pair = ["60_12", "61_12"]
+from = 0.6
+to = 11.6
+dim = "3d"
+group = "双人"
+hands = true
+once = true
+line = "start"
+room = 1.05
