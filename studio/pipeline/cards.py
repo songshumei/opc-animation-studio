@@ -36,7 +36,7 @@ STYLE = "actor"
 TEMPLATES = ("actor", "army3d")
 STYLE_INFO = {"name": "会演戏的小人（引擎画，不花钱）", "engine": "actor", "figure": "", "scene": ""}
 PREVIEWS = PUBLIC_LIBRARY / "previews"   # pictures for the picker: costumes/<id>.jpg, places/<id>.jpg, _index.json (what they were drawn from)
-TONE = ("face", "grin", "blush", "sat", "light", "sky")   # what a tone sets, and a scene or shot may fine-tune
+TONE = ("face", "act", "grin", "blush", "sat", "light", "sky")   # what a tone sets, and a scene or shot may fine-tune
 FIXED = ("_look", "_costume", "_wide", "scarf", "skin", "color")
 
 

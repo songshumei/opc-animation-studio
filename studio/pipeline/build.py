@@ -90,6 +90,11 @@ def _adopt(clip, stamp, fp, fp_old) -> bool:
     return False
 
 
+# Renderer changes that leave every exported frame as it was: the code's new hash -> the one it counts as, so nothing is rendered again.
+# An entry stops mattering by itself at the next change.
+SAME_PICTURE = {"6d87a5c6cd8a": "4bc735f9c0dd"}   # 2026-12-30 shot.tsx: a 3D scene keeps its canvas when a transition ends (preview only)
+
+
 def code_hashes():
     """template -> hash of the renderer code that template uses (see the caching note at the top)."""
     import re
@@ -97,6 +102,7 @@ def code_hashes():
     three = src / "three"
     common = [f for f in sorted(src.rglob("*.ts*")) if three not in f.parents] + [LIBRARY / "geo" / "places.json"]
     base = _hash_files(common)
+    base = SAME_PICTURE.get(base, base)
     scenes = (src / "scenes.tsx").read_text(encoding="utf-8")
     comp_file = {m[0]: three / f"{m[1]}.tsx" for m in re.findall(r"import \{(\w+)\} from '\./three/(\w+)'", scenes)}
     per = {}
@@ -603,6 +609,7 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
     toned = bool(pdef.get("tone") or scene_tone or any(s["template"] == "army3d" and s.get("params", {}).get("tone") for s in shots))
     heads = pdef.get("heads") or ("big" if toned else "real")
     prev_pic = None    # the shot before as a picture (template, params, camera…), for two-sided transitions (fx/transitions.tsx)
+    P_last_tr = ""
     for s in shots:
         notes = []
         tm = timing[s["line"]]
@@ -818,6 +825,10 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
             spec["wm"] = {"text": str(meta["watermark"]).strip(), "a": float(meta.get("watermark_alpha", 0.03))}
         if s.get("look"):
             spec["look"] = s["look"]  # 背景氛围 (fx/looks.tsx)
+        fades = (s.get("transition") or "") if isinstance(s.get("transition"), str) else (s.get("transition") or {}).get("kind", "")
+        if fades in ("fade", "flash") and fades == P_last_tr:
+            notes.append(f"连着两镜都用 {fades}，切换时会一闪一闪；同一段里用 cut，换时间换地点用 dissolve")
+        P_last_tr = fades
         if prev_pic and fxlib.needs_prev(s.get("transition")):
             spec["prev"] = prev_pic   # drawn frozen on its last frame under the transition; part of the fingerprint
         if size != ASPECTS["16:9"]:

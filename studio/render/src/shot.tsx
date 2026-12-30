@@ -199,10 +199,13 @@ export const ShotView: React.FC<{spec: ShotSpec}> = ({spec}) => {
         })}
           </AbsoluteFill>
         );
-        if (tr.kind === 'cut' || f >= trLen) return B;
+        // a 3D scene stays inside its transition, finished (k = 1): taken out of it, its canvas would be built again, one blank
+        // frame in the middle of the shot (2026-12-30). slice and blinds draw the picture in pieces, with seams: those do come out of it
+        const done = f >= trLen;
+        if (tr.kind === 'cut' || (done && (!/3d$/.test(spec.template) || tr.kind === 'slice' || tr.kind === 'blinds'))) return B;
         const T = TRANSITIONS[tr.kind];
-        const A = T.prev && spec.prev ? <PrevPicture p={spec.prev} /> : <AbsoluteFill style={{background: '#000'}} />;
-        return <AbsoluteFill style={{overflow: 'hidden'}}>{T.draw({t: f, len: trLen, k: Math.min(1, f / trLen), A, B, p: tr.p, W: width, H: height, uid: spec.id})}</AbsoluteFill>;
+        const A = T.prev && spec.prev && !done ? <PrevPicture p={spec.prev} /> : <AbsoluteFill style={{background: '#000'}} />;
+        return <AbsoluteFill style={{overflow: 'hidden'}}>{T.draw({t: Math.min(f, trLen), len: trLen, k: Math.min(1, f / trLen), A, B, p: tr.p, W: width, H: height, uid: spec.id})}</AbsoluteFill>;
       })()}
       {/* top HUD (episode / segment / year / open questions) hidden 2026-12-07: user found it repeated what the picture and narration say */}
       {/* 成语卡 under the hit's flash and rings (they land on its words) */}

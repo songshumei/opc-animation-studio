@@ -15,6 +15,8 @@ from pathlib import Path
 
 import numpy as np
 
+import choreo
+
 STUDIO = Path(__file__).resolve().parent.parent
 LIST = STUDIO.parent / "library" / "motions" / "motions.toml"
 OUT = STUDIO / "render" / "src" / "actor-motions.json"   # in src: a new motion re-renders the shots
@@ -272,14 +274,14 @@ def reach(a, c, l1, l2, pole):
     return a + u * k + p / np.linalg.norm(p) * np.sqrt(max(0, l1 * l1 - k * k)), c
 
 
-def clasp(f, w):
+def clasp(f, w, out=0.5, lift=0.0):
     """Both hands before the chest, one in the other."""
     up = f[2] - f[1]
     up /= np.linalg.norm(up)
     side = f[LSH] - f[RSH]
     side /= np.linalg.norm(side)
     fw = np.cross(side, up)
-    t = f[2] - up * 0.16 + fw * 0.46
+    t = f[2] - up * (0.16 - lift) + fw * out
     for sh, el, ha, k in ((RSH, REL, RHA, -1), (LSH, LEL, LHA, 1)):
         e, h = reach(f[sh], t + side * k * 0.035, np.linalg.norm(f[el] - f[sh]), np.linalg.norm(f[ha] - f[el]), -up * 0.8 + side * k)
         f[el], f[ha] = f[el] * (1 - w) + e * w, f[ha] * (1 - w) + h * w
@@ -291,8 +293,9 @@ def salute(m, src):
     Q = put(P, P[0, 0, [0, 2]], facing(P))
     Q = Q[0] + (Q - Q[0]) * m.get("size", 0.6)
     for i, f in enumerate(Q):
-        clasp(f, ease(i / 12) * (1 - ease((i - len(Q) + 14) / 12)))
-    return join(Q)
+        u = i / len(Q)
+        clasp(f, ease(i / 12) * (1 - ease((i - len(Q) + 14) / 12)), 0.42 + 0.2 * ease((u - 0.12) / 0.2) * (1 - ease((u - 0.72) / 0.15)), 0.2 * ease(u / 0.2) * (1 - ease((u - 0.72) / 0.15)))
+    return held(join(Q), [[1.35, 0.5]])
 
 
 def kowtow(m, src):
@@ -341,7 +344,29 @@ def kowtow(m, src):
     return np.array(out)
 
 
-MADE = {"salute": salute, "kowtow": kowtow}
+def sword(m, src):
+    return choreo.perform(choreo.SWORD, _stander(src), reach)
+
+
+def _stander(src):
+    S = take(src, "111_08", 11.5, 11.7)
+    return put(S, S[0, 0, [0, 2]], facing(S))[0]
+
+
+def held(Q, at):
+    """A strike is seen when it stops: at = [[seconds, how long]]."""
+    t, src = [], np.arange(len(Q), dtype=float)
+    for i in range(len(Q)):
+        t.append(i)
+        for a, d in at:
+            if i == int(a * FPS):
+                t += [i + 0.6 * (k + 1) / int(d * FPS) for k in range(int(d * FPS))]
+    i = np.clip(np.array(t), 0, len(Q) - 1.001)
+    k = i.astype(int)
+    return Q[k] + (Q[k + 1] - Q[k]) * (i - k)[:, None, None]
+
+
+MADE = {"salute": salute, "kowtow": kowtow, "sword": sword}
 
 
 def free(m, src, at=None):
@@ -354,6 +379,7 @@ def free(m, src, at=None):
     P = take(src, m["clip"], a, b)
     if not at:
         Q = put(P, P[0, 0, [0, 2]], facing(P, m.get("face_frames", 8)))
+        Q = held(Q, m["hold"]) if m.get("hold") else Q
         return {"frames": Q if m.get("once") else join(Q)}
     go = (P[-1, 0] - P[0, 0])[[0, 2]] * len(P) / (len(P) - 1)
     P[:, :, [0, 2]] -= (np.arange(len(P)) / len(P))[:, None, None] * go
@@ -363,6 +389,9 @@ def free(m, src, at=None):
 def two(m, src):
     """Two people in one space: the middle between them is the origin; each in their own view, the other one towards +z.
     pair = recorded together;  cast = two solo clips put opposite each other, `gap` leg lengths apart, their moments (hits) set to fall together."""
+    if m.get("made") == "duel":
+        S = _stander(src)
+        return [choreo.perform(k, S, reach) for k in (choreo.A, choreo.B)]
     if "cast" in m:
         P = [take(src, c["clip"], c["from"], c["from"] + m["secs"]) for c in m["cast"]]
         Q = []
@@ -392,6 +421,14 @@ def two(m, src):
                 l1, l2 = np.linalg.norm(q[REL] - q[RSH]), np.linalg.norm(q[RHA] - q[REL])
                 e, h = reach(q[RSH].copy(), c, l1, l2, q[REL] - q[RSH])
                 q[REL], q[RHA] = q[REL] * (1 - w) + e * w, q[RHA] * (1 - w) + h * w
+        n = int(1.3 * FPS)                                  # and shake: three times, less and less
+        for i, q in enumerate(Q):
+            more = np.repeat(q[-1:], n, 0)
+            for j in range(n):
+                y = 0.09 * np.sin(j / FPS * 2 * np.pi * 2.4) * (1 - j / n)
+                more[j, RHA, 1] += y
+                more[j, REL, 1] += y * 0.45
+            Q[i] = np.concatenate([q, more])
     return Q
 
 
@@ -399,7 +436,7 @@ def pack(Q):
     return [[round(float(v), 2) for v in f.reshape(-1)] for f in Q]
 
 
-META = ("once", "arms", "legs", "hands", "blade", "hits", "sway")
+META = ("once", "arms", "legs", "hands", "blade", "hits", "sway", "exact")
 
 
 def main():
@@ -419,16 +456,18 @@ def main():
     for k, m in defs.items():
         if k in army:
             continue
-        if "pair" in m or "cast" in m:
+        if "pair" in m or "cast" in m or m.get("made") == "duel":
             for s, Q in zip("ab", two(m, src)):
                 army[f"{k}.{s}"] = {"loop": False, "stride": 0.0, "frames": pack(Q)}
         else:
             r = free(m, src, out.get(k, {}).get("at"))
             army[k] = {"loop": r.get("loop", False), "stride": r.get("stride", 0.0), "frames": pack(r["frames"])}
     for k, m in defs.items():
-        for n in ([k + ".a", k + ".b"] if "pair" in m or "cast" in m else [k]):
+        for n in ([k + ".a", k + ".b"] if "pair" in m or "cast" in m or m.get("made") == "duel" else [k]):
             v = army[n]
             v.update({x: m[x] for x in META if x in m})
+            if m.get("made") == "duel":
+                v["hits"] = choreo.HITS
             if m.get("seat") in (True, n[-1:]):          # where the stool stands: under the hips when they are lowest
                 H = np.array(v["frames"])[:, :3]
                 low = H[H[:, 1] < H[:, 1].min() + 0.06].mean(0)

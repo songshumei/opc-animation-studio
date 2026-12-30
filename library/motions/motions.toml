@@ -5,7 +5,7 @@
 #   reverse   play it backwards
 #   pair      ["18_03", "19_03"]: two people recorded together; gives <id>.a (left) and <id>.b (right), who face each other;
 #             the player sets them as far apart as they really stood
-#   made      "salute" | "kowtow": built in motions.py (nobody was recorded doing it)
+#   made      "salute" | "kowtow": built in motions.py;  "sword" | "duel": written in choreo.py (nobody was recorded doing it well)
 #   cast      two solo clips put opposite each other, `gap` leg lengths apart, `secs` long; hits = when they meet (seconds)
 #   group     where it stands in the catalogue (the workbench, skills/.../acting.md)
 #   What can go with what (army3d; checked by pipeline/cards.py):
@@ -15,6 +15,7 @@
 #     hands = true   the hands are free: nobody keeps one on the hip;   blade = true  the sword follows the arm
 #     seat = true | "a" | "b"   who sits: a stool stands there
 #   to3       where it ends in 3D, if not at `to`;   touch = true  the right hands of the two meet;   apart = further from each other (leg lengths): big heads
+#   hold      [[seconds, how long]]: the strike stops there for a moment, to be seen;   exact = true  the size of the gesture is not changed by the tone
 #   events    moments of the clip (seconds from `from`), e.g. grab = the hands close on the thing
 
 [walk]
@@ -129,6 +130,7 @@ events = {hit = 0.55}
 group = "打斗"
 arms = true
 hands = true
+hold = [[0.55, 0.25]]
 
 [combo]
 zh = "连环拳"
@@ -150,6 +152,7 @@ to = 5.2
 events = {hit = 2.4}
 group = "打斗"
 hands = true
+hold = [[2.4, 0.35]]
 
 [block]
 zh = "格挡"
@@ -175,10 +178,10 @@ legs = true
 zh = "舞剑"
 en = "Swordplay"
 clip = "02_07"
+made = "sword"      # in 3D: a form written in pipeline/choreo.py (the clip is a man waving a stick; the 2D figure keeps it)
 from = 1.0
 to = 9.6
 group = "打斗"
-arms = true
 hands = true
 blade = true
 
@@ -190,6 +193,7 @@ en = "Quarrel"
 pair = ["18_11", "19_11"]
 from = 7.0
 to = 12.2
+apart = 0.3
 group = "双人"
 hands = true
 sway = true
@@ -311,6 +315,7 @@ join = true
 group = "悲伤倒地"
 arms = true
 hands = true
+exact = true
 
 [sit]
 zh = "坐下"
@@ -435,11 +440,12 @@ made = "salute"
 clip = "113_02"
 from = 0.2
 to = 3.0
-size = 0.4
+size = 0.7
 dim = "3d"
 group = "站跪坐礼"
 arms = true
 hands = true
+exact = true
 
 [kowtow]
 zh = "跪下磕头"
@@ -454,12 +460,9 @@ once = true
 hands = true
 
 [duel]
-zh = "比剑，剑刃相击"
-en = "Sword duel, blade on blade"
-cast = [{clip = "02_09", from = 1.2}, {clip = "02_08", from = 0.85}]
-secs = 4.0
-gap = 2.3
-hits = [1.0, 3.15]
+zh = "比剑：刺、格、劈、架、扫、跃、对剑、点到为止"
+en = "Sword duel: thrust, parry, chop, block, sweep, leap, blade on blade, stopped at the throat"
+made = "duel"       # pipeline/choreo.py
 dim = "3d"
 group = "双人"
 once = true
@@ -483,7 +486,7 @@ zh = "霹雳舞"
 en = "Breakdance"
 clip = "90_28"
 from = 1.7
-to = 6.3
+to = 6.4
 dim = "3d"
 group = "舞蹈"
 once = true
