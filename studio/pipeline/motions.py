@@ -575,6 +575,9 @@ def main():
     for k, m in defs.items():                              # (what is made here, not recorded, has no tremble, and its blows are meant to be sharp)
         for n in ([k + ".a", k + ".b"] if k not in army else [k]):
             army[n]["frames"] = np.array(army[n]["frames"], float).reshape(len(army[n]["frames"]), -1, 3)
+            Q = army[n]["frames"]
+            if not army[n]["loop"] and not m.get("once") and not m.get("sway") and k not in ("kneel", "stand", "guard") and np.linalg.norm(Q[0] - Q[-1], axis=1).max() > 0.1:
+                army[n]["frames"] = join(Q)                 # a drill is done again and again: back to its start, not with a jump
             if not m.get("made"):
                 army[n]["frames"] = calm(army[n]["frames"], army[n]["loop"], slow=m.get("calm", 7))
     for k, m in defs.items():
