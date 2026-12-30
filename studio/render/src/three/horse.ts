@@ -12,7 +12,7 @@ type Prt = [THREE.BufferGeometry, string, number[], number[]?, number[]?];
 export const SIZE = 1;
 export const COATS: Record<string, [string, string]> = {bay: ['#7d4426', '#231a18'], chestnut: ['#a5582c', '#8a4420'], black: ['#34302f', '#171515'], white: ['#e9e4d8', '#cfc6b4'], dun: ['#c99c5c', '#3a2a1c'], grey: ['#8f8d8a', '#3b3a3c']};
 export const SEAT = [0, 1.52, 0];            // the rider's hips
-export const MOUTH = [0.126, 0.416, 0.816];         // on the neck piece
+export const MOUTH = [0.185, 0.345, 0.934];         // on the neck piece
 const NECK = [0, 1.2, 0.7], TAIL = [0, 1.3, -0.98];
 
 /** stride (one cycle), how much of it a hoof is on the ground, when each hoof comes down (left hind, right hind, left fore, right fore), how high it is lifted */
@@ -33,12 +33,13 @@ export const horseParts = (coat: string): Record<string, THREE.BufferGeometry> =
   const body: Prt[] = [[sph(1), c, [0, 1.06, 0], undefined, [0.37, 0.375, 0.88]], [sph(1), c, [0, 1.1, 0.6], undefined, [0.345, 0.39, 0.39]], [sph(1), c, [0, 1.11, -0.62], undefined, [0.385, 0.39, 0.43]],
     [hem, '#d9b45a', [0, 1.06, -0.02], [Math.PI / 2, 0, 0]], [cloth, '#8e2b2b', [0, 1.063, -0.02], [Math.PI / 2, 0, 0], [1.012, 1, 1.012]],
     [box(0.38, 0.08, 0.54), lt, [0, 1.45, 0]], [box(0.32, 0.15, 0.07), lt, [0, 1.5, 0.27], [-0.2, 0, 0]], [box(0.38, 0.15, 0.07), lt, [0, 1.5, -0.28], [0.25, 0, 0]]];
-  const neck: Prt[] = [[cyl(0.115, 0.2, 0.78), c, [0, 0.25, 0.16], [0.58, 0, 0]], [sph(1), c, [0, 0.57, 0.4], undefined, [0.115, 0.135, 0.17]], [cyl(0.074, 0.105, 0.36), c, [0, 0.47, 0.56], [2.09, 0, 0]], [sph(0.079), tone(c, 0.72), [0, 0.38, 0.72]],
-    ...[-1, 1].flatMap((s) => [[new THREE.ConeGeometry(0.035, 0.13, 6), c, [s * 0.06, 0.74, 0.34], [-0.1, 0, -s * 0.15]], [sph(0.026), '#141214', [s * 0.105, 0.6, 0.48]], [sph(0.012), '#141214', [s * 0.04, 0.4, 0.785]], [box(0.012, 0.02, 0.4), lt, [s * 0.108, 0.5, 0.52], [0.5, 0, 0]]] as Prt[]),
-    [cyl(0.098, 0.098, 0.025, 12), lt, [0, 0.44, 0.61], [2.09, 0, 0]], [box(0.05, 0.8, 0.13), d, [0, 0.36, 0.05], [0.58, 0, 0]], [box(0.055, 0.16, 0.05), d, [0, 0.68, 0.49], [-0.5, 0, 0]]];
+  const neck: Prt[] = [[cyl(0.15, 0.215, 0.78), c, [0, 0.25, 0.16], [0.58, 0, 0]], [box(0.05, 0.8, 0.13), d, [0, 0.375, 0.03], [0.58, 0, 0]]];
+  const head: Prt[] = [[sph(1), c, [0, 0.57, 0.4], undefined, [0.115, 0.135, 0.17]], [cyl(0.09, 0.112, 0.36), c, [0, 0.47, 0.56], [2.09, 0, 0]], [sph(0.097), tone(c, 0.72), [0, 0.38, 0.72]],
+    ...[-1, 1].flatMap((s) => [[new THREE.ConeGeometry(0.035, 0.13, 6), c, [s * 0.06, 0.74, 0.34], [-0.1, 0, -s * 0.15]], [sph(0.026), '#141214', [s * 0.105, 0.6, 0.48]], [sph(0.012), '#141214', [s * 0.045, 0.41, 0.805]], [box(0.012, 0.02, 0.4), lt, [s * 0.108, 0.5, 0.52], [0.5, 0, 0]]] as Prt[]),
+    [cyl(0.108, 0.108, 0.025, 12), lt, [0, 0.44, 0.61], [2.09, 0, 0]], [box(0.055, 0.16, 0.05), d, [0, 0.68, 0.49], [-0.5, 0, 0]]];
   const tail: Prt[] = [[cyl(0.055, 0.035, 0.2, 7), d, [0, -0.02, -0.06], [0.7, 0, 0]], [sph(1), d, [0, -0.38, -0.13], [0.08, 0, 0], [0.075, 0.36, 0.085]], [new THREE.ConeGeometry(0.06, 0.24, 7), d, [0, -0.74, -0.15], [Math.PI, 0, 0]]];
   const leg = (r0: number, r1: number, col: string) => { const g = cyl(r1, r0, 1, 8); g.translate(0, 0.5, 0); return propGeometry([[g, col, [0, 0, 0]]]); };
-  return {'h-body': propGeometry(body), 'h-neck': propGeometry(neck).scale(1.4, 1.04, 1.2), 'h-tail': propGeometry(tail).scale(1.35, 1.2, 1.3), 'h-thigh': leg(0.18, 0.088, c), 'h-shin': leg(0.08, 0.062, tone(c, 0.62)), 'h-hoof': propGeometry([[cyl(0.074, 0.098, 0.1, 10), '#2a2322', [0, 0.045, 0.015]]])};
+  return {'h-body': propGeometry(body), 'h-neck': propGeometry(neck).scale(1.4, 1.04, 1.2), 'h-head': propGeometry(head).scale(1.4, 1.04, 1.2).translate(0, -0.593, -0.48).scale(1.35, 1.4, 1.35).translate(0, 0.593, 0.48), 'h-tail': propGeometry(tail).scale(1.35, 1.2, 1.3), 'h-thigh': leg(0.18, 0.088, c), 'h-shin': leg(0.08, 0.062, tone(c, 0.62)), 'h-hoof': propGeometry([[cyl(0.074, 0.098, 0.1, 10), '#2a2322', [0, 0.045, 0.015]]])};
 };
 
 export type HorsePose = {body: THREE.Matrix4; neck: THREE.Matrix4; tail: THREE.Matrix4; legs: [THREE.Vector3, THREE.Vector3, THREE.Vector3][]};

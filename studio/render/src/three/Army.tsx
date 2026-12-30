@@ -661,7 +661,7 @@ dv.lerp(at(TIP, new THREE.Vector3()).sub(q).normalize(), act.arms ? 1 : wIn * (1
       }
       if (HP) {
         const W = new THREE.Matrix4().makeRotationY(ry).setPosition(p.x, p.y, p.z).multiply(new THREE.Matrix4().makeScale(SIZE, SIZE, SIZE)), sd = new THREE.Vector3(cr, 0, -sr), w = (v: THREE.Vector3) => v.clone().applyMatrix4(W);
-        put('h-body', W.clone().multiply(HP.body)); put('h-neck', W.clone().multiply(HP.neck)); put('h-tail', W.clone().multiply(HP.tail));
+        put('h-body', W.clone().multiply(HP.body)); put('h-neck', W.clone().multiply(HP.neck)); put('h-head', W.clone().multiply(HP.neck)); put('h-tail', W.clone().multiply(HP.tail));
         for (const [a0, k0, e0] of HP.legs) { const A0 = w(a0), K0 = w(k0), E0 = w(e0); span('h-thigh', A0, K0, sd); span('h-shin', K0, E0, sd); const dn = K0.clone().sub(E0).normalize().lerp(UP, 0.6); placed('h-hoof', E0.clone().addScaledVector(dn, -0.075), dn, F); }
         for (const d of [-1, 1]) if (reins) span('h-rein', w(new THREE.Vector3(d * MOUTH[0], MOUTH[1], MOUTH[2]).applyMatrix4(HP.neck)), at(LHA, new THREE.Vector3())); else put('h-rein', zero);
       }
