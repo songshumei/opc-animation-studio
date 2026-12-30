@@ -176,7 +176,8 @@ def moves3():
     f = RENDER / "src/three/army-motions.json"
     t = f.stat().st_mtime_ns
     if _MOVES.get("t") != t:
-        _MOVES.update(t=t, m=json.loads(f.read_text(encoding="utf-8"))["motions"])
+        d = json.loads(f.read_text(encoding="utf-8"))
+        _MOVES.update(t=t, m=d["motions"], unit=d["unit"])
     return _MOVES["m"]
 
 
@@ -191,7 +192,7 @@ def _at(m, secs, end):
         i = int(secs * 30)
         i = min(i, n - 1) if m.get("once") else (i % (2 * n - 2) if m.get("sway") else i % n)
         i = 2 * n - 2 - i if i >= n else i
-    return F[i][0], F[i][2]
+    return F[i][0] / _MOVES["unit"], F[i][2] / _MOVES["unit"]
 
 
 def _go_together(act, who):

@@ -52,6 +52,7 @@ import LIB from './army-motions.json';
 
 type Mo = {loop: boolean; stride: number; frames: number[][]; once?: boolean; hands?: boolean; blade?: boolean; sway?: boolean; hits?: (number | number[])[]; exact?: boolean; seat?: number[]; back?: boolean; prop?: string; work?: number[]};
 const MO = (LIB as any).motions as Record<string, Mo>;
+for (const m of Object.values(MO)) m.frames = m.frames.map((f) => Array.from(f, (v) => v / (LIB as any).unit));   // whole thousandths of a leg in the file
 const [HIP, SPN, NCK, HED, RSH, REL, RHA, LSH, LEL, LHA, RHP, RKN, RAN, RTO, LHP, LKN, LAN, LTO] = Array.from({length: 18}, (_, i) => i), LOOK = 18, TIP = 19, NJ = 60;
 const ONCE = new Set(['slip', 'fall', 'collapse', 'rise']);   // played once, they stay as it ends
 const MERRY = new Set(['laugh', 'cheer', 'jump', 'chicken', 'squat-dance', 'cry', ...ONCE]);   // the hands are free

@@ -3,6 +3,7 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {EpStatus} from '../api';
 import {EpisodePlayer, SoundNote} from '../lazy';
+import {STEP} from '../step';
 import {projTick, subscribe} from '../api';
 import {errToast, setWbWhere, toast} from '../ui';
 import {Episode, fmt, KItem, loadSeries, Scene, Series, yearLabel} from './model';
@@ -64,8 +65,8 @@ export function Workbench({project}: {project: string}) {
   const [range, setRange] = useState<{from: number; to: number; label: string; play?: boolean} | null>(null);
   const rangeRef = useRef<{from: number; to?: number} | null>(null);
   rangeRef.current = range as any;
-  /** player frame (15 fps, relative to the range) for an episode frame (30 fps) */
-  const pf = (f: number) => Math.max(0, Math.round((f - (rangeRef.current?.from ?? 0)) / 2));
+  /** player frame (relative to the range) for an episode frame (30 fps) */
+  const pf = (f: number) => Math.max(0, Math.round((f - (rangeRef.current?.from ?? 0)) / STEP));
   const rangeEp = useRef<string | undefined>(undefined);
   useEffect(() => { // a range belongs to one episode: drop it when another episode is picked
     if (rangeEp.current && sel?.ep && sel.ep !== rangeEp.current) setRange(null);
@@ -160,7 +161,7 @@ export function Workbench({project}: {project: string}) {
     const t = setInterval(() => {
       const p = playerRef.current, l = loop.current;
       if (!p || !p.isPlaying?.()) return;
-      const f = p.getCurrentFrame() * 2 + (rangeRef.current?.from ?? 0); // blocks preview runs at 15 fps
+      const f = p.getCurrentFrame() * STEP + (rangeRef.current?.from ?? 0);
       if (once.current !== null && f >= once.current - 1) { once.current = null; p.pause(); return; }
       if (l && f >= l.to) p.seekTo(pf(l.from));
     }, 150);
@@ -168,13 +169,13 @@ export function Workbench({project}: {project: string}) {
   }, []);
 
   // the episode frame (30 fps) at the preview's playhead, and seeking to one (leaving a part-only range when outside it)
-  // (the preview runs at 15 fps: right after a seek, report the exact frame asked for, so the timeline's playhead lands
+  // (the preview may run at fewer frames: right after a seek, report the exact frame asked for, so the timeline's playhead lands
   // where it was clicked and not up to a frame off)
   const want = useRef<{f: number; t: number} | null>(null);
   const getFrame = useRef(() => {
     const p = playerRef.current;
     if (!p) return 0;
-    const g = p.getCurrentFrame() * 2 + (rangeRef.current?.from ?? 0), w = want.current;
+    const g = p.getCurrentFrame() * STEP + (rangeRef.current?.from ?? 0), w = want.current;
     if (w && (Date.now() - w.t < 600 || (!p.isPlaying?.() && Math.abs(w.f - g) <= 2))) return w.f;
     want.current = null;
     return g;
@@ -193,7 +194,7 @@ export function Workbench({project}: {project: string}) {
       setLoop(null);
       setRange(null);
       rangeRef.current = null;
-      setTimeout(() => playerRef.current?.seekTo(Math.max(0, Math.round(f / 2))), 120);
+      setTimeout(() => playerRef.current?.seekTo(Math.max(0, Math.round(f / STEP))), 120);
     } else playerRef.current?.seekTo(pf(f));
   };
   const kmap = useMemo(() => Object.fromEntries((S?.knowledge ?? []).map((k) => [k.id, k])), [S]);

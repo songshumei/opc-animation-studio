@@ -495,6 +495,7 @@ hands = true
 # ---- 2026-12-30, second batch (3D only) ----
 #   back      they go backwards, facing where they came from;   prop  what is in the hands (Army.tsx PROPS; act.prop = "" for empty hands)
 #   way       "go": forward is where the motion carries them, not where the hips look at the start
+#   calm      frames on either side that smooth away the tremble of the capture (7); fewer for quick small strokes
 #   rate      played faster than it was recorded;   line = "start"  the two circle: their line is the one they begin on, and they keep `room` leg lengths between them
 
 [sneak]
@@ -965,6 +966,7 @@ dim = "3d"
 group = "干活"
 hands = true
 prop = "hammer"
+calm = 3
 
 [saw]
 zh = "锯木头"
@@ -976,6 +978,7 @@ dim = "3d"
 group = "干活"
 hands = true
 prop = "saw"
+calm = 3
 
 [push]
 zh = "推重物"

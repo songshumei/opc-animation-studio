@@ -1,4 +1,5 @@
 // Live preview in the browser: the same React components the server renders, drawn by this computer's GPU.
+import {STEP} from './step';
 import React, {useMemo} from 'react';
 import {Player} from '@remotion/player';
 import {AbsoluteFill, Html5Audio, Img, Sequence, useCurrentFrame, useVideoConfig} from 'remotion';
@@ -38,12 +39,11 @@ class ShotGuard extends React.Component<{id: string; children: React.ReactNode},
 // trim: frames of the file to skip at its start; gainAt: volume by frame (relative to the composition), for music fades
 type Clip = {url: string; from: number; volume?: number; len?: number; trim?: number; gainAt?: (f: number) => number; loose?: boolean};   // loose: the one long mix, may drift 1.5 s before it is re-synced
 
-// blocks: same as the server draft (15 fps, 3D as plain blocks). Frame numbers in specs stay in 30-fps units.
-const k = (blocks: boolean) => (f: number) => (blocks ? Math.round(f / 2) : f);
+// blocks: 3D as plain blocks, as in the server draft. Frame numbers in specs stay in 30-fps units.
+const K = (f: number) => Math.round(f / STEP);
 
 const AudioClips: React.FC<{clips: Clip[]; blocks: boolean}> = ({clips, blocks}) => {
-  const K = k(blocks);
-  const unit = blocks ? 2 : 1;
+  const unit = STEP;
   return (
     <>
       {clips.map((c, i) => {
@@ -83,7 +83,6 @@ const Bar: React.FC<{segs: ProgressSeg[]; total: number; off: number; unit: numb
 
 const EpisodeComp: React.FC<{shots: ShotStatus[]; clips: Clip[]; blocks: boolean; cover?: {url: string; frames: number} | null;
   bar?: {segs: ProgressSeg[]; total: number; off: number} | null}> = ({shots, clips, blocks, cover, bar}) => {
-  const K = k(blocks);
   return (
     <AbsoluteFill style={{background: '#000'}}>
       {cover && <Sequence from={0} durationInFrames={Math.max(1, K(cover.frames))} name="封面">
@@ -97,7 +96,7 @@ const EpisodeComp: React.FC<{shots: ShotStatus[]; clips: Clip[]; blocks: boolean
           <ShotGuard id={s.id}><ShotView spec={blocks ? {...s.spec, draft: true} : s.spec} /></ShotGuard>
         </Sequence>
       ))}
-      {bar && <Bar segs={bar.segs} total={bar.total} off={bar.off} unit={blocks ? 2 : 1} />}
+      {bar && <Bar segs={bar.segs} total={bar.total} off={bar.off} unit={STEP} />}
       <AudioClips clips={clips} blocks={blocks} />
     </AbsoluteFill>
   );
@@ -160,8 +159,8 @@ export const ShotPlayer: React.FC<{st: EpStatus; shot: ShotStatus; blocks: boole
     <Player
       component={ShotComp as any}
       inputProps={inputProps}
-      durationInFrames={Math.max(1, blocks ? Math.ceil(shot.dur / 2) : shot.dur)}
-      fps={blocks ? 15 : 30}
+      durationInFrames={Math.max(1, Math.ceil(shot.dur / STEP))}
+      fps={30 / STEP}
       compositionWidth={fw}
       compositionHeight={fh}
       controls
@@ -196,7 +195,7 @@ export const EpisodePlayer: React.FC<{st: EpStatus; blocks: boolean; playerRef?:
   }, [st, from, len, intro]);
   const bar = useMemo(() => (st.progress?.segs?.length ? {segs: st.progress.segs, total: st.total, off: from - intro} : null), [st.progress, st.total, from, intro]);
   const inputProps = useMemo(() => ({shots: shots2, clips, blocks, cover, bar}), [shots2, clips, blocks, cover, bar]);
-  const introK = blocks ? Math.round(intro / 2) : intro;
+  const introK = K(intro);
   const setRef = (r: any) => {
     if (!playerRef) return;
     playerRef.current = r && introK ? new Proxy(r, {get: (t, key) => {
@@ -213,8 +212,8 @@ export const EpisodePlayer: React.FC<{st: EpStatus; blocks: boolean; playerRef?:
       ref={setRef}
       component={EpisodeComp as any}
       inputProps={inputProps}
-      durationInFrames={Math.max(1, blocks ? Math.ceil((len + intro) / 2) : len + intro)}
-      fps={blocks ? 15 : 30}
+      durationInFrames={Math.max(1, Math.ceil((len + intro) / STEP))}
+      fps={30 / STEP}
       compositionWidth={fw}
       compositionHeight={fh}
       controls

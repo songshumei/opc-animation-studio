@@ -211,7 +211,7 @@ def bake3(m, src, n_loop):
             w = (k + 1) / 11
             w = w * w * (3 - 2 * w)
             Q[len(Q) - 10 + k] = Q[len(Q) - 10 + k] * (1 - w) + Q[0] * w
-    return {"loop": bool(n_loop), "stride": round(stride, 3), "frames": [[round(float(v), 2) for v in f.reshape(-1)] for f in Q]}
+    return {"loop": bool(n_loop), "stride": round(stride, 3), "frames": Q}
 
 
 
@@ -464,8 +464,56 @@ def two(m, src):
     return [held(q, m["hold"]) for q in Q] if m.get("hold") else Q
 
 
+UNIT = 1000                                                # positions are written as whole thousandths of a leg: with two decimals the face shook by 2-3 degrees
+
+
+def calm(Q, loop=False, quick=3, slow=7):
+    """Without the tremble of the capture: each frame from a cubic through its neighbours (that many on
+    either side): it keeps the strokes of a saw, about 3 a second, which an average would flatten. Tremble shows when a part hardly moves: there much of it,
+    in a blow or a leap little, so they stay sharp."""
+    def soft(X, r):
+        u = np.arange(-r, r + 1) / (r + 1)
+        w = (1 - np.abs(u) ** 3) ** 3                       # the near ones count more
+        V = np.vander(u, 4, increasing=True)
+        k = np.linalg.solve(V.T @ (V * w[:, None]), V.T * w)[0]
+        i = np.arange(len(X))[:, None] + np.arange(-r, r + 1)
+        if loop:
+            Y = X[i % len(X)]
+        else:                                               # beyond the ends it goes on as it was going: first and last pose stay
+            n = len(X) - 1
+            Y = X[np.clip(np.where(i < 0, -i, np.where(i > n, 2 * n - i, i)), 0, n)]
+            lo, hi = (i < 0)[(...,) + (None,) * (X.ndim - 1)], (i > n)[(...,) + (None,) * (X.ndim - 1)]
+            Y = np.where(lo, 2 * X[0] - Y, np.where(hi, 2 * X[-1] - Y, Y))
+        return np.einsum("k,fk...->f...", k, Y)
+    i = np.arange(len(Q))[:, None] + np.arange(-3, 4)      # a joint the capture lost for a frame or three: from its neighbours in time
+    mid = np.median(Q[i % len(Q) if loop else np.clip(i, 0, len(Q) - 1)], 1)
+    off = np.linalg.norm(Q - mid, axis=-1, keepdims=True)
+    n = np.arange(len(Q))
+    still = np.linalg.norm(mid[np.minimum(n + 3, len(Q) - 1)] - mid[np.maximum(n - 3, 0)], axis=-1, keepdims=True) < 0.25   # (a leap moves on: that is no slip)
+    Q = np.where((off > 0.3) & still & (np.abs(np.arange(len(Q)) - (len(Q) - 1) / 2) < len(Q) / 2 - 3)[:, None, None], mid, Q)
+
+    def by_speed(X, lo, hi):                               # lo, hi: leg lengths a frame
+        A, B = soft(X, quick), soft(X, slow)
+        v = np.linalg.norm(np.roll(B, -1, 0) - np.roll(B, 1, 0), axis=-1, keepdims=True) / 2 if loop else np.linalg.norm(np.gradient(B, axis=0), axis=-1, keepdims=True)
+        w = soft(ease((v - lo) / (hi - lo)), 5)
+        return B + (A - B) * np.clip(w, 0, 1)
+    P = by_speed(Q, 0.008, 0.035)
+    for a, b in ((1, 2), (2, 3)) + (((2, LOOK),) if Q.shape[1] > LOOK else ()):   # neck, head and face: short bones, a big head at the end of them
+        P[:, b] = P[:, a] + by_speed(Q[:, b] - Q[:, a], 0.004, 0.02)
+    return P
+
+
+def tremble(F):
+    """How much the head shakes, from the numbers as they are written: degrees off the curve through the two frames before and the two after (turning is no shaking)."""
+    A = np.array(F, float).reshape(len(F), -1, 3)
+    v = A[:, 3] - A[:, 2]
+    v /= np.linalg.norm(v, axis=1, keepdims=True)
+    off = np.degrees(np.linalg.norm(v[2:-2] - (4 * (v[1:-3] + v[3:-1]) - v[:-4] - v[4:]) / 6, axis=1))
+    return float(np.median(off))
+
+
 def pack(Q):
-    return [[round(float(v), 2) for v in f.reshape(-1)] for f in Q]
+    return [[round(float(v) * UNIT) for v in f.reshape(-1)] for f in Q]
 
 
 META = ("once", "arms", "legs", "hands", "blade", "hits", "sway", "exact", "back", "prop")
@@ -520,10 +568,15 @@ def main():
             continue
         if "pair" in m or "cast" in m or m.get("made") == "duel":
             for s, Q in zip("ab", two(m, src)):
-                army[f"{k}.{s}"] = {"loop": False, "stride": 0.0, "frames": pack(Q)}
+                army[f"{k}.{s}"] = {"loop": False, "stride": 0.0, "frames": Q}
         else:
             r = free(m, src, out.get(k, {}).get("at"))
-            army[k] = {"loop": r.get("loop", False), "stride": r.get("stride", 0.0), "frames": pack(r["frames"])}
+            army[k] = {"loop": r.get("loop", False), "stride": r.get("stride", 0.0), "frames": r["frames"]}
+    for k, m in defs.items():                              # (what is made here, not recorded, has no tremble, and its blows are meant to be sharp)
+        for n in ([k + ".a", k + ".b"] if k not in army else [k]):
+            army[n]["frames"] = np.array(army[n]["frames"], float).reshape(len(army[n]["frames"]), -1, 3)
+            if not m.get("made"):
+                army[n]["frames"] = calm(army[n]["frames"], army[n]["loop"], slow=m.get("calm", 7))
     for k, m in defs.items():
         for n in ([k + ".a", k + ".b"] if "pair" in m or "cast" in m or m.get("made") == "duel" else [k]):
             v = army[n]
@@ -531,15 +584,20 @@ def main():
             if m.get("made") == "duel":
                 v["hits"] = choreo.HITS
             if m.get("prop"):                            # where the hands work: how high, how far in front
-                H = np.array(v["frames"])
+                H = v["frames"].reshape(len(v["frames"]), -1)
                 v["work"] = [round(float(np.percentile(np.minimum(H[:, RHA * 3 + 1], H[:, LHA * 3 + 1]), 15)), 2), round(float(np.median(H[:, RHA * 3 + 2] + H[:, LHA * 3 + 2]) / 2), 2)]
             if m.get("seat") in (True, n[-1:]):          # where the stool stands: under the hips when they are lowest
-                H = np.array(v["frames"])[:, :3]
+                H = v["frames"][:, 0]
                 low = H[H[:, 1] < H[:, 1].min() + 0.06].mean(0)
                 v["seat"] = [round(float(x), 2) for x in low]
     for v in out.values():
         v.pop("at", None)
-    OUT3.write_text(json.dumps({"joints": JOINTS, "motions": army}, separators=(",", ":")))
+    for v in army.values():
+        v["frames"] = pack(v["frames"])
+    bad = {k: round(t, 2) for k, v in army.items() if (t := tremble(v["frames"])) > 0.6}
+    if bad:
+        raise SystemExit(f"these shake (degrees a frame): {bad}")
+    OUT3.write_text(json.dumps({"unit": UNIT, "joints": JOINTS, "motions": army}, separators=(",", ":")))
     print(OUT3.name, OUT3.stat().st_size // 1024, "KB", len(army), {k: v["stride"] for k, v in army.items() if v["loop"]})
     catalogue(defs, army)
     OUT.parent.mkdir(parents=True, exist_ok=True)
