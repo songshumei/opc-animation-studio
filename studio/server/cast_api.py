@@ -103,8 +103,11 @@ def api_shot_cast(p: str, e: str, sid: str):
     for k in ("leaders", "actors", "armies"):
         for i, x in enumerate(pr.get(k) or []):
             people.append({**_person(x, ["params", k, i], db), "army": k == "armies"})
+    for i, d in enumerate(pr.get("duos") or []):   # two people who play together: who they are; what they do is written for both (acts of the duo)
+        for j, x in enumerate(d.get("who") or []):
+            people.append({**_person({k: v for k, v in x.items() if k != "acts"}, ["params", "duos", i, "who", j], db), "army": False})
     if not pr.get("actors") and s["template"] == "actor":   # the only person, described by [params] itself
         people.append({**_person(pr, ["params"], db), "army": False})
-    elif not pr.get("armies") and s["template"] == "army3d" and pr.get("n", 1):
+    elif not pr.get("armies") and s["template"] == "army3d" and pr.get("n", 0 if pr.get("duos") else 1):
         people.append({**_person({k: v for k, v in pr.items() if k in ("costume", "color")}, ["params"], db), "army": True})
     return {"template": s["template"], "place": _known("places", "布景", pr["place"]) if pr.get("place") else None, "people": people}

@@ -171,6 +171,122 @@ def close(c1, c2):
     return (dh < 0.07 or min(a[2], b[2]) < 0.12) and abs(a[1] - b[1]) < 0.16
 
 
+def moves3():
+    """The 3D motions: {id: {once, arms, legs, frames, ...}} (pipeline/motions.py), read again when they were baked again."""
+    f = RENDER / "src/three/army-motions.json"
+    t = f.stat().st_mtime_ns
+    if _MOVES.get("t") != t:
+        _MOVES.update(t=t, m=json.loads(f.read_text(encoding="utf-8"))["motions"])
+    return _MOVES["m"]
+
+
+_MOVES = {}
+
+
+def _at(m, secs, end):
+    """Where the hips are (x, z in leg lengths) at the start of a motion, or `secs` seconds into it."""
+    F = m["frames"]
+    n, i = len(F), 0
+    if end:
+        i = int(secs * 30)
+        i = min(i, n - 1) if m.get("once") else (i % (2 * n - 2) if m.get("sway") else i % n)
+        i = 2 * n - 2 - i if i >= n else i
+    return F[i][0], F[i][2]
+
+
+def _go_together(act, who):
+    """Unknown motions, and upper bodies on legs they do not go with: say so before the shot is drawn."""
+    M = moves3()
+    names = [k for k in M if not k.endswith((".a", ".b"))]
+    do, arms = act.get("do") or "stand", act.get("arms")
+    for k, v in (("do", do), ("arms", arms), ("gait", act.get("gait"))):
+        if v and v not in M and not (k == "do" and v == "command"):
+            raise RuntimeError(f"{who}：没有「{v}」这个动作（{k}）。" + ("双人动作写在 duos 里。" if v + ".a" in M else f"有：{'、'.join(names)}"))
+    if act.get("gait") and not M[act["gait"]]["loop"]:
+        raise RuntimeError(f"{who}：gait 只能是走法：{'、'.join(k for k in names if M[k]['loop'])}")
+    if arms:
+        if not M[arms].get("arms"):
+            raise RuntimeError(f"{who}：「{arms}」要全身一起做，不能只给上身。能配上身的：{'、'.join(k for k in names if M[k].get('arms'))}")
+        if do == "command" or not (M[do].get("legs") or M[do]["loop"]):
+            raise RuntimeError(f"{who}：做「{do}」的时候上身换不成别的。能换上身的：{'、'.join(k for k in names if M[k].get('legs') or M[k]['loop'])}")
+
+
+def _stand(acts):
+    """Where a fall or a rise leaves somebody, there the next act goes on (_base, leg lengths)."""
+    M, out, b = moves3(), [], None
+    for a in acts:
+        a = dict(a)
+        if a.get("form"):
+            b = None
+        if b and "_base" not in a:
+            a["_base"] = b
+        m = M.get(a.get("do") or "stand")
+        if m and m.get("once") and not a.get("arms"):
+            e = _at(m, a.get("secs", 4) * a.get("speed", 1), True)
+            o = a.get("_base", [0, 0])
+            b = [round(o[0] + e[0] * (-1 if a.get("mirror") else 1), 2), round(o[1] + e[1], 2)]
+        out.append(a)
+    return out
+
+
+def _duo(d, i):
+    """A duo -> two leaders who play together."""
+    M, who = moves3(), d.get("who") or []
+    if len(who) != 2:
+        raise RuntimeError("duos 里的 who 要写两个人")
+    two = lambda v, k: v[k] if isinstance(v, list) else v
+    A, first = [[], []], next((a for a in d.get("acts", []) if isinstance(a.get("do"), str) and a["do"] + ".a" in M), None)
+    start = [list(_at(M[f"{first['do']}.{s}"], 0, False)) if first else [0, -0.75] for s in "ab"]
+    at = [list(x) for x in start]
+    for n, a in enumerate(d.get("acts", [])):
+        pair = isinstance(a.get("do"), str) and a["do"] + ".a" in M
+        want = [_at(M[f"{a['do']}.{s}"], 0, False) if pair else at[k] for k, s in enumerate("ab")]
+        far = max(((want[k][0] - at[k][0]) ** 2 + (want[k][1] - at[k][1]) ** 2) ** 0.5 for k in (0, 1)) if n else 0
+        step = round(max(0.4, far / 1.3), 2) if far > 0.12 else 0
+        for k, s in enumerate("ab"):
+            x = {**a, **{f: two(a[f], k) for f in ("face", "arms", "size", "mirror") if f in a}, "do": f"{a['do']}.{s}" if pair else two(a.get("do", "stand"), k)}
+            if pair and a.get("mirror"):
+                raise RuntimeError("双人动作不能 mirror（两个人会错开），把 duos 的 turn 加 180 就行")
+            secs = a.get("secs", 4)
+            m = M.get(x["do"])
+            if pair:
+                e = _at(m, max(0, secs - step) * a.get("speed", 1), True)
+                at[k] = list(e)
+            else:
+                x["_base"] = [round(v, 2) for v in at[k]]
+                if m and m.get("once"):
+                    e = _at(m, secs, True)
+                    at[k] = [at[k][0] + e[0], at[k][1] + e[1]]
+            if step:
+                x["_step"] = step
+            A[k].append(x)
+    base = {k: v for k, v in d.items() if k not in ("who", "acts")}
+    return [{**base, **w, "turn": base.get("turn", 0) + 180 * k, "acts": A[k]} for k, w in enumerate(who)]
+
+
+def _acting(p):
+    """duos -> leaders; what everybody does is something that can be done."""
+    out = dict(p)
+    if out.get("duos"):
+        out["leaders"] = [*out.get("leaders", []), *(x for i, d in enumerate(out.pop("duos")) for x in _duo(d, i))]
+        if not out.get("armies"):
+            out.setdefault("n", 0)   # two people, not two people and an army
+    if out.get("acts") and not out.get("armies"):
+        for a in out["acts"]:
+            _go_together(a, "acts")
+        out["acts"] = _stand(out["acts"])
+    for k in ("armies", "leaders"):
+        L = []
+        for x in out.get(k) or []:
+            for a in x.get("acts", []):
+                if not str(a.get("do", "")).endswith((".a", ".b")):
+                    _go_together(a, x.get("asset") or x.get("costume") or k)
+            L.append({**x, "acts": _stand(x["acts"])} if x.get("acts") and not any("_base" in a or str(a.get("do", "")).endswith((".a", ".b")) for a in x["acts"]) else x)
+        if L:
+            out[k] = L
+    return out
+
+
 def apply(params, template, notes, seen, scene=""):
     """Names -> data. `seen` is kept by the caller through the episode; `scene` = the script's scene id of the shot."""
     if template not in TEMPLATES:
@@ -181,6 +297,7 @@ def apply(params, template, notes, seen, scene=""):
         if template == "army3d" and not p["_place"].get("three"):
             notes.append(f"布景「{p['_place'].get('zh')}」还没有三维的样子，这里只会是空地")
     if template == "army3d":
+        p = _acting(p)
         if p.get("tone"):
             p["_tone"] = tone(p.pop("tone"))
         if p.pop("heads", "real") == "big":

@@ -11,12 +11,20 @@
  *             (three lines to a trigram, eight trigrams round a 太极 of men). Leave out = stay in the last one
  *       move  seconds to march there from the last formation (default 0 for the first, 4 after); gait = "run" to run
  *       do    what they do once there: stand | guard | lunge | block | kneel | bow (repeats till the act ends)
+ *       arms  another motion for the upper body only: {do = "sit", arms = "wave"}, {go = [0, 6], arms = "cry"} (walks and weeps).
+ *             Which go together: library/motions/motions.toml (arms / legs), checked when the shot is built
+ *       speed 1.5: faster;  size = 0.6 .. 1.3: how large the upper body moves;  mirror = true: left and right swapped
+ *             An act flows on from the pose the last one ended in, and from where a fall or a fight left the person.
  *       wave  0.12: each rank does it this much later than the one before (0 = all at once)
  *       spin  6: the formation turns, degrees a second (they walk it)
  *       go    [x, z]: the whole army marches this far during the act (advance)
  *   leaders [{asset = "白起", look = "战场", x, z, turn, weapon = "sword", acts = [{do = "command", at = 1.2, face = "怒"}]}, ...]
  *           people with a character card (pipeline/cards.py): the same face, build and colour as in the 2D shots.
  *           do = command: raises the sword, and brings it down at `at` seconds into the act
+ *   duos    [{who = [{asset = "秦岳", look = "战场"}, {costume = "战国·士兵甲"}], x, z, turn, acts = [{do = "quarrel", secs = 5, face = ["怒", "惧"]}]}]
+ *           two people recorded together: they stand as far apart as they really did, between one act and the next they step there.
+ *           do = quarrel | pull | comfort | shoulder | shelter | help-up | talk | handshake | duel | spar, or each their own: do = ["bow", "stand"].
+ *           pipeline/cards.py turns a duo into two leaders (do = "quarrel.a" / "quarrel.b", _base = where they stand, _step = seconds to step there)
  *   costume "战国·士兵甲" (in an army too: library/costumes.toml)     place "战国·军营" (library/places.toml)
  *   view    "front" | "drill" | "reveal" | "top" | "orbit": the camera; or cams = [{t, pos, look, fov}]
  *   sky     "dawn" | "dusk" | "day" | "bright"
@@ -41,11 +49,12 @@ import {Costume, Feel, feelAt, Look, tone} from '../wardrobe';
 import {Place3d} from './Place3d';
 import LIB from './army-motions.json';
 
-type Mo = {loop: boolean; stride: number; frames: number[][]};
+type Mo = {loop: boolean; stride: number; frames: number[][]; once?: boolean; hands?: boolean; blade?: boolean; sway?: boolean; hits?: number[]; seat?: number[]};
 const MO = (LIB as any).motions as Record<string, Mo>;
-const [HIP, SPN, NCK, HED, RSH, REL, RHA, LSH, LEL, LHA, RHP, RKN, RAN, RTO, LHP, LKN, LAN, LTO] = Array.from({length: 18}, (_, i) => i);
+const [HIP, SPN, NCK, HED, RSH, REL, RHA, LSH, LEL, LHA, RHP, RKN, RAN, RTO, LHP, LKN, LAN, LTO] = Array.from({length: 18}, (_, i) => i), LOOK = 18, NJ = 57;
 const ONCE = new Set(['slip', 'fall', 'collapse', 'rise']);   // played once, they stay as it ends
 const MERRY = new Set(['laugh', 'cheer', 'jump', 'chicken', 'squat-dance', 'cry', ...ONCE]);   // the hands are free
+const once = (n: string) => ONCE.has(n) || !!MO[n]?.once, merryOf = (n: string) => MERRY.has(n) || !!MO[n]?.hands;
 const LEG = 0.86;                       // metres to a leg length
 const rnd = (n: number) => { const s = Math.sin(n * 91.7 + 3.1) * 43758.5453; return s - Math.floor(s); };
 const sm = (t: number) => { t = clamp01(t); return t * t * (3 - 2 * t); };
@@ -115,7 +124,7 @@ function assign(from: Slot[], to: Slot[]): number[] {
   return map;
 }
 
-type Act = {form?: string; do?: string; secs?: number; move?: number; gait?: string; wave?: number; spin?: number; go?: number[]; face?: any; faceAt?: number; at?: number};
+type Act = {form?: string; do?: string; secs?: number; move?: number; gait?: string; wave?: number; spin?: number; go?: number[]; face?: any; faceAt?: number; at?: number; arms?: string; speed?: number; size?: number; mirror?: boolean; _base?: number[]; _step?: number};
 type Plan = {t0: number; act: Act; slots: Slot[]; from: Slot[] | null; move: number; secs: number; spin0: number; go0: number[]}[];
 
 function planOf(A: any): Plan {
@@ -155,8 +164,52 @@ const toned = (e: Feel, k: number): Feel => k === 1 ? e : {...e, brow: e.brow * 
 
 const sample = (m: Mo, x: number, out: Float32Array) => {
   const n = m.frames.length, i = m.loop ? ((x % n) + n) % n : Math.max(0, Math.min(n - 1, x)), p = m.frames[Math.floor(i)], q = m.frames[m.loop ? (Math.floor(i) + 1) % n : Math.min(n - 1, Math.floor(i) + 1)], w = i % 1;
-  for (let j = 0; j < 54; j++) out[j] = p[j] + (q[j] - p[j]) * w;
+  const nj = p.length;
+  for (let j = 0; j < nj; j++) out[j] = p[j] + (q[j] - p[j]) * w;
+  if (nj < NJ) { out[54] = out[6]; out[55] = out[7]; out[56] = out[8] + 0.22; }   // recorded without the head's direction: straight ahead
 };
+const isFree = (n?: string) => !!n && MO[n]?.frames[0].length === NJ;
+/** left and right swapped */
+const flip = (J: Float32Array) => {
+  for (let j = 0; j < 19; j++) J[j * 3] = -J[j * 3];
+  for (const [a, b] of [[RSH, LSH], [REL, LEL], [RHA, LHA], [RHP, LHP], [RKN, LKN], [RAN, LAN], [RTO, LTO]]) for (let c = 0; c < 3; c++) { const v = J[a * 3 + c]; J[a * 3 + c] = J[b * 3 + c]; J[b * 3 + c] = v; }
+};
+const UPPER = [SPN, NCK, HED, RSH, REL, RHA, LSH, LEL, LHA, LOOK];
+/** the upper body of U on the legs of J, turned to where those hips look */
+const graft = (J: Float32Array, U: Float32Array) => {
+  const yaw = (A: Float32Array) => Math.atan2(A[LHP * 3 + 2] - A[RHP * 3 + 2], A[LHP * 3] - A[RHP * 3]), d = yaw(U) - yaw(J), c = Math.cos(d), s = Math.sin(d);
+  for (const j of UPPER) { const x = U[j * 3] - U[0], z = U[j * 3 + 2] - U[2]; J[j * 3] = J[0] + x * c + z * s; J[j * 3 + 1] = J[1] + U[j * 3 + 1] - U[1]; J[j * 3 + 2] = J[2] - x * s + z * c; }
+};
+const CHAIN: [number, number][] = [[HIP, SPN], [SPN, NCK], [NCK, HED], [NCK, LOOK], [NCK, RSH], [RSH, REL], [REL, RHA], [NCK, LSH], [LSH, LEL], [LEL, LHA]];
+/** the upper body moves more or less than it did (the bones stay as long as they are) */
+const amplify = (J: Float32Array, k: number) => {
+  const S = MO.stand.frames[0], P = J.slice();
+  for (const [a, b] of CHAIN) {
+    const v = [0, 0, 0], l = Math.hypot(P[b * 3] - P[a * 3], P[b * 3 + 1] - P[a * 3 + 1], P[b * 3 + 2] - P[a * 3 + 2]) || 1e-6;
+    if (b === LOOK) { for (let c = 0; c < 3; c++) J[b * 3 + c] = J[a * 3 + c] + P[b * 3 + c] - P[a * 3 + c]; continue; }
+    const s = [0, 1, 2].map((c) => S[b * 3 + c] - S[a * 3 + c]), sl = Math.hypot(...s) || 1e-6;
+    for (let c = 0; c < 3; c++) v[c] = s[c] / sl + ((P[b * 3 + c] - P[a * 3 + c]) / l - s[c] / sl) * k;
+    const m = Math.hypot(...v) || 1e-6;
+    for (let c = 0; c < 3; c++) J[b * 3 + c] = J[a * 3 + c] + (v[c] / m) * l;
+  }
+};
+const TMP = new Float32Array(NJ);
+/** one motion, `own` seconds into it, for soldier i */
+const play = (name: string, own: number, i: number, out: Float32Array) => {
+  const mo = MO[name], N = mo.frames.length, len = N / 30, idle = name === 'guard' || name === 'stand';
+  if (idle || mo.sway) { const v = ((own <= 0 ? 0 : own) * 30 + (idle ? rnd(i) * 40 : 0)) % (2 * N - 2); sample(mo, v >= N ? 2 * N - 2 - v : v, out); }
+  else sample(mo, (own <= 0 ? 0 : name === 'kneel' || once(name) ? own : own % len) * 30, out);
+};
+/** what an act does with the body: the motion, the other upper body, larger or smaller, mirrored; where the person stands */
+const pose = (act: Act, own: number, i: number, out: Float32Array) => {
+  const s = own * (act.speed ?? 1);
+  play(MO[act.do ?? 'stand'] ? act.do ?? 'stand' : 'stand', s, i, out);
+  if (act.arms && MO[act.arms]) { play(act.arms, s, i, TMP); graft(out, TMP); }
+  if (act.size != null && act.size !== 1) amplify(out, act.size);
+  if (act.mirror) flip(out);
+  shift(out, act);
+};
+const shift = (J: Float32Array, act: Act) => { if (act._base) for (let j = 0; j < 19; j++) { J[j * 3] += act._base[0]; J[j * 3 + 2] += act._base[1]; } };
 
 // ---------------- clothes, hats and faces ----------------
 /** rows of scales or plates, repeated round the body */
@@ -303,7 +356,7 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
 
   useLayoutEffect(() => {
     const M4 = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), F = new THREE.Vector3();
-    const J = new Float32Array(54), KW = new Float32Array(54), O = new Float32Array(54);
+    const J = new Float32Array(NJ), KW = new Float32Array(NJ), O = new Float32Array(NJ);
     const cnt: Record<string, number> = {};
     const put = (name: string, m: THREE.Matrix4) => { const r = refs.current[name]; if (r) r.setMatrixAt((cnt[name] = (cnt[name] ?? -1) + 1), m); };
     const zero = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -315,18 +368,28 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
       let ry = p.ry;
       if (go > 0) { let d = Math.atan2(vx, vz) - ry; d = Math.atan2(Math.sin(d), Math.cos(d)); ry += d * go; }
       // doing: the drill (each rank a little later), repeated
-      const name = MO[act.do ?? 'stand'] ? act.do ?? 'stand' : 'stand', mo = MO[name], jit = (rnd(i) - 0.5) * 0.09;
-      const own = s - (act.wave ?? 0) * P.slots[i].rank + jit, len = mo.frames.length / 30, holds = name === 'kneel' || name === 'guard' || name === 'stand' || ONCE.has(name), merry = MERRY.has(name) ? sm(own / 0.35) * (1 - go) : 0;
-      const u = own <= 0 ? 0 : holds ? own : own % len;
-      sample(mo, holds && name !== 'kneel' && !ONCE.has(name) ? ((u * 30 + rnd(i) * 40) % (2 * mo.frames.length - 2) >= mo.frames.length ? 2 * mo.frames.length - 2 - ((u * 30 + rnd(i) * 40) % (2 * mo.frames.length - 2)) : (u * 30 + rnd(i) * 40) % (2 * mo.frames.length - 2)) : u * 30, J);
-      // the first moment of an act blends from standing at ease
-      const wIn = name === 'stand' ? 1 : sm(own / 0.35);
-      if (wIn < 1) { sample(MO.stand, 0, O); for (let j = 0; j < 54; j++) J[j] = O[j] + (J[j] - O[j]) * wIn; }
+      const name = MO[act.do ?? 'stand'] ? act.do ?? 'stand' : 'stand', step = act._step ?? 0, jit = (rnd(i) - 0.5) * 0.09;
+      const own = s - (act.wave ?? 0) * P.slots[i].rank + (step || act._base ? 0 : jit) - step, merry = merryOf(name) || (act.arms && merryOf(act.arms)) ? (step ? 1 : sm(own / 0.35)) * (act.arms ? 1 : 1 - go) : 0;
+      pose(act, own, i, J);
+      // the first moment of an act: on from how the last one ended (from standing at ease, if there was none or they marched here)
+      const B = p.k > 0 && P.move === 0 ? plan[p.k - 1] : null, plain = name === 'stand' && !act.arms, idle = !B || ((B.act.do ?? 'stand') === 'stand' && !B.act.arms);
+      const wIn = own + step >= 0 && step ? sm((own + step) / (step + 0.1)) : plain && (idle || p.k === 0) ? 1 : sm(own / 0.35);
+      if (wIn < 1) {
+        if (B && !idle) pose(B.act, B.secs - B.move - (B.act.wave ?? 0) * B.slots[i].rank - (B.act._step ?? 0) + (B.act._step || B.act._base ? 0 : jit), i, O);
+        else { sample(MO.stand, 0, O); if (B) shift(O, B.act); else shift(O, act); }
+        for (let j = 0; j < NJ; j++) J[j] = O[j] + (J[j] - O[j]) * wIn;
+        if (step && own < 0.1) {   // steps over to there
+          const h = Math.min(1, 4 * wIn * (1 - wIn)); sample(MO.walk, (own + step) * 34 + rnd(i) * 9, KW);
+          for (const j of [RHP, RKN, RAN, RTO, LHP, LKN, LAN, LTO]) for (let c = 0; c < 3; c++) J[j * 3 + c] += (J[c] + KW[j * 3 + c] - KW[c] - J[j * 3 + c]) * h;
+        }
+      }
       if (go > 0) {
         const w = walked[i], m = Math.min(w.length - 2, t * 15), dist = w[Math.floor(m)] + (w[Math.floor(m) + 1] - w[Math.floor(m)]) * (m % 1);
         sample(gait, (dist / (gait.stride * LEG)) * gait.frames.length + jit * 12, KW);
-        for (let j = 0; j < 54; j++) J[j] += (KW[j] - J[j]) * go;
+        if (act.arms && MO[act.arms]) { play(act.arms, Math.max(0, t - P.t0) * (act.speed ?? 1) + jit, i, TMP); if (act.mirror) flip(TMP); graft(KW, TMP); }
+        for (let j = 0; j < NJ; j++) J[j] += (KW[j] - J[j]) * go;
       }
+      const fr = isFree(name) || isFree(act.arms) ? wIn : go > 0 && isFree(act.gait) ? go : 0;   // the body turns, lies, stands on its head: everything follows the bones
       const flag = A.flag !== false && !!P.slots[i].flag, spear = A.spears !== false && !flag && !K && !A.carry, shield = A.shields !== false && !flag && !K && !A.carry;
       const fight = (name === 'lunge' || name === 'guard' || name === 'block' ? 1 : 0) * wIn * (1 - go), bow = name === 'bow' ? wIn * (1 - go) : 0;
       // the hands hold what they hold: weapon upright at the side while marching, shield before the chest
@@ -347,29 +410,43 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
       const cr = Math.cos(ry), sr = Math.sin(ry), big = K ? A.s ?? 1.04 : 0.96 + rnd(i + 40) * 0.09;
       const at = (j: number, v: THREE.Vector3) => v.set(p.x + (J[j * 3] * cr + J[j * 3 + 2] * sr) * LEG * big, (big3 ? (j >= RHP || j === HIP ? J[j * 3 + 1] * 0.78 : J[j * 3 + 1] - J[1] * 0.22) : J[j * 3 + 1]) * LEG * big, p.z + (-J[j * 3] * sr + J[j * 3 + 2] * cr) * LEG * big);
       F.set(sr, 0, cr);
+      // the way the hips, the chest and the face look
+      const FH = F.clone(), FC = F.clone(), FL = F.clone(), UPS = new THREE.Vector3(0, 1, 0);
+      if (fr > 0) {
+        const vec = (a0: number, b0: number) => new THREE.Vector3((J[b0 * 3] - J[a0 * 3]) * cr + (J[b0 * 3 + 2] - J[a0 * 3 + 2]) * sr, J[b0 * 3 + 1] - J[a0 * 3 + 1], -(J[b0 * 3] - J[a0 * 3]) * sr + (J[b0 * 3 + 2] - J[a0 * 3 + 2]) * cr);
+        const sp = vec(HIP, NCK).normalize(), towards = (q: THREE.Vector3, w: THREE.Vector3) => { if (w.lengthSq() > 1e-6) q.lerp(w.normalize(), fr).normalize(); };
+        towards(FH, vec(RHP, LHP).cross(sp)); towards(FC, vec(RSH, LSH).cross(sp)); towards(FL, vec(NCK, LOOK).addScaledVector(vec(NCK, HED), -0.35)); UPS.lerp(sp, fr).normalize();
+      }
       const bone = (nm: string, j0: number, j1: number, k = 1) => { at(j0, a); at(j1, b); Y.subVectors(b, a); const l = Y.length() || 1e-3; Y.multiplyScalar(1 / l); X.crossVectors(Y, F); if (X.lengthSq() < 1e-4) X.set(cr, 0, -sr); X.normalize(); Z.crossVectors(X, Y); M4.makeBasis(X.multiplyScalar(k), Y.clone().multiplyScalar(l), Z.multiplyScalar(k)); M4.setPosition(a); put(nm, M4); };
       const placed = (nm: string, q: THREE.Vector3, up: THREE.Vector3, fw: THREE.Vector3) => { Y.copy(up).normalize(); X.crossVectors(Y, fw).normalize(); Z.crossVectors(X, Y); M4.makeBasis(X, Y, Z); M4.setPosition(q); put(nm, M4); };
       const span = (nm: string, u: THREE.Vector3, v: THREE.Vector3) => { Y.subVectors(v, u); const l = Y.length() || 1e-3; Y.multiplyScalar(1 / l); X.crossVectors(Y, F); if (X.lengthSq() < 1e-4) X.set(cr, 0, -sr); X.normalize(); Z.crossVectors(X, Y); M4.makeBasis(X, Y.clone().multiplyScalar(l), Z); M4.setPosition(u); put(nm, M4); };
       bone('torso', HIP, NCK);
-      at(HIP, a); at(SPN, b); const spine = b.clone().sub(a); placed('skirt', a, spine.lerp(new THREE.Vector3(0, 1, 0), 0.6), F);
+      at(HIP, a); at(SPN, b); const spine = b.clone().sub(a);
+      const fall0 = (u: THREE.Vector3, k: number) => {   // which way a skirt hangs: down, or along the thighs of someone who sits, lies or kneels
+        const d = u.clone().lerp(new THREE.Vector3(0, 1, 0), k); if (fr <= 0) return d;
+        const kn = at(RKN, new THREE.Vector3()).add(at(LKN, new THREE.Vector3())).multiplyScalar(0.5), th = at(HIP, new THREE.Vector3()).sub(kn);
+        return d.normalize().lerp(th.normalize().multiplyScalar(0.62).addScaledVector(u.clone().normalize(), 0.38).normalize(), fr);
+      };
+      placed('skirt', a, fall0(spine, 0.6), FH);
       at(NCK, a); at(HED, b); const nk = b.clone().sub(a).normalize(), hs = big3 ? (K?.head ?? 1) * 1.72 : (K?.head ?? 1) * 1.16, hd = a.clone().addScaledVector(nk, big3 ? 0.29 : 0.2);
+      if (fr > 0) hd.y += Math.max(0, 0.188 * hs - hd.y) * fr;   // the head lies on the ground, not in it
       if (C) {
-        at(HIP, a); at(NCK, b); const tr = b.clone().sub(a), up1 = tr.clone().normalize(), up2 = up1.clone().lerp(new THREE.Vector3(0, 1, 0), 0.75).normalize(), h0 = a.clone();
-        placed('belt', h0, up1, F); placed('hem', h0, up2, F); Y.copy(up1); X.crossVectors(Y, F).normalize(); Z.crossVectors(X, Y); M4.makeBasis(X, Y.clone().multiplyScalar(tr.length()), Z); M4.setPosition(h0); put('collar', M4); put('shirt', M4); put('tie', M4);
+        at(HIP, a); at(NCK, b); const tr = b.clone().sub(a), up1 = tr.clone().normalize(), up2 = fall0(up1, 0.75).normalize(), h0 = a.clone();
+        placed('belt', h0, up1, FH); placed('hem', h0, up2, FH); Y.copy(up1); X.crossVectors(Y, FC).normalize(); Z.crossVectors(X, Y); M4.makeBasis(X, Y.clone().multiplyScalar(tr.length()), Z); M4.setPosition(h0); put('collar', M4); put('shirt', M4); put('tie', M4);
         if (C.armor) {
-          span('plate', h0.clone().addScaledVector(up1, 0.03), h0.clone().addScaledVector(tr, 0.8)); span('rim', h0.clone().addScaledVector(tr, 0.785), h0.clone().addScaledVector(tr, 0.83)); placed('tasset', h0, up2, F);
-          for (const d of [1, -1]) placed('disc', h0.clone().addScaledVector(tr, 0.58).addScaledVector(F, d * 0.226 * (A._wide ?? 1)), up1, F.clone().multiplyScalar(d));
-          for (const d of [1, -1]) placed('bow', h0.clone().addScaledVector(tr, 0.6).addScaledVector(F, d * 0.245), up1, F.clone().multiplyScalar(d));
+          span('plate', h0.clone().addScaledVector(up1, 0.03), h0.clone().addScaledVector(tr, 0.8)); span('rim', h0.clone().addScaledVector(tr, 0.785), h0.clone().addScaledVector(tr, 0.83)); placed('tasset', h0, up2, FH);
+          for (const d of [1, -1]) placed('disc', h0.clone().addScaledVector(tr, 0.58).addScaledVector(FC, d * 0.226 * (A._wide ?? 1)), up1, FC.clone().multiplyScalar(d));
+          for (const d of [1, -1]) placed('bow', h0.clone().addScaledVector(tr, 0.6).addScaledVector(FC, d * 0.245), up1, FC.clone().multiplyScalar(d));
         }
-        if (C.cape) placed('cape', h0.clone().addScaledVector(tr, 0.95).addScaledVector(F, -0.17), new THREE.Vector3(0, 1, 0).addScaledVector(F, 0.16 + 0.12 * go + 0.035 * Math.sin(t * 1.9 + i)), F);
+        if (C.cape) placed('cape', h0.clone().addScaledVector(tr, 0.95).addScaledVector(FC, -0.17), UPS.clone().addScaledVector(FC, 0.16 + 0.12 * go + 0.035 * Math.sin(t * 1.9 + i)), FC);
         for (const [s0, e0, h1] of [[RSH, REL, RHA], [LSH, LEL, LHA]]) {
           const p0 = at(s0, new THREE.Vector3()), p1x = at(e0, new THREE.Vector3()), p2 = at(h1, new THREE.Vector3());
           span('armU', p0, p1x); span('armL', p1x, p1x.clone().lerp(p2, 0.9)); span('cuff', p1x.clone().lerp(p2, C.sleeve === 'wide' ? 0.84 : 0.72), p1x.clone().lerp(p2, 0.93));
           if (C.armor?.shoulder) span('pad', p0.clone().lerp(p1x, -0.12), p0.clone().lerp(p1x, 0.62));
         }
-        placed('hat', hd, nk, F);
+        placed('hat', hd, nk, FL);
         if (FK && feel) {
-          Y.copy(nk).normalize(); X.crossVectors(Y, F).normalize(); Z.crossVectors(X, Y);
+          Y.copy(nk).normalize(); X.crossVectors(Y, FL).normalize(); Z.crossVectors(X, Y);
           const HM = new THREE.Matrix4().makeBasis(X, Y, Z).scale(new THREE.Vector3(hs, hs, hs)).setPosition(hd), q = new THREE.Quaternion(), eu = new THREE.Euler();
           const sub = (nm: string, x: number, y: number, z: number, rz = 0, sx = 1, sy = 1, sz = 1) => put(nm, HM.clone().multiply(M4.compose(new THREE.Vector3(x, y, z), q.setFromEuler(eu.set(0, x * 2.4, rz)), new THREE.Vector3(sx, sy, sz))));
           const e = toned(feel, fest ? T?.face ?? 1 : 1), blink = (Math.round(t * 30) + 11 + i * 37) % 97 < 4 && e.eye < 1.25 ? 0.12 : 1, joy = fest && T?.grin !== false && e.curve > 0.45 ? 1 : 0, squint = joy && (rnd(i + 21) < 0.5 || name === 'laugh') ? 1 : 0, big1 = e.eye > 1.15 ? 1 : 0, es = big3 ? 1.3 : 1, bl = T?.blush ?? 0, wet = fest && e.tear > 0.3 ? 1 : 0;
@@ -385,19 +462,25 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
           sub('lip', 0, -0.082 + cv * 0.012, 0.166, 0, e.wide * (1 - op) * (1 - joy), -cv * 0.8 * (1 - op) * (1 - joy) || 1e-4, 1); sub('mouth', 0, -0.086, 0.16, 0, op * 1.35 * e.wide, op * (0.5 + 1.1 * e.open), op * 0.6);
         }
       }
-      if (!FK) placed('head', hd, nk, F); placed('eyes', hd, nk, F); placed('helmet', hd, nk, F); placed('crest', hd, nk, F);
+      if (!FK) placed('head', hd, nk, FL); placed('eyes', hd, nk, FL); placed('helmet', hd, nk, FL); placed('crest', hd, nk, FL);
       bone('limbU', RHP, RKN); bone('limbU', LHP, LKN); bone('limbL', RKN, RAN); bone('limbL', LKN, LAN);
       bone('arm', RSH, REL); bone('arm', REL, RHA); bone('arm', LSH, LEL); bone('arm', LEL, LHA);
       const UP = new THREE.Vector3(0, 1, 0);
       at(RHA, a); placed('hand', a.clone(), UP, F); at(LHA, b); placed('hand', b.clone(), UP, F);
-      for (const [an, to] of [[RAN, RTO], [LAN, LTO]]) { at(an, a); at(to, b); const fw = b.clone().sub(a); fw.y += 0.075 * big; placed('foot', a.clone(), new THREE.Vector3(0, 1, 0).addScaledVector(fw.clone().normalize(), -fw.clone().normalize().y), fw); }
+      for (const [an, to, kn] of [[RAN, RTO, RKN], [LAN, LTO, LKN]]) { at(an, a); at(to, b); const fw = b.clone().sub(a); fw.y += 0.075 * big; if (fr > 0) { const q = at(kn, new THREE.Vector3()).sub(a).normalize(), g = fw.clone().normalize(); q.lerp(UPS.set(0, 1, 0), 1 - fr); placed('foot', a.clone(), q.addScaledVector(g, -q.dot(g)), fw); } else placed('foot', a.clone(), new THREE.Vector3(0, 1, 0).addScaledVector(fw.clone().normalize(), -fw.clone().normalize().y), fw); }
       at(RHA, a);
       // the spear: upright at rest, levelled at the enemy in a fight
       const lv = fight * (name === 'block' ? 0.5 : 0.94), dir = new THREE.Vector3(0, 1, 0).multiplyScalar(1 - lv).addScaledVector(F, lv).normalize(), side = new THREE.Vector3(cr, 0, -sr);
       const q = a.clone();
       if (spear) { const M = dir.clone(); for (const nm of ['spear', 'tip', 'plume']) placed(nm, q, M, side); } else for (const nm of ['spear', 'tip', 'plume']) put(nm, zero);
       if (shield) { at(LHA, b); b.addScaledVector(F, 0.09); for (const nm of ['shield', 'boss']) placed(nm, b.clone(), UP, F); } else for (const nm of ['shield', 'boss']) put(nm, zero);
-      if (sword) { const up = new THREE.Vector3(0, 1, 0), rest = new THREE.Vector3(0, -0.75, 0).addScaledVector(F, 0.65), dv = rest.lerp(up, cmd).lerp(F.clone().addScaledVector(up, 0.12), fall).normalize(); for (const nm of ['blade', 'hilt']) placed(nm, q, dv, side); }
+      if (sword) { const up = new THREE.Vector3(0, 1, 0), rest = new THREE.Vector3(0, -0.75, 0).addScaledVector(F, 0.65), dv = rest.lerp(up, cmd).lerp(F.clone().addScaledVector(up, 0.12), fall).normalize();
+        if (MO[name].blade || MO[act.arms ?? '']?.blade) {   // it goes on where the arm points; when blade meets blade both are there
+          const w = act.arms ? 1 : wIn * (1 - go), el = at(REL, new THREE.Vector3()), av = q.clone().sub(el).normalize().addScaledVector(up, 0.35).normalize();
+          const hit = Math.max(0, ...(MO[name].hits ?? []).map((h) => Math.exp(-(((own - h) / 0.13) ** 2)))), C0 = new THREE.Vector3(p.x, meetY(big3), p.z).sub(q).normalize();
+          dv.lerp(av.lerp(C0, hit).normalize(), w).normalize();
+        }
+         for (const nm of ['blade', 'hilt']) placed(nm, q, dv, side); }
       if (A.carry) placed('bowl', a.clone().addScaledVector(F, 0.08), UP, F);
       if (flag) { const sway = Math.sin(t * 2 + i) * 0.05, uu = new THREE.Vector3(sway, 1, 0); placed('pole', q, uu, F); const wd = new THREE.Vector3(Math.sin(t * 1.7 + i) * 0.35, 0, 1); placed('cloth', q, uu, wd); } else { put('pole', zero); put('cloth', zero); }
     }
@@ -405,6 +488,24 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
   });
   return <group position={[A.x ?? 0, 0, A.z ?? 0]} rotation={[0, ((A.turn ?? 0) * Math.PI) / 180, 0]}>
     {Object.entries(defs).map(([k, d]) => <instancedMesh key={k} ref={(r) => { refs.current[k] = r; }} args={[d[0], mats[k], d[1]]} frustumCulled={false} castShadow receiveShadow />)}
+  </group>;
+};
+
+/** where two blades (two arms) meet, over the middle between the two */
+const meetY = (big: boolean) => (big ? 0.98 : 1.18);
+/** what the acts of one person need: the stool they sit on, the sparks when blade meets blade */
+const Things: React.FC<{A: any; t: number}> = ({A, t}) => {
+  const P = useMemo(() => planOf(A), [JSON.stringify(A.acts)]), k = LEG * (A.s ?? 1.04), low = A._costume && A._big ? 0.78 : 1;
+  const star = useMemo(() => mergeGeometries(Array.from({length: 7}, (_, i) => { const g = new THREE.ConeGeometry(0.02, 0.34, 4); g.translate(0, 0.17, 0); g.rotateZ((i / 7) * Math.PI * 2); return g; }))!, []);
+  const seats = P.map((p) => ({s: MO[p.act.do ?? '']?.seat, b: p.act._base ?? [0, 0], m: p.act.mirror ? -1 : 1})).filter((x, i, L) => x.s && L.findIndex((y) => y.s && Math.hypot(y.b[0] + y.s[0] - x.b[0] - x.s![0], y.b[1] + y.s[2] - x.b[1] - x.s![2]) < 0.3) === i);
+  return <group position={[A.x ?? 0, 0, A.z ?? 0]} rotation={[0, ((A.turn ?? 0) * Math.PI) / 180, 0]}>
+    {seats.map(({s, b, m}, i) => { const h = Math.max(0.12, s![1] * k * low - 0.1); return <group key={i} position={[(b[0] + s![0] * m) * k, 0, (b[1] + s![2]) * k - 0.03]}>
+      <mesh position={[0, h - 0.03, 0]} castShadow receiveShadow><boxGeometry args={[0.5, 0.06, 0.4]} /><meshStandardMaterial color="#7a4f2c" roughness={0.8} /></mesh>
+      {[[-0.19, -0.14], [0.19, -0.14], [-0.19, 0.14], [0.19, 0.14]].map(([x, z], j) => <mesh key={j} position={[x, (h - 0.06) / 2, z]} castShadow><boxGeometry args={[0.06, h - 0.06, 0.06]} /><meshStandardMaterial color="#5a3a20" roughness={0.85} /></mesh>)}
+    </group>; })}
+    {P.flatMap((p, i) => (p.act.do?.endsWith('.a') ? MO[p.act.do]?.hits ?? [] : []).map((h, j) => { const s = (t - p.t0 - (p.act._step ?? 0)) * (p.act.speed ?? 1) - h + 0.05, on = s >= 0 && s < 0.2 && t < p.t0 + p.secs; return on ? <group key={`${i}-${j}`} position={[0, meetY(low < 1), 0]} scale={0.5 + s * 5}>
+      {[0, Math.PI / 2].map((ry) => <mesh key={ry} geometry={star} rotation={[0, ry, s * 3]}><meshBasicMaterial color={MO[p.act.do!].blade ? '#ffe28a' : '#ffffff'} transparent opacity={1 - s / 0.2} toneMapped={false} /></mesh>)}
+    </group> : null; }))}
   </group>;
 };
 
@@ -482,6 +583,7 @@ export const ArmyScene: React.FC<SceneProps> = ({f, dur, params}) => {
         {place?.three?.length > 0 && <Place3d kinds={place.three} R={RA} f={f} flag={P.flag ?? leaders[0]?._costume?.robe ?? P.color ?? '#8e2b2b'} haze={S.hor} />}
         <Merry P={P} t={t} R={RA} />
         {armies.map((A, i) => <Army key={i} A={A} t={t} />)}
+        {armies.map((A, i) => (A.n === 1 && A.acts?.some((a: any) => MO[a.do]?.seat || MO[a.do]?.hits) ? <Things key={'t' + i} A={A} t={t} /> : null))}
         <Particles f={f} n={260} box={[-R * 1.3, 0, -R * 1.3, R * 1.3, 2.4, R * 1.3]} vel={[0.02, 0.003, 0.004]} color={S.fog} size={0.35} opacity={0.22} />
       </ThreeCanvas>
     </AbsoluteFill>

@@ -28,8 +28,8 @@ SEG = {"sp1": ("Hips", "Spine1"), "sp2": ("Spine1", "Neck1"), "head": ("Neck1", 
 UP = {"sp1", "sp2", "head"}
 
 
-def load(path):
-    """BVH -> (joint names, positions [frame, joint, xyz]) at 30 fps."""
+def load(path, look=False):
+    """BVH -> (joint names, positions [frame, joint, xyz]) at 30 fps. look: one more joint, Look, a hand in front of the face."""
     head, motion = path.read_text().split("MOTION")
     names, par, off, chans, stack, cur = [], [], [], [], [], None
     for ln in head.splitlines():
@@ -68,6 +68,9 @@ def load(path):
         else:
             pos[:, j] = pos[:, par[j]] + np.einsum("fij,fj->fi", G[par[j]], T)
             G[j] = G[par[j]] @ R
+    if look:
+        h = names.index("Head")
+        names, pos = names + ["Look"], np.concatenate([pos, (pos[:, h] + G[h][:, :, 2] * 3)[:, None]], 1)
     return names, pos
 
 
@@ -192,7 +195,7 @@ def bake3(m, src, n_loop):
         stride, d = float(np.hypot(*go)), go
         P[:, :, [0, 2]] -= (np.arange(len(P)) / len(P))[:, None, None] * go
     d /= np.hypot(*d)
-    c = P[0, 0, [0, 2]] if not n_loop else P[:, 0, [0, 2]].mean(0)
+    c = P[-1 if m.get("reverse") else 0, 0, [0, 2]] if not n_loop else P[:, 0, [0, 2]].mean(0)
     x, z = P[:, :, 0] - c[0], P[:, :, 2] - c[1]
     Q = np.stack([x * d[1] - z * d[0], P[:, :, 1], x * d[0] + z * d[1]], 2)
     if m.get("reverse"):
@@ -209,24 +212,231 @@ def bake3(m, src, n_loop):
     return {"loop": bool(n_loop), "stride": round(stride, 3), "frames": [[round(float(v), 2) for v in f.reshape(-1)] for f in Q]}
 
 
+
+# ---- since 2026-12-30: free motions. One more joint (Look: which way the face points), the body may turn, lie down or stand on its head ----
+RSH, REL, RHA, LSH, LEL, LHA, RHP, RKN, RAN, RTO, LHP, LKN, LAN, LTO, LOOK = range(4, 19)
+
+
+def legs_of(names, pos):
+    return sum(np.linalg.norm(pos[0, names.index(p)] - pos[0, names.index(q)]) for p, q in (("LeftUpLeg", "LeftLeg"), ("LeftLeg", "LeftFoot")))
+
+
+def facing(P, n=8):
+    """The way the hips look (x, z), over the first frames."""
+    lr = (P[:n, LHP] - P[:n, RHP]).mean(0)
+    d = np.array([-lr[2], lr[0]])
+    toe = (P[:n, RTO] - P[:n, RAN] + P[:n, LTO] - P[:n, LAN]).mean(0)[[0, 2]]
+    d = d * (1 if d @ toe >= 0 else -1)
+    return d / np.hypot(*d)
+
+
+def take(src, clip, a, b, leg=None):
+    names, pos = load(src / f"{clip}.bvh", True)
+    leg = leg or legs_of(names, pos)
+    ix = [names.index(j) for j in JOINTS + ["Look"]]
+    a, b = int(round(a * FPS)), min(int(round(b * FPS)) + 1, len(pos))
+    P = pos[a:b][:, ix] / leg
+    P[:, :, 1] -= np.minimum(pos[a:b, names.index("LeftToeBase"), 1], pos[a:b, names.index("RightToeBase"), 1]).min() / leg
+    return P
+
+
+def put(P, c, d):
+    """c (x, z) to the origin, the way d to +z."""
+    x, z = P[:, :, 0] - c[0], P[:, :, 2] - c[1]
+    return np.stack([x * d[1] - z * d[0], P[:, :, 1], x * d[0] + z * d[1]], 2)
+
+
+def ease(w):
+    w = np.clip(w, 0, 1)
+    return w * w * (3 - 2 * w)
+
+
+def join(Q, n=10):
+    Q = Q.copy()
+    for k in range(n):
+        w = ease((k + 1) / (n + 1))
+        Q[len(Q) - n + k] = Q[len(Q) - n + k] * (1 - w) + Q[0] * w
+    return Q
+
+
+def reach(a, c, l1, l2, pole):
+    """Where the elbow (knee) is, when the hand (foot) is at c: (elbow, hand)."""
+    v = c - a
+    d = np.linalg.norm(v)
+    if d > (l1 + l2) * 0.995:
+        c = a + v / d * (l1 + l2) * 0.995
+        v, d = c - a, (l1 + l2) * 0.995
+    u = v / d
+    k = (l1 * l1 - l2 * l2 + d * d) / (2 * d)
+    p = pole - u * (pole @ u)
+    return a + u * k + p / np.linalg.norm(p) * np.sqrt(max(0, l1 * l1 - k * k)), c
+
+
+def clasp(f, w):
+    """Both hands before the chest, one in the other."""
+    up = f[2] - f[1]
+    up /= np.linalg.norm(up)
+    side = f[LSH] - f[RSH]
+    side /= np.linalg.norm(side)
+    fw = np.cross(side, up)
+    t = f[2] - up * 0.16 + fw * 0.46
+    for sh, el, ha, k in ((RSH, REL, RHA, -1), (LSH, LEL, LHA, 1)):
+        e, h = reach(f[sh], t + side * k * 0.035, np.linalg.norm(f[el] - f[sh]), np.linalg.norm(f[ha] - f[el]), -up * 0.8 + side * k)
+        f[el], f[ha] = f[el] * (1 - w) + e * w, f[ha] * (1 - w) + h * w
+
+
+def salute(m, src):
+    """拱手: the bow of the capture, half as deep, the hands clasped."""
+    P = take(src, m["clip"], m["from"], m["to"])
+    Q = put(P, P[0, 0, [0, 2]], facing(P))
+    Q = Q[0] + (Q - Q[0]) * m.get("size", 0.6)
+    for i, f in enumerate(Q):
+        clasp(f, ease(i / 12) * (1 - ease((i - len(Q) + 14) / 12)))
+    return join(Q)
+
+
+def kowtow(m, src):
+    """磕头: nobody was recorded doing it. Built from key poses on the body of the standing man: down on both knees, twice the forehead to the ground."""
+    S = take(src, m["clip"], m["from"], m["from"] + 0.2)
+    S = put(S, S[0, 0, [0, 2]], facing(S))[0]
+    ln = lambda a, b: np.linalg.norm(S[a] - S[b])
+    th, sh, tor = ln(RHP, RKN), ln(RKN, RAN), ln(1, 2) + ln(0, 1)
+    out, T = [], [0, 1.25, 1.7, 2.5, 3.0, 3.8, 4.1, 4.9, 5.4, 6.3]
+    bow = [0, 0, 0, 1, 1, 0, 0, 1, 1, 0]
+    for i in range(int(T[-1] * FPS) + 1):
+        t = i / FPS
+        k = max(j for j in range(len(T)) if t >= T[j])
+        b = bow[k] if k == len(T) - 1 else bow[k] + (bow[k + 1] - bow[k]) * ease((t - T[k]) / (T[k + 1] - T[k]))
+        kn, f = ease(t / 1.15), S.copy()
+        ph, th0 = np.radians(8 + 62 * b), np.radians(4 + 100 * b)           # thighs back over the heels, the back down
+        hip = np.array([0, 0.07 + th * np.cos(ph), 0.12 - th * np.sin(ph)])
+        lift = S[0] * (1 - kn) + hip * kn
+        f[0] = lift
+        for hp, k_, an, to, first in ((RHP, RKN, RAN, RTO, 0.0), (LHP, LKN, LAN, LTO, 0.25)):
+            x = S[hp][0]
+            f[hp] = lift + (S[hp] - S[0])
+            q = ease((t - first) / 0.9)
+            foot = S[an] * (1 - q) + np.array([x, 0.08, 0.12 - sh]) * q + np.array([0, 0.10 * np.sin(np.pi * q), 0])
+            f[k_], f[an] = reach(f[hp], foot, th, sh, np.array([0, 0.15, 1.0]))
+            g = ease((t - first - 0.75) / 0.25)                             # the knee is on the ground: it stays there
+            f[k_] = f[k_] * (1 - g) + np.array([x, 0.07, 0.12]) * g
+            f[to] = f[an] + (S[to] - S[an]) * (1 - q) + np.array([0, -0.05, -np.linalg.norm(S[to] - S[an])]) * q
+        ax = lambda a: np.array([0, np.cos(a), np.sin(a)])
+        lean = th0 * kn
+        f[1] = f[0] + ax(lean * 0.9) * ln(0, 1)
+        f[2] = f[1] + ax(lean) * ln(1, 2)
+        f[3] = f[2] + ax(lean + 0.25 * b) * ln(2, 3)
+        f[LOOK] = f[2] + ax(lean + 0.25 * b) * 0.12 + ax(lean + 0.25 * b + np.pi / 2) * 0.22
+        for s0, e0, h0, d in ((RSH, REL, RHA, -1), (LSH, LEL, LHA, 1)):
+            sd = np.sign(S[s0][0]) or d
+            f[s0] = f[2] + np.array([S[s0][0], 0, 0]) + ax(lean) * (S[s0][1] - S[2][1])
+            l1, l2 = ln(s0, e0), ln(e0, h0)
+            rest = f[s0] + (S[h0] - S[s0])
+            chest = f[2] - ax(lean) * 0.16 + ax(lean + np.pi / 2) * 0.46 + np.array([sd * 0.035, 0, 0])
+            floor = np.array([sd * 0.3, 0.05, f[2][2] + 0.2])
+            c = ease((t - 0.3) / 0.8)
+            hand = (rest * (1 - c) + chest * c) * (1 - b) + floor * b
+            f[e0], f[h0] = reach(f[s0], hand, l1, l2, np.array([sd * 1.0, -0.35, -0.2]))
+        out.append(f)
+    return np.array(out)
+
+
+MADE = {"salute": salute, "kowtow": kowtow}
+
+
+def free(m, src, at=None):
+    """One person."""
+    if m.get("made"):
+        return {"frames": MADE[m["made"]](m, src)}
+    a, b = m["from"], m["to"]
+    if at:
+        a, b = a + at[0] / FPS, a + (at[0] + at[1] - 1) / FPS
+    P = take(src, m["clip"], a, b)
+    if not at:
+        Q = put(P, P[0, 0, [0, 2]], facing(P, m.get("face_frames", 8)))
+        return {"frames": Q if m.get("once") else join(Q)}
+    go = (P[-1, 0] - P[0, 0])[[0, 2]] * len(P) / (len(P) - 1)
+    P[:, :, [0, 2]] -= (np.arange(len(P)) / len(P))[:, None, None] * go
+    return {"loop": True, "stride": round(float(np.hypot(*go)), 3), "frames": join(put(P, P[:, 0, [0, 2]].mean(0), go / np.hypot(*go)), 5)}
+
+
+def two(m, src):
+    """Two people in one space: the middle between them is the origin; each in their own view, the other one towards +z.
+    pair = recorded together;  cast = two solo clips put opposite each other, `gap` leg lengths apart, their moments (hits) set to fall together."""
+    if "cast" in m:
+        P = [take(src, c["clip"], c["from"], c["from"] + m["secs"]) for c in m["cast"]]
+        Q = []
+        for p in P:
+            q = put(p, p[0, 0, [0, 2]], facing(p))
+            q[:, :, 2] -= m["gap"] / 2
+            Q.append(q)
+    else:
+        L = [legs_of(*load(src / f"{c}.bvh")) for c in m["pair"]]
+        P = [take(src, c, m["from"], m.get("to3", m["to"]), sum(L) / 2) for c in m["pair"]]
+        n = min(map(len, P))
+        P = [p[:n] for p in P]
+        line = (P[1][:, 0] - P[0][:, 0]).mean(0)[[0, 2]]
+        line /= np.hypot(*line)
+        mid = (P[0][:, 0] + P[1][:, 0]).mean(0)[[0, 2]] / 2
+        Q = [put(P[0], mid, line), put(P[1], mid, -line)]
+    if m.get("apart"):                                     # big heads need more room than the two had
+        for q in Q:
+            q[:, :, 2] -= m["apart"] / 2
+    if m.get("touch"):                                     # the wrists were recorded, the hands meet between them
+        turn = np.array([-1, 1, -1])
+        for f, g in zip(*Q):
+            a, b = f[RHA].copy(), g[RHA] * turn
+            d = np.linalg.norm(b - a)
+            w = ease((0.8 + m.get("apart", 0) - d) / 0.3)
+            for q, c in ((f, (a + b) / 2 - (b - a) / d * 0.06), (g, ((a + b) / 2 + (b - a) / d * 0.06) * turn)):
+                l1, l2 = np.linalg.norm(q[REL] - q[RSH]), np.linalg.norm(q[RHA] - q[REL])
+                e, h = reach(q[RSH].copy(), c, l1, l2, q[REL] - q[RSH])
+                q[REL], q[RHA] = q[REL] * (1 - w) + e * w, q[RHA] * (1 - w) + h * w
+    return Q
+
+
+def pack(Q):
+    return [[round(float(v), 2) for v in f.reshape(-1)] for f in Q]
+
+
+META = ("once", "arms", "legs", "hands", "blade", "hits", "sway")
+
+
 def main():
     src = Path(sys.argv[1])
     out = {}
-    for k, m in tomllib.loads(LIST.read_text(encoding="utf-8")).items():
-        print(k, m.get("clip") or m["pair"])
+    defs = tomllib.loads(LIST.read_text(encoding="utf-8"))
+    for k, m in defs.items():
         if m.get("dim") == "3d":
             continue
+        print(k, m.get("clip") or m["pair"])
         if "pair" in m:
             out[k + ".a"], out[k + ".b"] = bake_pair(m, src)
             print("    gap", out[k + ".a"]["gap"])
         else:
             out[k] = bake(m, src)
-    defs = tomllib.loads(LIST.read_text(encoding="utf-8"))
     army = {k: bake3(defs[k], src, out.get(k, {}).get("at")) for k in ARMY}
+    for k, m in defs.items():
+        if k in army:
+            continue
+        if "pair" in m or "cast" in m:
+            for s, Q in zip("ab", two(m, src)):
+                army[f"{k}.{s}"] = {"loop": False, "stride": 0.0, "frames": pack(Q)}
+        else:
+            r = free(m, src, out.get(k, {}).get("at"))
+            army[k] = {"loop": r.get("loop", False), "stride": r.get("stride", 0.0), "frames": pack(r["frames"])}
+    for k, m in defs.items():
+        for n in ([k + ".a", k + ".b"] if "pair" in m or "cast" in m else [k]):
+            v = army[n]
+            v.update({x: m[x] for x in META if x in m})
+            if m.get("seat") in (True, n[-1:]):          # where the stool stands: under the hips when they are lowest
+                H = np.array(v["frames"])[:, :3]
+                low = H[H[:, 1] < H[:, 1].min() + 0.06].mean(0)
+                v["seat"] = [round(float(x), 2) for x in low]
     for v in out.values():
         v.pop("at", None)
     OUT3.write_text(json.dumps({"joints": JOINTS, "motions": army}, separators=(",", ":")))
-    print(OUT3.name, OUT3.stat().st_size // 1024, "KB", {k: v["stride"] for k, v in army.items() if v["loop"]})
+    print(OUT3.name, OUT3.stat().st_size // 1024, "KB", len(army), {k: v["stride"] for k, v in army.items() if v["loop"]})
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps({"channels": CH, "motions": out}, separators=(",", ":")))
     print(OUT, OUT.stat().st_size // 1024, "KB")

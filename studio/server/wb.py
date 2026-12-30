@@ -698,7 +698,7 @@ def apply_ops(p, e, ops: list, base, actor):
 # What a shot file holds that the timeline shows and edits: overlays, sound effects, the 火柴人 actors / props / effects,
 # the camera, and the weight (its share of its line's time). Anything else is left to the shot editor.
 SHOT_ROOTS = [("overlays",), ("sfx",), ("camera",), ("weight",), ("params", "actors"), ("params", "props"), ("params", "fx"),
-              ("params", "place"), ("params", "costume"), ("params", "look"), ("params", "acts"), ("params", "armies"), ("params", "leaders")]
+              ("params", "place"), ("params", "costume"), ("params", "look"), ("params", "acts"), ("params", "armies"), ("params", "leaders"), ("params", "duos")]
 
 
 def _shot_value(v, inline: bool):
