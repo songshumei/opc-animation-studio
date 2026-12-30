@@ -1,6 +1,7 @@
 import React, {useMemo} from 'react';
 import * as THREE from 'three';
 import {Glow, Instances, propGeometry, rng, useFlagGeo} from './kit';
+import {Ext, Room, RoomParts, StreetParts} from './Places';
 
 /** What stands round an army (library/places.toml `three`). R = how far the army reaches; everything keeps out of that circle. */
 type It = {x: number; y?: number; z: number; ry?: number; s?: number};
@@ -8,7 +9,7 @@ type It = {x: number; y?: number; z: number; ry?: number; s?: number};
 const taper = (w: number, h: number, d: number, kx: number, kz: number) => { const g = box(w, h, d), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setXYZ(i, p.getX(i) * kx, p.getY(i), p.getZ(i) * kz); g.computeVertexNormals(); return g; };
 const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
 
-export const Place3d: React.FC<{kinds: string[]; R: number; f: number; flag: string; haze: string}> = ({kinds, R, f, flag, haze}) => {
+export const Place3d: React.FC<{kinds: string[]; R: number; f: number; flag: string; haze: string; e: Ext; room: Room | null; colors?: string[]; open?: boolean}> = ({kinds, R, f, flag, haze, e, room, colors, open}) => {
   const G = useMemo(() => {
     const W = '#6a4a34', D = '#4b3426';
     const tent = propGeometry([[new THREE.ConeGeometry(2.5, 2.9, 8), '#cbb28d', [0, 1.45, 0]], [new THREE.ConeGeometry(0.75, 1.9, 3), '#33262a', [0, 0.95, 2.0], [-0.42, Math.PI / 2, 0]], [new THREE.CylinderGeometry(0.05, 0.05, 0.9, 5), D, [0, 3.1, 0]], [new THREE.CylinderGeometry(2.52, 2.6, 0.22, 8, 1, true), '#8e6f50', [0, 0.12, 0]]]);
@@ -62,7 +63,9 @@ export const Place3d: React.FC<{kinds: string[]; R: number; f: number; flag: str
   }, [R]);
   const has = (k: string) => kinds.includes(k);
   const mc = useMemo(() => new THREE.Color(haze).multiplyScalar(0.7), [haze]);
+  if (room) return <RoomParts kinds={kinds} room={room} f={f} flag={flag} colors={colors} open={open} />;
   return <group>
+    {(has('shops') || has('blocks')) && <StreetParts kinds={kinds} e={e} f={f} />}
     {has('mountains') && at.mts.map((m, i) => <mesh key={i} position={[m.x, m.y!, m.z]} rotation={[0, m.ry!, 0]} scale={[m.w, m.h, m.w]} geometry={G.mt}><meshBasicMaterial color={mc} fog={false} /></mesh>)}
     {has('palisade') && <Instances geo={G.fence} items={at.fence} />}
     {has('towers') && <Instances geo={G.tower} items={at.tw} />}

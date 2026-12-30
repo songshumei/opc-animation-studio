@@ -621,8 +621,8 @@ export function propGeometry(parts: [THREE.BufferGeometry, string, number[], num
   return g;
 }
 
-export const Instances: React.FC<{geo: THREE.BufferGeometry; items: {x: number; y?: number; z: number; ry?: number; rx?: number; rz?: number; s?: number}[]; roughness?: number; metalness?: number}> = ({
-  geo, items, roughness = 0.85, metalness = 0,
+export const Instances: React.FC<{geo: THREE.BufferGeometry; items: {x: number; y?: number; z: number; ry?: number; rx?: number; rz?: number; s?: number}[]; roughness?: number; metalness?: number; cast?: boolean}> = ({
+  geo, items, roughness = 0.85, metalness = 0, cast,
 }) => {
   const mat = useMemo(() => new THREE.MeshStandardMaterial({vertexColors: true, flatShading: true, roughness, metalness}), [roughness, metalness]);
   const ref = useRef<THREE.InstancedMesh>(null);
@@ -639,7 +639,7 @@ export const Instances: React.FC<{geo: THREE.BufferGeometry; items: {x: number; 
     });
     m.instanceMatrix.needsUpdate = true;
   });
-  return <instancedMesh ref={ref} args={[geo, mat, items.length]} frustumCulled={false} />;
+  return <instancedMesh ref={ref} args={[geo, mat, items.length]} frustumCulled={false} castShadow={!!cast} receiveShadow={!!cast} />;
 };
 
 /** Particles drifting (dust, embers, ash). Deterministic. */

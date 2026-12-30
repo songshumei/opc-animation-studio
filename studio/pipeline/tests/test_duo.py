@@ -65,4 +65,20 @@ climbs("还在梯子上", {"acts": [{"gait": "ladder", "steps": 5}, {"do": "stan
 climbs("leaders", {"acts": [{"gait": "ladder", "steps": 5}]}, alone=False)
 p = cards._acting({"leaders": [{"costume": "a", "acts": [{"do": "stand"}]}]})
 assert p["n"] == 0, "no army unless there is a word about one"
+
+
+def placed(place, *people):
+    n = []
+    cards._inside({"_place": next(p for p in cards.lib("places").values() if p["zh"] == place), "leaders": list(people)}, n)
+    return " ".join(n)
+
+
+assert not placed("战国·朝堂", {"x": 0, "z": -6.6}, {"x": 1, "z": 0, "turn": 180, "acts": [{"go": [0, 2]}]})
+assert "墙外" in placed("战国·朝堂", {"turn": 90, "acts": [{"go": [0, 12]}]})
+assert not placed("战国·朝堂", {"acts": [{"go": [0, 12]}]}), "out by the door"
+assert "台上的案" in placed("战国·朝堂", {"x": 0, "z": -5.5})
+assert "书案" in placed("汉·书房", {"x": 0.2, "z": 0, "turn": 180, "acts": [{"go": [0, 2.8]}]})
+assert "摊子" in placed("古代·市集", {"turn": 180, "acts": [{"go": [0, 5]}]})
+assert not placed("现代·街道", {"turn": 180, "acts": [{"go": [0, 5]}]})
+print("✔ rooms and streets")
 print("all passed")

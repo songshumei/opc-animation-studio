@@ -58,6 +58,7 @@ import {SceneProps, useDraft} from '../theme';
 import {useThree} from '@react-three/fiber';
 import {CamKey, clamp01, dpr, Particles, propGeometry, Rig, SkyDome, ThreeCanvas, useEarthTex} from './kit';
 import {Costume, Feel, feelAt, Look, tone} from '../wardrobe';
+import {Ext, floorAt, roomOf} from './Places';
 import {Place3d} from './Place3d';
 import {BESIDE, Gait, gaitFor, horseParts, horsePose, joint, leanOf, MOUNT, MOUNTING, MOUTH, riderAt, SEAT, SIZE, strideOf, THROWN} from './horse';
 import LIB from './army-motions.json';
@@ -369,7 +370,7 @@ const useParts = () => useMemo(() => {
     limbU: cyl(0.075, 0.09, 6), limbL: cyl(0.062, 0.075, 6), arm: cyl(0.052, 0.062, 6), hand: new THREE.SphereGeometry(0.07, 7, 5), foot, spear, tip, plume, shield, boss, pole, cloth};
 }, []);
 
-const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
+const Army: React.FC<{A: any; t: number; y?: number}> = ({A, t, y: Y0 = 0}) => {
   const plan = useMemo(() => planOf(A), [JSON.stringify(A)]);
   const N = plan[0].slots.length;
   const G = useParts();
@@ -722,14 +723,14 @@ dv.lerp(at(TIP, new THREE.Vector3()).sub(q).normalize(), act.arms ? 1 : wIn * (1
       }
       if (A.carry) placed('bowl', a.clone().addScaledVector(F, 0.08), UP, F);
       if (A._k !== undefined && i < 40) {
-        const ct = Math.cos(((A.turn ?? 0) * Math.PI) / 180), st = Math.sin(((A.turn ?? 0) * Math.PI) / 180), out = (v: THREE.Vector3) => [(A.x ?? 0) + v.x * ct + v.z * st, v.y, (A.z ?? 0) - v.x * st + v.z * ct];
+        const ct = Math.cos(((A.turn ?? 0) * Math.PI) / 180), st = Math.sin(((A.turn ?? 0) * Math.PI) / 180), out = (v: THREE.Vector3) => [(A.x ?? 0) + v.x * ct + v.z * st, v.y + Y0, (A.z ?? 0) - v.x * st + v.z * ct];
         SEEN[`${A._k}:${i}`] = {k: A._k, i, do: act._pace || (climb && go > 0.5) ? act.gait! : name, arms: act.arms, go, hs, joints: Array.from({length: 18}, (_, j) => out(at(j, new THREE.Vector3()))), head: out(hd), look: [FL.x * ct + FL.z * st, FL.y, -FL.x * st + FL.z * ct]};
       }
       if (flag) { const sway = Math.sin(t * 2 + i) * 0.05, uu = new THREE.Vector3(sway, 1, 0); placed('pole', q, uu, F); const wd = new THREE.Vector3(Math.sin(t * 1.7 + i) * 0.35, 0, 1); placed('cloth', q, uu, wd); } else { put('pole', zero); put('cloth', zero); }
     }
     for (const r of Object.values(refs.current)) if (r) r.instanceMatrix.needsUpdate = true;
   });
-  return <group position={[A.x ?? 0, 0, A.z ?? 0]} rotation={[0, ((A.turn ?? 0) * Math.PI) / 180, 0]}>
+  return <group position={[A.x ?? 0, Y0, A.z ?? 0]} rotation={[0, ((A.turn ?? 0) * Math.PI) / 180, 0]}>
     {Object.entries(defs).map(([k, d]) => <instancedMesh key={k} ref={(r) => { refs.current[k] = r; }} args={[d[0], mats[k], d[1]]} frustumCulled={false} castShadow receiveShadow />)}
   </group>;
 };
@@ -756,10 +757,10 @@ const TRAIL = 14;
 const DISHES: {kind: 'jug' | 'cup' | 'bowl'; x: number; z: number; col: string; food?: string}[] = [{kind: 'jug', x: -0.42, z: 0.06, col: '#8a4b2f'}, {kind: 'bowl', x: -0.12, z: 0.1, col: '#e9e2d0', food: '#a8452e'}, {kind: 'bowl', x: 0.2, z: 0.08, col: '#e9e2d0', food: '#6f9a4a'}, {kind: 'bowl', x: 0.47, z: 0.02, col: '#5f8fae', food: '#fbf6e6'}, {kind: 'cup', x: -0.2, z: -0.16, col: '#7c4527'}, {kind: 'cup', x: 0.14, z: -0.18, col: '#7c4527'}];
 const Shards: React.FC<{at: [number, number, number]; s: number; col: string; seed: number; n: number; v: number}> = ({at, s, col, seed, n, v}) => <group position={at}>{Array.from({length: n}, (_, i) => { const a = rnd(i + 11 * seed) * Math.PI * 2, vy = 0.8 + 1.4 * rnd(i * 5 + seed), T1 = (2 * vy) / 9.8, f = Math.min(1, s / T1), r = v * (0.3 + rnd(i * 3 + seed)) * f;
   return <mesh key={i} position={[Math.sin(a) * r, 0.018 + Math.max(0, f < 1 ? vy * s - 4.9 * s * s : 0), Math.cos(a) * r]} rotation={[-Math.PI / 2 + 6 * (1 - f) * (rnd(i) - 0.3), 8 * (1 - f) * rnd(i + 5), a]} castShadow><circleGeometry args={[0.04 + 0.035 * rnd(i * 7 + seed), 3 + (i % 3)]} /><meshStandardMaterial color={i % 3 ? col : tone(col, 0.75)} side={THREE.DoubleSide} roughness={0.8} /></mesh>; })}</group>;
-const Things: React.FC<{A: any; t: number}> = ({A, t}) => {
+const Things: React.FC<{A: any; t: number; y?: number}> = ({A, t, y: Y0 = 0}) => {
   const P = useMemo(() => planOf(A), [JSON.stringify(A.acts)]), k = LEG * (A.s ?? 1.04), low = A._costume && A._big ? 1 - SQ : 1;
   const star = useMemo(() => mergeGeometries(Array.from({length: 7}, (_, i) => { const g = new THREE.ConeGeometry(0.02, 0.34, 4); g.translate(0, 0.17, 0); g.rotateZ((i / 7) * Math.PI * 2); return g; }))!, []);
-  const seats = P.map((p) => ({s: MO[p.act.do ?? '']?.seat, b: p.act._base ?? [0, 0], m: p.act.mirror ? -1 : 1})).filter((x, i, L) => x.s && L.findIndex((y) => y.s && Math.hypot(y.b[0] + y.s[0] - x.b[0] - x.s![0], y.b[1] + y.s[2] - x.b[1] - x.s![2]) < 0.3) === i);
+  const seats = P.map((p) => ({s: MO[p.act.do ?? '']?.seat, b: (p.act._base ?? [0, 0]).map((v: number, c: number) => v + (p.go0[c] + (p.act.go?.[c] ?? 0)) / k), m: p.act.mirror ? -1 : 1})).filter((x, i, L) => x.s && L.findIndex((y) => y.s && Math.hypot(y.b[0] + y.s[0] - x.b[0] - x.s![0], y.b[1] + y.s[2] - x.b[1] - x.s![2]) < 0.3) === i);
   // stairs and ladders, and what was thrown to pieces
   const works = P.filter((p) => p.cyc), kinds = {ladder: works.filter((p) => MO[p.act.gait!].ladder), stairs: works.filter((p) => !MO[p.act.gait!].ladder)};
   const broken = P.flatMap((p) => { const L = landing(p), n = propOf(p.act); return L && n && BREAKS.has(n) && t >= L.on ? [{p, L, n}] : []; });
@@ -780,7 +781,7 @@ const Things: React.FC<{A: any; t: number}> = ({A, t}) => {
     for (let i = 0; i < TRAIL; i++) { const o = clamp01((top - 4) / 8) * (1 - (i + 1) / TRAIL) * 0.7; c.setXYZW(2 * i, 1, 0.97, 0.85, o * 0.1); c.setXYZW(2 * i + 1, 1, 1, 0.96, o); }   // as strong as the fastest moment in it
     p.needsUpdate = c.needsUpdate = true;
   });
-  return <group position={[A.x ?? 0, 0, A.z ?? 0]} rotation={[0, ((A.turn ?? 0) * Math.PI) / 180, 0]}>
+  return <group position={[A.x ?? 0, Y0, A.z ?? 0]} rotation={[0, ((A.turn ?? 0) * Math.PI) / 180, 0]}>
     {blade && <mesh geometry={arc} frustumCulled={false}><meshBasicMaterial vertexColors transparent side={THREE.DoubleSide} depthWrite={false} toneMapped={false} /></mesh>}
     {seats.map(({s, b, m}, i) => { const h = Math.max(0.12, s![1] * k * low - 0.1); return <group key={i} position={[(b[0] + s![0] * m) * k, 0, (b[1] + s![2]) * k - 0.03]}>
       <mesh position={[0, h - 0.03, 0]} castShadow receiveShadow><boxGeometry args={[0.5, 0.06, 0.4]} /><meshStandardMaterial color="#7a4f2c" roughness={0.8} /></mesh>
@@ -822,6 +823,9 @@ const SKY: Record<string, {top: string; hor: string; warm: string; ground: strin
   dusk: {top: '#2b3050', hor: '#c9785a', warm: '#ff9a55', ground: '#8f6a4c', sun: '#ffc08a', fog: '#a96a56', dir: [-0.8, 0.5, 0.45], power: 2.8, amb: 0.42},
   bright: {top: '#2f8fe6', hor: '#8fd0f5', warm: '#fff6d8', ground: '#e3b56e', sun: '#fff8e6', fog: '#b9e2f5', dir: [0.35, 0.8, 0.8], power: 2.7, amb: 0.95},
   grim: {top: '#39404f', hor: '#a78d80', warm: '#d99a70', ground: '#85715e', sun: '#ffdcb8', fog: '#94857e', dir: [-0.7, 0.55, 0.5], power: 2.1, amb: 0.5},
+  hall: {top: '#2a1a1a', hor: '#3a2420', warm: '#5a3a2a', ground: '#8a6248', sun: '#ffe2bc', fog: '#6a4436', dir: [0.4, 1, 0.8], power: 2.1, amb: 0.62},
+  room: {top: '#3a2a22', hor: '#4a362a', warm: '#6a4a36', ground: '#a07c58', sun: '#fff0d2', fog: '#8a6a50', dir: [-0.6, 1, 0.75], power: 2.3, amb: 0.78},
+  tent: {top: '#3a2a22', hor: '#4a362a', warm: '#6a4a36', ground: '#a07c58', sun: '#ffe0b0', fog: '#80604a', dir: [0.5, 1, 0.8], power: 1.9, amb: 0.7},
   day: {top: '#5f9bd8', hor: '#dfeaf2', warm: '#ffffff', ground: '#c2a878', sun: '#ffffff', fog: '#dfe6ea', dir: [0.4, 1, 0.45], power: 2.4, amb: 0.6},
 };
 
@@ -863,7 +867,8 @@ export const ArmyScene: React.FC<SceneProps> = ({f, dur, params}) => {
   const leaders: any[] = (P.leaders ?? []).map((L: any) => ({...way, spears: false, shields: false, ...L, n: 1}));
   const armies: any[] = [...(P.armies?.length ? P.armies : [P]).filter((A: any) => A.n !== 0).map((A: any) => ({...A, ...way})), ...leaders].map((A, k) => (P._probe ? {...A, _k: k} : A));
   const place = P._place;
-  const S = SKY[P.sky ?? (P._tone?.sky || place?.sky3)] ?? SKY.dawn, t = f / fps;
+  // indoors the place keeps its own light, a tone only makes it stronger or weaker
+  const S0 = SKY[P.sky ?? ((!place?.room && P._tone?.sky) || place?.sky3)] ?? SKY.dawn, dim = place?.room ? {grim: 0.72, bright: 1.18}[P._tone?.sky as string] ?? 1 : 1, S = dim === 1 ? S0 : {...S0, power: S0.power * dim, amb: S0.amb * dim}, t = f / fps;
   const u = f / Math.max(1, dur - 1), sh = useDraft() ? 1024 : 2048;
   // how wide the widest formation is: the cameras stand back accordingly
   const R = useMemo(() => { let r = 6; for (const A of armies) for (const p of planOf(A)) for (const s of p.slots) r = Math.max(r, Math.hypot(s.x + (A.x ?? 0), s.z + (A.z ?? 0))); return r; }, [JSON.stringify(armies)]);
@@ -875,6 +880,11 @@ export const ArmyScene: React.FC<SceneProps> = ({f, dur, params}) => {
     orbit: [{t: 0, pos: [R * 0.7, R * 0.4, R * 1.1], look: [0, 0, 0], fov: 42}, {t: 1, pos: [-R * 0.7, R * 0.95, R * 1.3], look: [0, 0, 0], fov: 42}],
   };
   const RA = useMemo(() => { let r = 6; for (const A of armies) for (const p of planOf(A)) for (const s of p.slots) r = Math.max(r, Math.abs(s.x + (A.x ?? 0)), Math.abs(s.z + (A.z ?? 0))); return r; }, [JSON.stringify(armies)]);
+  // where people stand when an act begins (the room holds them all), and the room itself
+  const plans = useMemo(() => armies.map((A) => planOf(A)), [JSON.stringify(armies)]);
+  const e = useMemo(() => { const o: Ext = {x: 0, z0: 0, z1: 0}; armies.forEach((A, k) => { const a = ((A.turn ?? 0) * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); for (const q of plans[k][0].slots) { const x = (A.x ?? 0) + q.x * c + q.z * s, z = (A.z ?? 0) - q.x * s + q.z * c; o.x = Math.max(o.x, Math.abs(x)); o.z0 = Math.min(o.z0, z); o.z1 = Math.max(o.z1, z); } }); return o; }, [plans]);
+  const room = useMemo(() => roomOf(place, e), [place, e]), keys: CamKey[] = P.cams ?? CAMS[P.view] ?? CAMS.front;
+  const lift = (A: any, k: number) => { if (!room?.dais || plans[k][0].slots.length > 1) return 0; const q = where(plans[k], 0, t), b = plans[k][q.k].act._base ?? [0, 0], u = LEG * bigOf(A, 0), a = ((A.turn ?? 0) * Math.PI) / 180, x = q.x + b[0] * u, z = q.z + b[1] * u; return floorAt(room, (A.x ?? 0) + x * Math.cos(a) + z * Math.sin(a), (A.z ?? 0) - x * Math.sin(a) + z * Math.cos(a)); };
   const earth = useEarthTex((P._tone?.sky ? null : place?.ground3) ?? S.ground, false, 5, [150, 150]);
   const box = R * 1.35;
   return (
@@ -882,16 +892,16 @@ export const ArmyScene: React.FC<SceneProps> = ({f, dur, params}) => {
       <ThreeCanvas dpr={dpr()} width={width} height={height} camera={{fov: 42, near: 0.1, far: 900}} gl={{antialias: true}} shadows={!P.light}>
         <fog attach="fog" args={[S.fog, R * 3, R * 12]} />
         <SkyDome top={S.top} horizon={S.hor} warm={S.warm} warmDir={S.dir} />
-        <Rig cam={P._cam} sf={f} sd={dur} keys={P.cams ?? CAMS[P.view] ?? CAMS.front} t={u} f={f} />
+        <Rig cam={P._cam} sf={f} sd={dur} keys={keys} t={u} f={f} />
         <ambientLight intensity={S.amb} />
         <hemisphereLight args={['#dfe8ff', S.ground, 0.7]} />
         <directionalLight position={[S.dir[0] * box * 2, S.dir[1] * box * 2, S.dir[2] * box * 2]} intensity={S.power} color={S.sun} castShadow shadow-mapSize={[sh, sh]} shadow-bias={-0.0006} shadow-normalBias={0.03}
           shadow-camera-left={-box} shadow-camera-right={box} shadow-camera-top={box} shadow-camera-bottom={-box} shadow-camera-near={0.5} shadow-camera-far={box * 6} />
-        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow><circleGeometry args={[Math.max(380, R * 10), 48]} /><meshStandardMaterial map={earth} roughness={1} /></mesh>
-        {place?.three?.length > 0 && <Place3d kinds={place.three} R={RA} f={f} flag={P.flag ?? leaders[0]?._costume?.robe ?? P.color ?? '#8e2b2b'} haze={S.hor} />}
+        {!room && <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow><circleGeometry args={[Math.max(380, R * 10), 48]} /><meshStandardMaterial map={earth} roughness={1} /></mesh>}
+        {place?.three?.length > 0 && <Place3d kinds={place.three} R={RA} f={f} flag={P.flag ?? leaders[0]?._costume?.robe ?? P.color ?? '#8e2b2b'} haze={S.hor} e={e} room={room} colors={place.colors} open={!!room && keys.some((q) => (q.pos?.[1] ?? 0) > room.h - 0.1)} />}
         <Merry P={P} t={t} R={RA} />
-        {armies.map((A, i) => <Army key={i} A={A} t={t} />)}
-        {armies.map((A, i) => (A.n === 1 && A.acts?.some((a: any) => MO[a.do]?.seat || MO[a.do]?.hits || MO[a.do]?.blade || MO[a.do]?.drop || MO[a.arms]?.drop || a.steps || propOf(a) === 'feast') ? <Things key={'t' + i} A={A} t={t} /> : null))}
+        {armies.map((A, i) => <Army key={i} A={A} t={t} y={lift(A, i)} />)}
+        {armies.map((A, i) => (A.n === 1 && A.acts?.some((a: any) => MO[a.do]?.seat || MO[a.do]?.hits || MO[a.do]?.blade || MO[a.do]?.drop || MO[a.arms]?.drop || a.steps || propOf(a) === 'feast') ? <Things key={'t' + i} A={A} t={t} y={lift(A, i)} /> : null))}
         {P._probe && <Probe t={t} />}
         <Particles f={f} n={260} box={[-R * 1.3, 0, -R * 1.3, R * 1.3, 2.4, R * 1.3]} vel={[0.02, 0.003, 0.004]} color={S.fog} size={0.35} opacity={0.22} />
       </ThreeCanvas>

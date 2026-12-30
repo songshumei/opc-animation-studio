@@ -5,6 +5,9 @@
 #            kinds: tents palisade banners tower rack brazier drum | pillars screen lamps curtain dais | spears wreck smoke mounds
 #                   | wall gate | house stall signs | lattice shelf desk | pines rocks grass | blocks shops streetlight roundtree car
 #   three    3D: which things stand around the army: tents palisade banners towers braziers drums mountains | wrecks smoke | walls gate | pines rocks
+#            streets: shops stalls signs | blocks cars      (a street runs left and right behind the people, houses also behind the camera)
+#            rooms (with room = [wide, deep, high] in metres; it grows when many people stand in it; colors = [wall low, wall high, wood, floor]):
+#            hall (walls, beams) or canvas (a tent); columns curtains dais screen lamps | window shelves mats desk | map-table couch arms coals
 #            (leave empty = this place has no 3D yet; an army3d shot there gets a note)
 
 [warring-camp]
@@ -44,9 +47,34 @@ layers = [
   {kind = "lamps", depth = 0.92, every = 760, s = 1},
   {kind = "pillars", depth = 1.5, x = [-1250, 1250], s = 1.5},
 ]
-three = []
+sky3 = "hall"
+room = [15.0, 14.0, 5.2]
+colors = ["#a87f5c", "#d3b088", "#43281f", "#6f5244"]
+three = ["hall", "columns", "curtains", "dais", "screen", "lamps"]
 source = "列柱、台基、帷帐是先秦宫室常见构件"
 guess = "屏风纹样和陈设位置"
+
+[command-tent]
+zh = "战国·中军大帐"
+en = "Warring States command tent"
+era = "战国"
+indoor = true
+sky = "dusk"
+wall = ["#8a6a4c", "#c9a878"]
+ground = ["#7a5a40", "#3a2a22"]
+layers = [
+  {kind = "curtain", depth = 0.5, every = 700, s = 1},
+  {kind = "banners", depth = 0.6, x = [-520, 560], s = 0.8},
+  {kind = "rack", depth = 0.8, x = [-640, 760], s = 1},
+  {kind = "desk", depth = 0.96, x = [230], s = 1},
+  {kind = "brazier", depth = 1.45, x = [-900, 1000], s = 1.35},
+]
+sky3 = "tent"
+room = [11.0, 10.0, 2.9]
+colors = ["#a98a62", "#cdb084", "#5b3a2a", "#8a6a4c"]
+three = ["canvas", "map-table", "couch", "arms", "lamps", "coals"]
+source = "战国有长方形的大帐：曾侯乙墓一号陪葬坑出过帷帐；室内席地坐卧，榻和案都很矮"
+guess = "帐里的地图案、兵器架、甲架和火盆的摆法"
 
 [battlefield]
 zh = "古代·战场"
@@ -98,7 +126,7 @@ layers = [
   {kind = "stall", depth = 0.84, every = 450, s = 0.95},
   {kind = "signs", depth = 1.45, x = [-1150, 1200], s = 1.2},
 ]
-three = []
+three = ["mountains", "shops", "stalls", "signs"]
 source = "市中列肆摆摊见汉代市井画像砖"
 guess = "棚子、幌子和货物的样子；幌子上不写字"
 
@@ -117,7 +145,10 @@ layers = [
   {kind = "desk", depth = 0.96, x = [230], s = 1},
   {kind = "lamps", depth = 0.92, x = [-420], s = 1},
 ]
-three = []
+sky3 = "room"
+room = [9.6, 8.0, 3.3]
+colors = ["#a5835e", "#d8bf96", "#5b3a2a", "#8f6d50"]
+three = ["hall", "window", "shelves", "mats", "desk", "lamps"]
 source = "当时席地而坐，用矮案；书写用竹简木牍，汉末以后纸才慢慢取代"
 guess = "书架和窗格"
 
@@ -154,5 +185,5 @@ layers = [
   {kind = "streetlight", depth = 0.82, x = [-520, 560], s = 0.95},
   {kind = "car", depth = 1.5, x = [1150], s = 1.1},
 ]
-three = []
+three = ["blocks", "cars"]
 source = "不对应具体城市，招牌不写字"

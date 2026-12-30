@@ -16,6 +16,7 @@ a person the same in every shot, in 2D and in 3D. previews() draws the gallery p
 import colorsys
 import hashlib
 import json
+import math
 import re
 import subprocess
 import sys
@@ -477,6 +478,48 @@ def _acting(p):
     return out
 
 
+# what stands in a room (render/src/three/Places.tsx): half its width, half its depth, how far its middle is from the back wall
+SOLID = {"desk": (0.95, 0.34, 2.05, "书案"), "map-table": (1.15, 0.62, 2.75, "地图案"), "dais": (0.85, 0.28, 2.85, "台上的案"), "couch": (1.1, 0.5, 0.85, "榻")}
+
+
+def _inside(p, notes):
+    """In a room or a street: nobody walks through the back or side wall, nobody stops inside a table or a stall."""
+    pl, L = p["_place"], p.get("leaders") or []
+    three, at = pl.get("three", []), []
+    for x in L:
+        a, gx, gz = math.radians(x.get("turn", 0)), 0, 0
+        way = [(0, 0)]
+        for c in x.get("acts", []):
+            if c.get("go"):
+                gx, gz = gx + c["go"][0], gz + c["go"][1]
+                way.append((gx, gz))
+        at.append((x.get("asset") or x.get("costume") or "", [(x.get("x", 0) + u * math.cos(a) + v * math.sin(a), x.get("z", 0) - u * math.sin(a) + v * math.cos(a)) for u, v in way]))
+    if not at:
+        return
+    first, seen = [w[0] for _, w in at], set()
+
+    def say(n, what):
+        if (n, what) not in seen:
+            seen.add((n, what))
+            notes.append(f"布景「{pl.get('zh')}」：{n} {what}")
+    if pl.get("room"):
+        w, d, _ = pl["room"]
+        hw, back = max(w / 2, max(abs(x) for x, _ in first) + 1.4), -max(d * 0.6, 1.2 - min(z for _, z in first))
+        for n, way in at:
+            for x, z in way:
+                if abs(x) > hw - 0.3 or z < back + 0.3:
+                    say(n, f"走到墙外去了（{x:.1f}, {z:.1f}）：左右到 ±{hw - 0.3:.1f}，往里到 {back + 0.3:.1f}；要出门就往镜头这边走（z 往大）")
+                for k in three:
+                    if k in SOLID and abs(x) < SOLID[k][0] and abs(z - back - SOLID[k][2]) < SOLID[k][1]:
+                        say(n, f"站进{SOLID[k][3]}里了（{x:.1f}, {z:.1f}）：它在 x ±{SOLID[k][0]}、z {back + SOLID[k][2] - SOLID[k][1]:.1f} 到 {back + SOLID[k][2] + SOLID[k][1]:.1f}")
+    elif "stalls" in three:
+        lane = max(3.4, 1.4 - min(z for _, z in first))
+        for n, way in at:
+            for x, z in way:
+                if z < -lane + 0.3:
+                    say(n, f"走进摊子里了（{x:.1f}, {z:.1f}）：往里到 {-lane + 0.3:.1f}")
+
+
 def apply(params, template, notes, seen, scene=""):
     """Names -> data. `seen` is kept by the caller through the episode; `scene` = the script's scene id of the shot."""
     if template not in TEMPLATES:
@@ -492,6 +535,8 @@ def apply(params, template, notes, seen, scene=""):
             if late:
                 notes.append(f"队列动作「{late[0]}」写了 wave：士兵会一排比一排晚，不是一起动。要整齐就去掉 wave")
         p = _acting(p)
+        if p.get("_place"):
+            _inside(p, notes)
         if p.get("tone"):
             p["_tone"] = tone(p.pop("tone"))
         if p.pop("heads", "real") == "big":
@@ -600,7 +645,7 @@ def check():
     bad += [f"costumes.toml [{k}] 没有这种帽子：{c['hat']['kind']}（有：{'、'.join(sorted(hats))}）" for k, c in lib("costumes").items() if c.get("hat", {}).get("kind") not in hats]
     src = (RENDER / "src/places.tsx").read_text(encoding="utf-8")
     kinds = set(re.findall(r"^  (\w+): \(", src, re.M))
-    kinds3 = set(re.findall(r"has\('(\w+)'\)", (RENDER / "src/three/Place3d.tsx").read_text(encoding="utf-8")))
+    kinds3 = set(re.findall(r"has\('([\w-]+)'\)", (RENDER / "src/three/Place3d.tsx").read_text(encoding="utf-8") + (RENDER / "src/three/Places.tsx").read_text(encoding="utf-8")))
     for k, p in lib("places").items():
         bad += [f"places.toml [{k}] 没有这种图层：{x['kind']}" for x in p.get("layers", []) if x["kind"] not in kinds]
         bad += [f"places.toml [{k}] three 里没有：{x}" for x in p.get("three", []) if x not in kinds3]
@@ -608,6 +653,8 @@ def check():
         bad += [f"places.toml [{k}] 缺 {f}" for f in ("zh", "ground", "layers", "source") if f not in p]
     skies = set(re.findall(r"^  (\w+): \{top:", (RENDER / "src/three/Army.tsx").read_text(encoding="utf-8"), re.M)) | {""}
     moves = set(json.loads((RENDER / "src/three/army-motions.json").read_text())["motions"]) | {"command"}
+    bad += [f"places.toml [{k}] 没有这种天色：{p['sky3']}" for k, p in lib("places").items() if p.get("sky3", "") not in skies]
+    bad += [f"places.toml [{k}] room 要写 [宽, 深, 高]，还要有 hall 或 canvas" for k, p in lib("places").items() if "room" in p and (len(p["room"]) != 3 or not {"hall", "canvas"} & set(p.get("three", [])))]
     names = {v["zh"] for v in lib("faces").values()}
     for k, t in lib("tones").items():
         bad += [f"tones.toml [{k}] 缺 {f}" for f in ("zh", "en", "when", "acts", "faces", "avoid", *TONE) if f not in t]
