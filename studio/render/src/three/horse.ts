@@ -12,8 +12,28 @@ type Prt = [THREE.BufferGeometry, string, number[], number[]?, number[]?];
 export const SIZE = 1;
 export const COATS: Record<string, [string, string]> = {bay: ['#7d4426', '#231a18'], chestnut: ['#a5582c', '#8a4420'], black: ['#34302f', '#171515'], white: ['#e9e4d8', '#cfc6b4'], dun: ['#c99c5c', '#3a2a1c'], grey: ['#8f8d8a', '#3b3a3c']};
 export const SEAT = [0, 1.52, 0];            // the rider's hips
-export const MOUTH = [0.185, 0.345, 0.934];         // on the neck piece
 const NECK = [0, 1.2, 0.7], TAIL = [0, 1.3, -0.98];
+
+/** a skin over rings, each from A (the top or front edge, [y, z]) to B (the other edge), w half as wide, cx beside the middle */
+type Ring = {A: number[]; B: number[]; w: number; cx?: number};
+const loft = (rings: Ring[], n = 14, sq = 0.82) => {
+  const pos: number[] = [], idx: number[] = [], bend = (v: number) => Math.sign(v) * Math.abs(v) ** sq;
+  for (const {A, B, w, cx = 0} of rings) for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, k = (1 - bend(Math.cos(a))) / 2; pos.push(cx + w * bend(Math.sin(a)), A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k); }
+  for (let r = 0; r + 1 < rings.length; r++) for (let i = 0; i < n; i++) { const a = r * n + i, b = r * n + ((i + 1) % n); idx.push(a, a + n, b, b, a + n, b + n); }
+  const last = (rings.length - 1) * n;
+  for (let i = 1; i + 1 < n; i++) idx.push(0, i, i + 1, last, last + i + 1, last + i);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+};
+/** The head, measured on photographs of horses: a wedge, not a tube. s runs down the straight line of forehead and nose (0 poll .. 1 lips); [s, front, back, half width] in
+ *  head lengths. Half as deep as long at the round cheek, a quarter at the muzzle; widest at the eyes, the nostrils flare a little. It hangs about 50 degrees. */
+const LONG = 0.74, POLL = [0.88, 0.5], DOWN = [-0.755, 0.656], OUT = [0.656, 0.755];
+const FACE = [[-0.05, -0.1, -0.3, 0.13], [0.05, -0.02, -0.42, 0.19], [0.16, 0.015, -0.5, 0.232], [0.28, 0.015, -0.53, 0.245], [0.41, 0, -0.5, 0.215], [0.54, -0.01, -0.4, 0.17], [0.68, -0.015, -0.315, 0.142], [0.8, -0.01, -0.295, 0.142], [0.89, -0.015, -0.295, 0.15], [0.96, -0.05, -0.28, 0.125], [1, -0.11, -0.23, 0.075]];
+const spot = (s: number, f: number) => [POLL[0] + (DOWN[0] * s + OUT[0] * f) * LONG, POLL[1] + (DOWN[1] * s + OUT[1] * f) * LONG];
+const faceAt = (s: number) => { let i = 0; while (i < FACE.length - 2 && FACE[i + 1][0] < s) i++; const a = FACE[i], b = FACE[i + 1], k = (s - a[0]) / (b[0] - a[0]); return a.map((v, j) => v + (b[j] - v) * k); };
+/** a ring of the head, k times as thick */
+const ringAt = (s: number, k = 1): Ring => { const [, f, b, w] = faceAt(s), m = (f + b) / 2, h = ((f - b) / 2) * k; return {A: spot(s, m + h), B: spot(s, m - h), w: w * LONG * k}; };
+const side = (s: number): number[] => { const [, f, b, w] = faceAt(s), [y, z] = spot(s, (f + b) / 2); return [w * LONG, y, z]; };
+export const MOUTH = side(0.74);                // on the neck piece
 
 /** stride (one cycle), how much of it a hoof is on the ground, when each hoof comes down (left hind, right hind, left fore, right fore), how high it is lifted */
 const GAITS = {
@@ -33,13 +53,20 @@ export const horseParts = (coat: string): Record<string, THREE.BufferGeometry> =
   const body: Prt[] = [[sph(1), c, [0, 1.06, 0], undefined, [0.37, 0.375, 0.88]], [sph(1), c, [0, 1.1, 0.6], undefined, [0.345, 0.39, 0.39]], [sph(1), c, [0, 1.11, -0.62], undefined, [0.385, 0.39, 0.43]],
     [hem, '#d9b45a', [0, 1.06, -0.02], [Math.PI / 2, 0, 0]], [cloth, '#8e2b2b', [0, 1.063, -0.02], [Math.PI / 2, 0, 0], [1.012, 1, 1.012]],
     [box(0.38, 0.08, 0.54), lt, [0, 1.45, 0]], [box(0.32, 0.15, 0.07), lt, [0, 1.5, 0.27], [-0.2, 0, 0]], [box(0.38, 0.15, 0.07), lt, [0, 1.5, -0.28], [0.25, 0, 0]]];
-  const neck: Prt[] = [[cyl(0.15, 0.215, 0.78), c, [0, 0.25, 0.16], [0.58, 0, 0]], [box(0.05, 0.8, 0.13), d, [0, 0.375, 0.03], [0.58, 0, 0]]];
-  const head: Prt[] = [[sph(1), c, [0, 0.57, 0.4], undefined, [0.115, 0.135, 0.17]], [cyl(0.09, 0.112, 0.36), c, [0, 0.47, 0.56], [2.09, 0, 0]], [sph(0.097), tone(c, 0.72), [0, 0.38, 0.72]],
-    ...[-1, 1].flatMap((s) => [[new THREE.ConeGeometry(0.035, 0.13, 6), c, [s * 0.06, 0.74, 0.34], [-0.1, 0, -s * 0.15]], [sph(0.026), '#141214', [s * 0.105, 0.6, 0.48]], [sph(0.012), '#141214', [s * 0.045, 0.41, 0.805]], [box(0.012, 0.02, 0.4), lt, [s * 0.108, 0.5, 0.52], [0.5, 0, 0]]] as Prt[]),
-    [cyl(0.108, 0.108, 0.025, 12), lt, [0, 0.44, 0.61], [2.09, 0, 0]], [box(0.055, 0.16, 0.05), d, [0, 0.68, 0.49], [-0.5, 0, 0]]];
+  // deep and flat, narrow behind the cheek, broad at the shoulders; the mane lies over the crest
+  const N: Ring[] = [{A: [0.2, -0.36], B: [-0.3, 0.2], w: 0.27}, {A: [0.4, -0.12], B: [-0.02, 0.3], w: 0.215}, {A: [0.61, 0.07], B: [0.22, 0.37], w: 0.165}, {A: [0.79, 0.22], B: [0.42, 0.44], w: 0.135}, {A: [0.88, 0.38], B: [0.56, 0.52], w: 0.12}];
+  const over = (r: Ring, up: number, down: number): Ring => { const y = r.B[0] - r.A[0], z = r.B[1] - r.A[1]; return {A: [r.A[0] - y * up, r.A[1] - z * up], B: [r.A[0] + y * down, r.A[1] + z * down], w: r.w * 0.84 + 0.012}; };
+  const neck: Prt[] = [[loft(N), c, [0, 0, 0]], [loft([over(N[0], -0.04, 0.12), over(N[1], 0.07, 0.36), over(N[2], 0.1, 0.44), over(N[3], 0.12, 0.44), over(N[4], 0.14, 0.3)]), d, [0, 0, 0]]];
+  const all = FACE.map((f) => f[0]), strap = (a: number, b: number, k: number) => loft([ringAt(a, k), ringAt(b, k)]), at = (x: number, s: number, f: number) => [x, ...spot(s, f)], hang = Math.atan2(DOWN[1], -DOWN[0]);
+  const thin = (x: number, s: number): Ring => { const [w] = side(s), [, f, b] = faceAt(s), m = (f + b) / 2; return {A: spot(s, m + 0.018), B: spot(s, m - 0.018), w: 0.009, cx: x * (w + 0.003)}; };
+  const head: Prt[] = [[loft(all.map((s) => ringAt(s))), c, [0, 0, 0]], [loft([0.79, 0.84, 0.89, 0.96, 1].map((s) => ringAt(s, 1.02))), tone(c, 0.68), [0, 0, 0]],
+    [strap(0.6, 0.645, 1.045), lt, [0, 0, 0]], [strap(0.1, 0.135, 1.04), lt, [0, 0, 0]],
+    [loft([{A: spot(-0.06, 0.07), B: spot(-0.05, -0.12), w: 0.07}, {A: spot(0.08, 0.055), B: spot(0.08, -0.05), w: 0.075}, {A: spot(0.27, 0.035), B: spot(0.27, -0.02), w: 0.03}]), d, [0, 0, 0]],
+    ...[-1, 1].flatMap((x) => [[new THREE.ConeGeometry(0.052, 0.2, 7), c, [x * 0.092, POLL[0] + 0.1, POLL[1] - 0.03], [0.05, 0, -x * 0.16], [1, 1, 0.75]], [sph(0.034), '#141214', at(x * 0.166, 0.27, -0.12), [-hang, 0, 0], [0.6, 1.15, 0.9]],
+      [sph(0.022), '#141214', at(x * 0.094, 0.9, -0.075), [-hang, 0, 0], [0.7, 1.3, 1]], [box(0.02, 0.1, 0.012), tone(c, 0.42), at(x * 0.101, 0.885, -0.21), [-hang, 0, 0]], [loft([0.12, 0.28, 0.41, 0.54, 0.62, 0.74].map((s) => thin(x, s)), 6), lt, [0, 0, 0]]] as Prt[])];
   const tail: Prt[] = [[cyl(0.055, 0.035, 0.2, 7), d, [0, -0.02, -0.06], [0.7, 0, 0]], [sph(1), d, [0, -0.38, -0.13], [0.08, 0, 0], [0.075, 0.36, 0.085]], [new THREE.ConeGeometry(0.06, 0.24, 7), d, [0, -0.74, -0.15], [Math.PI, 0, 0]]];
   const leg = (r0: number, r1: number, col: string) => { const g = cyl(r1, r0, 1, 8); g.translate(0, 0.5, 0); return propGeometry([[g, col, [0, 0, 0]]]); };
-  return {'h-body': propGeometry(body), 'h-neck': propGeometry(neck).scale(1.4, 1.04, 1.2), 'h-head': propGeometry(head).scale(1.4, 1.04, 1.2).translate(0, -0.593, -0.48).scale(1.35, 1.4, 1.35).translate(0, 0.593, 0.48), 'h-tail': propGeometry(tail).scale(1.35, 1.2, 1.3), 'h-thigh': leg(0.18, 0.088, c), 'h-shin': leg(0.08, 0.062, tone(c, 0.62)), 'h-hoof': propGeometry([[cyl(0.074, 0.098, 0.1, 10), '#2a2322', [0, 0.045, 0.015]]])};
+  return {'h-body': propGeometry(body), 'h-neck': propGeometry(neck), 'h-head': propGeometry(head), 'h-tail': propGeometry(tail).scale(1.35, 1.2, 1.3), 'h-thigh': leg(0.18, 0.088, c), 'h-shin': leg(0.08, 0.062, tone(c, 0.62)), 'h-hoof': propGeometry([[cyl(0.074, 0.098, 0.1, 10), '#2a2322', [0, 0.045, 0.015]]])};
 };
 
 export type HorsePose = {body: THREE.Matrix4; neck: THREE.Matrix4; tail: THREE.Matrix4; legs: [THREE.Vector3, THREE.Vector3, THREE.Vector3][]};
