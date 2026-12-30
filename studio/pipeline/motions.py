@@ -348,6 +348,10 @@ def sword(m, src):
     return choreo.perform(choreo.SWORD, _stander(src), reach)
 
 
+def dist(S, a, b):
+    return float(np.linalg.norm(S[a] - S[b]))
+
+
 def _stander(src):
     S = take(src, "111_08", 11.5, 11.7)
     return put(S, S[0, 0, [0, 2]], facing(S))[0]
@@ -569,13 +573,14 @@ def pack(Q):
     return [[round(float(v) * UNIT) for v in f.reshape(-1)] for f in Q]
 
 
-META = ("once", "arms", "legs", "hands", "blade", "hits", "sway", "exact", "back", "prop", "impact", "give")
+META = ("once", "arms", "legs", "hands", "blade", "hits", "sway", "exact", "back", "prop", "impact", "give", "drop")
+people = lambda m: ".a .b .c".split() if m.get("three") else [".a", ".b"] if both(m) else [""]   # noqa: E731
 both = lambda m: "pair" in m or "cast" in m or m.get("made") == "duel" or m.get("two")   # noqa: E731  for two people
 
 
 DOC = STUDIO.parent / "skills" / "animation-studio" / "references" / "zh-CN" / "acting.md"
 PROP = {"axe": "斧", "hoe": "锄", "broom": "扫帚", "oar": "桨", "sapling": "树苗", "hammer": "锤", "saw": "锯", "brush": "毛笔", "rod": "鱼竿", "needle": "布", "cup": "杯",
-        "bowl": "碗", "baby": "襁褓", "board": "砧板和桌", "dough": "面团和桌", "qin": "琴和桌", "drum": "鼓", "crate": "箱子", "bow": "弓箭", "desk": "桌子", "scroll": "竹简"}
+        "bowl": "碗", "baby": "襁褓", "board": "砧板和桌", "dough": "面团和桌", "qin": "琴和桌", "drum": "鼓", "crate": "箱子", "bow": "弓箭", "desk": "桌子", "scroll": "竹简", "vase": "陶罐", "stretcher": "担架"}
 
 
 def catalogue(defs, army):
@@ -584,9 +589,11 @@ def catalogue(defs, army):
     for k, m in defs.items():
         v = army.get(k) or army[k + ".a"]
         two_ = k not in army
-        t = ["两人一组，写在 duos"] if two_ else []
+        t = ["三人一组，写在 duos" if m.get("three") else "两人一组，写在 duos"] if two_ else []
         if v["loop"] and two_:
-            t.append("并排走，要给 `go` 和 `move`；前一个是伤者")
+            t.append("一起走，要给 `go` 和 `move`；第一个是伤者")
+        elif "rise" in v:
+            t.append("写在 `gait`，给 `steps`（几级）；" + ("梯子" if "ladder" in v else "楼梯") + "自动搭好")
         elif v["loop"]:
             t.append("走法，写在 `gait`；能换上身" + ("；面朝前、往后退" if m.get("back") else ""))
         t += ["能配在别的下身上"] if m.get("arms") else []
@@ -606,6 +613,7 @@ def catalogue(defs, army):
 
 
 def main():
+    import loads   # (it needs the functions above)
     src = Path(sys.argv[1])
     out = {}
     defs = tomllib.loads(LIST.read_text(encoding="utf-8"))
@@ -622,8 +630,10 @@ def main():
     for k, m in defs.items():
         if k in army:
             continue
-        if m.get("made") == "support":
-            army[f"{k}.a"], army[f"{k}.b"] = support(m, src)
+        if m.get("made") in ("support", "piggyback", "stretcher", "stairs", "ladder"):
+            r = support(m, src) if m["made"] == "support" else getattr(loads, m["made"])(m, src)
+            for s, x in zip(people(m), r if isinstance(r, list) else [r]):
+                army[k + s] = x
         elif m.get("made") == "poses" and not m.get("two"):
             army[k] = {"loop": False, "stride": 0.0, "frames": poses(k, src)}
         elif both(m):
@@ -633,7 +643,7 @@ def main():
             r = free(m, src, out.get(k, {}).get("at"))
             army[k] = {"loop": r.get("loop", False), "stride": r.get("stride", 0.0), "frames": r["frames"]}
     for k, m in defs.items():                              # (what is made here, not recorded, has no tremble, and its blows are meant to be sharp)
-        for n in ([k + ".a", k + ".b"] if k not in army else [k]):
+        for n in ([k + s for s in people(m)] if k not in army else [k]):
             army[n]["frames"] = np.array(army[n]["frames"], float).reshape(len(army[n]["frames"]), -1, 3)
             Q = army[n]["frames"]
             if not army[n]["loop"] and not m.get("once") and not m.get("sway") and k not in ("kneel", "stand", "guard") and np.linalg.norm(Q[0] - Q[-1], axis=1).max() > 0.1:
@@ -641,7 +651,7 @@ def main():
             if not m.get("made"):
                 army[n]["frames"] = calm(army[n]["frames"], army[n]["loop"], slow=m.get("calm", 7))
     for k, m in defs.items():
-        for n in ([k + ".a", k + ".b"] if both(m) else [k]):
+        for n in [k + s for s in people(m)]:
             v = army[n]
             v.update({x: m[x] for x in META if x in m})
             if m.get("made") == "duel":

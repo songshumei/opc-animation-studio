@@ -7,6 +7,8 @@
 #             the player sets them as far apart as they really stood
 #   made      "salute" | "kowtow": built in motions.py;  "sword" | "duel": written in choreo.py (nobody was recorded doing it well)
 #             "poses": key poses in poses.toml (two = true: for two people);  "support": a recorded walk of two, the arms and the back set by hand
+#             "piggyback" | "stretcher" (three = true) | "stairs" | "ladder": pipeline/loads.py, a recorded walk with the feet and hands put where they belong
+#   drop      the thing in the right hand flies off: at = seconds, secs = how long it flies, to = how far in front it lands; vase, cup and bowl break
 #   work      where the table stands: [height, how far in front];  impact = the moment (seconds) it is struck;  give = when the thing changes hands
 #   cast      two solo clips put opposite each other, `gap` leg lengths apart, `secs` long; hits = when they meet (seconds)
 #   group     where it stands in the catalogue (the workbench, skills/.../acting.md)
@@ -1510,5 +1512,75 @@ from = 0.0
 to = 1.9
 dim = "3d"
 group = "双人"
+hands = true
+loop = true
+
+[smash]
+zh = "摔东西"
+en = "Smash something on the ground"
+made = "poses"
+dim = "3d"
+group = "情绪"
+once = true
+arms = true
+hands = true
+exact = true
+prop = "vase"
+drop = {at = 1.02, secs = 0.13, to = 1.0}
+
+[shrug]
+zh = "耸肩摊手"
+en = "Shrug"
+made = "poses"
+dim = "3d"
+group = "说话手势"
+once = true
+arms = true
+hands = true
+
+[piggyback]
+zh = "背人走"
+en = "Carry somebody on the back"
+made = "piggyback"
+two = true
+dim = "3d"
+group = "双人"
+hands = true
+loop = true
+
+[stretcher]
+zh = "抬担架"
+en = "Carry a stretcher"
+made = "stretcher"
+three = true
+dim = "3d"
+group = "双人"
+hands = true
+loop = true
+prop = "stretcher"
+
+[stairs-up]
+zh = "上楼梯"
+en = "Up the stairs"
+made = "stairs"
+dim = "3d"
+group = "走跑"
+loop = true
+
+[stairs-down]
+zh = "下楼梯"
+en = "Down the stairs"
+made = "stairs"
+down = true
+dim = "3d"
+group = "走跑"
+loop = true
+
+[ladder]
+zh = "爬梯子"
+en = "Climb a ladder"
+made = "ladder"
+dim = "3d"
+group = "走跑"
 hands = true
 loop = true

@@ -4,7 +4,7 @@ key poses, each with its wind-up, its strike and a moment held, and the body is 
 A key: t seconds; hip (x, z, height); yaw degrees the body turns (0 = towards the other one, +z); lean forward, twist of the chest
 (+ = right shoulder forward); R, L the feet (x, z[, height]), the right one is at -x; rh, lh the hands from the middle of the shoulders
 (outwards, up, forwards), seen from the chest; bl = where the blade points, the same way, or to = a point it passes through (x, y, z).
-rp, lp instead: a point in space for the hand (x, y, z); nod, turn: the head, degrees down and to the left.
+rp, lp instead: a point in space for the hand (x, y, z); nod, turn, tilt: the head, degrees down, round to the left, over to the left; shr: the shoulders up.
 Whatever a key leaves out stays as it was. ease = "snap" strikes: fast, then it settles. Everything in leg lengths.
 """
 import numpy as np
@@ -116,7 +116,7 @@ def perform(keys, S, reach, fps=30):
         w = 1 - (1 - u) ** 2.6 if q["ease"] == "snap" else u * u * (3 - 2 * u)
         mix = lambda a, b: np.asarray(a, float) * (1 - w) + np.asarray(b, float) * w
         f3 = lambda v: (*v, 0.0) if len(v) == 2 else v
-        k = {x: mix(p.get(x, 0), q.get(x, 0)) for x in ("hip", "yaw", "lean", "twist", "nod", "turn")}
+        k = {x: mix(p.get(x, 0), q.get(x, 0)) for x in ("hip", "yaw", "lean", "twist", "nod", "turn", "tilt", "shr")}
         for x, j in (("r", 6), ("l", 9)):                   # a hand: seen from the chest, or a point in space; from one to the other in space
             if x + "h" in p and x + "h" in q:
                 k[x + "h"] = mix(p[x + "h"], q[x + "h"])
@@ -142,7 +142,8 @@ def _body(k, S, reach, ln, th, sh, foot, _):
     f[1] = f[0] + up * ln(0, 1)
     f[2] = f[1] + up * ln(1, 2)
     nod, turn = lean * .4 + np.radians(float(k.get("nod", 0))), yaw + float(k.get("turn", 0))
-    hd = _ry(np.array([0, np.cos(nod), np.sin(nod)]), turn)
+    tilt = np.radians(float(k.get("tilt", 0)))
+    hd = _ry(np.array([np.sin(tilt), np.cos(nod) * np.cos(tilt), np.sin(nod) * np.cos(tilt)]), turn)
     f[3] = f[2] + hd * ln(2, 3)
     down = np.radians(float(k.get("nod", 0)))
     f[18] = f[2] + hd * .12 + _ry(np.array([0, -np.sin(down) * .22, np.cos(down) * .22]), turn)
@@ -152,7 +153,7 @@ def _body(k, S, reach, ln, th, sh, foot, _):
     fw /= np.linalg.norm(fw)
     mid = f[2] + up * float((S[4][1] + S[7][1]) / 2 - S[2][1])
     for s0, e0, h0, d, name in ((4, 5, 6, -1, "rh"), (7, 8, 9, 1, "lh")):
-        f[s0] = mid + side * d * abs(float(S[s0][0]))
+        f[s0] = mid + side * d * abs(float(S[s0][0])) + up * float(k.get("shr", 0))
         if name[0] + "p" in k:
             want = np.array(k[name[0] + "p"], float)
         else:

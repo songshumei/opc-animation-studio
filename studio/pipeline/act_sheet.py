@@ -142,7 +142,7 @@ def picture_faults(beats, looks, people):
         for j, p in enumerate(few):
             for q in few[j + 1:]:
                 a, c = p["world"][NCK], q["world"][NCK]
-                both = p["do"].endswith((".a", ".b")) and q["do"].endswith((".a", ".b"))   # recorded together: they may touch
+                both = p["do"].endswith((".a", ".b", ".c")) and q["do"].endswith((".a", ".b", ".c"))   # recorded together: they may touch
                 near = sum((u - v) ** 2 for u, v in zip(p["hw"], q["hw"])) ** 0.5
                 if p["k"] != q["k"] and near < (p["hr"] + q["hr"]) * (0.6 if both else 0.9):
                     out.append(f"第 {i} 拍：{people[p['k']][0]} 和 {people[q['k']][0]} 的头撞在一起，要站开些（双人镜头写 gap）")

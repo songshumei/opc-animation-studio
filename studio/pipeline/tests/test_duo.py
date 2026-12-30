@@ -27,4 +27,30 @@ assert a["acts"][0]["go"] == [0, 3] and b["acts"][0]["go"] == [0, -3], "side by 
 assert a["acts"][1]["_pace"] == [0, 3] and "go" not in a["acts"][1], "stopped, and still looking ahead"
 refused("停在原地", {"do": "support", "go": [0, 3], "secs": 6}, {"do": "hug", "secs": 4})
 refused("走开了", {"do": ["stand", "stand"], "go": [[0, -3], [0, 0]], "secs": 3}, {"do": "hug", "secs": 4})
+
+
+def climbs(word, person, alone=True):
+    try:
+        cards._climbs(person, "x", alone)
+    except RuntimeError as e:
+        assert word and word in str(e), e
+        print(f"✔ refused: {word}")
+    else:
+        assert not word, f"not refused: {word}"
+
+
+L = cards._duo({"who": [*WHO, {"costume": "c"}], "acts": [{"do": "stretcher", "go": [0, 3], "secs": 6, "face": ["哀", "怒", "怒"]}, {"do": "stretcher", "secs": 3}]}, 0)
+assert [x["acts"][0]["gait"][-1] for x in L] == ["a", "b", "c"] and [x["acts"][0]["go"][1] for x in L] == [3, -3, 3] and [x["turn"] for x in L] == [0, 180, 360]
+refused("要三个人", {"do": "stretcher", "secs": 3})
+climbs("", {"mount": "horse", "coat": "black", "acts": [{"go": [0, 9], "move": 2}, {"horse": "rear"}, {"do": "command"}, {"arms": "wave"}]})
+climbs("毛色", {"mount": "horse", "coat": "pink"})
+climbs("骑着马", {"mount": "horse", "acts": [{"do": "sit"}]})
+climbs("骑着马", {"mount": "horse", "acts": [{"gait": "run", "go": [0, 3]}]})
+climbs("没有骑马", {"acts": [{"horse": "rear"}]})
+climbs("", {"acts": [{"gait": "stairs-up", "steps": 6}, {"arms": "wave"}, {"gait": "stairs-down", "steps": 6}]})
+climbs("几级", {"acts": [{"gait": "stairs-up", "go": [0, 3]}]})
+climbs("还在梯子上", {"acts": [{"gait": "ladder", "steps": 5}, {"do": "stand"}]})
+climbs("leaders", {"acts": [{"gait": "ladder", "steps": 5}]}, alone=False)
+p = cards._acting({"leaders": [{"costume": "a", "acts": [{"do": "stand"}]}]})
+assert p["n"] == 0, "no army unless there is a word about one"
 print("all passed")

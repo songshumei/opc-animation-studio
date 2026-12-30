@@ -39,8 +39,10 @@ PREVIEWS = PUBLIC_LIBRARY / "previews"   # pictures for the picker: costumes/<id
 TONE = ("face", "act", "grin", "blush", "sat", "light", "sky")   # what a tone sets, and a scene or shot may fine-tune
 DRILL = ("lunge", "block", "guard", "shoot")   # what a body of soldiers does as one
 LEG = 0.86   # metres to a leg length (Army.tsx)
+HORSE = ("walk", "trot", "gallop", "rear")   # what the horse does (horse.ts); without it what goes with the speed
+COATS = ("bay", "chestnut", "black", "white", "dun", "grey")
 HEAD = ("nod", "shake", "down", "up", "left", "right")   # the head on its own (Army.tsx HEADS)
-HELD = ("sit", "kneel", "think", "lie-down", "fall", "collapse", "face-plant", "slip", "slam")   # written again in the next act: they stay so, they do not sit down twice
+HELD = ("sit", "kneel", "think", "lie-down", "fall", "collapse", "face-plant", "slip", "slam", "smash")   # written again in the next act: they stay so, they do not sit down twice
 FIXED = ("_look", "_costume", "_wide", "scarf", "skin", "color")
 
 
@@ -202,7 +204,7 @@ def _at(m, secs, end):
 def _go_together(act, who):
     """Unknown motions, and upper bodies on legs they do not go with: say so before the shot is drawn."""
     M = moves3()
-    names = [k for k in M if not k.endswith((".a", ".b"))]
+    names = [k for k in M if not k.endswith((".a", ".b", ".c"))]
     do, arms = act.get("do") or "stand", act.get("arms")
     for k, v in (("do", do), ("arms", arms), ("gait", act.get("gait"))):
         if v and v not in M and not (k == "do" and v == "command"):
@@ -213,6 +215,8 @@ def _go_together(act, who):
             raise RuntimeError(f"{who}：没有「{act['prop']}」这种道具。有：{'、'.join(have)}（空着手写 prop = \"\"）")
     if act.get("head") and act["head"] not in HEAD:
         raise RuntimeError(f"{who}：head 只能是 {'、'.join(HEAD)}")
+    if act.get("horse") and act["horse"] not in HORSE:
+        raise RuntimeError(f"{who}：horse 只能是 {'、'.join(HORSE)}")
     if act.get("gait") and not M[act["gait"]]["loop"]:
         raise RuntimeError(f"{who}：gait 只能是走法：{'、'.join(k for k in names if M[k]['loop'])}")
     if arms:
@@ -220,6 +224,67 @@ def _go_together(act, who):
             raise RuntimeError(f"{who}：「{arms}」要全身一起做，不能只给上身。能配上身的：{'、'.join(k for k in names if M[k].get('arms'))}")
         if do == "command" or not (M[do].get("legs") or M[do]["loop"]):
             raise RuntimeError(f"{who}：做「{do}」的时候上身换不成别的。能换上身的：{'、'.join(k for k in names if M[k].get('legs') or M[k]['loop'])}")
+
+
+def _climbs(x, who, alone=True):
+    """Stairs, ladders and horses: what goes with what. alone = a single person, not one of a duo or an army."""
+    M, last = moves3(), None
+    if x.get("mount"):
+        if x["mount"] != "horse":
+            raise RuntimeError(f"{who}：mount 现在只有 horse（马）")
+        if x.get("coat") and x["coat"] not in COATS:
+            raise RuntimeError(f"{who}：马的毛色 coat 只能是 {'、'.join(COATS)}")
+    for a in x.get("acts") or []:
+        g, do = a.get("gait"), a.get("do") or "stand"
+        up = bool(g) and "rise" in M.get(g, {})
+        if x.get("mount"):
+            if g:
+                raise RuntimeError(f"{who} 骑着马，不能写 gait；马怎么走写 horse = \"walk / trot / gallop\"，或者只写 go 和 move，按快慢自己选")
+            if do not in ("stand", "command", "guard", "lunge") and not M[do].get("arms"):
+                raise RuntimeError(f"{who} 骑着马，做不了「{do}」。能做：stand、command、guard、lunge，和 {'、'.join(k for k in M if M[k].get('arms'))}")
+        elif a.get("horse"):
+            raise RuntimeError(f"{who} 没有骑马（人物上写 mount = \"horse\"），不能写 horse")
+        if a.get("steps") and not up:
+            raise RuntimeError(f"{who}：steps 要和 gait = \"stairs-up / stairs-down / ladder\" 一起写")
+        if up:
+            if not alone:
+                raise RuntimeError(f"{who}：上楼梯、爬梯子写在 leaders 里，一个人一个")
+            if "ladder" not in M[g] and not (isinstance(a.get("steps"), int) and a["steps"] > 0):
+                raise RuntimeError(f"{who}：「{g}」要写 steps = 几级（正整数）；往下走用 stairs-down")
+            if a.get("go"):
+                raise RuntimeError(f"{who}：「{g}」不用写 go，走多远由 steps 定，朝人面对的方向")
+            if "ladder" in M[g] and (a.get("arms") or do != "stand"):
+                raise RuntimeError(f"{who}：爬梯子两只手都占着，不能再写 arms 或 do")
+        if last == "ladder" and g != "ladder":
+            raise RuntimeError(f"{who}：人还在梯子上，下一段只能继续写 gait = \"ladder\"（不写 steps 就是停在上面）；要做别的，另开一个镜头")
+        last = g
+
+
+def _abreast(a, k, g, way, secs):
+    """People who walk as one (arm in arm, one carries the other): what the k-th of them does. Every second one looks the other way (turn + 180), so for them the
+    way there is the other way round."""
+    s = -1 if k % 2 else 1
+    x = {"do": "stand", "gait": f"{a['do']}.{'abc'[k]}", "_pace": [s * v for v in way], "secs": secs}
+    if any(g):
+        x.update(go=[s * v for v in g], move=a.get("move", secs))
+    return x
+
+
+def _trio(d):
+    """Three people with a stretcher: the one who lies on it, the bearer in front, the bearer behind."""
+    M, who, way = moves3(), d["who"], [0, 1]
+    A, one = [[], [], []], lambda v, k: v[k] if isinstance(v, list) else v
+    for n, a in enumerate(d.get("acts", [])):
+        if not isinstance(a.get("do"), str) or a["do"] + ".c" not in M:
+            raise RuntimeError(f"三个人的 duos 只能做：{'、'.join(k[:-2] for k in M if k.endswith('.c'))}")
+        g = a.get("go") or [0, 0]
+        way = g if any(g) else way
+        if n and d["acts"][n - 1].get("go") and any(g):
+            raise RuntimeError(f"「{a['do']}」走完以后只能停在原地；要接着走，把两段合成一段")
+        for k in range(3):
+            A[k].append({**{f: one(a[f], k) for f in ("face", "head") if a.get(f) and one(a[f], k)}, **({"prop": a["prop"]} if "prop" in a else {}), **_abreast(a, k, g, way, a.get("secs", 4))})
+    base = {k: v for k, v in d.items() if k not in ("who", "acts")}
+    return [{**base, **w, "turn": base.get("turn", 0) + 180 * k, "acts": A[k]} for k, w in enumerate(who)]
 
 
 def _held(a, last):
@@ -267,8 +332,13 @@ def _stool(acts, k):
 def _duo(d, i):
     """A duo -> two leaders who play together."""
     M, who = moves3(), d.get("who") or []
+    if len(who) == 3:
+        return _trio(d)
     if len(who) != 2:
-        raise RuntimeError("duos 里的 who 要写两个人")
+        raise RuntimeError("duos 里的 who 要写两个人（抬担架写三个：躺着的、前面抬的、后面抬的）")
+    three = [a["do"] for a in d.get("acts", []) if isinstance(a.get("do"), str) and a["do"] + ".c" in M]
+    if three:
+        raise RuntimeError(f"「{three[0]}」要三个人：who = [躺着的, 前面抬的, 后面抬的]")
     two = lambda v, k: v[k] if isinstance(v, list) else v
     each = lambda v, k: v[k] if isinstance(v[0], list) else v   # go = [x, z] for both, [[x, z], [x, z]] for each   # noqa: E731
     gone, way = [False, False], [0, 1]
@@ -311,9 +381,9 @@ def _duo(d, i):
                 f = [g[0], g[1]] if any(g) else way   # stopped: they still look where they were going
                 if k:
                     way = f
-                x.update(do="stand", gait=f"{a['do']}.{s}", _pace=[-v for v in f] if k else f, secs=secs)
+                x.pop("go", None)
+                x.update(_abreast(a, k, g, f, secs), gait=f"{a['do']}.{s}")
                 if any(g):
-                    x.update(go=[-g[0], -g[1]] if k else g, move=a.get("move", secs))
                     if n + 1 < len(d["acts"]) and not (d["acts"][n + 1].get("do") == a["do"] and not d["acts"][n + 1].get("go")):
                         raise RuntimeError(f"「{a['do']}」走完以后只能停在原地（再写一段不带 go 的 {a['do']}）；要做别的，另开一个镜头")
                 A[k].append(x)
@@ -346,6 +416,8 @@ def _acting(p):
         out["leaders"] = [*out.get("leaders", []), *(x for i, d in enumerate(out.pop("duos")) for x in _duo(d, i))]
         if not out.get("armies"):
             out.setdefault("n", 0)   # two people, not two people and an army
+    if out.get("leaders") and not any(k in out for k in ("armies", "n", "acts", "costume", "color", "form")):
+        out["n"] = 0   # nobody said a word about an army: then there is none
     if out.get("acts") and not out.get("armies"):
         for a in out["acts"]:
             _go_together(a, "acts")
@@ -354,8 +426,9 @@ def _acting(p):
         L = []
         for x in out.get(k) or []:
             for a in x.get("acts", []):
-                if not str(a.get("do", "")).endswith((".a", ".b")):
+                if not str(a.get("do", "")).endswith((".a", ".b")) and not a.get("_pace"):
                     _go_together(a, x.get("asset") or x.get("costume") or k)
+            _climbs(x, x.get("asset") or x.get("costume") or k, k == "leaders" and not any("_base" in a for a in x.get("acts", [])))
             L.append({**x, "acts": _stand(x["acts"])} if x.get("acts") and not any("_base" in a or str(a.get("do", "")).endswith((".a", ".b")) for a in x["acts"]) else x)
         if L:
             out[k] = L
