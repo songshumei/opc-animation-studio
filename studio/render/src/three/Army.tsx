@@ -21,6 +21,7 @@
  *             wall it leans on (wall = false: none), stand there by themselves; they go the way the person faces. Leaders only.
  *       horse "walk" | "trot" | "gallop" (else what goes with the speed) | "rear": up on its hind legs, once;
  *             "mount" | "dismount" (2.4 s) | "fall" (1.6 s, thrown off: stays on the ground, until do = "get-up"). Who has got off can walk away, the horse stays (_on: 0 beside it, 2 on the ground, 3 up again)
+ *             A leader with on = "wall" (up = 3.2 metres, wall = false: somebody else's wall) stands on top of a wall from the start; do = "wall-fall": over the edge
  *       work  false: no log, no trestles, no bench before somebody who chops, saws or hammers (they stand there by themselves)
  *       wave  0.12: each rank does it this much later than the one before (0 = all at once)
  *       spin  6: the formation turns, degrees a second (they walk it)
@@ -149,7 +150,7 @@ const bigOf = (A: any, i: number) => (A._look ? A.s ?? 1.04 : 0.96 + rnd(i + 40)
 
 function planOf(A: any): Plan {
   const n = A.n ?? 192, g = A.gap ?? 1.3;
-  let t = 0, cur: Slot[] | null = null, spin = 0, go = [0, 0], up = 0, cyc = 0, last = '', low = 0;
+  let t = 0, cur: Slot[] | null = null, spin = 0, go = [0, 0], up = A.on === 'wall' ? A.up ?? 3.2 : 0, cyc = 0, last = '', low = 0;
   const L = LEG * bigOf(A, 0), LY = L * (A._costume && A._big ? 1 - SQ : 1);
   const plan: Plan = (A.acts?.length ? A.acts : [{form: 'square', secs: 1e4}]).map((act0: Act, i: number) => {
     const cl = MO[act0.gait ?? '']?.rise ? MO[act0.gait!] : null, cy = cl ? (act0.steps ?? 0) / 2 : 0;   // stairs, a ladder: so many cycles of two steps
@@ -705,7 +706,9 @@ dv.lerp(at(TIP, new THREE.Vector3()).sub(q).normalize(), act.arms ? 1 : wIn * (1
         else if (how === 'fore') placed(nm, r, fore, UP.clone().multiplyScalar(-1).addScaledVector(F, -0.2));
         else if (how === 'cup') { const tip = sm((r.y - J[NCK * 3 + 1] * LEG * big * 0.9) / 0.15); placed(nm, r, UP.clone().addScaledVector(F, n === 'cup' ? -0.9 * tip : 0), F); }
         else if (how === 'arms') { const sd = l.clone().sub(r).setY(0).normalize(); placed(nm, mid, UP, n === 'sapling' ? F : sd.cross(UP)); }
-        else if (how === 'under') placed(nm, at(HIP, new THREE.Vector3()).addScaledVector(UP, -0.205 * big), UP, F);
+        else if (how === 'under') {   // it lies under who is carried; while they are being laid on it: where they will lie
+          const q = at(HIP, new THREE.Vector3()); if (name.startsWith('stretcher-load') && !walk) { const E = MO[name].frames, z = E[E.length - 1]; q.set(p.x + (z[0] * cr + z[2] * sr) * LEG * big, z[1] * LY + p.y, p.z + (z[2] * cr - z[0] * sr) * LEG * big); }
+          placed(nm, q.addScaledVector(UP, -0.205 * big), UP, F); }
         else if (how === 'push') placed(nm, new THREE.Vector3(mid.x, 0, mid.z).addScaledVector(F, 0.4), UP, F);
         else if (how === 'table') {   // furniture: it stands where it is needed, from the first moment to the last
           const {at: q0, ry: r1} = tableAt(plan, i, n, LEG * big, big3), ahead = new THREE.Vector3(Math.sin(r1), 0, Math.cos(r1)), hit = MO[name].impact ?? MO[act.arms ?? '']?.impact, since = hit && propOf(act) === n ? own * (act.speed ?? 1) - hit : -1, over = tipped(plan, n, t);
@@ -814,6 +817,12 @@ const Work: React.FC<{A: any; P: Plan; t: number}> = ({A, P, t}) => {
     {[0, 0.16, 0.3, 0.44].map((u, i) => <React.Fragment key={i}><Bit g={['cyl', [0.006, 0.006, i ? 0.02 : 0.05, 6]]} p={[u, top + (i ? 0.01 : 0.06), 0]} c="#9aa0a8" /><Bit g={['cyl', [0.015, 0.015, 0.006, 8]]} p={[u, top + (i ? 0.02 : 0.085), 0]} c="#b9bfc6" /></React.Fragment>)}
   </group></group>;
 };
+/** the top of a wall under somebody who defends it: they stand at the edge, in the gap between two merlons */
+const Rampart: React.FC<{h: number}> = ({h}) => <group>
+  <mesh position={[0, h / 2, 0.3 - 1.3]} castShadow receiveShadow><boxGeometry args={[9, h, 2.6]} /><meshStandardMaterial color="#8f8473" roughness={1} /></mesh>
+  {Array.from({length: Math.ceil(h / 0.34)}, (_, r) => Array.from({length: 12}, (_, c) => ({x: (c - 5.5) * 0.8 + (r % 2 ? 0.4 : 0), y: r * 0.34 + 0.17, s: rnd(r * 13 + c)}))).flat().filter((b) => Math.abs(b.x) < 4.1 && b.y < h - 0.1 && b.s > 0.35).map((b, q) => <mesh key={q} position={[b.x, b.y, 0.305]} receiveShadow><boxGeometry args={[0.76, 0.3, 0.03]} /><meshStandardMaterial color={b.s > 0.7 ? '#9c917f' : '#857a69'} roughness={1} /></mesh>)}
+  {[-3.75, -2.25, -0.75, 0.75, 2.25, 3.75].map((q) => <mesh key={"c" + q} position={[q, h + 0.25, 0.1]} castShadow receiveShadow><boxGeometry args={[0.72, 0.52, 0.4]} /><meshStandardMaterial color="#988d7b" roughness={1} /></mesh>)}
+</group>;
 const Things: React.FC<{A: any; t: number; y?: number}> = ({A, t, y: Y0 = 0}) => {
   const P = useMemo(() => planOf(A), [JSON.stringify(A.acts)]), k = LEG * (A.s ?? 1.04), low = A._costume && A._big ? 1 - SQ : 1;
   const star = useMemo(() => mergeGeometries(Array.from({length: 7}, (_, i) => { const g = new THREE.ConeGeometry(0.02, 0.34, 4); g.translate(0, 0.17, 0); g.rotateZ((i / 7) * Math.PI * 2); return g; }))!, []);
@@ -839,6 +848,7 @@ const Things: React.FC<{A: any; t: number; y?: number}> = ({A, t, y: Y0 = 0}) =>
     p.needsUpdate = c.needsUpdate = true;
   });
   return <group position={[A.x ?? 0, Y0, A.z ?? 0]} rotation={[0, ((A.turn ?? 0) * Math.PI) / 180, 0]}>
+    {A.on === 'wall' && A.wall !== false && <Rampart h={A.up ?? 3.2} />}
     {P.some((p) => worksAt(p.act)) && <Work A={A} P={P} t={t} />}
     {blade && <mesh geometry={arc} frustumCulled={false}><meshBasicMaterial vertexColors transparent side={THREE.DoubleSide} depthWrite={false} toneMapped={false} /></mesh>}
     {seats.map(({s, b, m}, i) => { const h = Math.max(0.12, s![1] * k * low - 0.1); return <group key={i} position={[(b[0] + s![0] * m) * k, 0, (b[1] + s![2]) * k - 0.03]}>
@@ -959,7 +969,7 @@ export const ArmyScene: React.FC<SceneProps> = ({f, dur, params}) => {
         {place?.three?.length > 0 && <Place3d kinds={place.three} R={RA} f={f} flag={P.flag ?? leaders[0]?._costume?.robe ?? P.color ?? '#8e2b2b'} haze={S.hor} e={e} room={room} colors={place.colors} open={!!room && keys.some((q) => (q.pos?.[1] ?? 0) > room.h - 0.1)} />}
         <Merry P={P} t={t} R={RA} />
         {armies.map((A, i) => <Army key={i} A={A} t={t} y={lift(A, i)} />)}
-        {armies.map((A, i) => (A.n === 1 && A.acts?.some((a: any) => MO[a.do]?.seat || MO[a.do]?.hits || MO[a.do]?.blade || MO[a.do]?.drop || MO[a.arms]?.drop || a.steps || worksAt(a) || propOf(a) === 'feast') ? <Things key={'t' + i} A={A} t={t} y={lift(A, i)} /> : null))}
+        {armies.map((A, i) => (A.n === 1 && A.acts?.some((a: any) => MO[a.do]?.seat || MO[a.do]?.hits || MO[a.do]?.blade || MO[a.do]?.drop || MO[a.arms]?.drop || A.on || a.steps || worksAt(a) || propOf(a) === 'feast') ? <Things key={'t' + i} A={A} t={t} y={lift(A, i)} /> : null))}
         {P._probe && <Probe t={t} />}
         <Particles f={f} n={260} box={[-R * 1.3, 0, -R * 1.3, R * 1.3, 2.4, R * 1.3]} vel={[0.02, 0.003, 0.004]} color={S.fog} size={0.35} opacity={0.22} />
       </ThreeCanvas>

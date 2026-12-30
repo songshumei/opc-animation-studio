@@ -226,6 +226,107 @@ def stretcher_up(m, src, down=.74):
     return [{"loop": False, "stride": 0.0, "frames": np.array(x[::-1] if m.get("down") else x)} for x in out]
 
 
+def stretcher_load(m, src):
+    """抱上担架: the hurt one lies beside the stretcher; the two others, side by side, take them up in their arms, two steps, down on the stretcher,
+    and go to its ends. It ends as stretcher_up begins."""
+    S = M._stander(src)
+    a1, b1, c1 = (x["frames"][0] for x in stretcher_up(m, src))
+    b1 = b1 * [-1, 1, -1]                                    # (as everybody else sees it)
+    far, side, hang = .95, .62, dict(rh=(.24, -.5, .12), lh=(.24, -.5, .12))
+    x0 = far + side
+
+    def bearer(z, walk):
+        ft = lambda x: dict(R=(x, z - .14), L=(x, z + .14))   # noqa: E731
+        hold = lambda x, y: dict(rp=(x, y, z - .2), lp=(x, y, z + .2))   # noqa: E731
+        return M.choreo.perform([
+            dict(t=0, hip=(x0, z, .98), yaw=-90, lean=2, twist=0, nod=0, **ft(x0), **hang),
+            dict(t=.9, hip=(x0, z, .43), lean=44, nod=-14, **hold(far + .1, .16)),
+            dict(t=1.05),
+            dict(t=1.8, hip=(x0, z, .84), lean=16, nod=8, **hold(far + .13, .64)),
+            dict(t=2.15, hip=(x0 - .3, z, .84), R=(x0 - .5, z - .14), **hold(far - .17, .64)),
+            dict(t=2.55, hip=(x0 - .7, z, .84), L=(side, z + .14), **hold(far - .57, .64)),
+            dict(t=2.85, hip=(side, z, .84), R=(side, z - .14), **hold(.13, .64)),
+            dict(t=3.7, hip=(side, z, .43), lean=44, nod=-14, **hold(.1, .21)),
+            dict(t=3.85),
+            dict(t=4.6, hip=(side, z, .98), lean=2, nod=0, **hang), *walk], S, reach)[:, :19]
+
+    foot = lambda x, z, deg: {"R": (x - .13 * np.cos(np.radians(deg)), z + .13 * np.sin(np.radians(deg))), "L": (x + .13 * np.cos(np.radians(deg)), z - .13 * np.sin(np.radians(deg)))}   # noqa: E731
+    c = bearer(-.5, [                                       # to the head end, and round
+        dict(t=4.95, hip=(.56, -.7, .97), yaw=-150, R=foot(.52, -.95, -160)["R"]),
+        dict(t=5.3, hip=(.46, -1.15, .97), yaw=-165, L=foot(.42, -1.45, -165)["L"]),
+        dict(t=5.65, hip=(.28, -1.6, .97), yaw=-110, R=foot(.12, -1.9, -90)["R"]),
+        dict(t=6.0, hip=(.1, -1.9, .97), yaw=-50, L=foot(0, -1.98, -30)["L"]),
+        dict(t=6.35, hip=(0, -1.98, .98), yaw=0, R=foot(0, -1.98, 0)["R"]),
+        dict(t=6.6, L=foot(0, -1.98, 0)["L"]), dict(t=6.9)])
+    b = bearer(.52, [                                         # to the other end, looking where they will go
+        dict(t=4.95, hip=(.58, .75, .97), yaw=-40, L=foot(.54, 1.0, -20)["L"]),
+        dict(t=5.3, hip=(.48, 1.2, .97), yaw=-22, R=foot(.42, 1.5, -20)["R"]),
+        dict(t=5.65, hip=(.28, 1.6, .97), yaw=-20, L=foot(.14, 1.9, -15)["L"]),
+        dict(t=6.0, hip=(.08, 1.92, .98), yaw=-8, R=foot(0, 1.98, 0)["R"]),
+        dict(t=6.35, hip=(0, 1.98, .98), yaw=0, L=foot(0, 1.98, 0)["L"]), dict(t=6.9)])
+    A, B, C = [], [], []
+    for i, (g, h) in enumerate(zip(b, c)):
+        t = i / M.FPS
+        # who is carried lies in the four hands
+        hx, hy = np.mean([x[j][0] for x in (g, h) for j in (RHA, LHA)]), np.mean([x[j][1] for x in (g, h) for j in (RHA, LHA)])
+        q = min(ease((t - .9) / .2), 1 - ease((t - 3.65) / .2))
+        rest = v3(far, -.05, 0) if t < 2.5 else v3(0, 0, 0)
+        d = rest * (1 - q) + v3(hx - .12, max(-.05, hy - .21), 0) * q
+        f, sag = a1 + d, .1 * ease((d[1] - .1) / .4)
+        f[[0, RHP, LHP]] -= [0, sag * .5, 0]
+        for hp, kn, an, to, k in LEGS:                       # the legs hang a little
+            toe = f[to] - f[an]
+            f[kn], f[an] = reach(f[hp], f[an] - [0, sag * 2.4, 0], M.dist(S, hp, kn), M.dist(S, kn, an), Y)
+            f[to] = f[an] + toe
+        s, e, w_, k = ARMS[0]
+        f[e], f[w_] = reach(f[s], v3(f[s][0] - .2 - .06 * (1 - sag * 10), max(.05, a1[w_][1] + d[1] - sag * 2), f[w_][2]), M.dist(S, s, e), M.dist(S, e, w_), v3(k, .6, .2))
+        A.append(f)
+        w = ease((t - 6.4) / .45)
+        B.append(between(g, b1, w, S) * [-1, 1, -1])
+        C.append(between(h, c1, w, S))
+    return [{"loop": False, "stride": 0.0, "frames": np.array(x)} for x in (A, B, C)]
+
+
+def wall_fall(m, src):
+    """从墙头摔下来: hit, bends, tips over the edge before them, once over in the air, flat on the back at the foot of the wall. Ends as get-up begins."""
+    S = M._stander(src)
+    lie = M.free({"clip": "140_08", "from": .8, "to": 5.8}, src)["frames"][0]
+    turn = lambda f, a, o: (f - o) @ np.array([[1, 0, 0], [0, np.cos(a), np.sin(a)], [0, -np.sin(a), np.cos(a)]]) + o   # noqa: E731  forward, over the feet
+    t0, t1, edge, out = .95, 1.75, .2, []
+    lieb = turn(lie, -1.5 * np.pi, lie[0])                   # as it would stand
+    lieb = lieb - lieb[0] + S[0]
+    tip0 = np.radians(58)
+    for i in range(int(2.5 * M.FPS) + 1):
+        t = i / M.FPS
+        air = np.clip((t - t0) / (t1 - t0), 0, 1)
+        hit = ease(t / .14) * (1 - ease((t - .2) / .4))
+        f = between(S, lieb, ease((air - .45) / .55), S)
+        bend = 34 * ease((t - .25) / .5) * (1 - ease((air - .4) / .5)) - 16 * hit
+        lean(f, UP, 0, bend)
+        clutch, flail = ease(t / .2) * (1 - ease((t - .75) / .25)), np.sin(np.pi * np.clip((t - .7) / (t1 - .72), 0, 1))
+        for s, e, h, k in ARMS:                              # the hands to the chest, then into the air
+            up = unit(f[2] - f[0])
+            fw = np.cross(v3(1, 0, 0), up)
+            at = f[h] * (1 - clutch) + (f[1] * .4 + f[2] * .6 + fw * .2 + v3(k * .06, 0, 0)) * clutch
+            wild = f[s] + v3(k * (.34 + .1 * np.sin(t * 15 + k)), 0, 0) + up * (.3 + .16 * np.sin(t * 17 + 2 * k)) + fw * .22
+            f[e], f[h] = reach(f[s], at * (1 - flail) + wild * flail, M.dist(S, s, e), M.dist(S, e, h), v3(k, -.4, -.3))
+        for hp, kn, an, to, k in LEGS:                       # the knees draw up while they turn over
+            tuck, toe = np.sin(np.pi * air) * (.42 + .1 * k), f[to] - f[an]
+            f[kn], f[an] = reach(f[hp], f[an] + v3(k * .04, tuck, .3 * tuck), M.dist(S, hp, kn), M.dist(S, kn, an), v3(0, .1, 1))
+            f[to] = f[an] + toe
+        if t < t0:                                           # over the toes
+            f = turn(f, tip0 * ease((t - .3) / .75) ** 1.6 / ease((t0 - .3) / .75) ** 1.6, v3(0, 0, edge)) if t > .3 else f
+        else:
+            h0 = turn(S.copy(), tip0, v3(0, 0, edge))[0]
+            f = turn(f, tip0 + (1.5 * np.pi - tip0) * air, f[0])
+            f = f - f[0] + h0 * (1 - air) + v3(0, lie[0][1], 1.75) * air
+        late = t - t1
+        if late > 0:
+            f = f + Y * .06 * abs(np.sin(late * 12)) * np.exp(-late * 8)
+        out.append(f)
+    return {"loop": False, "stride": 0.0, "plunge": [t0, t1], "frames": np.array(out)}
+
+
 def fall_off(m, src):
     """从梯子上摔下来: loses hold, over backwards, flat on the back. plunge = from when to when they are in the air (Army.tsx lets them drop as far as the
     ladder was high). It ends as get-up begins."""

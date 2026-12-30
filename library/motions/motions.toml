@@ -1672,3 +1672,26 @@ hands = true
 once = true
 exact = true
 tied = true
+
+[stretcher-load]
+zh = "把人抱上担架"
+en = "Lay somebody on the stretcher"
+made = "stretcher_load"
+dim = "3d"
+group = "双人"
+hands = true
+once = true
+exact = true
+tied = true
+three = true
+prop = "stretcher"
+
+[wall-fall]
+zh = "从墙头摔下来"
+en = "Fall off the wall"
+made = "wall_fall"
+dim = "3d"
+group = "走跑"
+hands = true
+once = true
+exact = true

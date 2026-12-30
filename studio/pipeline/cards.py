@@ -44,7 +44,7 @@ ON_OFF = {"mount": 2.4, "dismount": 2.4, "fall": 1.6}   # gets on, gets off, is 
 HORSE = ("walk", "trot", "gallop", "rear", *ON_OFF)   # what the horse does (horse.ts); without it what goes with the speed
 COATS = ("bay", "chestnut", "black", "white", "dun", "grey")
 HEAD = ("nod", "shake", "down", "up", "left", "right")   # the head on its own (Army.tsx HEADS)
-HELD = ("sit", "fall-off", "kneel", "think", "lie-down", "fall", "collapse", "face-plant", "slip", "slam", "smash")   # written again in the next act: they stay so, they do not sit down twice
+HELD = ("sit", "fall-off", "wall-fall", "kneel", "think", "lie-down", "fall", "collapse", "face-plant", "slip", "slam", "smash")   # written again in the next act: they stay so, they do not sit down twice
 FIXED = ("_look", "_costume", "_wide", "scarf", "skin", "color")
 
 
@@ -238,8 +238,20 @@ def _climbs(x, who, alone=True):
             raise RuntimeError(f"{who}：mount 现在只有 horse（马）")
         if x.get("coat") and x["coat"] not in COATS:
             raise RuntimeError(f"{who}：马的毛色 coat 只能是 {'、'.join(COATS)}")
+    if x.get("on"):
+        if x["on"] != "wall" or not alone or x.get("mount"):
+            raise RuntimeError(f"{who}：on 只能写 \"wall\"（一开始就站在墙头），写在 leaders 里，不能骑马")
+        if not 1.5 <= x.get("up", 3.2) <= 6:
+            raise RuntimeError(f"{who}：墙高 up 写 1.5 到 6 米")
     for n, a in enumerate(A):
         g, do = a.get("gait"), a.get("do") or "stand"
+        if x.get("on") and g and "rise" in M.get(g, {}):
+            raise RuntimeError(f"{who} 站在墙头上，不能写「{g}」")
+        if do == "wall-fall" and not (n and A[n - 1].get("do") == "wall-fall"):
+            if x.get("on") != "wall" or any((b.get("go") or [0, 0])[1] or b.get("do") == "wall-fall" for b in A[:n]):
+                raise RuntimeError(f"{who}：「wall-fall」要先站在墙头边上（人物上写 on = \"wall\"），前面只能左右走，不能往前后走")
+        elif n and A[n - 1].get("do") == "wall-fall" and do not in ("wall-fall", "get-up"):
+            raise RuntimeError(f"{who} 摔在地上了：下一段写 do = \"wall-fall\" 接着躺，或者 do = \"get-up\" 爬起来")
         up = bool(g) and "rise" in M.get(g, {})
         h = a.get("horse")
         if x.get("mount") and h in ON_OFF:
@@ -326,8 +338,10 @@ def _trio(d):
             was, nxt = (does[n - 1] if n else None), (does[n + 1] if n + 1 < len(does) else None)
             if any(g):
                 raise RuntimeError(f"「{a['do']}」在原地做，不写 go")
-            if a["do"] == "stretcher-up" and (was is not None or nxt not in (None, "stretcher")):
-                raise RuntimeError("「stretcher-up」放在第一段，后面只能接 stretcher")
+            if a["do"] == "stretcher-load" and (was is not None or nxt not in (None, "stretcher-up")):
+                raise RuntimeError("「stretcher-load」放在第一段，后面只能接 stretcher-up")
+            if a["do"] == "stretcher-up" and (was not in (None, "stretcher-load") or nxt not in (None, "stretcher")):
+                raise RuntimeError("「stretcher-up」放在第一段或者 stretcher-load 后面，后面只能接 stretcher")
             if a["do"] == "stretcher-down" and (was not in (None, "stretcher") or nxt is not None):
                 raise RuntimeError("「stretcher-down」放在最后一段，前面只能是 stretcher")
             for k in range(3):
