@@ -16,6 +16,7 @@ from .config import episode_dir
 
 import assets as A  # noqa: E402  (studio/pipeline, on sys.path via config)
 import cards  # noqa: E402
+import project as projcfg  # noqa: E402
 
 router = APIRouter()
 
@@ -33,6 +34,7 @@ def _entries(kind):
 def api_cast():
     """{costumes: [...], places: [...], faces: [{id, zh}]}: read from the library files each time, new entries just appear."""
     return {"costumes": _entries("costumes"), "places": _entries("places"),
+            "tones": [{"id": k, "zh": v["zh"], "en": v["en"], "when": v["when"], "avoid": v["avoid"], "set": {x: v[x] for x in cards.TONE}} for k, v in cards.lib("tones").items()],
             "faces": [{"id": k, "zh": v["zh"], "en": k} for k, v in cards.lib("faces").items()]}
 
 
@@ -84,6 +86,28 @@ def _person(x, path, db):
     return r
 
 
+def _tone(t):
+    """What a file says -> {id, over}: which tone, and what was fine-tuned."""
+    if not t:
+        return None
+    over = dict(t) if isinstance(t, dict) else {"name": t}
+    return {**_known("tones", "调子", over.pop("name", "平实")), "over": over}
+
+
+def _tones(p, e, s):
+    """The tone of a 3D shot as the build finds it (build.py): project < scene < shot; and the size of the heads, one for the film."""
+    sf = episode_dir(p, e) / "script.toml"
+    doc, pdef = tomllib.loads(sf.read_text(encoding="utf-8")), projcfg.load(p)["defaults"]
+    ln = next((x for x in doc.get("line", []) if x["id"] == s.get("line")), {})
+    sc = next((x for x in doc.get("scene", []) if x["id"] == ln.get("scene")), None)
+    toned = bool(pdef.get("tone") or any(x.get("tone") for x in doc.get("scene", [])))
+    if not toned and not pdef.get("heads"):
+        shots = (tomllib.loads(f.read_text(encoding="utf-8")) for f in (episode_dir(p, e) / "shots").glob("*.toml"))
+        toned = any(x.get("template") == "army3d" and x.get("params", {}).get("tone") for x in shots)
+    return {"version": workspace.version_of(sf), "scene": sc and {"id": sc["id"], "tone": _tone(sc.get("tone")), "why": sc.get("tone_why", "")},
+            "shot": _tone(s.get("params", {}).get("tone")), "project": _tone(pdef.get("tone")), "heads": pdef.get("heads") or ("big" if toned else "real"), "heads_set": bool(pdef.get("heads")), "toned": toned}
+
+
 @router.get("/api/episodes/{p}/{e}/shots/{sid}/cast")
 def api_shot_cast(p: str, e: str, sid: str):
     """{template, place, people: [{path, name, card, look, looks, costume, acts}]}; null for a block without costumes and places."""
@@ -110,4 +134,5 @@ def api_shot_cast(p: str, e: str, sid: str):
         people.append({**_person(pr, ["params"], db), "army": False})
     elif not pr.get("armies") and s["template"] == "army3d" and pr.get("n", 0 if pr.get("duos") else 1):
         people.append({**_person({k: v for k, v in pr.items() if k in ("costume", "color")}, ["params"], db), "army": True})
-    return {"template": s["template"], "place": _known("places", "布景", pr["place"]) if pr.get("place") else None, "people": people}
+    return {"template": s["template"], "place": _known("places", "布景", pr["place"]) if pr.get("place") else None, "people": people,
+            "tone": _tones(p, e, s) if s["template"] == "army3d" else None}

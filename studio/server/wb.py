@@ -33,7 +33,7 @@ UNDO = VAR / "undo"
 ROLES = ["钩子", "铺垫", "解释", "冲突", "反转", "悬念", "梗"]
 # the fields every line / scene has; the project's genres add theirs (history: year, quote; news: date, source …)
 LINE_FIELDS = {"en", "text", "seg", "hold", "pause", "opens", "closes", "speak", "refs", "scene"}
-SCENE_FIELDS = {"role", "point", "visual", "assets", "seg"}
+SCENE_FIELDS = {"role", "point", "visual", "assets", "seg", "tone", "tone_why"}   # tone: how it is played (library/tones.toml); tone_why: the reason, one line
 
 
 def _genre_fields(p):
@@ -136,7 +136,7 @@ def undo(token: str, redo: bool, actor: str):
 SETTING_NAMES = {"title": "名称", "genre": "题材", "pitch": "一句话目标", "audience": "目标观众", "lang": "语言", "episodes": "计划集数", "minutes": "每集时长",
                  "generate.tone": "口吻", "generate.humor": "幽默程度", "generate.memes": "网络梗密度", "generate.hook": "钩子补充说明", "generate.hook_secs": "钩子时限", "generate.hook_kinds": "钩子类型", "langs": "其他语言版本",
                  "generate.notes": "其他要求", "generate.gates": "人工把关", "defaults.voice": "配音", "defaults.rate": "语速",
-                 "defaults.bgm": "背景音乐", "defaults.bgm_volume": "配乐音量", "defaults.beat_sync": "对拍", "defaults.style": "统一画风",
+                 "defaults.bgm": "背景音乐", "defaults.bgm_volume": "配乐音量", "defaults.beat_sync": "对拍", "defaults.heads": "头身比例", "defaults.style": "统一画风",
                  "defaults.sub_font": "字幕字体", "defaults.sub_size": "字幕字号",
                  "defaults.watermark": "隐藏水印", "defaults.watermark_alpha": "水印强度", "defaults.progress_bar": "进度条"}
 
@@ -151,6 +151,8 @@ def _setting(k, v):
         return max(0.5, float(v or 1))
     if k in ("defaults.beat_sync", "defaults.progress_bar"):
         return bool(v)
+    if k == "defaults.heads":   # one size for the whole film (three-dimensional people)
+        return v if v in ("big", "real") else "big"
     if k == "defaults.sub_font":
         return v if v in SUB_FONTS else "sans"
     if k == "defaults.watermark":   # 隐藏水印：一行字，空 = 不加
@@ -391,6 +393,8 @@ def _aot(doc, key):
 def _clean(k, v):
     if v is None:
         return None
+    if k == "tone":
+        return tone(v)
     if k == "text":
         return workspace.clean_text(v)
     if k in ("refs", "assets", "opens", "closes"):
@@ -412,6 +416,26 @@ def _clean(k, v):
         if "\n" in v:
             return tomlkit.string(v + "\n", multiline=True)
     return v
+
+
+def tone(v):
+    """A tone as it is written into a scene or a shot: the name alone, or {name, face …} when it is fine-tuned."""
+    import cards
+    if not v:
+        return None
+    if isinstance(v, dict):
+        v = {k: round(float(x), 2) if isinstance(x, (int, float)) and not isinstance(x, bool) else x for k, x in v.items()}
+        if len(v) == 1 and "name" in v:
+            v = v["name"]
+    try:
+        cards.tone(v)
+    except RuntimeError as err:
+        raise workspace.Invalid(str(err))
+    if isinstance(v, str):
+        return v
+    t = tomlkit.inline_table()
+    t.update(v)
+    return t
 
 
 def _set(tbl, fields, allowed, what, extra=None):
@@ -698,7 +722,7 @@ def apply_ops(p, e, ops: list, base, actor):
 # What a shot file holds that the timeline shows and edits: overlays, sound effects, the 火柴人 actors / props / effects,
 # the camera, and the weight (its share of its line's time). Anything else is left to the shot editor.
 SHOT_ROOTS = [("overlays",), ("sfx",), ("camera",), ("weight",), ("params", "actors"), ("params", "props"), ("params", "fx"),
-              ("params", "place"), ("params", "costume"), ("params", "look"), ("params", "acts"), ("params", "armies"), ("params", "leaders"), ("params", "duos")]
+              ("params", "place"), ("params", "costume"), ("params", "look"), ("params", "acts"), ("params", "armies"), ("params", "leaders"), ("params", "duos"), ("params", "tone")]
 
 
 def _shot_value(v, inline: bool):
@@ -788,7 +812,7 @@ def patch_shots(p, e, shots: dict, label: str, actor):
                         raise workspace.Invalid("要删一项请用 del")
                     parent.pop(k, None)
                 else:
-                    parent[k] = _shot_value(op["value"], inline=isinstance(parent, (tomlkit.items.InlineTable, tomlkit.items.Array)))
+                    parent[k] = tone(op["value"]) if path == ["params", "tone"] else _shot_value(op["value"], inline=isinstance(parent, (tomlkit.items.InlineTable, tomlkit.items.Array)))
             elif kind == "add":
                 lst = doc.get(path[0]) if len(path) == 1 else None
                 if len(path) == 1 and path[0] in ("overlays", "sfx"):   # [[overlays]] / [[sfx]]: arrays of tables

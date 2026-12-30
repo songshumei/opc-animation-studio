@@ -856,3 +856,22 @@
 .ct-card img { width: 100%; border-radius: 4px; display: block; margin-bottom: 4px; }
 .ct-card .ct-draft { margin-left: 0; }
 .ct-info { border-top: 1px solid var(--border); padding: 8px 10px; min-height: 84px; line-height: 1.5; }
+
+/* 调子 (Tone.tsx) */
+.tn-scope { display: flex; gap: 4px; }
+.tn-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 6px; }
+.tn-btn { padding: 5px 0; border: 1px solid var(--border); border-radius: 4px; background: none; color: var(--fg); cursor: pointer; }
+.tn-btn:hover { border-color: var(--fg-muted); }
+.tn-btn.on { background: var(--focus); border-color: var(--focus); color: #fff; }
+.tn-btn.from { border: 1px dashed var(--focus); }
+.tn-note { margin-left: 0; }
+.tn-more { display: flex; align-items: center; gap: 4px; background: none; border: 0; color: var(--fg-muted); cursor: pointer; padding: 0; text-align: left; }
+.tn-fine { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.tn-line { display: flex; align-items: center; gap: 8px; }
+.tn-line > span:first-child { flex: 0 0 84px; white-space: nowrap; color: var(--fg-muted); }
+.tn-bar { position: relative; flex: 1; min-width: 0; display: block; }
+.tn-bar input { width: 100%; margin: 0; display: block; }
+.tn-bar i { position: absolute; bottom: -3px; width: 2px; height: 5px; margin-left: -1px; background: var(--fg-muted); pointer-events: none; }
+.tn-num { width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
+.tn-heads { border-top: 1px solid var(--border); padding-top: 6px; }
+.tn-heads > span:first-child { flex: 1; }

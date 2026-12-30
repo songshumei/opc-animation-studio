@@ -7,18 +7,19 @@ import {api} from '../api';
 import {errToast, useStore} from '../ui';
 import {saveShots} from './edit';
 import {LANG, tx} from '../i18n';
+import {ToneDef, TonePanel, ToneState} from './Tone';
 
 type Entry = {id: string; zh: string; en: string; era: string; source: string; guess: string; three: boolean; preview: string | null};
-type Lib = {costumes: Entry[]; places: Entry[]; faces: {id: string; zh: string; en: string}[]};
+type Lib = {tones: ToneDef[]; costumes: Entry[]; places: Entry[]; faces: {id: string; zh: string; en: string}[]};
 type Named = {id: string | null; name: string} | null;
 type Person = {path: (string | number)[]; name: string; card: boolean; army: boolean; extra: boolean; color?: string; look?: string; looks?: string[]; final?: boolean; costume?: Named;
   acts: {i: number; from: number; to: number; do: string; face: Named}[]};
-type Cast = {template: string; place: Named; people: Person[]};
+type Cast = {template: string; tone?: ToneState | null; place: Named; people: Person[]};
 type Pick = {kind: 'places' | 'costumes'; paths: (string | number)[][]; label: string};
 
 const nm = (x: {zh: string; en: string}) => (LANG === 'en' ? x.en : x.zh);
 
-export function CastPanel({project, episode, shot, no}: {project: string; episode: string; shot: string; no: string}) {
+export function CastPanel({project, episode, shot, no, sceneNo, tone}: {project: string; episode: string; shot: string; no: string; sceneNo?: number; tone?: string}) {
   const s = useStore();
   const doc = s.episodes[`${project}/${episode}`];
   const version = doc?.shots.find((x) => x.id === shot)?.version;
@@ -26,7 +27,7 @@ export function CastPanel({project, episode, shot, no}: {project: string; episod
   const [cast, setCast] = useState<Cast | null>(null);
   const [pick, setPick] = useState<Pick | null>(null);
   const load = () => api.get(`/api/episodes/${project}/${episode}/shots/${shot}/cast`).then(setCast).catch(errToast);
-  useEffect(() => void load(), [project, episode, shot, version]);
+  useEffect(() => void load(), [project, episode, shot, version, tone]);   // (tone: what the script says of the scene, so an undo shows here)
   useEffect(() => void (cast && api.get('/api/cast').then(setLib).catch(errToast)), [!!cast, !!pick]);
   if (!cast || !lib) return null;
   const setAll = (paths: (string | number)[][], value: any, label: string) =>
@@ -50,7 +51,8 @@ export function CastPanel({project, episode, shot, no}: {project: string; episod
   }
   // faces: whoever acts; people in the background only when the shot already gives them one
   const talkers = cast.people.filter((p) => !p.army && p.acts.length && (p.card || p.costume) && (!p.extra || p.acts.some((a) => a.face)));
-  return (
+  return (<>
+    {cast.tone && <TonePanel project={project} episode={episode} shot={shot} no={no} sceneNo={sceneNo} tones={lib.tones} state={cast.tone} done={load} />}
     <div className="pp-card ct">
       <div className="pp-h"><b>{tx('人物与布景')}</b></div>
       {cast.template !== 'stick' && <div className="ct-row">{thumb('places', cast.place)}
@@ -84,7 +86,7 @@ export function CastPanel({project, episode, shot, no}: {project: string; episod
       {pick && <Gallery kind={pick.kind} title={pick.label} list={lib[pick.kind]} cur={cur?.id ?? null} three={cast.template === 'army3d'} onClose={() => setPick(null)}
         onPick={(e) => setAll(pick.paths, e.zh, `${pick.label} ${nm(e)}`)} />}
     </div>
-  );
+  </>);
 }
 
 function Gallery({kind, title, list, cur, three, onPick, onClose}: {kind: 'places' | 'costumes'; title: string; list: Entry[]; cur: string | null; three: boolean; onPick: (e: Entry) => void; onClose: () => void}) {
