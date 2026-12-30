@@ -14,6 +14,7 @@
  *       arms  another motion for the upper body only: {do = "sit", arms = "wave"}, {go = [0, 6], arms = "cry"} (walks and weeps).
  *             Which go together: library/motions/motions.toml (arms / legs), checked when the shot is built
  *       speed 1.5: faster;  size = 0.6 .. 1.3: how large the upper body moves;  mirror = true: left and right swapped
+ *             The same posture in the next act (sit, kneel, fallen) goes on; they do not sit down twice.
  *             An act flows on from the pose the last one ended in, and from where a fall or a fight left the person.
  *       wave  0.12: each rank does it this much later than the one before (0 = all at once)
  *       spin  6: the formation turns, degrees a second (they walk it)
@@ -24,6 +25,8 @@
  *   duos    [{who = [{asset = "秦岳", look = "战场"}, {costume = "战国·士兵甲"}], x, z, turn, acts = [{do = "quarrel", secs = 5, face = ["怒", "惧"]}]}]
  *           two people recorded together: they stand as far apart as they really did, between one act and the next they step there.
  *           do = quarrel | pull | comfort | shoulder | shelter | help-up | talk | handshake | duel | spar, or each their own: do = ["bow", "stand"].
+ *           Each their own also: face, arms, gait, move, speed = [first, second] ("" = nothing), go = [[x, z], [0, 0]] (who walks away stays away: no duo motion after it).
+ *           gap = 1.6: metres between the two while each does their own (without it they stand where the next motion for two begins, often very close).
  *           pipeline/cards.py turns a duo into two leaders (do = "quarrel.a" / "quarrel.b", _base = where they stand, _step = seconds to step there)
  *   costume "战国·士兵甲" (in an army too: library/costumes.toml)     place "战国·军营" (library/places.toml)
  *   view    "front" | "drill" | "reveal" | "top" | "orbit": the camera; or cams = [{t, pos, look, fov}]
@@ -45,6 +48,7 @@ import {AbsoluteFill, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {SceneProps, useDraft} from '../theme';
+import {useThree} from '@react-three/fiber';
 import {CamKey, clamp01, dpr, Particles, propGeometry, Rig, SkyDome, ThreeCanvas, useEarthTex} from './kit';
 import {Costume, Feel, feelAt, Look, tone} from '../wardrobe';
 import {Place3d} from './Place3d';
@@ -128,7 +132,7 @@ function assign(from: Slot[], to: Slot[]): number[] {
   return map;
 }
 
-type Act = {form?: string; do?: string; secs?: number; move?: number; gait?: string; wave?: number; spin?: number; go?: number[]; face?: any; faceAt?: number; at?: number; arms?: string; prop?: string; speed?: number; size?: number; mirror?: boolean; _base?: number[]; _step?: number};
+type Act = {form?: string; do?: string; secs?: number; move?: number; gait?: string; wave?: number; spin?: number; go?: number[]; face?: any; faceAt?: number; at?: number; arms?: string; prop?: string; speed?: number; size?: number; mirror?: boolean; _base?: number[]; _step?: number; _stay?: boolean; _since?: number};
 type Plan = {t0: number; act: Act; slots: Slot[]; from: Slot[] | null; move: number; secs: number; spin0: number; go0: number[]}[];
 
 function planOf(A: any): Plan {
@@ -215,7 +219,7 @@ const grand = (act: Act, k: number) => { const n = act.do ?? 'stand', one = (x: 
 /** what an act does with the body: the motion, the other upper body, larger or smaller, mirrored; where the person stands */
 const pose = (act: Act, own: number, i: number, out: Float32Array, ample = 1) => {
   const s = own * (act.speed ?? 1);
-  play(MO[act.do ?? 'stand'] ? act.do ?? 'stand' : 'stand', s, i, out);
+  play(MO[act.do ?? 'stand'] ? act.do ?? 'stand' : 'stand', s + (act._since ?? 0), i, out);   // (_since: sits already, and now does something with the arms)
   if (act.arms && MO[act.arms]) { play(act.arms, s, i, TMP); graft(out, TMP); }
   const size = act.size ?? grand(act, ample);
   if (size !== 1) amplify(out, size);
@@ -427,14 +431,14 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
         if (B && !idle) pose(B.act, B.secs - B.move - (B.act.wave ?? 0) * B.slots[i].rank - (B.act._step ?? 0) + (B.act._step || B.act._base ? 0 : jit), i, O, ample);
         else { sample(MO.stand, 0, O); if (B) shift(O, B.act); else shift(O, act); }
         for (let j = 0; j < NJ; j++) J[j] = O[j] + (J[j] - O[j]) * wIn;
-        if (step && own < 0.1) {   // steps over to there
+        if (step && own < 0.1 && !act._stay) {   // steps over to there
           const h = Math.min(1, 4 * wIn * (1 - wIn)); sample(MO.walk, (own + step) * 34 + rnd(i) * 9, KW);
           for (const j of [RHP, RKN, RAN, RTO, LHP, LKN, LAN, LTO]) for (let c = 0; c < 3; c++) J[j * 3 + c] += (J[c] + KW[j * 3 + c] - KW[c] - J[j * 3 + c]) * h;
         }
       }
       if (go > 0) {
         const w = walked[i], m = Math.min(w.length - 2, t * 15), dist = w[Math.floor(m)] + (w[Math.floor(m) + 1] - w[Math.floor(m)]) * (m % 1);
-        sample(gait, (dist / (gait.stride * LEG)) * gait.frames.length + jit * 12, KW); if (ample !== 1) amplify(KW, ample);
+        sample(gait, (dist / (gait.stride * LEG)) * gait.frames.length + jit * 12, KW); if (ample !== 1) amplify(KW, ample); if (act.mirror) flip(KW);
         if (act.arms && MO[act.arms]) { play(act.arms, Math.max(0, t - P.t0) * (act.speed ?? 1) + jit, i, TMP); if (act.mirror) flip(TMP); graft(KW, TMP); }
         for (let j = 0; j < NJ; j++) J[j] += (KW[j] - J[j]) * go;
       }
@@ -559,6 +563,10 @@ dv.lerp(at(TIP, new THREE.Vector3()).sub(q).normalize(), act.arms ? 1 : wIn * (1
         }
       }
       if (A.carry) placed('bowl', a.clone().addScaledVector(F, 0.08), UP, F);
+      if (A._k !== undefined && i < 40) {
+        const ct = Math.cos(((A.turn ?? 0) * Math.PI) / 180), st = Math.sin(((A.turn ?? 0) * Math.PI) / 180), out = (v: THREE.Vector3) => [(A.x ?? 0) + v.x * ct + v.z * st, v.y, (A.z ?? 0) - v.x * st + v.z * ct];
+        SEEN[`${A._k}:${i}`] = {k: A._k, i, do: name, arms: act.arms, go, hs, joints: Array.from({length: 18}, (_, j) => out(at(j, new THREE.Vector3()))), head: out(hd), look: [FL.x * ct + FL.z * st, FL.y, -FL.x * st + FL.z * ct]};
+      }
       if (flag) { const sway = Math.sin(t * 2 + i) * 0.05, uu = new THREE.Vector3(sway, 1, 0); placed('pole', q, uu, F); const wd = new THREE.Vector3(Math.sin(t * 1.7 + i) * 0.35, 0, 1); placed('cloth', q, uu, wd); } else { put('pole', zero); put('cloth', zero); }
     }
     for (const r of Object.values(refs.current)) if (r) r.instanceMatrix.needsUpdate = true;
@@ -566,6 +574,20 @@ dv.lerp(at(TIP, new THREE.Vector3()).sub(q).normalize(), act.arms ? 1 : wIn * (1
   return <group position={[A.x ?? 0, 0, A.z ?? 0]} rotation={[0, ((A.turn ?? 0) * Math.PI) / 180, 0]}>
     {Object.entries(defs).map(([k, d]) => <instancedMesh key={k} ref={(r) => { refs.current[k] = r; }} args={[d[0], mats[k], d[1]]} frustumCulled={false} castShadow receiveShadow />)}
   </group>;
+};
+
+/** For the acting check (pipeline/act_sheet.py, params._probe): who is where on the picture, said on the console as one line of JSON. */
+type Seen = {k: number; i: number; do: string; arms?: string; go: number; hs: number; joints: number[][]; head: number[]; look: number[]};
+const SEEN: Record<string, Seen> = {};
+const Probe: React.FC<{t: number}> = ({t}) => {
+  const {camera, size} = useThree();
+  useLayoutEffect(() => {
+    camera.updateMatrixWorld(); const cam = camera as THREE.PerspectiveCamera, v = new THREE.Vector3(), px = size.height / 2 / Math.tan((cam.fov * Math.PI) / 360);
+    const flat = (q: number[]) => { v.fromArray(q).project(cam); return [+((v.x + 1) / 2).toFixed(4), +((1 - v.y) / 2).toFixed(4)]; }, dist = (q: number[]) => v.fromArray(q).sub(cam.position).length();
+    console.log('PROBE ' + JSON.stringify({t, aspect: size.width / size.height, people: Object.values(SEEN).map((p) => ({k: p.k, i: p.i, do: p.do, arms: p.arms, go: +p.go.toFixed(2), at: p.joints.map(flat), head: flat(p.head), r: +((0.24 * p.hs * px) / dist(p.head) / size.height).toFixed(4), d: +dist(p.head).toFixed(2),
+      front: +v.copy(cam.position).sub(new THREE.Vector3().fromArray(p.head)).normalize().dot(new THREE.Vector3().fromArray(p.look).normalize()).toFixed(2), hw: p.head.map((x) => +x.toFixed(3)), hr: +(0.21 * p.hs).toFixed(3), world: p.joints.map((q) => q.map((x) => +x.toFixed(3)))}))}));
+  });
+  return null;
 };
 
 /** where two blades (two arms) meet, over the middle between the two */
@@ -648,7 +670,7 @@ export const ArmyScene: React.FC<SceneProps> = ({f, dur, params}) => {
   const {width, height, fps} = useVideoConfig();
   const way = {...(P._tone && {_tone: P._tone}), ...(P._big && {_big: true})};
   const leaders: any[] = (P.leaders ?? []).map((L: any) => ({...way, spears: false, shields: false, ...L, n: 1}));
-  const armies: any[] = [...(P.armies?.length ? P.armies : [P]).filter((A: any) => A.n !== 0).map((A: any) => ({...A, ...way})), ...leaders];
+  const armies: any[] = [...(P.armies?.length ? P.armies : [P]).filter((A: any) => A.n !== 0).map((A: any) => ({...A, ...way})), ...leaders].map((A, k) => (P._probe ? {...A, _k: k} : A));
   const place = P._place;
   const S = SKY[P.sky ?? (P._tone?.sky || place?.sky3)] ?? SKY.dawn, t = f / fps;
   const u = f / Math.max(1, dur - 1), sh = useDraft() ? 1024 : 2048;
@@ -679,6 +701,7 @@ export const ArmyScene: React.FC<SceneProps> = ({f, dur, params}) => {
         <Merry P={P} t={t} R={RA} />
         {armies.map((A, i) => <Army key={i} A={A} t={t} />)}
         {armies.map((A, i) => (A.n === 1 && A.acts?.some((a: any) => MO[a.do]?.seat || MO[a.do]?.hits || MO[a.do]?.blade) ? <Things key={'t' + i} A={A} t={t} /> : null))}
+        {P._probe && <Probe t={t} />}
         <Particles f={f} n={260} box={[-R * 1.3, 0, -R * 1.3, R * 1.3, 2.4, R * 1.3]} vel={[0.02, 0.003, 0.004]} color={S.fog} size={0.35} opacity={0.22} />
       </ThreeCanvas>
     </AbsoluteFill>

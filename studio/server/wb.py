@@ -128,7 +128,8 @@ def undo(token: str, redo: bool, actor: str):
                 d.rmdir()
                 d = d.parent
     c = workspace.commit(paths, f"{'重做' if redo else '撤销'}：{s['label']}", actor)
-    return {"label": s["label"], "commit": c, "project": s["project"]}
+    eps = {x["path"].split("/")[3] for x in s["files"] if re.match(r"projects/[^/]+/episodes/[^/]+/", x["path"])}
+    return {"label": s["label"], "commit": c, "project": s["project"], "episodes": sorted(e for e in eps if (episode_dir(s["project"], e) / "script.toml").exists())}
 
 
 # ---------------- series-level edits ----------------
@@ -722,7 +723,7 @@ def apply_ops(p, e, ops: list, base, actor):
 # What a shot file holds that the timeline shows and edits: overlays, sound effects, the 火柴人 actors / props / effects,
 # the camera, and the weight (its share of its line's time). Anything else is left to the shot editor.
 SHOT_ROOTS = [("overlays",), ("sfx",), ("camera",), ("weight",), ("params", "actors"), ("params", "props"), ("params", "fx"),
-              ("params", "place"), ("params", "costume"), ("params", "look"), ("params", "acts"), ("params", "armies"), ("params", "leaders"), ("params", "duos"), ("params", "tone")]
+              ("params", "place"), ("params", "costume"), ("params", "look"), ("params", "acts"), ("params", "armies"), ("params", "leaders"), ("params", "duos"), ("params", "tone"), ("board", "desc")]
 
 
 def _shot_value(v, inline: bool):
@@ -805,6 +806,8 @@ def patch_shots(p, e, shots: dict, label: str, actor):
                 if len(path) == 1 and path[0] == "weight":
                     doc["weight"] = round(max(0.05, float(op["value"])), 3)
                     continue
+                if path == ["board", "desc"] and len(str(op.get("value") or "")) > 2000:
+                    raise workspace.Invalid("镜头描述太长了：一个镜头一两句话，长的拆成几个镜头")
                 parent = _walk(doc, path[:-1], make=True)
                 k = path[-1]
                 if op.get("value") is None:

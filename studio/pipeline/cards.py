@@ -38,6 +38,8 @@ STYLE_INFO = {"name": "会演戏的小人（引擎画，不花钱）", "engine":
 PREVIEWS = PUBLIC_LIBRARY / "previews"   # pictures for the picker: costumes/<id>.jpg, places/<id>.jpg, _index.json (what they were drawn from)
 TONE = ("face", "act", "grin", "blush", "sat", "light", "sky")   # what a tone sets, and a scene or shot may fine-tune
 DRILL = ("lunge", "block", "guard", "shoot")   # what a body of soldiers does as one
+LEG = 0.86   # metres to a leg length (Army.tsx)
+HELD = ("sit", "kneel", "think", "lie-down", "fall", "collapse", "face-plant", "slip")   # written again in the next act: they stay so, they do not sit down twice
 FIXED = ("_look", "_costume", "_wide", "scarf", "skin", "color")
 
 
@@ -217,6 +219,12 @@ def _go_together(act, who):
             raise RuntimeError(f"{who}：做「{do}」的时候上身换不成别的。能换上身的：{'、'.join(k for k in names if M[k].get('legs') or M[k]['loop'])}")
 
 
+def _held(a, last):
+    """The same posture as in the act before (sits, and now weeps): how long it has lasted already (_since), else None."""
+    if last and a.get("do") in HELD and last.get("do") == a["do"] and not a.get("form") and not a.get("go"):
+        return round(last.get("_since", 0) + last.get("secs", 4) * last.get("speed", 1), 2)
+
+
 def _stand(acts):
     """Where a fall or a rise leaves somebody, there the next act goes on (_base, leg lengths)."""
     M, out, b = moves3(), [], None
@@ -224,6 +232,10 @@ def _stand(acts):
         a = dict(a)
         if a.get("form"):
             b = None
+        since = _held(a, out[-1] if out else None)
+        if since:
+            out.append({**a, "_since": since, **({"_base": out[-1]["_base"]} if "_base" in out[-1] else {})})
+            continue
         if b and "_base" not in a:
             a["_base"] = b
         m = M.get(a.get("do") or "stand")
@@ -235,36 +247,76 @@ def _stand(acts):
     return out
 
 
+def _stool(acts, k):
+    """Where the first (k = 0) or second person of a duo has to stand to sit down on the stool of the next motion for two; None = anywhere."""
+    M, sits = moves3(), None
+    for a in acts:
+        do = a.get("do", "stand")
+        if isinstance(do, str) and do + ".a" in M:
+            seat = M[f"{do}.{'ab'[k]}"].get("seat")
+            return [seat[0] - sits[0], seat[2] - sits[2]] if sits and seat else None
+        m = M.get(do[k] if isinstance(do, list) else do) or {}
+        if sits and not m.get("seat"):   # up again in between
+            return None
+        sits = sits or m.get("seat")
+
+
 def _duo(d, i):
     """A duo -> two leaders who play together."""
     M, who = moves3(), d.get("who") or []
     if len(who) != 2:
         raise RuntimeError("duos 里的 who 要写两个人")
     two = lambda v, k: v[k] if isinstance(v, list) else v
+    each = lambda v, k: v[k] if isinstance(v[0], list) else v   # go = [x, z] for both, [[x, z], [x, z]] for each   # noqa: E731
+    gone = [False, False]
     A, first = [[], []], next((a for a in d.get("acts", []) if isinstance(a.get("do"), str) and a["do"] + ".a" in M), None)
     start = [list(_at(M[f"{first['do']}.{s}"], 0, False)) if first else [0, -0.75] for s in "ab"]
     at = [list(x) for x in start]
     for n, a in enumerate(d.get("acts", [])):
         pair = isinstance(a.get("do"), str) and a["do"] + ".a" in M
+        if pair and any(gone):
+            raise RuntimeError(f"双人动作「{a['do']}」前面有人走开了，两个人接不上；另开一个镜头，或者先演完再走开")
+        since = [None if pair else _held({"do": two(a.get("do", "stand"), k)}, A[k][-1] if A[k] else None) for k in (0, 1)]
         want = [_at(M[f"{a['do']}.{s}"], 0, False) if pair else at[k] for k, s in enumerate("ab")]
+        for k in (0, 1):   # who sits down, and still sits in what they do together next: on the same stool, and standing before it until then
+            spot = None if pair or since[k] else _stool(d["acts"][n:], k)
+            want[k] = spot or want[k]
+        if a.get("gap") and not pair:   # so many metres between the two; who has to stay where they are stays, the other one makes room
+            g = a["gap"] / LEG
+            k = 0 if since[0] or want[0] != at[0] else 1 if since[1] or want[1] != at[1] else None
+            if k is None:
+                want = [[0, -g / 2], [0, -g / 2]]
+            else:
+                want[1 - k] = [-want[k][0], -(want[k][1] + g)]
+        if not n:
+            at = [list(x) for x in want]   # the first act: they stand there already
         far = max(((want[k][0] - at[k][0]) ** 2 + (want[k][1] - at[k][1]) ** 2) ** 0.5 for k in (0, 1)) if n else 0
         step = round(max(0.4, far / 1.3), 2) if far > 0.12 else 0
         for k, s in enumerate("ab"):
-            x = {**a, **{f: two(a[f], k) for f in ("face", "arms", "size", "mirror") if f in a}, "do": f"{a['do']}.{s}" if pair else two(a.get("do", "stand"), k)}
+            x = {**a, **{f: two(a[f], k) for f in ("face", "arms", "size", "mirror", "speed", "gait", "move", "prop") if f in a}, **({"go": each(a["go"], k)} if a.get("go") else {}), "do": f"{a['do']}.{s}" if pair else two(a.get("do", "stand"), k)}
             if pair and a.get("mirror"):
                 raise RuntimeError("双人动作不能 mirror（两个人会错开），把 duos 的 turn 加 180 就行")
-            secs = a.get("secs", 4)
-            m = M.get(x["do"])
+            secs, m = a.get("secs", 4), M.get(x["do"])
+            for f in [f for f in ("arms", "gait", "face") if x.get(f) == ""] + (["go"] if x.get("go") == [0, 0] else []):
+                x.pop(f)   # "" or [0, 0]: nothing for this one
+            if not x.get("go"):
+                x.pop("move", None)
+            gone[k] = gone[k] or bool(x.get("go"))
             if pair:
-                e = _at(m, max(0, secs - step) * a.get("speed", 1), True)
+                e = _at(m, max(0, secs - step) * x.get("speed", 1), True)
                 at[k] = list(e)
+            elif since[k]:
+                x.update(_since=since[k], **({"_base": A[k][-1]["_base"]} if "_base" in A[k][-1] else {}))
             else:
+                at[k] = list(want[k])
                 x["_base"] = [round(v, 2) for v in at[k]]
                 if m and m.get("once"):
-                    e = _at(m, secs, True)
+                    e = _at(m, max(0, secs - step) * x.get("speed", 1), True)
                     at[k] = [at[k][0] + e[0], at[k][1] + e[1]]
             if step:
                 x["_step"] = step
+                if m and m.get("seat") and A[k] and (M.get(A[k][-1]["do"]) or {}).get("seat"):
+                    x["_stay"] = True   # sits already, and waits for the other one to come
             A[k].append(x)
     base = {k: v for k, v in d.items() if k not in ("who", "acts")}
     return [{**base, **w, "turn": base.get("turn", 0) + 180 * k, "acts": A[k]} for k, w in enumerate(who)]

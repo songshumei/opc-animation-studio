@@ -38,6 +38,7 @@ export type Project = {id: string; title: string; episodes: {id: string; title: 
 /** 分镜: how the shot is planned (shot file [board] table). */
 export type Board = {
   status?: '保留' | '修改' | '新做'; size?: string; move?: string; picture?: string; action?: string; screen?: string; sound?: string; asset?: string;
+  desc?: string; made_for?: string; beats?: {at?: number; see?: string; who?: string[]; key?: number}[];   // 镜头描述 and what was made of it (skills/shot-description)
   agreed?: boolean; agreed_by?: string; comment?: string; comment_state?: '待处理' | '已处理' | '';
 };
 export type ShotStatus = {

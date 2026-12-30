@@ -875,3 +875,8 @@
 .tn-num { width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
 .tn-heads { border-top: 1px solid var(--border); padding-top: 6px; }
 .tn-heads > span:first-child { flex: 1; }
+/* 镜头描述 (Desc.tsx) */
+.dp-text { display: block; line-height: 1.6; white-space: pre-wrap; margin: 2px 0 6px; }
+.dp-beat { display: flex; gap: 8px; width: 100%; padding: 3px 4px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 4px; }
+.dp-beat:hover { background: var(--hover, rgba(128, 128, 128, .16)); }
+.dp-beat .dim { flex: 0 0 62px; font-variant-numeric: tabular-nums; }

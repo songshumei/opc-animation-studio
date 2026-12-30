@@ -27,7 +27,9 @@ async function one(j) {
   const composition = await selectComposition({serveUrl, id: 'shot', inputProps, puppeteerInstance: browser, chromiumOptions});
   fs.mkdirSync(path.dirname(j.out), {recursive: true});
   if (stills) {
-    await renderStill({composition, serveUrl, inputProps, output: j.out, frame: Math.floor(j.spec.dur * (j.at ?? 0.6)), scale: j.scale ?? 0.5, puppeteerInstance: browser, chromiumOptions});
+    await renderStill({composition, serveUrl, inputProps, output: j.out, frame: Math.floor(j.spec.dur * (j.at ?? 0.6)), scale: j.scale ?? 0.5, puppeteerInstance: browser, chromiumOptions,
+      onBrowserLog: ({text}) => { if (text.startsWith('PROBE ')) j._probe = text.slice(6); }});   // what the acting check asks for (pipeline/act_sheet.py)
+    if (j._probe) fs.writeFileSync(`${j.out}.json`, j._probe);
   } else {
     await renderMedia({composition, serveUrl, inputProps, codec: 'h264', crf: 18, muted: true, outputLocation: j.out, concurrency, frameRange: j.frames ?? null, scale: j.scale ?? 1, puppeteerInstance: browser, chromiumOptions,
       onProgress: ({renderedFrames}) => {

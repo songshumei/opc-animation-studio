@@ -65,6 +65,7 @@ demo/        example project (copied into the workspace on first install)
 studio/      the platform: server (FastAPI), web (React), pipeline (voice, render, QC), render (Remotion), tools (install, start, stop, update: install.sh / install.ps1, start.sh, *-studio.bat …)
 skills/      AI assistant skills, each with SKILL.md (English) + SKILL.zh-CN.md and references/en/, references/zh-CN/:
              topic-hook (topics, opening hooks), script-writing (voice-over scripts, fact table, anti-AI checker),
+             shot-description (one sentence per shot → beats, motions, checked stills),
              animation-studio (storyboard, shot prompts, previews, sound). The writing guides here also feed the script engine
 styles/      style packs, one folder per style (anchor, engine parameters, en/ and zh-CN/ production spec and acceptance criteria)
 library/     shared data (each new workspace starts from a copy): vocabularies, place names, fonts, sound catalog, effects

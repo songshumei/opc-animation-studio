@@ -197,6 +197,7 @@ export function Workbench({project}: {project: string}) {
       setTimeout(() => playerRef.current?.seekTo(Math.max(0, Math.round(f / STEP))), 120);
     } else playerRef.current?.seekTo(pf(f));
   };
+  playhead.seek = seek;
   const kmap = useMemo(() => Object.fromEntries((S?.knowledge ?? []).map((k) => [k.id, k])), [S]);
   const epCur = S ? S.episodes.find((e) => e.id === (sel?.ep ?? 'ep01')) ?? S.episodes[0] : null;
   const quiet = useQuiet(epCur?.st ?? null, silent);

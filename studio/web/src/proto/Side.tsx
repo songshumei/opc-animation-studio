@@ -6,6 +6,7 @@ import {ShotEditor} from '../editors/ShotEditor';
 import {Episode, Series} from './model';
 import {BoardBox} from './Tree';
 import {CastPanel} from './Cast';
+import {DescPanel} from './Desc';
 import {tx} from '../i18n';
 import {shotNo, lineNo} from './shotno';
 
@@ -29,6 +30,7 @@ export function Props({S, ep, sel, setHost, onClose}: {
     }
     if (shot && !ep.st?.shots.some((s) => s.id === shot)) shot = null;
   }
+  const st = ep.st?.shots.find((s) => s.id === shot);
   return (
     <div className="pp">
       <div className="pp-top"><b>{shot ? tx('镜头属性') : tx('属性')}</b><span className="spacer" />
@@ -37,6 +39,7 @@ export function Props({S, ep, sel, setHost, onClose}: {
       {shot && sc && (
         <div className="pp-shot">
           {carriedBy && <div className="pp-note dim">{tx('这一句没有自己的镜头，接着用上一个镜头 {0}', shotNo(ep, carriedBy))}</div>}
+          <DescPanel key={'d' + shot} project={S.id} episode={ep.id} shot={shot} no={shotNo(ep, shot)} from={st!.from} dur={st!.dur} board={st!.board ?? {}} />
           <CastPanel key={'c' + shot} project={S.id} episode={ep.id} shot={shot} no={shotNo(ep, shot)} sceneNo={sc.no} tone={JSON.stringify([ep.version, S.config?.defaults])} />
           <BoardBox key={shot} e={ep} sc={sc} id={shot} pickShot={() => {}} lines={sc.lines.filter((l) => l.shots.includes(shot))} />
           <div className="pp-editor"><ShotEditor key={shot} project={S.id} episode={ep.id} shot={shot} no={shotNo(ep, shot)} lineNo={lineNo(ep, ep.st?.shots.find((s) => s.id === shot)?.line ?? '')} tabKey={`wb-shot:${S.id}/${ep.id}/${shot}`} compact /></div>

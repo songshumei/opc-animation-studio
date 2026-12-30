@@ -323,6 +323,8 @@ def api_wb_knowledge(p: str, request: Request, body: dict = Body(...)):
 @app.post("/api/wb/undo")
 def api_wb_undo(request: Request, body: dict = Body(...)):
     r = wb.undo(body.get("token", ""), bool(body.get("redo")), actor(request))
+    for e in r["episodes"]:
+        jobs.enqueue("refresh", r["project"], e, {"auto_draft": False}, actor=actor(request))   # as after the edit itself: what the page shows of the shots
     return _op(request, "wb_redo" if body.get("redo") else "wb_undo", r["project"], r["label"], r)
 
 

@@ -1974,5 +1974,15 @@
  "大头": "Big heads",
  "真人比例": "Natural",
  "双击回到这个调子原来的值": "Double click: back to the tone's own value",
- "军令、朝议、对峙、交代大事": "orders, court, stand-offs, grave news"
+ "军令、朝议、对峙、交代大事": "orders, court, stand-offs, grave news",
+ "镜头描述": "Shot description",
+ "描述": "description",
+ "还没拆成动作": "Not acted out yet",
+ "描述改过，动作还没跟上": "Description changed, the acting has not caught up",
+ "按描述做动作，镜头 {0}：{1}": "Act out the description, shot {0}: {1}",
+ "已发到 AI 对话，做完会在那里回复": "Sent to the AI chat; it answers there when done",
+ "一两句话：谁，因为什么，做了什么，最后怎样": "One or two sentences: who, because of what, does what, and how it ends",
+ "已交给 AI": "Handed to the AI",
+ "交给 AI 做动作": "Let the AI act it out",
+ "点一下，预览跳到这里": "Click: the preview goes there"
 }
