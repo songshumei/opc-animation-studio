@@ -4,6 +4,7 @@ key poses, each with its wind-up, its strike and a moment held, and the body is 
 A key: t seconds; hip (x, z, height); yaw degrees the body turns (0 = towards the other one, +z); lean forward, twist of the chest
 (+ = right shoulder forward); R, L the feet (x, z[, height]), the right one is at -x; rh, lh the hands from the middle of the shoulders
 (outwards, up, forwards), seen from the chest; bl = where the blade points, the same way, or to = a point it passes through (x, y, z).
+rp, lp instead: a point in space for the hand (x, y, z); nod, turn: the head, degrees down and to the left.
 Whatever a key leaves out stays as it was. ease = "snap" strikes: fast, then it settles. Everything in leg lengths.
 """
 import numpy as np
@@ -98,7 +99,7 @@ def perform(keys, S, reach, fps=30):
     full, cur = [], {}
     for k in keys:
         cur = {**cur, **k}
-        for a, b in (("bl", "to"), ("to", "bl")):          # one or the other
+        for a, b in (("bl", "to"), ("to", "bl"), ("rh", "rp"), ("rp", "rh"), ("lh", "lp"), ("lp", "lh")):          # one or the other
             if a in k:
                 cur.pop(b, None)
         full.append({**cur, "ease": k.get("ease")})
@@ -115,7 +116,12 @@ def perform(keys, S, reach, fps=30):
         w = 1 - (1 - u) ** 2.6 if q["ease"] == "snap" else u * u * (3 - 2 * u)
         mix = lambda a, b: np.asarray(a, float) * (1 - w) + np.asarray(b, float) * w
         f3 = lambda v: (*v, 0.0) if len(v) == 2 else v
-        k = {x: mix(p[x], q[x]) for x in ("hip", "yaw", "lean", "twist", "rh", "lh")}
+        k = {x: mix(p.get(x, 0), q.get(x, 0)) for x in ("hip", "yaw", "lean", "twist", "nod", "turn")}
+        for x, j in (("r", 6), ("l", 9)):                   # a hand: seen from the chest, or a point in space; from one to the other in space
+            if x + "h" in p and x + "h" in q:
+                k[x + "h"] = mix(p[x + "h"], q[x + "h"])
+            else:
+                k[x + "p"] = mix(p.get(x + "p", build[n][0][j]), q.get(x + "p", build[n + 1][0][j]))
         for x in "RL":
             a, b = np.array(f3(p[x]), float), np.array(f3(q[x]), float)
             k[x] = a * (1 - w) + b * w
@@ -135,9 +141,11 @@ def _body(k, S, reach, ln, th, sh, foot, _):
     up = _ry(np.array([0, np.cos(lean), np.sin(lean)]), yaw)
     f[1] = f[0] + up * ln(0, 1)
     f[2] = f[1] + up * ln(1, 2)
-    hd = _ry(np.array([0, np.cos(lean * .4), np.sin(lean * .4)]), yaw)
+    nod, turn = lean * .4 + np.radians(float(k.get("nod", 0))), yaw + float(k.get("turn", 0))
+    hd = _ry(np.array([0, np.cos(nod), np.sin(nod)]), turn)
     f[3] = f[2] + hd * ln(2, 3)
-    f[18] = f[2] + hd * .12 + _ry(np.array([0, 0, .22]), yaw)
+    down = np.radians(float(k.get("nod", 0)))
+    f[18] = f[2] + hd * .12 + _ry(np.array([0, -np.sin(down) * .22, np.cos(down) * .22]), turn)
     cy = yaw + tw
     fw, side = _ry(np.array([0, 0, 1.0]), cy), _ry(np.array([1.0, 0, 0]), cy)
     fw = fw - up * (fw @ up)
@@ -145,8 +153,11 @@ def _body(k, S, reach, ln, th, sh, foot, _):
     mid = f[2] + up * float((S[4][1] + S[7][1]) / 2 - S[2][1])
     for s0, e0, h0, d, name in ((4, 5, 6, -1, "rh"), (7, 8, 9, 1, "lh")):
         f[s0] = mid + side * d * abs(float(S[s0][0]))
-        o, u, a = k[name]
-        want = mid + side * d * o + up * u + fw * a
+        if name[0] + "p" in k:
+            want = np.array(k[name[0] + "p"], float)
+        else:
+            o, u, a = k[name]
+            want = mid + side * d * o + up * u + fw * a
         f[e0], f[h0] = reach(f[s0], want, ln(s0, e0), ln(e0, h0), side * d * .6 - up * .8 - fw * .2)
     for hp, kn, an, to, d, name in ((10, 11, 12, 13, -1, "R"), (14, 15, 16, 17, 1, "L")):
         f[hp] = f[0] + _ry(np.array([d * abs(float(S[hp][0])), float(S[hp][1] - S[0][1]), 0]), yaw)
@@ -157,7 +168,9 @@ def _body(k, S, reach, ln, th, sh, foot, _):
         f[kn], f[an] = reach(f[hp], a, th, sh, out_ + np.array([0, .15, 0]))
         high = p[2] if len(p) > 2 else 0
         f[to] = f[an] + (out_ * .9 + np.array([0, -.35 - min(.6, high), 0])) * foot / np.linalg.norm(out_ * .9 + np.array([0, -.35 - min(.6, high), 0]))
-    if "dir" in k:
+    if "bl" not in k and "to" not in k and "dir" not in k:   # no sword
+        v = np.array([0, 0, 1.0])
+    elif "dir" in k:
         v = k["dir"]
     elif "to" in k:
         v = np.array(k["to"], float) - f[6]

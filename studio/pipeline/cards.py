@@ -39,7 +39,8 @@ PREVIEWS = PUBLIC_LIBRARY / "previews"   # pictures for the picker: costumes/<id
 TONE = ("face", "act", "grin", "blush", "sat", "light", "sky")   # what a tone sets, and a scene or shot may fine-tune
 DRILL = ("lunge", "block", "guard", "shoot")   # what a body of soldiers does as one
 LEG = 0.86   # metres to a leg length (Army.tsx)
-HELD = ("sit", "kneel", "think", "lie-down", "fall", "collapse", "face-plant", "slip")   # written again in the next act: they stay so, they do not sit down twice
+HEAD = ("nod", "shake", "down", "up", "left", "right")   # the head on its own (Army.tsx HEADS)
+HELD = ("sit", "kneel", "think", "lie-down", "fall", "collapse", "face-plant", "slip", "slam")   # written again in the next act: they stay so, they do not sit down twice
 FIXED = ("_look", "_costume", "_wide", "scarf", "skin", "color")
 
 
@@ -210,6 +211,8 @@ def _go_together(act, who):
         have = re.findall(r"^  (\w+): \{how:", (RENDER / "src/three/Army.tsx").read_text(encoding="utf-8"), re.M)
         if act["prop"] not in have:
             raise RuntimeError(f"{who}：没有「{act['prop']}」这种道具。有：{'、'.join(have)}（空着手写 prop = \"\"）")
+    if act.get("head") and act["head"] not in HEAD:
+        raise RuntimeError(f"{who}：head 只能是 {'、'.join(HEAD)}")
     if act.get("gait") and not M[act["gait"]]["loop"]:
         raise RuntimeError(f"{who}：gait 只能是走法：{'、'.join(k for k in names if M[k]['loop'])}")
     if arms:
@@ -253,7 +256,7 @@ def _stool(acts, k):
     for a in acts:
         do = a.get("do", "stand")
         if isinstance(do, str) and do + ".a" in M:
-            seat = M[f"{do}.{'ab'[k]}"].get("seat")
+            seat = M[f"{do}.{('ba' if a.get('swap') else 'ab')[k]}"].get("seat")
             return [seat[0] - sits[0], seat[2] - sits[2]] if sits and seat else None
         m = M.get(do[k] if isinstance(do, list) else do) or {}
         if sits and not m.get("seat"):   # up again in between
@@ -268,16 +271,18 @@ def _duo(d, i):
         raise RuntimeError("duos 里的 who 要写两个人")
     two = lambda v, k: v[k] if isinstance(v, list) else v
     each = lambda v, k: v[k] if isinstance(v[0], list) else v   # go = [x, z] for both, [[x, z], [x, z]] for each   # noqa: E731
-    gone = [False, False]
-    A, first = [[], []], next((a for a in d.get("acts", []) if isinstance(a.get("do"), str) and a["do"] + ".a" in M), None)
+    gone, way = [False, False], [0, 1]
+    A, first = [[], []], next((a for a in d.get("acts", []) if isinstance(a.get("do"), str) and a["do"] + ".a" in M and not M[a["do"] + ".a"]["loop"]), None)
     start = [list(_at(M[f"{first['do']}.{s}"], 0, False)) if first else [0, -0.75] for s in "ab"]
     at = [list(x) for x in start]
     for n, a in enumerate(d.get("acts", [])):
         pair = isinstance(a.get("do"), str) and a["do"] + ".a" in M
+        arm = pair and M[a["do"] + ".a"]["loop"]
         if pair and any(gone):
             raise RuntimeError(f"双人动作「{a['do']}」前面有人走开了，两个人接不上；另开一个镜头，或者先演完再走开")
         since = [None if pair else _held({"do": two(a.get("do", "stand"), k)}, A[k][-1] if A[k] else None) for k in (0, 1)]
-        want = [_at(M[f"{a['do']}.{s}"], 0, False) if pair else at[k] for k, s in enumerate("ab")]
+        ab = "ba" if a.get("swap") else "ab"   # swap = true: the second one plays the first part
+        want = [_at(M[f"{a['do']}.{s}"], 0, False) if pair else at[k] for k, s in enumerate(ab)]
         for k in (0, 1):   # who sits down, and still sits in what they do together next: on the same stool, and standing before it until then
             spot = None if pair or since[k] else _stool(d["acts"][n:], k)
             want[k] = spot or want[k]
@@ -292,15 +297,27 @@ def _duo(d, i):
             at = [list(x) for x in want]   # the first act: they stand there already
         far = max(((want[k][0] - at[k][0]) ** 2 + (want[k][1] - at[k][1]) ** 2) ** 0.5 for k in (0, 1)) if n else 0
         step = round(max(0.4, far / 1.3), 2) if far > 0.12 else 0
-        for k, s in enumerate("ab"):
-            x = {**a, **{f: two(a[f], k) for f in ("face", "arms", "size", "mirror", "speed", "gait", "move", "prop") if f in a}, **({"go": each(a["go"], k)} if a.get("go") else {}), "do": f"{a['do']}.{s}" if pair else two(a.get("do", "stand"), k)}
+        for k, s in enumerate(ab):
+            x = {**a, **{f: two(a[f], k) for f in ("face", "arms", "head", "size", "mirror", "speed", "gait", "move", "prop") if f in a}, **({"go": each(a["go"], k)} if a.get("go") else {}), "do": f"{a['do']}.{s}" if pair else two(a.get("do", "stand"), k)}
             if pair and a.get("mirror"):
                 raise RuntimeError("双人动作不能 mirror（两个人会错开），把 duos 的 turn 加 180 就行")
             secs, m = a.get("secs", 4), M.get(x["do"])
-            for f in [f for f in ("arms", "gait", "face") if x.get(f) == ""] + (["go"] if x.get("go") == [0, 0] else []):
+            for f in [f for f in ("arms", "head", "gait", "face") if x.get(f) == ""] + (["go"] if x.get("go") == [0, 0] else []):
                 x.pop(f)   # "" or [0, 0]: nothing for this one
             if not x.get("go"):
                 x.pop("move", None)
+            if arm:   # side by side, one step for both; seen from the second one the way there is the other way round
+                g = a.get("go") or [0, 0]
+                f = [g[0], g[1]] if any(g) else way   # stopped: they still look where they were going
+                if k:
+                    way = f
+                x.update(do="stand", gait=f"{a['do']}.{s}", _pace=[-v for v in f] if k else f, secs=secs)
+                if any(g):
+                    x.update(go=[-g[0], -g[1]] if k else g, move=a.get("move", secs))
+                    if n + 1 < len(d["acts"]) and not (d["acts"][n + 1].get("do") == a["do"] and not d["acts"][n + 1].get("go")):
+                        raise RuntimeError(f"「{a['do']}」走完以后只能停在原地（再写一段不带 go 的 {a['do']}）；要做别的，另开一个镜头")
+                A[k].append(x)
+                continue
             gone[k] = gone[k] or bool(x.get("go"))
             if pair:
                 e = _at(m, max(0, secs - step) * x.get("speed", 1), True)

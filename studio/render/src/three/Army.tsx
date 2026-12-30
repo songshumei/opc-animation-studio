@@ -16,6 +16,7 @@
  *       speed 1.5: faster;  size = 0.6 .. 1.3: how large the upper body moves;  mirror = true: left and right swapped
  *             The same posture in the next act (sit, kneel, fallen) goes on; they do not sit down twice.
  *             An act flows on from the pose the last one ended in, and from where a fall or a fight left the person.
+ *       head  "nod" | "shake" (once, at the start of the act) | "down" | "up" | "left" | "right" (as long as it lasts): on top of any motion
  *       wave  0.12: each rank does it this much later than the one before (0 = all at once)
  *       spin  6: the formation turns, degrees a second (they walk it)
  *       go    [x, z]: the whole army marches this far during the act (advance)
@@ -54,7 +55,7 @@ import {Costume, Feel, feelAt, Look, tone} from '../wardrobe';
 import {Place3d} from './Place3d';
 import LIB from './army-motions.json';
 
-type Mo = {loop: boolean; stride: number; frames: number[][]; once?: boolean; hands?: boolean; blade?: boolean; sway?: boolean; hits?: (number | number[])[]; exact?: boolean; seat?: number[]; back?: boolean; prop?: string; work?: number[]};
+type Mo = {loop: boolean; stride: number; frames: number[][]; once?: boolean; hands?: boolean; blade?: boolean; sway?: boolean; hits?: (number | number[])[]; exact?: boolean; seat?: number[]; back?: boolean; prop?: string; work?: number[]; impact?: number; give?: number};
 const MO = (LIB as any).motions as Record<string, Mo>;
 for (const m of Object.values(MO)) m.frames = m.frames.map((f) => Array.from(f, (v) => v / (LIB as any).unit));   // whole thousandths of a leg in the file
 const [HIP, SPN, NCK, HED, RSH, REL, RHA, LSH, LEL, LHA, RHP, RKN, RAN, RTO, LHP, LKN, LAN, LTO] = Array.from({length: 18}, (_, i) => i), LOOK = 18, TIP = 19, NJ = 60;
@@ -132,7 +133,7 @@ function assign(from: Slot[], to: Slot[]): number[] {
   return map;
 }
 
-type Act = {form?: string; do?: string; secs?: number; move?: number; gait?: string; wave?: number; spin?: number; go?: number[]; face?: any; faceAt?: number; at?: number; arms?: string; prop?: string; speed?: number; size?: number; mirror?: boolean; _base?: number[]; _step?: number; _stay?: boolean; _since?: number};
+type Act = {form?: string; do?: string; secs?: number; move?: number; gait?: string; wave?: number; spin?: number; go?: number[]; face?: any; faceAt?: number; at?: number; arms?: string; prop?: string; speed?: number; size?: number; mirror?: boolean; _base?: number[]; _step?: number; _stay?: boolean; _pace?: number[]; head?: string; _since?: number};
 type Plan = {t0: number; act: Act; slots: Slot[]; from: Slot[] | null; move: number; secs: number; spin0: number; go0: number[]}[];
 
 function planOf(A: any): Plan {
@@ -205,7 +206,7 @@ const amplify = (J: Float32Array, k: number) => {
 const DRILL = new Set(['lunge', 'block', 'guard', 'shoot', 'command', 'bow', 'kneel', 'stand']);   // (cards.py DRILL warns of a wave in the first four)
 const TMP = new Float32Array(NJ);
 const LIMBS = [[RSH, REL, RHA], [LSH, LEL, LHA], [RHP, RKN, RAN], [LHP, LKN, LAN]], UARM = [0.5, -0.7, 0.5], THIGH = [0.15, -0.85, 0.5];
-const SIDE = Array.from({length: 8}, () => new THREE.Vector3()), S1 = new THREE.Vector3(), S2 = new THREE.Vector3(), W0 = new THREE.Vector3(), D1 = new THREE.Vector3(), D2 = new THREE.Vector3(), TURN = new THREE.Quaternion();
+const SIDE = Array.from({length: 8}, () => new THREE.Vector3()), S1 = new THREE.Vector3(), S2 = new THREE.Vector3(), W0 = new THREE.Vector3(), D1 = new THREE.Vector3(), D2 = new THREE.Vector3(), TURN = new THREE.Quaternion(), HEADTURN = new THREE.Quaternion();
 /** v turned the shortest way that takes the direction p to q */
 const swing = (v: THREE.Vector3, p: THREE.Vector3, q: THREE.Vector3) => v.applyQuaternion(TURN.setFromUnitVectors(p, q));
 /** one motion, `own` seconds into it, for soldier i */
@@ -255,9 +256,19 @@ const PROPS: Record<string, PropDef> = {
   dough: {how: 'table', make: () => [...PR.table(1.1, 0.55), [new THREE.SphereGeometry(0.16, 14, 9), '#f3e6c8', [0, 0.05, 0], undefined, [1.25, 0.5, 1]]]},
   qin: {how: 'table', make: () => [...PR.table(1.3, 0.42), [PR.box(1.15, 0.06, 0.2), '#3a241a', [0, 0.05, 0]], ...[-2, -1, 0, 1, 2].map((i) => [PR.box(1.1, 0.004, 0.004), '#f1e3b8', [0, 0.084, i * 0.03]] as Prt)]},
   drum: {how: 'table', make: () => [[PR.cyl(0.34, 0.34, 0.42, 18), '#b23a2c', [0, -0.22, 0]], [PR.cyl(0.35, 0.35, 0.02, 18), '#f1e6cf', [0, 0, 0]], [PR.cyl(0.355, 0.355, 0.04, 18), '#d9b45a', [0, -0.05, 0]], ...[0, 1, 2].map((i) => [PR.box(0.05, 0.9, 0.05), DARKW, [Math.sin(i * 2.09) * 0.27, -0.72, Math.cos(i * 2.09) * 0.27]] as Prt)]},
+  desk: {how: 'table', make: () => [...PR.table(1.25, 0.6), [PR.cyl(0.045, 0.045, 0.34), '#c9a35a', [0.36, 0.045, -0.02], [0, 0.35, Math.PI / 2]], [PR.box(0.3, 0.012, 0.2), '#dcbf7c', [0.3, 0.008, 0.12], [0, 0.2, 0]], [PR.cyl(0.05, 0.036, 0.09), '#8a5a3a', [-0.44, 0.045, -0.08]]]},
+  scroll: {how: 'arms', make: () => [[PR.cyl(0.05, 0.05, 0.4, 12), '#c9a35a', [0, 0.02, 0.05], [0, 0, Math.PI / 2]], ...[-0.11, 0.11].map((x) => [PR.cyl(0.054, 0.054, 0.025, 12), '#a8322a', [x, 0.02, 0.05], [0, 0, Math.PI / 2]] as Prt)]},
+  box: {how: 'arms', make: () => [[PR.box(0.3, 0.16, 0.2), '#8e2b2b', [0, 0.07, 0.07]], [PR.box(0.32, 0.04, 0.22), '#d9b45a', [0, 0.16, 0.07]], [PR.box(0.05, 0.06, 0.02), '#f2d48a', [0, 0.12, 0.18]]]},
   crate: {how: 'push', make: () => [[PR.box(0.95, 0.72, 0.72), WOOD, [0, 0.36, 0]], ...[0.05, 0.67].map((y) => [PR.box(0.99, 0.07, 0.76), DARKW, [0, y, 0]] as Prt), ...[-0.46, 0.46].map((x) => [PR.box(0.07, 0.72, 0.76), DARKW, [x, 0.36, 0]] as Prt)]},
   bow: {how: 'bow', make: () => [[new THREE.TorusGeometry(0.62, 0.016, 6, 20, 2.0), DARKW, [0, 0, -0.62], [0, -Math.PI / 2, -1]]]},
 };
+/** the head on its own, on top of whatever the body does (act.head): [down, to the left] in radians, `s` seconds into the act */
+const HEADS: Record<string, (s: number) => [number, number]> = {
+  nod: (s) => { const u = (s - 0.25) / 1.5; return u > 0 && u < 1 ? [0.42 * Math.pow(Math.sin(u * 3 * Math.PI), 2) * (1 - 0.35 * u), 0] : [0, 0]; },
+  shake: (s) => { const u = (s - 0.25) / 1.6; return u > 0 && u < 1 ? [0.06 * Math.sin(u * Math.PI), 0.5 * Math.sin(u * 5 * Math.PI) * Math.min(1, (1 - u) * 2.5)] : [0, 0]; },
+  down: () => [0.5, 0], up: () => [-0.38, 0], left: () => [0, 0.75], right: () => [0, -0.75],
+};
+const headOf = (act: Act, s: number): [number, number] => HEADS[act.head ?? '']?.(s * (act.speed ?? 1)) ?? [0, 0];
 const propOf = (act: Act) => act.prop ?? MO[act.arms ?? '']?.prop ?? MO[act.do ?? '']?.prop ?? MO[act.gait ?? '']?.prop;
 
 // ---------------- clothes, hats and faces ----------------
@@ -417,9 +428,11 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
       const vx = p1.x - p0.x, vz = p1.z - p0.z, sp = Math.hypot(vx, vz) / (t < e ? e + t : 2 * e);
       const P = plan[p.k], act = P.act, s = t - P.t0 - P.move;
       const gait = MO[act.gait === 'run' || sp > 3.4 ? 'run' : MO[act.gait ?? '']?.loop ? act.gait! : 'march'];
-      const own0 = (gait.stride * LEG * 30) / gait.frames.length, slow = own0 < 0.6 ? own0 / 0.9 : 1, go = sm((sp - 0.12 * slow) / (0.5 * slow));   // somebody who crawls is under way long before a walker is
+      const own0 = (gait.stride * LEG * 30) / gait.frames.length, slow = own0 < 0.6 ? own0 / 0.9 : 1; let go = sm((sp - 0.12 * slow) / (0.5 * slow));   // somebody who crawls is under way long before a walker is
       let ry = p.ry;
-      if (go > 0) { let d = Math.atan2(vx, vz) + (gait.back ? Math.PI : 0) - ry; d = Math.atan2(Math.sin(d), Math.cos(d)); ry += d * go; }
+      const pace = act._pace ? (p.k === 0 || plan[p.k - 1].act._pace ? 1 : sm((t - P.t0) / 0.8)) : 0, walks = go;   // two who walk arm in arm: side by side also before the first step and after the last
+      go = Math.max(go, pace);
+      if (go > 0) { let d = (act._pace ? Math.atan2(act._pace[0], act._pace[1]) : Math.atan2(vx, vz) + (gait.back ? Math.PI : 0)) - ry; d = Math.atan2(Math.sin(d), Math.cos(d)); ry += d * go; }
       // doing: the drill (each rank a little later), repeated
       const name = MO[act.do ?? 'stand'] ? act.do ?? 'stand' : 'stand', step = act._step ?? 0, jit = (rnd(i) - 0.5) * (DRILL.has(name) ? 0.02 : 0.09);   // a drill is done as one
       const own = s - (act.wave ?? 0) * P.slots[i].rank + (step || act._base ? 0 : jit) - step, merry = merryOf(name) || (act.arms && merryOf(act.arms)) ? (step ? 1 : sm(own / 0.35)) * (act.arms ? 1 : 1 - go) : 0;
@@ -438,8 +451,15 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
       }
       if (go > 0) {
         const w = walked[i], m = Math.min(w.length - 2, t * 15), dist = w[Math.floor(m)] + (w[Math.floor(m) + 1] - w[Math.floor(m)]) * (m % 1);
-        sample(gait, (dist / (gait.stride * LEG)) * gait.frames.length + jit * 12, KW); if (ample !== 1) amplify(KW, ample); if (act.mirror) flip(KW);
+        sample(gait, (dist / (gait.stride * LEG)) * gait.frames.length + jit * 12, KW); if (ample !== 1 && !act._pace) amplify(KW, ample); if (act.mirror) flip(KW);
         if (act.arms && MO[act.arms]) { play(act.arms, Math.max(0, t - P.t0) * (act.speed ?? 1) + jit, i, TMP); if (act.mirror) flip(TMP); graft(KW, TMP); }
+        if (act._pace && walks < 1) {   // they have stopped: the feet come together under them, the arms stay where they are, and they breathe
+          sample(MO.stand, 0, TMP); const st = 1 - walks, br = 0.012 * Math.sin(t * 2.4) * st;
+          for (let j = 0; j < NJ / 3; j++) {
+            if (j >= 10 && j <= 17) { if (j !== 10 && j !== 14) for (let c = 0; c < 3; c++) KW[j * 3 + c] += ((c === 1 ? 0 : KW[c] - TMP[c]) + TMP[j * 3 + c] - KW[j * 3 + c]) * st; }
+            else if (j) { KW[j * 3 + 1] += br; KW[j * 3 + 2] += br * 0.8; }
+          }
+        }
         for (let j = 0; j < NJ; j++) J[j] += (KW[j] - J[j]) * go;
       }
       const fr = isFree(name) || isFree(act.arms) ? wIn : go > 0 && isFree(act.gait) ? go : 0;   // the body turns, lies, stands on its head: everything follows the bones
@@ -471,6 +491,10 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
         const sp = vec(HIP, NCK).normalize(), towards = (q: THREE.Vector3, w: THREE.Vector3) => { if (w.lengthSq() > 1e-6) q.lerp(w.normalize(), fr).normalize(); };
         towards(FH, vec(RHP, LHP).cross(sp)); towards(FC, vec(RSH, LSH).cross(sp)); towards(FL, vec(NCK, LOOK).addScaledVector(vec(NCK, HED), -0.35)); UPS.lerp(sp, fr).normalize();
       }
+      {   // nods, shakes the head, looks down: on top of the rest, eased in and out
+        const h1 = headOf(act, own), h0 = B ? headOf(B.act, B.secs) : [0, 0], w = sm(own / 0.4), dn = h1[0] * w + h0[0] * (1 - w), lf = h1[1] * w + h0[1] * (1 - w);
+        if (dn || lf) { FL.applyAxisAngle(UPS, lf); S1.crossVectors(UPS, FL).normalize(); FL.applyAxisAngle(S1, dn); HEADTURN.setFromAxisAngle(S1, dn); } else HEADTURN.identity();
+      }
       const bone = (nm: string, j0: number, j1: number, k = 1, side0?: THREE.Vector3) => { at(j0, a); at(j1, b); Y.subVectors(b, a); const l = Y.length() || 1e-3; Y.multiplyScalar(1 / l); if (side0) X.copy(side0); else { X.crossVectors(Y, F); if (X.lengthSq() < 1e-4) X.set(cr, 0, -sr); X.normalize(); } Z.crossVectors(X, Y); M4.makeBasis(X.multiplyScalar(k), Y.clone().multiplyScalar(l), Z.multiplyScalar(k)); M4.setPosition(a); put(nm, M4); };
       const placed = (nm: string, q: THREE.Vector3, up: THREE.Vector3, fw: THREE.Vector3) => { Y.copy(up).normalize(); X.crossVectors(Y, fw).normalize(); Z.crossVectors(X, Y); M4.makeBasis(X, Y, Z); M4.setPosition(q); put(nm, M4); };
       const span = (nm: string, u: THREE.Vector3, v: THREE.Vector3, side0?: THREE.Vector3) => { Y.subVectors(v, u); const l = Y.length() || 1e-3; Y.multiplyScalar(1 / l); if (side0) X.copy(side0); else { X.crossVectors(Y, F); if (X.lengthSq() < 1e-4) X.set(cr, 0, -sr); X.normalize(); } Z.crossVectors(X, Y); M4.makeBasis(X, Y.clone().multiplyScalar(l), Z); M4.setPosition(u); put(nm, M4); };
@@ -494,7 +518,7 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
         return d.normalize().lerp(th.normalize().multiplyScalar(0.62).addScaledVector(u.clone().normalize(), 0.38).normalize(), fr);
       };
       placed('skirt', a, fall0(spine, 0.6), FH);
-      at(NCK, a); at(HED, b); const nk = b.clone().sub(a).normalize(), hs = big3 ? (K?.head ?? 1) * 1.72 : (K?.head ?? 1) * 1.16, hd = a.clone().addScaledVector(nk, big3 ? 0.29 : 0.2);
+      at(NCK, a); at(HED, b); const nk = b.clone().sub(a).normalize().applyQuaternion(HEADTURN), hs = big3 ? (K?.head ?? 1) * 1.72 : (K?.head ?? 1) * 1.16, hd = a.clone().addScaledVector(nk, big3 ? 0.29 : 0.2);
       if (fr > 0) hd.y += Math.max(0, 0.188 * hs - hd.y) * fr;   // the head lies on the ground, not in it
       if (C) {
         at(HIP, a); at(NCK, b); const tr = b.clone().sub(a), up1 = tr.clone().normalize(), up2 = fall0(up1, 0.75).normalize(), h0 = a.clone();
@@ -547,14 +571,20 @@ dv.lerp(at(TIP, new THREE.Vector3()).sub(q).normalize(), act.arms ? 1 : wIn * (1
          for (const nm of ['blade', 'hilt']) placed(nm, q, dv, side); }
       for (const n of props) {   // only while they do it
         const how = PROPS[n].how, nm = 'prop-' + n, r = at(RHA, new THREE.Vector3()), l = at(LHA, new THREE.Vector3()), walk = go > 0.5, w0 = MO[walk ? act.gait ?? '' : MO[act.arms ?? '']?.prop ? act.arms! : name], on = propOf(act) === n && (walk ? !!w0?.prop || !!act.arms : wIn > 0.6 || (B && propOf(B.act) === n));
-        if (!on) { put(nm, zero); if (n === 'bow') { put('string', zero); put('string', zero); put('arrow', zero); } continue; }
+        const give = MO[name].give, mine = !give || (name.endsWith('.a') ? s * (act.speed ?? 1) - step < give : s * (act.speed ?? 1) - step >= give);   // it changes hands
+        if (how !== 'table' && (!on || !mine)) { put(nm, zero); if (n === 'bow') { put('string', zero); put('string', zero); put('arrow', zero); } continue; }
         const fore = at(TIP, new THREE.Vector3()).sub(r).normalize(), mid = r.clone().add(l).multiplyScalar(0.5);
         if (how === 'two') { const d = l.clone().sub(r), far = d.length(); placed(nm, r, fore.clone().multiplyScalar(1 - sm((far - 0.05) / 0.15)).addScaledVector(d.normalize(), sm((far - 0.05) / 0.15)), F); }
         else if (how === 'fore') placed(nm, r, fore, UP.clone().multiplyScalar(-1).addScaledVector(F, -0.2));
         else if (how === 'cup') { const tip = sm((r.y - J[NCK * 3 + 1] * LEG * big * 0.9) / 0.15); placed(nm, r, UP.clone().addScaledVector(F, n === 'cup' ? -0.9 * tip : 0), F); }
         else if (how === 'arms') { const sd = l.clone().sub(r).setY(0).normalize(); placed(nm, mid, UP, n === 'sapling' ? F : sd.cross(UP)); }
         else if (how === 'push') placed(nm, new THREE.Vector3(mid.x, 0, mid.z).addScaledVector(F, 0.4), UP, F);
-        else if (how === 'table') { const [h, z] = w0?.work ?? [0.9, 0.45], q0 = new THREE.Vector3(p.x, 0, p.z).addScaledVector(F, z * LEG * big + 0.05); if (act._base) q0.add(new THREE.Vector3(act._base[0] * cr + act._base[1] * sr, 0, -act._base[0] * sr + act._base[1] * cr).multiplyScalar(LEG * big)); q0.y = (h - (big3 ? J[1] * SQ : 0)) * LEG * big - (n === 'drum' ? 0.1 : 0.03); placed(nm, q0, UP, F); }
+        else if (how === 'table') {   // furniture: it stands where it is needed, from the first moment to the last
+          const T0 = plan.find((x) => propOf(x.act) === n)!, A0 = T0.act, U = MO[A0.arms ?? ''], w1 = MO[A0.arms ? A0.arms : A0.do ?? 'stand'], q1 = where(plan, i, T0.t0 + (A0.go ? T0.move : 0) + 1e-3), c1 = Math.cos(q1.ry), s1 = Math.sin(q1.ry);
+          const D0 = MO[A0.do ?? 'stand'] ?? MO.stand, hip = D0.frames[D0.once ? D0.frames.length - 1 : 0][1], sink = U ? U.frames[0][1] - hip : 0, [h, z] = w1?.work ?? [0.95, 0.55];
+          const q0 = new THREE.Vector3(q1.x + s1 * (z * LEG * big + 0.05), 0, q1.z + c1 * (z * LEG * big + 0.05)); if (A0._base) q0.add(new THREE.Vector3(A0._base[0] * c1 + A0._base[1] * s1, 0, -A0._base[0] * s1 + A0._base[1] * c1).multiplyScalar(LEG * big));
+          const hit = MO[name].impact ?? MO[act.arms ?? '']?.impact, since = hit && propOf(act) === n ? own * (act.speed ?? 1) - hit : -1;
+          q0.y = (h - sink - (big3 ? hip * SQ : 0)) * LEG * big - (n === 'drum' ? 0.1 : 0.03) + (since > 0 ? 0.035 * Math.abs(Math.sin(since * 34)) * Math.exp(-since * 9) : 0); placed(nm, q0, UP, new THREE.Vector3(s1, 0, c1)); }
         else {   // the bow: from the left hand, away from the right one
           const d = l.clone().sub(r), far = d.length(), aim = far > 0.25 ? d.normalize() : F.clone(); placed(nm, l, UP.clone().addScaledVector(aim, -UP.dot(aim)), aim);
           const u = UP.clone().addScaledVector(aim, -UP.dot(aim)).normalize(), nock = l.clone().addScaledVector(aim, -Math.max(0.18, Math.min(0.62, far)));
@@ -565,7 +595,7 @@ dv.lerp(at(TIP, new THREE.Vector3()).sub(q).normalize(), act.arms ? 1 : wIn * (1
       if (A.carry) placed('bowl', a.clone().addScaledVector(F, 0.08), UP, F);
       if (A._k !== undefined && i < 40) {
         const ct = Math.cos(((A.turn ?? 0) * Math.PI) / 180), st = Math.sin(((A.turn ?? 0) * Math.PI) / 180), out = (v: THREE.Vector3) => [(A.x ?? 0) + v.x * ct + v.z * st, v.y, (A.z ?? 0) - v.x * st + v.z * ct];
-        SEEN[`${A._k}:${i}`] = {k: A._k, i, do: name, arms: act.arms, go, hs, joints: Array.from({length: 18}, (_, j) => out(at(j, new THREE.Vector3()))), head: out(hd), look: [FL.x * ct + FL.z * st, FL.y, -FL.x * st + FL.z * ct]};
+        SEEN[`${A._k}:${i}`] = {k: A._k, i, do: act._pace ? act.gait! : name, arms: act.arms, go, hs, joints: Array.from({length: 18}, (_, j) => out(at(j, new THREE.Vector3()))), head: out(hd), look: [FL.x * ct + FL.z * st, FL.y, -FL.x * st + FL.z * ct]};
       }
       if (flag) { const sway = Math.sin(t * 2 + i) * 0.05, uu = new THREE.Vector3(sway, 1, 0); placed('pole', q, uu, F); const wd = new THREE.Vector3(Math.sin(t * 1.7 + i) * 0.35, 0, 1); placed('cloth', q, uu, wd); } else { put('pole', zero); put('cloth', zero); }
     }
@@ -585,7 +615,7 @@ const Probe: React.FC<{t: number}> = ({t}) => {
     camera.updateMatrixWorld(); const cam = camera as THREE.PerspectiveCamera, v = new THREE.Vector3(), px = size.height / 2 / Math.tan((cam.fov * Math.PI) / 360);
     const flat = (q: number[]) => { v.fromArray(q).project(cam); return [+((v.x + 1) / 2).toFixed(4), +((1 - v.y) / 2).toFixed(4)]; }, dist = (q: number[]) => v.fromArray(q).sub(cam.position).length();
     console.log('PROBE ' + JSON.stringify({t, aspect: size.width / size.height, people: Object.values(SEEN).map((p) => ({k: p.k, i: p.i, do: p.do, arms: p.arms, go: +p.go.toFixed(2), at: p.joints.map(flat), head: flat(p.head), r: +((0.24 * p.hs * px) / dist(p.head) / size.height).toFixed(4), d: +dist(p.head).toFixed(2),
-      front: +v.copy(cam.position).sub(new THREE.Vector3().fromArray(p.head)).normalize().dot(new THREE.Vector3().fromArray(p.look).normalize()).toFixed(2), hw: p.head.map((x) => +x.toFixed(3)), hr: +(0.21 * p.hs).toFixed(3), world: p.joints.map((q) => q.map((x) => +x.toFixed(3)))}))}));
+      look: p.look.map((x) => +x.toFixed(2)), front: +v.copy(cam.position).sub(new THREE.Vector3().fromArray(p.head)).normalize().dot(new THREE.Vector3().fromArray(p.look).normalize()).toFixed(2), hw: p.head.map((x) => +x.toFixed(3)), hr: +(0.21 * p.hs).toFixed(3), world: p.joints.map((q) => q.map((x) => +x.toFixed(3)))}))}));
   });
   return null;
 };

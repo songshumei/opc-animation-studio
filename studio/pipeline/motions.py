@@ -366,6 +366,59 @@ def held(Q, at):
     return Q[k] + (Q[k + 1] - Q[k]) * (i - k)[:, None, None]
 
 
+def poses(name, src):
+    """Key poses of library/motions/poses.toml -> one person's frames, or two people's."""
+    d = tomllib.loads(LIST.with_name("poses.toml").read_text(encoding="utf-8"))[name]
+    S = _stander(src)
+    out = [choreo.perform([{"yaw": 0, **k} if n == 0 else k for n, k in enumerate(d[p])], S, reach)[:, :19] for p in (("a", "b") if "a" in d else ("keys",))]
+    return out if len(out) == 2 else out[0]
+
+
+def support(m, src, wide=0.8):
+    """搀着走: two people who were recorded walking arm in arm (their steps fall together); the first one is hurt: bent, the head down, an arm round the
+    other's neck, who holds them round the back. Each frame has the middle of the two at the origin and both walking towards +z."""
+    L = [legs_of(*load(src / f"{c}.bvh")) for c in m["pair"]]
+    P = [take(src, c, m["from"], m["to"], sum(L) / 2) for c in m["pair"]]
+    err, i, n = cycle(P[0], 26, 45)
+    print(f"    {m['pair']} cycle {n / FPS:.2f}s, join error {err:.3f}")
+    P = [p[i:i + n].copy() for p in P]
+    go = (P[0][-1, 0] - P[0][0, 0])[[0, 2]] * n / (n - 1)
+    d = go / np.hypot(*go)
+    for p in P:
+        p[:, :, [0, 2]] -= (np.arange(n) / n)[:, None, None] * go
+    Q = [put(p, (P[0][:, 0] + P[1][:, 0]).mean(0)[[0, 2]] / 2, d) for p in P]
+    side = np.sign(Q[0][:, 0, 0].mean() - Q[1][:, 0, 0].mean())   # the hurt one walks on this side (+x = their left)
+    for q, s in zip(Q, (side, -side)):
+        q[:, :, 0] += s * wide / 2 - q[:, 0, 0].mean()
+        q[:, :, 2] -= q[:, 0, 2].mean()
+    A, B = (join(q, 5) for q in Q)
+    ln = lambda f, a, b: np.linalg.norm(f[a] - f[b])
+    near = lambda s: (RSH, REL, RHA) if s > 0 else (LSH, LEL, LHA)   # (the right arm is at -x: the inner one of whoever walks on the left)
+    up, low = [1, 2, 3, LOOK, RSH, REL, RHA, LSH, LEL, LHA], 0.07
+    for f, g in zip(A, B):
+        hurt = f.copy()
+        f[:10] -= [0, low, 0]
+        f[LOOK] -= [0, low, 0]
+        for hp, kn, an in ((RHP, RKN, RAN), (LHP, LKN, LAN)):          # knees bent
+            l1, l2 = ln(hurt, hp, kn), ln(hurt, kn, an)
+            f[hp] = hurt[hp] - [0, low, 0]
+            f[kn], f[an] = reach(f[hp], hurt[an], l1, l2, np.array([0, 0.1, 1.0]))
+        for deg, js, o, ax in ((17, up, 0, "x"), (6 * side, up, 0, "z"), (24, [3, LOOK], 2, "x")):   # bent forward, towards the helper, the head hangs
+            a = np.radians(deg)
+            for j in js:
+                v = f[j] - f[o]
+                f[j] = f[o] + ([v[0], v[1] * np.cos(a) - v[2] * np.sin(a), v[1] * np.sin(a) + v[2] * np.cos(a)] if ax == "x" else [v[0] * np.cos(a) - v[1] * np.sin(a), v[0] * np.sin(a) + v[1] * np.cos(a), v[2]])
+        s0, e0, h0 = near(side)
+        l1, l2 = ln(hurt, s0, e0), ln(hurt, e0, h0)
+        far = g[LSH if side < 0 else RSH]                               # the helper's outer shoulder
+        neck = (g[2] + far) / 2
+        f[e0], f[h0] = reach(f[s0], neck + [0, 0.06, 0.16], l1, l2, np.array([0, 0.5, -1.0]))
+        s1, e1, h1 = near(-side)
+        l1, l2 = ln(g, s1, e1), ln(g, e1, h1)
+        g[e1], g[h1] = reach(g[s1], f[1] + [side * 0.1, -0.12, -0.24], l1, l2, np.array([0, -0.4, -1.0]))
+    return [{"loop": True, "stride": round(float(np.hypot(*go)), 3), "frames": x} for x in (A, B)]
+
+
 MADE = {"salute": salute, "kowtow": kowtow, "sword": sword}
 
 
@@ -516,12 +569,13 @@ def pack(Q):
     return [[round(float(v) * UNIT) for v in f.reshape(-1)] for f in Q]
 
 
-META = ("once", "arms", "legs", "hands", "blade", "hits", "sway", "exact", "back", "prop")
+META = ("once", "arms", "legs", "hands", "blade", "hits", "sway", "exact", "back", "prop", "impact", "give")
+both = lambda m: "pair" in m or "cast" in m or m.get("made") == "duel" or m.get("two")   # noqa: E731  for two people
 
 
 DOC = STUDIO.parent / "skills" / "animation-studio" / "references" / "zh-CN" / "acting.md"
 PROP = {"axe": "斧", "hoe": "锄", "broom": "扫帚", "oar": "桨", "sapling": "树苗", "hammer": "锤", "saw": "锯", "brush": "毛笔", "rod": "鱼竿", "needle": "布", "cup": "杯",
-        "bowl": "碗", "baby": "襁褓", "board": "砧板和桌", "dough": "面团和桌", "qin": "琴和桌", "drum": "鼓", "crate": "箱子", "bow": "弓箭"}
+        "bowl": "碗", "baby": "襁褓", "board": "砧板和桌", "dough": "面团和桌", "qin": "琴和桌", "drum": "鼓", "crate": "箱子", "bow": "弓箭", "desk": "桌子", "scroll": "竹简"}
 
 
 def catalogue(defs, army):
@@ -531,7 +585,9 @@ def catalogue(defs, army):
         v = army.get(k) or army[k + ".a"]
         two_ = k not in army
         t = ["两人一组，写在 duos"] if two_ else []
-        if v["loop"]:
+        if v["loop"] and two_:
+            t.append("并排走，要给 `go` 和 `move`；前一个是伤者")
+        elif v["loop"]:
             t.append("走法，写在 `gait`；能换上身" + ("；面朝前、往后退" if m.get("back") else ""))
         t += ["能配在别的下身上"] if m.get("arms") else []
         t += ["能换上身"] if m.get("legs") else []
@@ -566,8 +622,12 @@ def main():
     for k, m in defs.items():
         if k in army:
             continue
-        if "pair" in m or "cast" in m or m.get("made") == "duel":
-            for s, Q in zip("ab", two(m, src)):
+        if m.get("made") == "support":
+            army[f"{k}.a"], army[f"{k}.b"] = support(m, src)
+        elif m.get("made") == "poses" and not m.get("two"):
+            army[k] = {"loop": False, "stride": 0.0, "frames": poses(k, src)}
+        elif both(m):
+            for s, Q in zip("ab", poses(k, src) if m.get("made") == "poses" else two(m, src)):
                 army[f"{k}.{s}"] = {"loop": False, "stride": 0.0, "frames": Q}
         else:
             r = free(m, src, out.get(k, {}).get("at"))
@@ -581,7 +641,7 @@ def main():
             if not m.get("made"):
                 army[n]["frames"] = calm(army[n]["frames"], army[n]["loop"], slow=m.get("calm", 7))
     for k, m in defs.items():
-        for n in ([k + ".a", k + ".b"] if "pair" in m or "cast" in m or m.get("made") == "duel" else [k]):
+        for n in ([k + ".a", k + ".b"] if both(m) else [k]):
             v = army[n]
             v.update({x: m[x] for x in META if x in m})
             if m.get("made") == "duel":
@@ -589,6 +649,7 @@ def main():
             if m.get("prop"):                            # where the hands work: how high, how far in front
                 H = v["frames"].reshape(len(v["frames"]), -1)
                 v["work"] = [round(float(np.percentile(np.minimum(H[:, RHA * 3 + 1], H[:, LHA * 3 + 1]), 15)), 2), round(float(np.median(H[:, RHA * 3 + 2] + H[:, LHA * 3 + 2]) / 2), 2)]
+                v["work"] = m.get("work", v["work"])
             if m.get("seat") in (True, n[-1:]):          # where the stool stands: under the hips when they are lowest
                 H = v["frames"][:, 0]
                 low = H[H[:, 1] < H[:, 1].min() + 0.06].mean(0)

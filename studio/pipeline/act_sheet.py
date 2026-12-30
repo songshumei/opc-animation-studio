@@ -87,14 +87,14 @@ def half_done(people, dur):
     """Motions that are played once and are cut off before they are over."""
     M, out = cards.moves3(), []
     for name, x in people:
-        t = 0.0
-        for a in x.get("acts") or []:
+        t, L = 0.0, x.get("acts") or []
+        for i, a in enumerate(L):
             secs, m = a.get("secs", 4), M.get(a.get("do") or "stand")
             secs = max(secs, a.get("move", 4 if a.get("go") else 0))
             if m and m.get("once") and t < dur:
                 need = len(m["frames"]) / 30 / a.get("speed", 1) + a.get("_step", 0) + (a.get("move", 4) if a.get("go") else 0)
-                have = min(secs, dur - t)
-                if have < need * 0.8 and not a.get("cut"):   # cut = true: only its beginning is wanted
+                have = min(secs + sum(b.get("secs", 4) for b in L[i + 1:] if b.get("_since") and b.get("do") == a["do"]), dur - t)
+                if have < need * 0.8 and not a.get("cut") and not a.get("_since"):   # cut = true: only its beginning is wanted
                     out.append(f"{name} 的「{a['do']}」要 {need:.1f} 秒，只给了 {have:.1f} 秒，做一半就断了（只要前半段就写 cut = true）")
             t += secs
     return out
@@ -156,7 +156,8 @@ def picture_faults(beats, looks, people):
                 if p and q:
                     # the furthest any joint has moved, seen from the hips and over the ground
                     moved = max(max(abs(u - v) for u, v in zip(a, c)) for a, c in zip(p["world"], q["world"]))
-                    if moved < 0.13:
+                    turned = max(abs(u - v) for u, v in zip(p["look"], q["look"]))   # a nod
+                    if moved < 0.13 and turned < 0.17:
                         same.append(n)
             if b.get("who") and len(same) == len(b["who"]) and not b.get("still"):
                 out.append(f"第 {i} 拍和第 {i - 1} 拍身体几乎没变（{'、'.join(same)}）：观众看不出演了新的东西（只换表情、故意停住就写 still = true）")

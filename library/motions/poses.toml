@@ -1,0 +1,65 @@
+# 姿势积木 · Motions written as key poses, for what nobody was recorded doing (or not clearly enough). Short gestures only: a fight or a dance
+# needs a real recording. An entry here belongs to a motion of the same name in motions.toml (made = "poses"); bake it with pipeline/motions.py.
+#
+#   keys = [...]            one person, facing +z          a = [...], b = [...]   two people, each in their own view, the other one towards +z
+#   A key says where the body is at t seconds; what it leaves out stays as it was. Lengths are leg lengths (1 = 0.86 m).
+#     hip   [x, z, height]        height 0.985 = standing, 0.9 = knees a little bent
+#     lean  degrees forward       twist  the chest, + = right shoulder forward      yaw  the whole body turns
+#     R, L  the feet [x, z] or [x, z, how high]; the right foot is at -x
+#     rh, lh  a hand, from the middle of the shoulders: [outwards, up, forwards]    (an arm is 0.64 long, the shoulders are 1.56 high)
+#     rp, lp  or a point in space for the hand: [x, y, z]
+#     nod, turn  the head, degrees: down, to the left
+#     ease = "snap"  a blow: fast, then it settles.   Give a wind-up before it, and a moment held after it.
+
+[slam]
+keys = [
+  {t = 0, hip = [0, 0, 0.98], lean = 0, twist = 0, R = [-0.15, 0], L = [0.15, 0.02], rh = [0.24, -0.5, 0.12], lh = [0.24, -0.5, 0.12]},
+  {t = 0.45, hip = [0, -0.05, 0.95], lean = -9, twist = -28, R = [-0.17, -0.12], rh = [0.24, 0.4, -0.02], lh = [0.24, -0.3, 0.34], nod = -8},
+  {t = 0.62, hip = [0, -0.06, 0.96], lean = -11, rh = [0.22, 0.5, -0.02]},
+  {t = 0.78, ease = "snap", hip = [0, 0.02, 0.9], lean = 30, twist = 18, rp = [-0.14, 0.99, 0.68], lp = [0.3, 0.97, 0.6], nod = -10},
+  {t = 0.9, rp = [-0.14, 1.04, 0.67]},
+  {t = 1.0, rp = [-0.14, 0.99, 0.68]},
+  {t = 1.7, lean = 33, nod = -20},
+  {t = 2.4, lean = 28, nod = -16},
+]
+
+[hand-over]
+a = [
+  {t = 0, hip = [0, -0.68, 0.98], lean = 2, twist = 0, R = [-0.14, -0.68], L = [0.14, -0.66], rh = [0.1, -0.3, 0.32], lh = [0.1, -0.3, 0.32], nod = 0},
+  {t = 0.35},
+  {t = 1.15, hip = [0, -0.6, 0.95], lean = 14, L = [0.14, -0.5], rh = [0.13, -0.16, 0.56], lh = [0.13, -0.16, 0.56], nod = 10},
+  {t = 1.75},
+  {t = 2.4, hip = [0, -0.66, 0.98], lean = 3, L = [0.14, -0.64], rh = [0.24, -0.5, 0.12], lh = [0.24, -0.5, 0.12], nod = 0},
+  {t = 3.4, lean = 2},
+]
+b = [
+  {t = 0, hip = [0, -0.68, 0.98], lean = 0, twist = 0, R = [-0.14, -0.68], L = [0.14, -0.66], rh = [0.24, -0.5, 0.12], lh = [0.24, -0.5, 0.12], nod = 0},
+  {t = 0.6},
+  {t = 1.3, hip = [0, -0.62, 0.96], lean = 11, rh = [0.05, -0.23, 0.56], lh = [0.05, -0.23, 0.56], nod = 12},
+  {t = 1.6},
+  {t = 2.3, hip = [0, -0.67, 0.98], lean = 2, rh = [0.1, -0.2, 0.36], lh = [0.1, -0.2, 0.36], nod = 20},
+  {t = 3.4, rh = [0.1, -0.17, 0.35], lh = [0.1, -0.17, 0.35], nod = 26},
+]
+
+[hug]
+a = [
+  {t = 0, hip = [0, -0.85, 0.98], lean = 0, twist = 0, R = [-0.14, -0.85], L = [0.14, -0.83], rh = [0.24, -0.5, 0.12], lh = [0.24, -0.5, 0.12], nod = 0, turn = 0},
+  {t = 0.6, hip = [0.05, -0.58, 0.97], lean = 6, R = [-0.1, -0.35], rh = [0.32, -0.02, 0.42], lh = [0.32, -0.02, 0.42]},
+  {t = 1.15, hip = [0.24, -0.33, 0.97], lean = 9, R = [0.04, -0.28], L = [0.36, -0.42], rp = [-0.2, 1.36, 0.42], lp = [0.16, 1.3, 0.46], nod = 6, turn = -14},
+  {t = 1.5, rp = [-0.12, 1.36, 0.47], lp = [0.1, 1.26, 0.5], nod = 12, turn = -18},
+  {t = 2.1, rp = [-0.12, 1.34, 0.53]},
+  {t = 2.3, rp = [-0.12, 1.35, 0.46]},
+  {t = 2.55, rp = [-0.12, 1.34, 0.53]},
+  {t = 2.75, rp = [-0.12, 1.35, 0.46]},
+  {t = 3.6, hip = [0.25, -0.33, 0.96], nod = 15},
+  {t = 4.4, hip = [0.23, -0.33, 0.965]},
+]
+b = [
+  {t = 0, hip = [0, -0.85, 0.98], lean = 0, twist = 0, R = [-0.14, -0.85], L = [0.14, -0.83], rh = [0.24, -0.5, 0.12], lh = [0.24, -0.5, 0.12], nod = 0, turn = 0},
+  {t = 0.4},
+  {t = 0.85, hip = [0.04, -0.62, 0.95], lean = 8, L = [0.18, -0.4], rh = [0.3, -0.2, 0.4], lh = [0.3, -0.2, 0.4], nod = 8},
+  {t = 1.35, hip = [0.24, -0.36, 0.9], lean = 15, R = [0.04, -0.46], L = [0.36, -0.32], rp = [-0.16, 1.12, 0.38], lp = [0.12, 1.16, 0.42], nod = 24, turn = -14},
+  {t = 1.8, hip = [0.24, -0.36, 0.86], lean = 18, rp = [-0.1, 1.12, 0.43], lp = [0.08, 1.18, 0.45], nod = 34, turn = -18},
+  {t = 3.2, hip = [0.26, -0.36, 0.855]},
+  {t = 4.4, hip = [0.24, -0.36, 0.86], nod = 36},
+]

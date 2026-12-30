@@ -6,6 +6,8 @@
 #   pair      ["18_03", "19_03"]: two people recorded together; gives <id>.a (left) and <id>.b (right), who face each other;
 #             the player sets them as far apart as they really stood
 #   made      "salute" | "kowtow": built in motions.py;  "sword" | "duel": written in choreo.py (nobody was recorded doing it well)
+#             "poses": key poses in poses.toml (two = true: for two people);  "support": a recorded walk of two, the arms and the back set by hand
+#   work      where the table stands: [height, how far in front];  impact = the moment (seconds) it is struck;  give = when the thing changes hands
 #   cast      two solo clips put opposite each other, `gap` leg lengths apart, `secs` long; hits = when they meet (seconds)
 #   group     where it stands in the catalogue (the workbench, skills/.../acting.md)
 #   What can go with what (army3d; checked by pipeline/cards.py):
@@ -1459,3 +1461,54 @@ hands = true
 once = true
 line = "start"
 room = 1.05
+
+# ---- written as key poses (library/motions/poses.toml), or recorded and then finished by hand ----
+
+[slam]
+zh = "拍桌"
+en = "Slam the table"
+made = "poses"
+dim = "3d"
+group = "情绪"
+once = true
+arms = true
+hands = true
+exact = true
+prop = "desk"
+work = [0.95, 0.68]
+impact = 0.78
+
+[hand-over]
+zh = "双手递接东西"
+en = "Hand something over"
+made = "poses"
+two = true
+dim = "3d"
+group = "双人"
+once = true
+hands = true
+prop = "scroll"
+give = 1.5
+
+[hug]
+zh = "拥抱"
+en = "Hug"
+made = "poses"
+two = true
+dim = "3d"
+group = "双人"
+once = true
+hands = true
+
+[support]
+zh = "搀着走"
+en = "Help a wounded one along"
+made = "support"
+two = true
+pair = ["20_02", "21_02"]
+from = 0.0
+to = 1.9
+dim = "3d"
+group = "双人"
+hands = true
+loop = true
