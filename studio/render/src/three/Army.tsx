@@ -199,6 +199,10 @@ const amplify = (J: Float32Array, k: number) => {
   }
 };
 const TMP = new Float32Array(NJ);
+const LIMBS = [[RSH, REL, RHA], [LSH, LEL, LHA], [RHP, RKN, RAN], [LHP, LKN, LAN]], UARM = [0.5, -0.7, 0.5], THIGH = [0.15, -0.85, 0.5];
+const SIDE = Array.from({length: 8}, () => new THREE.Vector3()), S1 = new THREE.Vector3(), S2 = new THREE.Vector3(), W0 = new THREE.Vector3(), D1 = new THREE.Vector3(), D2 = new THREE.Vector3(), TURN = new THREE.Quaternion();
+/** v turned the shortest way that takes the direction p to q */
+const swing = (v: THREE.Vector3, p: THREE.Vector3, q: THREE.Vector3) => v.applyQuaternion(TURN.setFromUnitVectors(p, q));
 /** one motion, `own` seconds into it, for soldier i */
 const play = (name: string, own: number, i: number, out: Float32Array) => {
   const mo = MO[name], N = mo.frames.length, len = N / 30, idle = name === 'guard' || name === 'stand';
@@ -468,14 +472,15 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
       // how a limb is turned about itself. Worked out from the way the body looks it turned over at once whenever the limb pointed that
       // way (2026-12-30: boots and shoulder plates twitched). Now: as it hangs at rest, swung by the shortest way to where it points;
       // forearm and shin go on from the upper arm and the thigh (a joint never folds up completely, so there is always a shortest way)
-      const ups = UPS.clone(), limb = (j0: number, j1: number, fwd: THREE.Vector3, rest: number[]) => {
-        const S = new THREE.Vector3().crossVectors(ups, fwd).normalize(), fw = new THREE.Vector3().crossVectors(S, ups).normalize();
-        const left = (j0 >= LSH && j0 < RHP) || j0 >= LHP, arm = j0 < RHP, out = (left ? 1 : -1) * (at(arm ? LSH : LHP, new THREE.Vector3()).sub(at(arm ? RSH : RHP, new THREE.Vector3())).dot(S) < 0 ? -1 : 1);
-        const w = S.clone().multiplyScalar(rest[0] * out).addScaledVector(ups, rest[1]).addScaledVector(fw, rest[2]).normalize(), d = at(j1, new THREE.Vector3()).sub(at(j0, new THREE.Vector3())).normalize();
-        return S.negate().applyQuaternion(new THREE.Quaternion().setFromUnitVectors(ups.clone().negate(), w)).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(w, d));
-      };
-      const UARM = [0.5, -0.7, 0.5], THIGH = [0.15, -0.85, 0.5];
-      const next = (X0: THREE.Vector3, j0: number, j1: number, j2: number) => { const m = at(j1, new THREE.Vector3()), u = m.clone().sub(at(j0, new THREE.Vector3())).normalize(), v = at(j2, new THREE.Vector3()).sub(m).normalize(); return X0.clone().applyQuaternion(new THREE.Quaternion().setFromUnitVectors(u, v)); };
+      const far = N > 150;   // in a crowd that big nobody sees it: the quick way
+      if (!far) for (let g = 0; g < 4; g++) {   // right arm, left arm, right leg, left leg: SIDE[2g] the upper bone, SIDE[2g + 1] the lower one
+        const [j0, j1, j2] = LIMBS[g], arm = g < 2, fwd = arm ? FC : FH, rest = arm ? UARM : THIGH;
+        S1.crossVectors(UPS, fwd).normalize(); S2.crossVectors(S1, UPS).normalize();
+        at(arm ? LSH : LHP, a); at(arm ? RSH : RHP, b); const out = (g % 2 ? 1 : -1) * (a.sub(b).dot(S1) < 0 ? -1 : 1);
+        W0.copy(S1).multiplyScalar(rest[0] * out).addScaledVector(UPS, rest[1]).addScaledVector(S2, rest[2]).normalize();
+        at(j0, a); at(j1, b); D1.subVectors(b, a).normalize(); at(j2, a); D2.subVectors(a, b).normalize();
+        const u = SIDE[g * 2].copy(S1).negate(); swing(u, S2.copy(UPS).negate(), W0); swing(u, W0, D1); swing(SIDE[g * 2 + 1].copy(u), D1, D2);
+      }
       bone('torso', HIP, NCK);
       at(HIP, a); at(SPN, b); const spine = b.clone().sub(a);
       const fall0 = (u: THREE.Vector3, k: number) => {   // which way a skirt hangs: down, or along the thighs of someone who sits, lies or kneels
@@ -497,7 +502,7 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
         if (C.cape) placed('cape', h0.clone().addScaledVector(tr, 0.95).addScaledVector(FC, -0.17), UPS.clone().addScaledVector(FC, 0.16 + 0.12 * go + 0.035 * Math.sin(t * 1.9 + i)), FC);
         for (const [s0, e0, h1] of [[RSH, REL, RHA], [LSH, LEL, LHA]]) {
           const p0 = at(s0, new THREE.Vector3()), p1x = at(e0, new THREE.Vector3()), p2 = at(h1, new THREE.Vector3());
-          const xu = limb(s0, e0, FC, UARM), xl = next(xu, s0, e0, h1);
+          const g = s0 === RSH ? 0 : 2, xu = far ? undefined : SIDE[g], xl = far ? undefined : SIDE[g + 1];
           span('armU', p0, p1x, xu); span('armL', p1x, p1x.clone().lerp(p2, 0.9), xl); span('cuff', p1x.clone().lerp(p2, C.sleeve === 'wide' ? 0.84 : 0.72), p1x.clone().lerp(p2, 0.93), xl);
           if (C.armor?.shoulder) span('pad', p0.clone().lerp(p1x, -0.12), p0.clone().lerp(p1x, 0.62), xu);
         }
@@ -520,12 +525,10 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
         }
       }
       if (!FK) placed('head', hd, nk, FL); placed('eyes', hd, nk, FL); placed('helmet', hd, nk, FL); placed('crest', hd, nk, FL);
-      const far = N > 150;   // in a crowd that big nobody sees it: the quick way
-      for (const [h, k, n] of [[RHP, RKN, RAN], [LHP, LKN, LAN]]) if (far) { bone('limbU', h, k); bone('limbL', k, n); } else { const u = limb(h, k, FH, THIGH); bone('limbU', h, k, 1, u); bone('limbL', k, n, 1, next(u, h, k, n)); }
-      for (const [s0, e0, h0] of [[RSH, REL, RHA], [LSH, LEL, LHA]]) if (far) { bone('arm', s0, e0); bone('arm', e0, h0); } else { const u = limb(s0, e0, FC, UARM); bone('arm', s0, e0, 1, u); bone('arm', e0, h0, 1, next(u, s0, e0, h0)); }
+      LIMBS.forEach(([j0, j1, j2], g) => { bone(g < 2 ? 'arm' : 'limbU', j0, j1, 1, far ? undefined : SIDE[g * 2]); bone(g < 2 ? 'arm' : 'limbL', j1, j2, 1, far ? undefined : SIDE[g * 2 + 1]); });
       const UP = new THREE.Vector3(0, 1, 0);
       at(RHA, a); placed('hand', a.clone(), UP, F); at(LHA, b); placed('hand', b.clone(), UP, F);
-      for (const [an, to, kn] of [[RAN, RTO, RKN], [LAN, LTO, LKN]]) { at(an, a); at(to, b); const fw = b.clone().sub(a); fw.y += 0.075 * big; if (fr > 0) { const u = fw.clone().normalize().cross(next(limb(kn - 1, kn, FH, THIGH), kn - 1, kn, an).negate()), v = UP.clone().addScaledVector(fw.clone().normalize(), -fw.clone().normalize().y); placed('foot', a.clone(), v.lerp(u, fr), fw); } else placed('foot', a.clone(), new THREE.Vector3(0, 1, 0).addScaledVector(fw.clone().normalize(), -fw.clone().normalize().y), fw); }
+      for (const [an, to, kn] of [[RAN, RTO, RKN], [LAN, LTO, LKN]]) { at(an, a); at(to, b); const fw = b.clone().sub(a); fw.y += 0.075 * big; if (fr > 0 && !far) { const u = fw.clone().normalize().cross(S1.copy(SIDE[kn === RKN ? 5 : 7]).negate()), v = UP.clone().addScaledVector(fw.clone().normalize(), -fw.clone().normalize().y); placed('foot', a.clone(), v.lerp(u, fr), fw); } else placed('foot', a.clone(), new THREE.Vector3(0, 1, 0).addScaledVector(fw.clone().normalize(), -fw.clone().normalize().y), fw); }
       at(RHA, a);
       // the spear: upright at rest, levelled at the enemy in a fight
       const lv = fight * (name === 'block' ? 0.5 : 0.94), dir = new THREE.Vector3(0, 1, 0).multiplyScalar(1 - lv).addScaledVector(F, lv).normalize(), side = new THREE.Vector3(cr, 0, -sr);
