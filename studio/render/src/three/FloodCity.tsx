@@ -1,7 +1,7 @@
 /**
  * 3D 场景「大水里的城」（模板 floodcity3d，2026-12-22）：一段夯土城墙泡在大水里，城里的房子也泡着。
  * 晋阳之战（前 453，智伯引水灌城）和魏国灭亡（前 225，王贲引水灌大梁）共用一个场景，换水位、天色、旗号。
- * 画风和火柴人镜头接得上：明亮平涂，城头的兵是 Q 版纸片人。
+ * 画风明亮平涂；城头的兵是三维小人（Army.tsx Troop），衣服、表情由 pipeline/cards.py 填进 params._men。
  * 城墙是一层层「版」（夯土墙板，每版 0.8，墙高 15 版）筑起来的：「城不浸者三版」= 水离城头还差三版（left = 3）。
  *
  * 默认机位就是母题机位：正对城墙，水面压在画面下三分之一（eye 改机位高度）。
@@ -21,7 +21,8 @@ import {AbsoluteFill, Easing, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
 import {useThree} from '@react-three/fiber';
 import {SceneProps, useDraft} from '../theme';
-import {useRange, dpr, CamKey, clamp01, FigureLook, Glow, Instances, PaperCrowd, Particles, propGeometry, Rig, rng, SkyDome, ThreeCanvas} from './kit';
+import {useRange, dpr, CamKey, clamp01, Glow, Instances, Particles, propGeometry, Rig, rng, SkyDome, ThreeCanvas} from './kit';
+import {Man, Troop} from './Army';
 
 const H = 12;          // wall height
 const BOARD = 0.8;     // one 版
@@ -181,13 +182,12 @@ export const FloodCity: React.FC<SceneProps> = ({f: f0, dur: d0, params}) => {
   }, []);
   const ftex = useMemo(() => flagTex(flag, color), [flag, color]);
 
-  const look: FigureLook = {robe: color, inner: '#3a3a44', head: 'helmet', weapon: 'spear', mood: params?.mood ?? 'sad'};
   const n = params?.people ?? 22;
   const soldiers = useMemo(() => {
     const r = rng(7);
     return Array.from({length: n}, (_, i) => ({x: -42 + (84 * (i + 0.5)) / Math.max(1, n) + (r() - 0.5) * 1.5, z: 0.6, ry: (r() - 0.5) * 0.4, y: H, s: 1.55}));
   }, [n]);
-  const standing = soldiers.filter((s) => !(fallen && Math.abs(s.x) < GAP + 0.5));
+  const standing: Man[] = soldiers.map((s) => ({...s, z: 2.2, gone: Math.abs(s.x) < GAP + 0.5}));   // nobody where the gate tower stands (or stood); the others right behind the merlons
 
   // debris of the collapsed middle section: blocks fall, tumble and sink
   const debris = useMemo(() => {
@@ -244,7 +244,7 @@ export const FloodCity: React.FC<SceneProps> = ({f: f0, dur: d0, params}) => {
             </mesh>
           </group>
         ))}
-        {standing.length > 0 && <PaperCrowd look={look} items={standing} />}
+        <Troop men={params?._men} color={color} mood={params?.mood ?? 'sad'} items={standing} t={f / fps} />
         {fallen && <Instances geo={block} items={debrisItems} roughness={1} />}
         {/* the water moves: floating planks, foam where it laps the wall, glints */}
         <Instances geo={plank} items={planks.map((p) => ({x: p.x + Math.sin(f * 0.01 + p.p) * 1.5, y: L + 0.06 + Math.sin(f * 0.09 + p.p) * 0.05, z: p.z, ry: p.ry + Math.sin(f * 0.02 + p.p) * 0.2}))} roughness={1} />

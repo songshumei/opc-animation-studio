@@ -6,6 +6,9 @@
 #   robe trim inner  the coat, its edges, the collar underneath;   len 0..1 how far down the legs it reaches;  flare 0..1
 #   collar           cross 交领 (default) | round 圆领 | suit 翻领 + shirt (tie = colour) | open 敞怀 | stand 立领 with buttons
 #   wrap             straight 直裾 (the overlap falls straight; default with a cross collar) | spiral 曲裾 (winds round the body) | none;   pattern = "lozenge" 菱纹 woven in
+#   line             a thin bright line and small lozenges woven into the edges, on long robes (gold as a rule);   lower = 0.66: the skirt darker than the coat 上衣下裳
+#   apron sash jade  colours of what hangs from the belt over a long robe: 蔽膝, the two ends of the sash 绅, a string of jade 佩玉;   hook = colour of the belt hook 带钩
+#   hang             how deep a wide sleeve hangs below the arm, metres (0.24)
 #   sleeve           tight | wide;   pants, boots, belt = colours (no belt = leave out);   cape = colour (leave out = none)
 #   cuff             colour of the cuffs when it is not the trim;   shoes = true: low shoes, the trousers reach the ankle
 #   armor            {kind = "scale" | "plate", color, edge, shoulder = true, skirt = 0..1, bows = colour of the ribbon bows, mirror = colour of the round breast plates}
@@ -80,7 +83,7 @@ era = "战国"
 occasion = "court"
 mark = "#2e2a3a"
 robe = "@mark"
-trim = "#c79a3e"
+trim = "#2b2430"
 inner = "#f3e8d0"
 len = 0.94
 flare = 0.72
@@ -89,7 +92,12 @@ pattern = "lozenge"
 sleeve = "wide"
 pants = "#2a2630"
 boots = "#1f1b22"
-belt = "#c79a3e"
+belt = "#2b2430"
+line = "#c79a3e"
+hang = 0.24
+sash = "#8e3a30"
+jade = "#a9cdb0"
+hook = "#d9b45a"
 hat = {kind = "tall", color = "#221e28", trim = "#c79a3e"}
 source = "长衣参照马山一号楚墓出土衣物：交领右衽、长袖、宽缘边"
 guess = "高冠的样子和配色没有查到实物，按文献里的高冠推想"
@@ -129,6 +137,11 @@ sleeve = "wide"
 pants = "#2a2630"
 boots = "#1f1b22"
 belt = "@mark"
+line = "#d0a050"
+hang = 0.26
+sash = "@mark"
+jade = "#a9cdb0"
+hook = "#d9b45a"
 hat = {kind = "jinxian", color = "#221e28", trim = "@mark"}
 source = "《后汉书·舆服志下》：进贤冠“前高七寸，后高三寸，长八寸”，文儒者之服；祠祀服皂缯袍单衣、绛缘领袖"
 guess = "平时朝服的颜色随五时变，这里统一用黑袍；缘边颜色用来认人"
@@ -190,7 +203,9 @@ flare = 0.42
 sleeve = "tight"
 pants = "#e4d8c0"
 boots = "#211d24"
-belt = "#d9b45a"
+belt = "#2a2226"
+line = "#d9b45a"
+hook = "#d9b45a"
 hat = {kind = "futou", color = "#26222a"}
 source = "《旧唐书·舆服志》：三品以上服紫、金玉带，四品深绯，五品浅绯，六品深绿，七品浅绿；折上巾、乌皮六合靴贵贱通用"
 guess = "领口浅色边是为了看得清。用在角色卡上时，标志色要按人物品级选"
@@ -283,7 +298,7 @@ era = "战国"
 occasion = "court"
 mark = "#2e2a3a"
 robe = "@mark"
-trim = "#d9b45a"
+trim = "#2b2030"
 inner = "#f3e8d0"
 len = 0.96
 flare = 0.8
@@ -292,7 +307,14 @@ pattern = "lozenge"
 sleeve = "wide"
 pants = "#2a2630"
 boots = "#8e2b2b"
-belt = "#b23a2c"
+belt = "#2b2030"
+line = "#d9b45a"
+lower = 0.66
+hang = 0.3
+apron = "#a83226"
+sash = "#e8d6b0"
+jade = "#b4d6ba"
+hook = "#dfeee0"
 hat = {kind = "mian", color = "#221e28", trim = "#d9b45a"}
 source = "《周礼·弁师》：天子冕十二旒，五采玉；《礼记·玉藻》：玄冕前后垂旒"
 guess = "先秦冕没有实物，样子按汉以后的图推想；旒只画了六串，袍色按国家区分"
@@ -304,7 +326,7 @@ era = "战国"
 occasion = "daily"
 mark = "#8a6f7c"
 robe = "@mark"
-trim = "#e6d3b0"
+trim = "#4a2a38"
 inner = "#f3e8d0"
 len = 0.95
 flare = 0.7
@@ -314,6 +336,10 @@ sleeve = "wide"
 pants = "#5a4a50"
 boots = "#3a2c30"
 belt = "#b0566a"
+line = "#e6c98a"
+hang = 0.26
+sash = "#c9606f"
+jade = "#b4d6ba"
 hat = {kind = "bun", color = "#d9b45a", trim = "#c9505a"}
 source = "深衣和脑后低髻参照长沙陈家大山楚墓人物龙凤帛画里的女子"
 guess = "衣料颜色、发簪"

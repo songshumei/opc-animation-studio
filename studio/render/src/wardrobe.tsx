@@ -8,7 +8,7 @@ import React from 'react';
 export type Pt = [number, number];
 export type Costume = {
   robe: string; trim: string; inner: string; len: number; flare: number; sleeve: 'tight' | 'wide'; pants: string; boots: string; belt?: string; cape?: string;
-  wrap?: 'straight' | 'spiral' | 'none'; pattern?: 'lozenge';
+  wrap?: 'straight' | 'spiral' | 'none'; pattern?: 'lozenge'; line?: string; lower?: number; hang?: number; apron?: string; sash?: string; jade?: string; hook?: string;
   collar?: 'cross' | 'round' | 'suit' | 'open' | 'stand'; cuff?: string; tie?: string; shoes?: boolean;
   armor?: {kind: 'scale' | 'plate'; mirror?: string; color: string; edge: string; shoulder?: boolean; skirt?: number; bows?: string};
   hat: {kind: string; color: string; trim?: string};

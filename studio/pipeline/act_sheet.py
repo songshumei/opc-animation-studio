@@ -17,9 +17,10 @@ A shot file says, in its [board] table (never drawn, so writing here renders not
     key = 0.8                                   the telling moment, seconds from the start of the shot (default: 60 % into the beat)
     back = ["韩青"]                              who is meant to stand with their back to us
     small = true                                a wide view on purpose
+    close = true                                a close view of several people on purpose
 
 One still is drawn per beat, all of them are joined to one picture (cache/projects/<project>/<ep>/acting/<shot>.jpg), and what can be
-measured is: out of the picture, cut off, too small, hidden behind somebody, back to the camera, two people in one place, a beat
+measured is: out of the picture, cut off, too small, too near (several people), hidden behind somebody, back to the camera, two people in one place, a beat
 that looks like the one before, a motion cut off half way, a beat after the end of the shot. Exit code 1 when something was found.
 Whether it is good acting has to be looked at.
 """
@@ -36,6 +37,7 @@ from paths import NODE, RENDER, node_env  # noqa: E402
 
 FPS = build.FPS
 FONT = RENDER / "public" / "fonts" / "NotoSansSC.ttf"
+NEAR = {2: 6.0, 3: 6.8, 5: 8.0}   # so many people in the picture: the camera at least so many metres from the nearest (at fov 32). Big heads fill the picture soon
 SMALL = 0.28      # a person who acts is at least this much of the picture's height
 HIP, NCK, RHA, LHA, RAN, LAN = 0, 2, 6, 9, 12, 16
 
@@ -145,6 +147,12 @@ def picture_faults(beats, looks, people):
                     if (dx * dx + dy * dy) ** 0.5 < (q["r"] + p["r"]) * 0.8:
                         out.append(f"第 {i} 拍：{n} 的脸被 {people[q['k']][0]} 挡住了")
                         break
+        seen = [p for p in crowd if -0.02 < p["head"][0] < 1.02 and -0.05 < p["head"][1] < 1.0]
+        need = next((v for k, v in sorted(NEAR.items(), reverse=True) if len(seen) >= k), 0)
+        if need and not b.get("close"):
+            p = max(seen, key=lambda q: q["r"])
+            if p["r"] > 0.72 / need * 1.06:
+                out.append(f"第 {i} 拍：画面里有 {len(seen)} 个人，镜头太近，{people[p['k']][0]} 的头占了画面高的 {p['r'] * 200:.0f}%（最多 {144 / need:.0f}%）：机位退到 {need:g} 米以外（故意拍近景就写 close = true）")
         few = [p for p in crowd if len(here[people[p["k"]][0]]) <= 3]
         for j, p in enumerate(few):
             for q in few[j + 1:]:

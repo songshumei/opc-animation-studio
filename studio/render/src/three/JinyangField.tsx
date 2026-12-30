@@ -28,7 +28,8 @@ import React, {useMemo} from 'react';
 import {AbsoluteFill, Easing, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
 import {SceneProps, useDraft} from '../theme';
-import {useRange, dpr, CamKey, clamp01, FigureLook, Glow, Instances, PaperCrowd, Particles, propGeometry, Rig, rng, SkyDome, StaticPoints, useTreeGeo, ThreeCanvas} from './kit';
+import {useRange, dpr, CamKey, clamp01, Glow, Instances, Particles, propGeometry, Rig, rng, SkyDome, StaticPoints, useTreeGeo, ThreeCanvas} from './kit';
+import {Man, Troop} from './Army';
 
 const ease = Easing.inOut(Easing.cubic);
 const PL = 7;           // the plain round the basin
@@ -286,22 +287,21 @@ export const JinyangField: React.FC<SceneProps> = ({f: f0, dur: d0, params}) => 
     const r = rng(50 + ai);
     return Array.from({length: a.n}, () => ({ph: r(), dx: (r() - 0.5) * 0.8, dz: (r() - 0.5) * 0.8}));
   }), []);
-  const looks: FigureLook[] = useMemo(() => ARMIES.map((a) => ({robe: a.color, inner: '#3a3a44', head: 'helmet', weapon: 'spear', mood: a.id === '智' && broken ? 'sad' : 'fierce'})), [broken]);
-  const crowdItems = ARMIES.map((a, ai) => soldiers[ai].map((s, i) => {
+  const sec = f / fps;
+  const crowdItems: Man[][] = ARMIES.map((a, ai) => soldiers[ai].map((s, i) => {
     let [x, z] = armyPos(a, i, s.ph);
     x += s.dx; z += s.dz;
     const marching = (a.id !== '智' && ((join > 0 && join < 1) || (charge > 0 && charge < 1))) || (ring > 0 && ring < 1);
-    let y = hAt(x, z) + (marching ? Math.abs(Math.sin(f * 0.5 + s.ph * 9)) * 0.25 : 0);
-    let sy = 1;
+    let y = hAt(x, z);
     // swept: 智's men caught by the water float, tilted, and drift south
     if (a.id === '智' && broken && z < frontZ + 2 && Math.hypot(x - HOLLOW[0], z - HOLLOW[1]) < 26) {
       const w = clamp01((frontZ + 2 - z) / 8);
       z += w * 6 * k + Math.sin(f * 0.07 + s.ph * 6) * 0.6;
       x += Math.sin(f * 0.05 + s.ph * 9) * 1.2 * w;
       y = Math.max(y, HL - 1.2 - s.ph * 0.6);
-      sy = 1 - 0.35 * w;
+      y -= 0.7 * w;   // up to the chest in it
     } else if (HL > 0 && Math.hypot(x - HOLLOW[0], z - HOLLOW[1]) < 26) y = Math.max(y, HL - 0.9);   // 韩魏 wading in
-    return {x, z, y, ry: a.id === '智' ? 0.6 : Math.atan2(-x, -z), s: 1.5, sy};
+    return {x, z, y, ry: a.id === '智' ? 0.6 : Math.atan2(-x, -z), s: 1.5, go: marching};
   }));
   const tentItems = ARMIES.map((a, ai) => tentsOf[ai].map((tt) => {
     const grow = a.id === '智' ? 1 : clamp01((join - 0.7) / 0.3);
@@ -324,12 +324,9 @@ export const JinyangField: React.FC<SceneProps> = ({f: f0, dur: d0, params}) => 
 
   // diggers on the bank (8a): two 智 guards fall, 赵 men hack at the bank
   const diggers = params?.diggers;
-  const zhaoLook: FigureLook = {robe: ZHAO, inner: '#3a3a44', head: 'helmet', weapon: 'spear', mood: 'fierce'};
-  const guardLook: FigureLook = {robe: '#3a3a44', inner: '#3a3a44', head: 'helmet', weapon: 'spear', mood: 'sad'};
   const tb = breakAt ?? 0.5;
-  const fell = clamp01((t - (tb - 0.35)) / 0.08);
-  const zhaoMen = diggers ? [-4, -2.4, -0.8, 1, 2.6, 4.2].map((dx, i) => ({x: GULLY_X + dx * 1.3, z: -77.5 - (i % 2) * 1.2, y: PL + (broken ? -0.2 : 0) + Math.abs(Math.sin(f * 0.6 + i)) * (broken ? 0 : 0.4), ry: Math.PI + (i - 2.5) * 0.15, s: 1.3})) : [];
-  const guards = diggers ? [-6.5, 6.5].map((dx) => ({x: GULLY_X + dx, z: -80.5, y: PL + 1.5, ry: 0, s: 1.3, sy: 1 - 0.8 * fell})) : [];
+  const zhaoMen: Man[] = diggers ? [-4, -2.4, -0.8, 1, 2.6, 4.2].map((dx, i) => ({x: GULLY_X + dx * 1.3, z: -77.5 - (i % 2) * 1.2, y: PL + (broken ? -0.2 : 0), ry: Math.PI + (i - 2.5) * 0.15, s: 1.3})) : [];
+  const guards: Man[] = diggers ? [-6.5, 6.5].map((dx) => ({x: GULLY_X + dx, z: -80.5, y: PL + 1.5, ry: 0, s: 1.3})) : [];
 
   // the bank: a long dyke on the south side of the river, cut where the gully starts; and 智伯's dam
   const bankSegs: [number, number][] = broken ? [[-130, GULLY_X - 5], [GULLY_X + 5, DAM_X]] : [[-130, DAM_X]];
@@ -438,9 +435,9 @@ export const JinyangField: React.FC<SceneProps> = ({f: f0, dur: d0, params}) => 
         <Instances geo={hall} items={[{x: 0, z: 0, y: 0}]} roughness={1} />
 
         <Instances geo={tent} items={tentItems.flat()} roughness={1} />
-        {ARMIES.map((a, ai) => <PaperCrowd key={a.id} look={looks[ai]} items={crowdItems[ai]} />)}
-        {zhaoMen.length > 0 && <PaperCrowd look={zhaoLook} items={zhaoMen} />}
-        {guards.length > 0 && <PaperCrowd look={guardLook} items={guards} />}
+        {ARMIES.map((a, ai) => <Troop key={a.id} men={params?._men} color={a.color} mood={a.id === '智' && broken ? 'sad' : 'fierce'} items={crowdItems[ai]} t={sec} far={!diggers} />)}
+        <Troop men={params?._men} color={ZHAO} mood="fierce" items={zhaoMen} t={sec} spears={false} acts={[{form: 'line', do: 'dig', secs: Math.max(0.5, tb * dur / fps)}, {do: 'cheer', secs: 1e4}]} />
+        <Troop men={params?._men} color="#3a3a44" mood="sad" items={guards} t={sec} spears={false} acts={[{form: 'line', do: 'stand', secs: Math.max(0.3, (tb - 0.35) * dur / fps)}, {do: 'fall', secs: 1e4}]} />
 
         {/* banners: 智 韩 魏 with their armies, 赵 over the city */}
         {[...banners, {id: '赵', x: 0, z: -1, y: 7.5, tilt: 0}].map((b, i) => (

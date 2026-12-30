@@ -757,9 +757,9 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
             legacy_t0 = None
         if template in cards.TEMPLATES:   # character cards, costumes, faces, places: names -> data
             cn = []
-            if template == "army3d":
+            if template != "actor":
                 t3 = params.get("tone") or scene_tone.get(ln.get("scene")) or pdef.get("tone")
-                params = {**params, **({"tone": t3} if t3 else {}), "heads": heads}
+                params = {**params, **({"tone": t3} if t3 else {}), **({"heads": heads} if template == "army3d" else {})}
             params = cards.apply(params, template, cn, card_seen, ln.get("scene", ""))
             notes += cn
             for x in subs + ([sub] if sub else []):   # a 3D shot says itself where on the picture the speaker is
