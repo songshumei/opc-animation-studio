@@ -531,16 +531,16 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
         const rear = act.horse === 'rear' ? sm(since / 0.5) * (1 - sm((since - 1.7) / 0.6)) : 0;
         HP = horsePose(kind, dist(t) / strideOf(kind) + rnd(i + 3), under, t + rnd(i) * 9, rear);
         const seat = (x: number, y: number, z: number) => new THREE.Vector3(SEAT[0] + x, SEAT[1] + y, SEAT[2] + z).applyMatrix4(HP!.body).multiplyScalar(SIZE);
-        const hip0 = getJ(HIP), rel = [SPN, NCK, HED, RSH, REL, RHA, LSH, LEL, LHA, LOOK, TIP].map((j) => [j, getJ(j).sub(hip0)] as [number, THREE.Vector3]), sit = seat(0, 0, 0), bend = leanOf(kind) * under + 0.55 * rear, AX = new THREE.Vector3(1, 0, 0);
+        const hip0 = getJ(HIP), rel = [SPN, NCK, HED, RSH, REL, RHA, LSH, LEL, LHA, LOOK, TIP].map((j) => [j, getJ(j).sub(hip0)] as [number, THREE.Vector3]), sit = seat(0, 0, 0), bend = leanOf(kind) * under + 0.12 * rear, AX = new THREE.Vector3(1, 0, 0);
         const hipR = getJ(RHP).sub(hip0), hipL = getJ(LHP).sub(hip0);
         setJ(HIP, sit); for (const [j, v] of rel) setJ(j, v.applyAxisAngle(AX, bend).add(sit));
         for (const [hp, kn, an, to, d, v] of [[RHP, RKN, RAN, RTO, -1, hipR], [LHP, LKN, LAN, LTO, 1, hipL]] as [number, number, number, number, number, THREE.Vector3][]) {
-          setJ(hp, new THREE.Vector3(d * Math.abs(v.x), v.y * 0.6, 0).add(sit)); setJ(kn, seat(d * 0.35, -0.3, 0.27)); setJ(an, seat(d * 0.37, -0.68, 0.07)); setJ(to, seat(d * 0.4, -0.7, 0.23));
+          setJ(hp, new THREE.Vector3(d * Math.abs(v.x), v.y * 0.6, 0).add(sit)); setJ(kn, seat(d * 0.42, -0.2, 0.24)); setJ(an, seat(d * 0.48, -0.57, 0.08)); setJ(to, seat(d * 0.51, -0.59, 0.24));
         }
         const free = !act.arms && !propOf(act) && !merryOf(name);
         reins = free && !shield;
-        if (reins) grab(LSH, LEL, LHA, seat(0.07, 0.2, 0.42), 1, new THREE.Vector3(0.8, -1, -0.3));
-        if (free && (name === 'stand' || name === 'guard') && !spear && !flag && !sword && !A.carry) grab(RSH, REL, RHA, seat(-0.07, 0.2, 0.42), 1, new THREE.Vector3(-0.8, -1, -0.3));
+        if (reins) grab(LSH, LEL, LHA, seat(0.07, 0.2, 0.46), 1, new THREE.Vector3(0.8, -1, -0.3));
+        if (free && (name === 'stand' || name === 'guard') && !spear && !flag && !sword && !A.carry) grab(RSH, REL, RHA, seat(-0.07, 0.2, 0.46), 1, new THREE.Vector3(-0.8, -1, -0.3));
         else if (sword && free && name === 'stand') grab(RSH, REL, RHA, seat(-0.36, 0.12, 0.28), 1, new THREE.Vector3(-0.8, -1, -0.3));
       }
       // the way the hips, the chest and the face look
