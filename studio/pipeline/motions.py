@@ -573,14 +573,14 @@ def pack(Q):
     return [[round(float(v) * UNIT) for v in f.reshape(-1)] for f in Q]
 
 
-META = ("once", "arms", "legs", "hands", "blade", "hits", "sway", "exact", "back", "prop", "impact", "give", "drop")
+META = ("once", "arms", "legs", "hands", "blade", "hits", "sway", "exact", "back", "prop", "impact", "give", "drop", "tied", "tip")
 people = lambda m: ".a .b .c".split() if m.get("three") else [".a", ".b"] if both(m) else [""]   # noqa: E731
 both = lambda m: "pair" in m or "cast" in m or m.get("made") == "duel" or m.get("two")   # noqa: E731  for two people
 
 
 DOC = STUDIO.parent / "skills" / "animation-studio" / "references" / "zh-CN" / "acting.md"
 PROP = {"axe": "斧", "hoe": "锄", "broom": "扫帚", "oar": "桨", "sapling": "树苗", "hammer": "锤", "saw": "锯", "brush": "毛笔", "rod": "鱼竿", "needle": "布", "cup": "杯",
-        "bowl": "碗", "baby": "襁褓", "board": "砧板和桌", "dough": "面团和桌", "qin": "琴和桌", "drum": "鼓", "crate": "箱子", "bow": "弓箭", "desk": "桌子", "scroll": "竹简", "vase": "陶罐", "stretcher": "担架"}
+        "bowl": "碗", "baby": "襁褓", "board": "砧板和桌", "dough": "面团和桌", "qin": "琴和桌", "drum": "鼓", "crate": "箱子", "bow": "弓箭", "desk": "桌子", "scroll": "竹简", "vase": "陶罐", "feast": "摆着碗碟的桌子", "stretcher": "担架"}
 
 
 def catalogue(defs, army):
@@ -630,7 +630,7 @@ def main():
     for k, m in defs.items():
         if k in army:
             continue
-        if m.get("made") in ("support", "piggyback", "stretcher", "stairs", "ladder"):
+        if m.get("made") in ("support", "piggyback", "piggyback_up", "stretcher", "stairs", "ladder", "climb_over"):
             r = support(m, src) if m["made"] == "support" else getattr(loads, m["made"])(m, src)
             for s, x in zip(people(m), r if isinstance(r, list) else [r]):
                 army[k + s] = x

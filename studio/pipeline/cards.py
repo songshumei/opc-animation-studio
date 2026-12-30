@@ -39,7 +39,8 @@ PREVIEWS = PUBLIC_LIBRARY / "previews"   # pictures for the picker: costumes/<id
 TONE = ("face", "act", "grin", "blush", "sat", "light", "sky")   # what a tone sets, and a scene or shot may fine-tune
 DRILL = ("lunge", "block", "guard", "shoot")   # what a body of soldiers does as one
 LEG = 0.86   # metres to a leg length (Army.tsx)
-HORSE = ("walk", "trot", "gallop", "rear")   # what the horse does (horse.ts); without it what goes with the speed
+ON_OFF = {"mount": 2.4, "dismount": 2.4, "fall": 1.6}   # gets on, gets off, is thrown off: at least so many seconds
+HORSE = ("walk", "trot", "gallop", "rear", *ON_OFF)   # what the horse does (horse.ts); without it what goes with the speed
 COATS = ("bay", "chestnut", "black", "white", "dun", "grey")
 HEAD = ("nod", "shake", "down", "up", "left", "right")   # the head on its own (Army.tsx HEADS)
 HELD = ("sit", "kneel", "think", "lie-down", "fall", "collapse", "face-plant", "slip", "slam", "smash")   # written again in the next act: they stay so, they do not sit down twice
@@ -228,16 +229,36 @@ def _go_together(act, who):
 
 def _climbs(x, who, alone=True):
     """Stairs, ladders and horses: what goes with what. alone = a single person, not one of a duo or an army."""
-    M, last = moves3(), None
+    M, last, rungs = moves3(), None, 0
+    A = x.get("acts") or []
+    on = next((0 if a["horse"] == "mount" else 1 for a in A if a.get("horse") in ON_OFF), 1)   # 0 beside the horse, 1 in the saddle, 2 on the ground
     if x.get("mount"):
         if x["mount"] != "horse":
             raise RuntimeError(f"{who}：mount 现在只有 horse（马）")
         if x.get("coat") and x["coat"] not in COATS:
             raise RuntimeError(f"{who}：马的毛色 coat 只能是 {'、'.join(COATS)}")
-    for a in x.get("acts") or []:
+    for n, a in enumerate(A):
         g, do = a.get("gait"), a.get("do") or "stand"
         up = bool(g) and "rise" in M.get(g, {})
-        if x.get("mount"):
+        h = a.get("horse")
+        if x.get("mount") and h in ON_OFF:
+            if h == "mount" and any(b.get("horse") in ("mount", "dismount", "fall") for b in A[:n]) and on == 0:
+                raise RuntimeError(f"{who}：一个镜头里只能上一次马；下马以后再上，另开一个镜头")
+            if on != (h != "mount"):
+                raise RuntimeError(f"{who}：{'已经在马上了' if on == 1 else '已经不在马上了'}，不能写 horse = \"{h}\"")
+            if a.get("go") or g or do != "stand" or a.get("arms"):
+                raise RuntimeError(f"{who}：上马、下马、落马自成一段，不能再写 go、gait、do、arms")
+            if a.get("secs", 4) < ON_OFF[h]:
+                raise RuntimeError(f"{who}：horse = \"{h}\" 至少要 {ON_OFF[h]} 秒")
+            on = {"mount": 1, "dismount": 0, "fall": 2}[h]
+            a["_on"] = 2 if h == "fall" else 1
+        elif x.get("mount") and on != 1:
+            a["_on"] = on
+            if h:
+                raise RuntimeError(f"{who} 不在马上，不能写 horse = \"{h}\"；先写一段 horse = \"mount\" 上马")
+            if on == 2 and (a.get("go") or g or do != "stand" or a.get("arms")):
+                raise RuntimeError(f"{who} 摔在地上了，这个镜头里只能躺着（可以换 face、head）；要爬起来，另开一个镜头写 do = \"rise\"")
+        elif x.get("mount"):
             if g:
                 raise RuntimeError(f"{who} 骑着马，不能写 gait；马怎么走写 horse = \"walk / trot / gallop\"，或者只写 go 和 move，按快慢自己选")
             if do not in ("stand", "command", "guard", "lunge") and not M[do].get("arms"):
@@ -255,8 +276,16 @@ def _climbs(x, who, alone=True):
                 raise RuntimeError(f"{who}：「{g}」不用写 go，走多远由 steps 定，朝人面对的方向")
             if "ladder" in M[g] and (a.get("arms") or do != "stand"):
                 raise RuntimeError(f"{who}：爬梯子两只手都占着，不能再写 arms 或 do")
-        if last == "ladder" and g != "ladder":
-            raise RuntimeError(f"{who}：人还在梯子上，下一段只能继续写 gait = \"ladder\"（不写 steps 就是停在上面）；要做别的，另开一个镜头")
+        if do == "climb-over":
+            if last != "ladder" or not alone:
+                raise RuntimeError(f"{who}：「climb-over」要接在 gait = \"ladder\" 后面，写在 leaders 里")
+            a["_tied"] = True
+            if rungs % 2:
+                a["mirror"] = True   # the other foot is up
+            g = None
+        elif last == "ladder" and g != "ladder":
+            raise RuntimeError(f"{who}：人还在梯子上，下一段只能继续写 gait = \"ladder\"（不写 steps 就是停在上面），或者 do = \"climb-over\" 翻过墙头；要做别的，另开一个镜头")
+        rungs = rungs + a.get("steps", 0) if g == "ladder" else 0
         last = g
 
 
@@ -348,6 +377,15 @@ def _duo(d, i):
     for n, a in enumerate(d.get("acts", [])):
         pair = isinstance(a.get("do"), str) and a["do"] + ".a" in M
         arm = pair and M[a["do"] + ".a"]["loop"]
+        was, nxt = (d["acts"][n - 1].get("do") if n else None), (d["acts"][n + 1].get("do") if n + 1 < len(d["acts"]) else None)
+        if a.get("do") == "piggyback-up" and nxt not in (None, "piggyback", "piggyback-down"):
+            raise RuntimeError("「piggyback-up」以后人在背上，下一段只能写 piggyback（背着走、停着）或 piggyback-down（放下）")
+        if a.get("do") == "piggyback-down" and was not in (None, "piggyback", "piggyback-up"):
+            raise RuntimeError("「piggyback-down」要接在 piggyback 后面（或者放在第一段）")
+        if a.get("do") == "piggyback" and was and was not in ("piggyback", "piggyback-up"):
+            raise RuntimeError("「piggyback」前面先写一段 piggyback-up 把人背上，或者从 piggyback 开始这个镜头")
+        if a.get("do") in ("piggyback-up", "piggyback-down") and a.get("swap"):
+            raise RuntimeError("背人不能写 swap，把 who 里两个人换个位置")
         if pair and any(gone):
             raise RuntimeError(f"双人动作「{a['do']}」前面有人走开了，两个人接不上；另开一个镜头，或者先演完再走开")
         since = [None if pair else _held({"do": two(a.get("do", "stand"), k)}, A[k][-1] if A[k] else None) for k in (0, 1)]
@@ -372,6 +410,8 @@ def _duo(d, i):
             if pair and a.get("mirror"):
                 raise RuntimeError("双人动作不能 mirror（两个人会错开），把 duos 的 turn 加 180 就行")
             secs, m = a.get("secs", 4), M.get(x["do"])
+            if m and m.get("tied"):
+                x["_tied"] = True
             for f in [f for f in ("arms", "head", "gait", "face") if x.get(f) == ""] + (["go"] if x.get("go") == [0, 0] else []):
                 x.pop(f)   # "" or [0, 0]: nothing for this one
             if not x.get("go"):
@@ -384,7 +424,7 @@ def _duo(d, i):
                 x.pop("go", None)
                 x.update(_abreast(a, k, g, f, secs), gait=f"{a['do']}.{s}")
                 if any(g):
-                    if n + 1 < len(d["acts"]) and not (d["acts"][n + 1].get("do") == a["do"] and not d["acts"][n + 1].get("go")):
+                    if n + 1 < len(d["acts"]) and d["acts"][n + 1].get("do") != a["do"] + "-down" and not (d["acts"][n + 1].get("do") == a["do"] and not d["acts"][n + 1].get("go")):
                         raise RuntimeError(f"「{a['do']}」走完以后只能停在原地（再写一段不带 go 的 {a['do']}）；要做别的，另开一个镜头")
                 A[k].append(x)
                 continue
@@ -425,6 +465,8 @@ def _acting(p):
     for k in ("armies", "leaders"):
         L = []
         for x in out.get(k) or []:
+            if x.get("acts"):
+                x = {**x, "acts": [dict(a) for a in x["acts"]]}
             for a in x.get("acts", []):
                 if not str(a.get("do", "")).endswith((".a", ".b")) and not a.get("_pace"):
                     _go_together(a, x.get("asset") or x.get("costume") or k)

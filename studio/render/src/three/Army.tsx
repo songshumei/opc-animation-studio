@@ -19,7 +19,8 @@
  *       head  "nod" | "shake" (once, at the start of the act) | "down" | "up" | "left" | "right" (as long as it lasts): on top of any motion
  *       steps 8: climbs so many steps, with gait = "stairs-up" | "stairs-down" | "ladder" (a ladder also down: -8). The stairs, or the ladder and the
  *             wall it leans on (wall = false: none), stand there by themselves; they go the way the person faces. Leaders only.
- *       horse "walk" | "trot" | "gallop" (else what goes with the speed) | "rear": up on its hind legs, once
+ *       horse "walk" | "trot" | "gallop" (else what goes with the speed) | "rear": up on its hind legs, once;
+ *             "mount" | "dismount" (2.4 s) | "fall" (1.6 s, thrown off: stays on the ground). Who has got off can walk away, the horse stays (_on: 0 beside it, 2 on the ground)
  *       wave  0.12: each rank does it this much later than the one before (0 = all at once)
  *       spin  6: the formation turns, degrees a second (they walk it)
  *       go    [x, z]: the whole army marches this far during the act (advance)
@@ -58,10 +59,10 @@ import {useThree} from '@react-three/fiber';
 import {CamKey, clamp01, dpr, Particles, propGeometry, Rig, SkyDome, ThreeCanvas, useEarthTex} from './kit';
 import {Costume, Feel, feelAt, Look, tone} from '../wardrobe';
 import {Place3d} from './Place3d';
-import {Gait, gaitFor, horseParts, horsePose, joint, leanOf, MOUTH, SEAT, SIZE, strideOf} from './horse';
+import {BESIDE, Gait, gaitFor, horseParts, horsePose, joint, leanOf, MOUNT, MOUNTING, MOUTH, riderAt, SEAT, SIZE, strideOf, THROWN} from './horse';
 import LIB from './army-motions.json';
 
-type Mo = {loop: boolean; stride: number; frames: number[][]; once?: boolean; hands?: boolean; blade?: boolean; sway?: boolean; hits?: (number | number[])[]; exact?: boolean; seat?: number[]; back?: boolean; prop?: string; work?: number[]; impact?: number; give?: number; rise?: number; ladder?: number[]; aboard?: boolean; drop?: {at: number; secs: number; to: number}};
+type Mo = {loop: boolean; stride: number; frames: number[][]; once?: boolean; hands?: boolean; blade?: boolean; sway?: boolean; hits?: (number | number[])[]; exact?: boolean; seat?: number[]; back?: boolean; prop?: string; work?: number[]; impact?: number; give?: number; rise?: number; ladder?: number[]; aboard?: boolean; drop?: {at: number; secs: number; to: number}; tied?: boolean; tip?: {at: number; secs: number}; over?: number[]};
 const MO = (LIB as any).motions as Record<string, Mo>;
 for (const m of Object.values(MO)) m.frames = m.frames.map((f) => Array.from(f, (v) => v / (LIB as any).unit));   // whole thousandths of a leg in the file
 const [HIP, SPN, NCK, HED, RSH, REL, RHA, LSH, LEL, LHA, RHP, RKN, RAN, RTO, LHP, LKN, LAN, LTO] = Array.from({length: 18}, (_, i) => i), LOOK = 18, TIP = 19, NJ = 60;
@@ -139,7 +140,7 @@ function assign(from: Slot[], to: Slot[]): number[] {
   return map;
 }
 
-type Act = {form?: string; do?: string; secs?: number; move?: number; gait?: string; wave?: number; spin?: number; go?: number[]; face?: any; faceAt?: number; at?: number; arms?: string; prop?: string; speed?: number; size?: number; mirror?: boolean; _base?: number[]; _step?: number; _stay?: boolean; _pace?: number[]; head?: string; _since?: number; steps?: number; wall?: boolean; horse?: string};
+type Act = {form?: string; do?: string; secs?: number; move?: number; gait?: string; wave?: number; spin?: number; go?: number[]; face?: any; faceAt?: number; at?: number; arms?: string; prop?: string; speed?: number; size?: number; mirror?: boolean; _base?: number[]; _step?: number; _stay?: boolean; _pace?: number[]; head?: string; _since?: number; steps?: number; wall?: boolean; horse?: string; _on?: number; _tied?: boolean};
 type Plan = {t0: number; act: Act; slots: Slot[]; from: Slot[] | null; move: number; secs: number; spin0: number; go0: number[]; up: number; up0: number; cyc: number; cyc0: number}[];
 /** how large somebody is */
 const bigOf = (A: any, i: number) => (A._look ? A.s ?? 1.04 : 0.96 + rnd(i + 40) * 0.09);
@@ -158,6 +159,8 @@ function planOf(A: any): Plan {
     }
     const changed = !!act.form && !!from, move = act.move ?? (cy ? Math.abs(cy) * 1.2 : changed || act.go ? 4 : 0), secs = Math.max(act.secs ?? 4, move);
     const r = {t0: t, act, slots: slots!, from: changed ? from : null, move, secs, spin0: spin, go0: go, up: cl ? cl.rise! * cy * LY : 0, up0: up, cyc: cy, cyc0: last === act.gait ? cyc : 0};
+    const over = MO[act.do ?? '']?.over;   // over the edge: the frames are seen from where they stand in the end, so they are there from the start
+    if (over) { r.go0 = go = [go[0], go[1] + over[1] * L]; up += over[0] * LY; r.up0 = up; }
     up += r.up; low = Math.min(low, up); cyc = r.cyc0 + cy; last = act.gait ?? '';
     t += secs; cur = slots; spin += ((act.spin ?? 0) * Math.PI / 180) * secs; go = [go[0] + (act.go?.[0] ?? 0), go[1] + (act.go?.[1] ?? 0)];
     return r;
@@ -241,6 +244,10 @@ const pose = (act: Act, own: number, i: number, out: Float32Array, ample = 1) =>
   if (act.mirror) flip(out);
   shift(out, act);
 };
+/** turned round the middle */
+const turnBy = (J: Float32Array, a: number) => { const c = Math.cos(a), s = Math.sin(a); for (let j = 0; j < NJ / 3; j++) { const x = J[j * 3], z = J[j * 3 + 2]; J[j * 3] = x * c + z * s; J[j * 3 + 2] = -x * s + z * c; } };
+/** stands still: the feet under the hips */
+const under = (J: Float32Array) => { const S = MO.stand.frames[0]; for (const j of [RKN, RAN, RTO, LKN, LAN, LTO]) { J[j * 3] = J[0] + S[j * 3] - S[0]; J[j * 3 + 1] = S[j * 3 + 1]; J[j * 3 + 2] = J[2] + S[j * 3 + 2] - S[2]; } };
 const shift = (J: Float32Array, act: Act) => { if (act._base) for (let j = 0; j < 20; j++) { J[j * 3] += act._base[0]; J[j * 3 + 2] += act._base[1]; } };
 
 // ---------------- what the hands work with ----------------
@@ -273,6 +280,7 @@ const PROPS: Record<string, PropDef> = {
   desk: {how: 'table', make: () => [...PR.table(1.25, 0.6), [PR.cyl(0.045, 0.045, 0.34), '#c9a35a', [0.36, 0.045, -0.02], [0, 0.35, Math.PI / 2]], [PR.box(0.3, 0.012, 0.2), '#dcbf7c', [0.3, 0.008, 0.12], [0, 0.2, 0]], [PR.cyl(0.05, 0.036, 0.09), '#8a5a3a', [-0.44, 0.045, -0.08]]]},
   scroll: {how: 'arms', make: () => [[PR.cyl(0.05, 0.05, 0.4, 12), '#c9a35a', [0, 0.02, 0.05], [0, 0, Math.PI / 2]], ...[-0.11, 0.11].map((x) => [PR.cyl(0.054, 0.054, 0.025, 12), '#a8322a', [x, 0.02, 0.05], [0, 0, Math.PI / 2]] as Prt)]},
   box: {how: 'arms', make: () => [[PR.box(0.3, 0.16, 0.2), '#8e2b2b', [0, 0.07, 0.07]], [PR.box(0.32, 0.04, 0.22), '#d9b45a', [0, 0.16, 0.07]], [PR.box(0.05, 0.06, 0.02), '#f2d48a', [0, 0.12, 0.18]]]},
+  feast: {how: 'table', make: () => [[PR.box(1.25, 0.06, 0.62), WOOD, [0, -0.03, 0]], ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => [PR.box(0.07, 0.76, 0.07), DARKW, [x * 0.55, -0.42, z * 0.25]] as Prt), ...[-1, 1].map((z) => [PR.box(1.04, 0.09, 0.03), DARKW, [0, -0.1, z * 0.25]] as Prt)]},
   vase: {how: 'cup', make: () => [[new THREE.SphereGeometry(0.115, 14, 10), '#a4623a', [0, 0.07, 0.07], undefined, [1, 0.95, 1]], [PR.cyl(0.055, 0.075, 0.09, 12), '#a4623a', [0, 0.19, 0.07]], [PR.cyl(0.075, 0.06, 0.03, 12), '#7c4527', [0, 0.24, 0.07]], [PR.cyl(0.117, 0.117, 0.02, 14), '#e3c79a', [0, 0.09, 0.07]]]},
   stretcher: {how: 'under', make: () => [...[-0.27, 0.27].map((x) => [PR.cyl(0.024, 0.024, 3.7), WOOD, [x, 0, -0.1], [Math.PI / 2, 0, 0]] as Prt), [PR.box(0.54, 0.025, 2.1), '#cdb98f', [0, 0.012, -0.1]], ...[-1.15, 0.95].map((z) => [PR.cyl(0.018, 0.018, 0.56), DARKW, [0, 0.005, z], [0, 0, Math.PI / 2]] as Prt)]},
   crate: {how: 'push', make: () => [[PR.box(0.95, 0.72, 0.72), WOOD, [0, 0.36, 0]], ...[0.05, 0.67].map((y) => [PR.box(0.99, 0.07, 0.76), DARKW, [0, y, 0]] as Prt), ...[-0.46, 0.46].map((x) => [PR.box(0.07, 0.72, 0.76), DARKW, [x, 0.36, 0]] as Prt)]},
@@ -288,6 +296,16 @@ const headOf = (act: Act, s: number): [number, number] => HEADS[act.head ?? '']?
 const BREAKS = new Set(['vase', 'cup', 'bowl']);
 /** when, in the shot, the thing an act throws down reaches the ground; from when it is in the air */
 const landing = (p: Plan[number]) => { const d = MO[p.act.arms ?? '']?.drop ?? MO[p.act.do ?? '']?.drop, v = p.act.speed ?? 1, t0 = p.t0 + p.move + (p.act._step ?? 0); return d && !p.act._since ? {off: t0 + d.at / v, on: t0 + d.at / v + d.secs, to: d.to} : null; };
+/** a table that is thrown over: 0 stands .. 1 lies upside down */
+const tipped = (P: Plan, n: string, t: number) => { for (const p of P) { const m = MO[p.act.do ?? '']?.tip; if (m && propOf(p.act) === n) { const s = t - p.t0 - p.move - (p.act._step ?? 0) - m.at / (p.act.speed ?? 1); if (s > 0) return {u: Math.min(1, s / m.secs), s}; } } return null; };
+/** where the table of prop n stands: the middle of its top, and the way it faces */
+const tableAt = (P: Plan, i: number, n: string, k: number, big3: boolean) => {
+  const T0 = P.find((x) => propOf(x.act) === n)!, A0 = T0.act, U = MO[A0.arms ?? ''], w1 = MO[A0.arms ? A0.arms : A0.do ?? 'stand'], q1 = where(P, i, T0.t0 + (A0.go ? T0.move : 0) + 1e-3), c1 = Math.cos(q1.ry), s1 = Math.sin(q1.ry);
+  const D0 = MO[A0.do ?? 'stand'] ?? MO.stand, hip = D0.frames[D0.once ? D0.frames.length - 1 : 0][1], sink = U ? U.frames[0][1] - hip : 0, [h, z] = w1?.work ?? [0.95, 0.55];
+  const at = new THREE.Vector3(q1.x + s1 * (z * k + 0.05), 0, q1.z + c1 * (z * k + 0.05)); if (A0._base) at.add(new THREE.Vector3(A0._base[0] * c1 + A0._base[1] * s1, 0, -A0._base[0] * s1 + A0._base[1] * c1).multiplyScalar(k));
+  at.y = (h - sink - (big3 ? hip * SQ : 0)) * k - (n === 'drum' ? 0.1 : 0.03);
+  return {at, ry: q1.ry};
+};
 const propOf = (act: Act) => act.prop ?? MO[act.arms ?? '']?.prop ?? MO[act.do ?? '']?.prop ?? MO[act.gait ?? '']?.prop;
 
 // ---------------- clothes, hats and faces ----------------
@@ -425,7 +443,7 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
       arm: [G.arm, 4 * N, W], hand: [G.hand, 2 * N, W], foot: [G.foot, 2 * N, '#2a2428'], spear: [G.spear, N, '#7a5230'], tip: [G.tip, N, '#e4e8ee'], plume: [G.plume, N, c], shield: [G.shield, N, dark, true], boss: [G.boss, N, '#d9b45a'],
       pole: [G.pole, N, '#5a3a22'], cloth: [G.cloth, N, c, true]} as Record<string, [THREE.BufferGeometry, number, any, boolean?, any?]>;
   }, [G, N, color, JSON.stringify([C, K, A._wide, sword, T, big3, A.carry, props])]);
-  if (A.mount && !defs['h-body']) { for (const [k, g] of Object.entries(horseParts(A.coat ?? 'bay'))) defs[k] = [g, /thigh|shin|hoof/.test(k) ? 4 * N : N, '#ffffff', true, {vertex: true}]; const rein = new THREE.CylinderGeometry(0.009, 0.009, 1, 4); rein.translate(0, 0.5, 0); defs['h-rein'] = [rein, 2 * N, '#3a2015']; }
+  if (A.mount && !defs['h-body']) { for (const [k, g] of Object.entries(horseParts(A.coat ?? 'bay'))) defs[k] = [g, /thigh|shin|hoof/.test(k) ? 4 * N : N, '#ffffff', false, {vertex: true}]; const rein = new THREE.CylinderGeometry(0.009, 0.009, 1, 4); rein.translate(0, 0.5, 0); defs['h-rein'] = [rein, 2 * N, '#3a2015']; }
   const mats = useMemo(() => Object.fromEntries(Object.entries(defs).map(([k, d]) => [k, new THREE.MeshStandardMaterial({color: d[2], roughness: k === 'tip' || k === 'boss' ? 0.35 : 0.85, metalness: k === 'tip' || k === 'boss' || k === 'blade' ? 0.5 : 0, map: d[4]?.map ?? null, vertexColors: !!d[4]?.vertex, side: d[3] ? THREE.DoubleSide : THREE.FrontSide})])), [defs]);
   const refs = useRef<Record<string, THREE.InstancedMesh | null>>({});
   const feel: Feel | null = FK ? feelAt(A.acts, (a: any) => a.secs ?? 4, t, A.face) : null;
@@ -445,19 +463,23 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
     const zero = new THREE.Matrix4().makeScale(0, 0, 0);
     for (let i = 0; i < N; i++) {
       const e = 1 / 15, p = where(plan, i, t), p0 = where(plan, i, Math.max(0, t - e)), p1 = where(plan, i, t + e);
+      if (p0.k !== p.k && MO[plan[p.k].act.do ?? '']?.over) Object.assign(p0, p); if (p1.k !== p.k && MO[plan[p1.k].act.do ?? '']?.over) Object.assign(p1, p);
       const vx = p1.x - p0.x, vz = p1.z - p0.z, sp = Math.hypot(vx, vz) / (t < e ? e + t : 2 * e);
-      const P = plan[p.k], act = P.act, s = t - P.t0 - (A.mount ? 0 : P.move);   // (a rider does it while the horse runs)
+      const P = plan[p.k], act = P.act, riding = !!A.mount && act._on !== 0, s = t - P.t0 - (riding ? 0 : P.move);   // (a rider does it while the horse runs)
       const gait = MO[act.gait === 'run' || sp > 3.4 ? 'run' : MO[act.gait ?? '']?.loop ? act.gait! : 'march'];
       const own0 = (gait.stride * LEG * 30) / gait.frames.length, slow = own0 < 0.6 ? own0 / 0.9 : 1; let go = sm((sp - 0.12 * slow) / (0.5 * slow));   // somebody who crawls is under way long before a walker is
       let ry = p.ry;
-      const pace = act._pace ? (p.k === 0 || plan[p.k - 1].act._pace ? 1 : sm((t - P.t0) / 0.8)) : 0, walks = go;   // two who walk arm in arm: side by side also before the first step and after the last
-      go = Math.max(go, pace);
+      const tiedTo = p.k > 0 && plan[p.k - 1].act._tied ? plan[p.k - 1] : null, pace = act._pace ? (p.k === 0 || plan[p.k - 1].act._pace || tiedTo ? 1 : sm((t - P.t0) / 0.8)) : 0, walks = go;   // two who walk arm in arm: side by side also before the first step and after the last
+      go = Math.max(go, pace); if (act._tied) go = 0;
       const climb = MO[act.gait ?? '']?.rise ? MO[act.gait!] : null, rungs = climb?.ladder, up = climb ? P.cyc0 + P.cyc * sm((t - P.t0) / Math.max(0.1, P.move)) : 0;   // steps: from the first one to the last
       if (climb) go = rungs ? (p.k === 0 || plan[p.k - 1].act.gait === act.gait ? 1 : sm((t - P.t0) / 0.5)) : P.cyc ? sm((t - P.t0) / 0.3) * sm((P.t0 + P.move - t) / 0.3) : 0;
       const ride = go;
+      // the horse stands where they get on, and stays where they get off
+      const tOn = A.mount ? plan.find((x) => x.act.horse === 'mount')?.t0 ?? 0 : 0, tOff = A.mount ? plan.find((x) => x.act.horse === 'dismount' || x.act.horse === 'fall')?.t0 ?? 1e9 : 1e9, tH = Math.max(tOn, Math.min(tOff, t)), hp = A.mount ? where(plan, i, tH) : p; let ryH = 0;
       if (A.mount) {   // on horseback: the way it went last (before it ever goes: the way it will go), and turns there in a curve
-        const way = (k: number) => { for (let q = k; q >= 0; q--) { const g = plan[q].act.go; if (g && (g[0] || g[1])) return Math.atan2(g[0], g[1]); } const f = plan.find((x) => x.act.go && (x.act.go[0] || x.act.go[1]))?.act.go; return f ? Math.atan2(f[0], f[1]) : p.ry; };
-        const h1 = way(p.k), h0 = way(Math.max(0, p.k - 1)), d = Math.atan2(Math.sin(h1 - h0), Math.cos(h1 - h0)); ry = h0 + d * sm((t - P.t0) / 1.4); go = 0;
+        const way = (k: number) => { for (let q = k; q >= 0; q--) { const g = plan[q].act._on === 0 ? null : plan[q].act.go; if (g && (g[0] || g[1])) return Math.atan2(g[0], g[1]); } const f = plan.find((x) => x.act._on !== 0 && x.act.go && (x.act.go[0] || x.act.go[1]))?.act.go; return f ? Math.atan2(f[0], f[1]) : hp.ry; };
+        const h1 = way(hp.k), h0 = way(Math.max(0, hp.k - 1)), d = Math.atan2(Math.sin(h1 - h0), Math.cos(h1 - h0)); ryH = h0 + d * sm((tH - plan[hp.k].t0) / 1.4);
+        if (riding) { ry = ryH; go = 0; } else { p.x += Math.cos(ryH) * BESIDE; p.z -= Math.sin(ryH) * BESIDE; }
       }
       if (go > 0 && !climb) { let d = (act._pace ? Math.atan2(act._pace[0], act._pace[1]) : Math.atan2(vx, vz) + (gait.back ? Math.PI : 0)) - ry; d = Math.atan2(Math.sin(d), Math.cos(d)); ry += d * go; }
       // doing: the drill (each rank a little later), repeated
@@ -465,10 +487,14 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
       const own = s - (act.wave ?? 0) * P.slots[i].rank + (step || act._base ? 0 : jit) - step, merry = merryOf(name) || (act.arms && merryOf(act.arms)) ? (step ? 1 : sm(own / 0.35)) * (act.arms ? 1 : 1 - go) : 0;
       pose(act, own, i, J, ample);
       // the first moment of an act: on from how the last one ended (from standing at ease, if there was none or they marched here)
-      const B = p.k > 0 && P.move === 0 ? plan[p.k - 1] : null, plain = name === 'stand' && !act.arms, idle = !B || ((B.act.do ?? 'stand') === 'stand' && !B.act.arms);
-      const wIn = own + step >= 0 && step ? sm((own + step) / (step + 0.1)) : plain && (idle || p.k === 0) ? 1 : sm(own / 0.35);
+      const B = p.k > 0 && P.move === 0 ? plan[p.k - 1] : null, plain = name === 'stand' && !act.arms, from = B && act._tied && MO[B.act.gait ?? '']?.loop ? B : null, idle = !B || ((B.act.do ?? 'stand') === 'stand' && !B.act.arms && !from);
+      const wIn = act._tied && !B ? 1 : own + step >= 0 && step ? sm((own + step) / (step + 0.1)) : plain && (idle || p.k === 0) ? 1 : sm(own / 0.35);
       if (wIn < 1) {
-        if (B && !idle) pose(B.act, B.secs - B.move - (B.act.wave ?? 0) * B.slots[i].rank - (B.act._step ?? 0) + (B.act._step || B.act._base ? 0 : jit), i, O, ample);
+        if (from) {   // off the ladder, off the back: on from how the walk or the climb ended
+          const g = MO[from.act.gait!]; sample(g, g.rise ? (from.cyc0 + from.cyc) * g.frames.length : 0, O);
+          if (from.act._pace) { if (!g.aboard) under(O); turnBy(O, Math.atan2(from.act._pace[0], from.act._pace[1])); }
+          const ov = MO[name].over; if (ov) for (let j = 0; j < NJ / 3; j++) { O[j * 3 + 1] -= ov[0]; O[j * 3 + 2] -= ov[1]; }
+        } else if (B && !idle) pose(B.act, B.secs - B.move - (B.act.wave ?? 0) * B.slots[i].rank - (B.act._step ?? 0) + (B.act._step || B.act._base ? 0 : jit), i, O, ample);
         else { sample(MO.stand, 0, O); if (B) shift(O, B.act); else shift(O, act); }
         for (let j = 0; j < NJ; j++) J[j] = O[j] + (J[j] - O[j]) * wIn;
         if (step && own < 0.1 && !act._stay) {   // steps over to there
@@ -479,6 +505,7 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
       if (go > 0) {
         const w = walked[i], m = Math.min(w.length - 2, t * 15), dist = w[Math.floor(m)] + (w[Math.floor(m) + 1] - w[Math.floor(m)]) * (m % 1);
         sample(gait, climb ? up * gait.frames.length : (dist / (gait.stride * LEG)) * gait.frames.length + jit * 12, KW); if (ample !== 1 && !act._pace && !climb) amplify(KW, ample); if (act.mirror) flip(KW);
+        if (act._pace && walks < 1 && act.gait!.startsWith('piggyback')) { sample(gait, 0, TMP); for (let j = 0; j < NJ; j++) KW[j] += (TMP[j] - KW[j]) * (1 - walks); }   // stands still always the same way: they may be put down from there
         if (act.arms && MO[act.arms]) { play(act.arms, Math.max(0, t - P.t0) * (act.speed ?? 1) + jit, i, TMP); if (act.mirror) flip(TMP); graft(KW, TMP); }
         if (act._pace && walks < 1) {   // they have stopped: the feet come together under them, the arms stay where they are, and they breathe
           sample(MO.stand, 0, TMP); const st = 1 - walks, br = 0.012 * Math.sin(t * 2.4) * st;
@@ -488,9 +515,10 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
             else if (j) { KW[j * 3 + 1] += br; KW[j * 3 + 2] += br * 0.8; }
           }
         }
+        if (tiedTo && act._pace && t - P.t0 < 0.4) { pose(tiedTo.act, tiedTo.secs - (tiedTo.act._step ?? 0), i, O); turnBy(O, -Math.atan2(act._pace[0], act._pace[1])); const u = sm((t - P.t0) / 0.4); for (let j = 0; j < NJ; j++) KW[j] = O[j] + (KW[j] - O[j]) * u; }
         for (let j = 0; j < NJ; j++) J[j] += (KW[j] - J[j]) * go;
       }
-      const fr = isFree(name) || isFree(act.arms) ? wIn : go > 0 && isFree(act.gait) ? go : A.mount ? 1 : 0;   // the body turns, lies, stands on its head: everything follows the bones
+      const fr = act._tied ? 1 : isFree(name) || isFree(act.arms) ? wIn : go > 0 && isFree(act.gait) ? go : riding ? 1 : 0;   // the body turns, lies, stands on its head: everything follows the bones
       const flag = A.flag !== false && !!P.slots[i].flag, spear = A.spears !== false && !flag && !K && !A.carry, shield = A.shields !== false && !flag && !K && !A.carry;
       const fight = (name === 'lunge' || name === 'guard' || name === 'block' ? 1 : 0) * wIn * (1 - go), bow = name === 'bow' ? wIn * (1 - go) : 0;
       // the hands hold what they hold: weapon upright at the side while marching, shield before the chest
@@ -527,11 +555,12 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
       let HP: ReturnType<typeof horsePose> | null = null, reins = false;
       if (A.mount) {
         const dist = (u: number) => { const w = walked[i], m = Math.min(w.length - 2, Math.max(0, u) * 15); return w[Math.floor(m)] + (w[Math.floor(m) + 1] - w[Math.floor(m)]) * (m % 1); };
-        const gone = act.go ? Math.hypot(act.go[0], act.go[1]) : 0, kind: Gait = act.horse === 'walk' || act.horse === 'trot' || act.horse === 'gallop' ? act.horse : gaitFor(gone / Math.max(0.1, P.move)), under = sm(sp / 0.6), since = t - P.t0;
-        const rear = act.horse === 'rear' ? sm(since / 0.5) * (1 - sm((since - 1.7) / 0.6)) : 0;
-        HP = horsePose(kind, dist(t) / strideOf(kind) + rnd(i + 3), under, t + rnd(i) * 9, rear);
+        const gone = act.go ? Math.hypot(act.go[0], act.go[1]) : 0, kind: Gait = act.horse === 'walk' || act.horse === 'trot' || act.horse === 'gallop' ? act.horse : gaitFor(gone / Math.max(0.1, P.move)), under = riding && !act._on ? sm(sp / 0.6) : 0, since = t - P.t0;
+        const rear = act.horse === 'rear' || act.horse === 'fall' ? sm(since / 0.5) * (1 - sm((since - 1.7) / 0.6)) : 0;
+        HP = horsePose(kind, dist(tH) / strideOf(kind) + rnd(i + 3), under, t + rnd(i) * 9, rear);
         const seat = (x: number, y: number, z: number) => new THREE.Vector3(SEAT[0] + x, SEAT[1] + y, SEAT[2] + z).applyMatrix4(HP!.body).multiplyScalar(SIZE);
-        const hip0 = getJ(HIP), rel = [SPN, NCK, HED, RSH, REL, RHA, LSH, LEL, LHA, LOOK, TIP].map((j) => [j, getJ(j).sub(hip0)] as [number, THREE.Vector3]), sit = seat(0, 0, 0), bend = leanOf(kind) * under + 0.12 * rear, AX = new THREE.Vector3(1, 0, 0);
+        const J0 = J.slice(), hip0 = getJ(HIP), rel = [SPN, NCK, HED, RSH, REL, RHA, LSH, LEL, LHA, LOOK, TIP].map((j) => [j, getJ(j).sub(hip0)] as [number, THREE.Vector3]), sit = seat(0, 0, 0), bend = leanOf(kind) * under + 0.12 * rear, AX = new THREE.Vector3(1, 0, 0);
+        if (riding) {
         const hipR = getJ(RHP).sub(hip0), hipL = getJ(LHP).sub(hip0);
         setJ(HIP, sit); for (const [j, v] of rel) setJ(j, v.applyAxisAngle(AX, bend).add(sit));
         for (const [hp, kn, an, to, d, v] of [[RHP, RKN, RAN, RTO, -1, hipR], [LHP, LKN, LAN, LTO, 1, hipL]] as [number, number, number, number, number, THREE.Vector3][]) {
@@ -542,6 +571,30 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
         if (reins) grab(LSH, LEL, LHA, seat(0.07, 0.2, 0.46), 1, new THREE.Vector3(0.8, -1, -0.3));
         if (free && (name === 'stand' || name === 'guard') && !spear && !flag && !sword && !A.carry) grab(RSH, REL, RHA, seat(-0.07, 0.2, 0.46), 1, new THREE.Vector3(-0.8, -1, -0.3));
         else if (sword && free && name === 'stand') grab(RSH, REL, RHA, seat(-0.36, 0.12, 0.28), 1, new THREE.Vector3(-0.8, -1, -0.3));
+        }
+        const down = act._on === 2, off = act.horse === 'dismount', u = down ? (act.horse === 'fall' ? since : 99) : off ? MOUNT - since : since;
+        if (down || act.horse === 'mount' && since < MOUNT || off) {
+          const S = J.slice(), K = down ? THROWN : MOUNTING, k = riderAt(K, u), yaw = (k.yaw * Math.PI) / 180, l0 = (k.lean * Math.PI) / 180, UPY = new THREE.Vector3(0, 1, 0);
+          const V = (q: number[]) => new THREE.Vector3(q[0], q[1], q[2]);
+          J.set(J0); const h0 = getJ(HIP), R = [SPN, NCK, HED, LOOK, RSH, LSH, RHP, LHP].map((j) => [j, getJ(j).sub(h0)] as [number, THREE.Vector3]), nk = getJ(NCK).sub(h0), arm = [getJ(RSH).distanceTo(getJ(REL)), getJ(REL).distanceTo(getJ(RHA))], lg = [getJ(RHP).distanceTo(getJ(RKN)), getJ(RKN).distanceTo(getJ(RAN)), getJ(RAN).distanceTo(getJ(RTO))];
+          // stands beside it, turning to the saddle
+          const own0 = p.ry - ryH, w0 = down ? 1 : sm(u / 0.5), y0 = own0 + Math.atan2(Math.sin(-Math.PI / 2 - own0), Math.cos(-Math.PI / 2 - own0)) * w0, face = down || u > 0.5 ? yaw : y0;
+          turnBy(J, y0); for (let j = 0; j < NJ / 3; j++) J[j * 3] += BESIDE / L1; const ST = J.slice();
+          // and what the key says
+          const hip = V(k.hip), turn = (v: THREE.Vector3, a: number) => v.applyAxisAngle(AX, a).applyAxisAngle(UPY, face), nd = l0 + ((k.nod ?? 0) * Math.PI) / 180;
+          J.set(J0); setJ(HIP, hip);
+          for (const [j, v] of R) setJ(j, j === HED || j === LOOK ? turn(v.clone().sub(nk), nd).add(turn(nk.clone(), l0)).add(hip) : turn(v.clone(), j === RHP || j === LHP ? 0 : l0).add(hip));
+          const fw = new THREE.Vector3(Math.sin(face), 0, Math.cos(face)), sd = new THREE.Vector3(Math.cos(face), 0, -Math.sin(face)), up1 = turn(new THREE.Vector3(0, 1, 0), l0), ahead = turn(new THREE.Vector3(0, 0, 1), l0);
+          for (const [a0, b0, c0, q, d] of [[RSH, REL, RHA, k.rh, -1], [LSH, LEL, LHA, k.lh, 1]] as [number, number, number, number[], number][]) { const [e, h] = joint(getJ(a0), V(q), arm[0], arm[1], sd.clone().multiplyScalar(d * 0.6).addScaledVector(up1, -0.8)); setJ(b0, e); setJ(c0, h); }
+          for (const [a0, b0, c0, d0, q, d] of [[RHP, RKN, RAN, RTO, k.rf, -1], [LHP, LKN, LAN, LTO, k.lf, 1]] as [number, number, number, number, number[], number][]) {
+            const [e, h] = joint(getJ(a0), V(q), lg[0], lg[1], (down ? ahead.clone().add(UPY) : fw.clone()).addScaledVector(sd, d * 0.25)); setJ(b0, e); setJ(c0, h);
+            const shin = h.clone().sub(e).normalize(), toe = (down ? UPY.clone().addScaledVector(sd, d * 0.5) : fw.clone()); toe.addScaledVector(shin, -toe.dot(shin) * 0.8 + (q[1] > 0.3 ? 0.4 : 0)).normalize(); setJ(d0, h.clone().addScaledVector(toe, lg[2]));
+          }
+          // out of standing, into the saddle: joint by joint
+          const wA = down ? 0 : 1 - w0, wS = down ? 1 - sm((u - 0.3) / 0.28) : sm((u - 1.95) / (MOUNT - 1.95));
+          for (let j = 0; j < NJ; j++) { const x = J[j] + (ST[j] - J[j]) * wA; J[j] = x + (S[j] - x) * wS; }
+          if (wS < 1) reins = false;
+        }
       }
       // the way the hips, the chest and the face look
       const FH = F.clone(), FC = F.clone(), FL = F.clone(), UPS = new THREE.Vector3(0, 1, 0);
@@ -587,7 +640,7 @@ const Army: React.FC<{A: any; t: number}> = ({A, t}) => {
           for (const d of [1, -1]) placed('disc', h0.clone().addScaledVector(tr, 0.58).addScaledVector(FC, d * 0.226 * (A._wide ?? 1)), up1, FC.clone().multiplyScalar(d));
           for (const d of [1, -1]) placed('bow', h0.clone().addScaledVector(tr, 0.6).addScaledVector(FC, d * 0.245), up1, FC.clone().multiplyScalar(d));
         }
-        if (C.cape) placed('cape', h0.clone().addScaledVector(tr, 0.95).addScaledVector(FC, -0.17), UPS.clone().addScaledVector(FC, 0.16 + (A.mount ? 0.45 : 0.12) * ride + 0.035 * Math.sin(t * 1.9 + i)), FC);
+        if (C.cape) placed('cape', h0.clone().addScaledVector(tr, 0.95).addScaledVector(FC, -0.17), UPS.clone().addScaledVector(FC, 0.16 + (riding ? 0.45 : 0.12) * ride + 0.035 * Math.sin(t * 1.9 + i)), FC);
         for (const [s0, e0, h1] of [[RSH, REL, RHA], [LSH, LEL, LHA]]) {
           const p0 = at(s0, new THREE.Vector3()), p1x = at(e0, new THREE.Vector3()), p2 = at(h1, new THREE.Vector3());
           const g = s0 === RSH ? 0 : 2, xu = far ? undefined : SIDE[g], xl = far ? undefined : SIDE[g + 1];
@@ -647,11 +700,13 @@ dv.lerp(at(TIP, new THREE.Vector3()).sub(q).normalize(), act.arms ? 1 : wIn * (1
         else if (how === 'under') placed(nm, at(HIP, new THREE.Vector3()).addScaledVector(UP, -0.205 * big), UP, F);
         else if (how === 'push') placed(nm, new THREE.Vector3(mid.x, 0, mid.z).addScaledVector(F, 0.4), UP, F);
         else if (how === 'table') {   // furniture: it stands where it is needed, from the first moment to the last
-          const T0 = plan.find((x) => propOf(x.act) === n)!, A0 = T0.act, U = MO[A0.arms ?? ''], w1 = MO[A0.arms ? A0.arms : A0.do ?? 'stand'], q1 = where(plan, i, T0.t0 + (A0.go ? T0.move : 0) + 1e-3), c1 = Math.cos(q1.ry), s1 = Math.sin(q1.ry);
-          const D0 = MO[A0.do ?? 'stand'] ?? MO.stand, hip = D0.frames[D0.once ? D0.frames.length - 1 : 0][1], sink = U ? U.frames[0][1] - hip : 0, [h, z] = w1?.work ?? [0.95, 0.55];
-          const q0 = new THREE.Vector3(q1.x + s1 * (z * LEG * big + 0.05), 0, q1.z + c1 * (z * LEG * big + 0.05)); if (A0._base) q0.add(new THREE.Vector3(A0._base[0] * c1 + A0._base[1] * s1, 0, -A0._base[0] * s1 + A0._base[1] * c1).multiplyScalar(LEG * big));
-          const hit = MO[name].impact ?? MO[act.arms ?? '']?.impact, since = hit && propOf(act) === n ? own * (act.speed ?? 1) - hit : -1;
-          q0.y = (h - sink - (big3 ? hip * SQ : 0)) * LEG * big - (n === 'drum' ? 0.1 : 0.03) + (since > 0 ? 0.035 * Math.abs(Math.sin(since * 34)) * Math.exp(-since * 9) : 0); placed(nm, q0, UP, new THREE.Vector3(s1, 0, c1)); }
+          const {at: q0, ry: r1} = tableAt(plan, i, n, LEG * big, big3), ahead = new THREE.Vector3(Math.sin(r1), 0, Math.cos(r1)), hit = MO[name].impact ?? MO[act.arms ?? '']?.impact, since = hit && propOf(act) === n ? own * (act.speed ?? 1) - hit : -1, over = tipped(plan, n, t);
+          if (since > 0) q0.y += 0.035 * Math.abs(Math.sin(since * 34)) * Math.exp(-since * 9);
+          if (over) {   // up at the near edge, over, and down on its top
+            const u = over.u, a = Math.PI * u, late = over.s - MO['flip-table'].tip!.secs, b = u < 1 ? 0 : 0.07 * Math.abs(Math.sin(late * 13)) * Math.exp(-late * 7);
+            q0.addScaledVector(ahead, 0.95 * u); q0.y = q0.y * (1 - u) + 0.03 * u + 0.42 * Math.sin(Math.PI * u) + b;
+            placed(nm, q0, UP.clone().multiplyScalar(Math.cos(a)).addScaledVector(ahead, Math.sin(a)), ahead.clone().multiplyScalar(Math.cos(a)).addScaledVector(UP, -Math.sin(a)));
+          } else placed(nm, q0, UP, ahead); }
         else {   // the bow: from the left hand, away from the right one
           const d = l.clone().sub(r), far = d.length(), aim = far > 0.25 ? d.normalize() : F.clone(); placed(nm, l, UP.clone().addScaledVector(aim, -UP.dot(aim)), aim);
           const u = UP.clone().addScaledVector(aim, -UP.dot(aim)).normalize(), nock = l.clone().addScaledVector(aim, -Math.max(0.18, Math.min(0.62, far)));
@@ -660,9 +715,9 @@ dv.lerp(at(TIP, new THREE.Vector3()).sub(q).normalize(), act.arms ? 1 : wIn * (1
         }
       }
       if (HP) {
-        const W = new THREE.Matrix4().makeRotationY(ry).setPosition(p.x, p.y, p.z).multiply(new THREE.Matrix4().makeScale(SIZE, SIZE, SIZE)), sd = new THREE.Vector3(cr, 0, -sr), w = (v: THREE.Vector3) => v.clone().applyMatrix4(W);
+        const cH = Math.cos(ryH), sH = Math.sin(ryH), W = new THREE.Matrix4().makeRotationY(ryH).setPosition(hp.x, hp.y, hp.z).multiply(new THREE.Matrix4().makeScale(SIZE, SIZE, SIZE)), sd = new THREE.Vector3(cH, 0, -sH), FHr = new THREE.Vector3(sH, 0, cH), w = (v: THREE.Vector3) => v.clone().applyMatrix4(W);
         put('h-body', W.clone().multiply(HP.body)); put('h-neck', W.clone().multiply(HP.neck)); put('h-head', W.clone().multiply(HP.neck)); put('h-tail', W.clone().multiply(HP.tail));
-        for (const [a0, k0, e0] of HP.legs) { const A0 = w(a0), K0 = w(k0), E0 = w(e0); span('h-thigh', A0, K0, sd); span('h-shin', K0, E0, sd); const dn = K0.clone().sub(E0).normalize().lerp(UP, 0.6); placed('h-hoof', E0.clone().addScaledVector(dn, -0.075), dn, F); }
+        for (const [a0, k0, e0] of HP.legs) { const A0 = w(a0), K0 = w(k0), E0 = w(e0); span('h-thigh', A0, K0, sd); span('h-shin', K0, E0, sd); const dn = K0.clone().sub(E0).normalize().lerp(UP, 0.6); placed('h-hoof', E0.clone().addScaledVector(dn, -0.075), dn, FHr); }
         for (const d of [-1, 1]) if (reins) span('h-rein', w(new THREE.Vector3(d * MOUTH[0], MOUTH[1], MOUTH[2]).applyMatrix4(HP.neck)), at(LHA, new THREE.Vector3())); else put('h-rein', zero);
       }
       if (A.carry) placed('bowl', a.clone().addScaledVector(F, 0.08), UP, F);
@@ -697,6 +752,10 @@ const Probe: React.FC<{t: number}> = ({t}) => {
 const meetY = (big: boolean) => (big ? 1.06 : 1.18);
 const TRAIL = 14;
 /** what the acts of one person need: the stool they sit on, the sparks when blade meets blade */
+/** what stands on the table of a feast */
+const DISHES: {kind: 'jug' | 'cup' | 'bowl'; x: number; z: number; col: string; food?: string}[] = [{kind: 'jug', x: -0.42, z: 0.06, col: '#8a4b2f'}, {kind: 'bowl', x: -0.12, z: 0.1, col: '#e9e2d0', food: '#a8452e'}, {kind: 'bowl', x: 0.2, z: 0.08, col: '#e9e2d0', food: '#6f9a4a'}, {kind: 'bowl', x: 0.47, z: 0.02, col: '#5f8fae', food: '#fbf6e6'}, {kind: 'cup', x: -0.2, z: -0.16, col: '#7c4527'}, {kind: 'cup', x: 0.14, z: -0.18, col: '#7c4527'}];
+const Shards: React.FC<{at: [number, number, number]; s: number; col: string; seed: number; n: number; v: number}> = ({at, s, col, seed, n, v}) => <group position={at}>{Array.from({length: n}, (_, i) => { const a = rnd(i + 11 * seed) * Math.PI * 2, vy = 0.8 + 1.4 * rnd(i * 5 + seed), T1 = (2 * vy) / 9.8, f = Math.min(1, s / T1), r = v * (0.3 + rnd(i * 3 + seed)) * f;
+  return <mesh key={i} position={[Math.sin(a) * r, 0.018 + Math.max(0, f < 1 ? vy * s - 4.9 * s * s : 0), Math.cos(a) * r]} rotation={[-Math.PI / 2 + 6 * (1 - f) * (rnd(i) - 0.3), 8 * (1 - f) * rnd(i + 5), a]} castShadow><circleGeometry args={[0.04 + 0.035 * rnd(i * 7 + seed), 3 + (i % 3)]} /><meshStandardMaterial color={i % 3 ? col : tone(col, 0.75)} side={THREE.DoubleSide} roughness={0.8} /></mesh>; })}</group>;
 const Things: React.FC<{A: any; t: number}> = ({A, t}) => {
   const P = useMemo(() => planOf(A), [JSON.stringify(A.acts)]), k = LEG * (A.s ?? 1.04), low = A._costume && A._big ? 1 - SQ : 1;
   const star = useMemo(() => mergeGeometries(Array.from({length: 7}, (_, i) => { const g = new THREE.ConeGeometry(0.02, 0.34, 4); g.translate(0, 0.17, 0); g.rotateZ((i / 7) * Math.PI * 2); return g; }))!, []);
@@ -705,6 +764,7 @@ const Things: React.FC<{A: any; t: number}> = ({A, t}) => {
   const works = P.filter((p) => p.cyc), kinds = {ladder: works.filter((p) => MO[p.act.gait!].ladder), stairs: works.filter((p) => !MO[p.act.gait!].ladder)};
   const broken = P.flatMap((p) => { const L = landing(p), n = propOf(p.act); return L && n && BREAKS.has(n) && t >= L.on ? [{p, L, n}] : []; });
   let n = 0; while (n < P.length - 1 && t >= P[n + 1].t0) n++;
+  const laid = P.some((p) => propOf(p.act) === 'feast') ? {...tableAt(P, 0, 'feast', k, low < 1), over: tipped(P, 'feast', t)} : null, crossed = P.some((p) => MO[p.act.do ?? '']?.over);
   const cur = P[n], blade = A.weapon === 'sword' && MO[cur.act.do ?? '']?.frames[0].length === NJ;
   const arc = useMemo(() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL * 6), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(TRAIL * 8), 4)); const ix: number[] = []; for (let i = 0; i < TRAIL - 1; i++) ix.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2); g.setIndex(ix); return g; }, []);
   useLayoutEffect(() => {
@@ -730,15 +790,21 @@ const Things: React.FC<{A: any; t: number}> = ({A, t}) => {
       for (let q = 1; q < N1; q++) L.push([p.go0[1] + q * d, d, p.up0 + q * h]);
       const end = p.up0 + p.up; if (end > 0.02) L.push([p.go0[1] + (N1 - 0.5) * d + land / 2, land, end]); if (p.up0 > 0.02) L.push([p.go0[1] + d / 2 - land / 2, land, p.up0]);
       return <group key={'st' + j}>{L.map(([z, dd, y], q) => <group key={q}><mesh position={[p.go0[0], y / 2, z]} castShadow receiveShadow><boxGeometry args={[W1, y, dd]} /><meshStandardMaterial color="#a39a8a" roughness={0.95} /></mesh><mesh position={[p.go0[0], y - 0.022, z - Math.sign(h) * 0.012]} castShadow receiveShadow><boxGeometry args={[W1 + 0.05, 0.05, dd + 0.024]} /><meshStandardMaterial color="#c4bba8" roughness={0.9} /></mesh></group>)}</group>; })}
-    {kinds.ladder.length > 0 && (() => { const p = kinds.ladder[0], m = MO[p.act.gait!], [away, slope] = m.ladder!, g = m.rise! / 2, ys = kinds.ladder.flatMap((q) => [q.up0, q.up0 + q.up]), top = Math.max(...ys), hy = g * k * low, zAt = (y: number) => p.go0[1] + (away + ((y - p.up0) / (k * low)) * slope) * k, len = top + 1.75, tilt = Math.atan2(zAt(len) - zAt(0), len), R1 = Math.floor(len / hy), wallY = top + 1.28, wz = zAt(wallY) + 0.45;
+    {kinds.ladder.length > 0 && (() => { const p = kinds.ladder[0], m = MO[p.act.gait!], [away, slope] = m.ladder!, g = m.rise! / 2, ys = kinds.ladder.flatMap((q) => [q.up0, q.up0 + q.up]), top = Math.max(...ys), hy = g * k * low, zAt = (y: number) => p.go0[1] + (away + ((y - p.up0) / (k * low)) * slope) * k, len = top + 1.75, tilt = Math.atan2(zAt(len) - zAt(0), len), R1 = Math.floor(len / hy), wallY = top + MO['climb-over'].over![0] * k * low, wz = zAt(wallY) + 0.45, deep = crossed ? 2.4 : 0.8;
       return <group>{[-1, 1].map((d) => <mesh key={d} position={[p.go0[0] + d * 0.29, len / 2, zAt(len / 2)]} rotation={[tilt, 0, 0]} castShadow><cylinderGeometry args={[0.03, 0.036, len / Math.cos(tilt), 8]} /><meshStandardMaterial color="#8a5a30" roughness={0.85} /></mesh>)}
         {Array.from({length: R1}, (_, q) => (q + 1) * hy).map((y, q) => <mesh key={'r' + q} position={[p.go0[0], y, zAt(y)]} rotation={[0, 0, Math.PI / 2]} castShadow><cylinderGeometry args={[0.021, 0.021, 0.6, 7]} /><meshStandardMaterial color="#a8743f" roughness={0.85} /></mesh>)}
         {works.every((q) => q.act.wall !== false) && <group>
-          <mesh position={[p.go0[0], wallY / 2, wz + 0.05]} castShadow receiveShadow><boxGeometry args={[7, wallY, 0.8]} /><meshStandardMaterial color="#8f8473" roughness={1} /></mesh>
+          <mesh position={[p.go0[0], wallY / 2, wz - 0.35 + deep / 2]} castShadow receiveShadow><boxGeometry args={[7, wallY, deep]} /><meshStandardMaterial color="#8f8473" roughness={1} /></mesh>
           {Array.from({length: Math.ceil(wallY / 0.34)}, (_, r) => Array.from({length: 9}, (_, c) => ({x: (c - 4) * 0.8 + (r % 2 ? 0.4 : 0), y: r * 0.34 + 0.17, s: rnd(r * 13 + c)}))).flat().filter((b) => Math.abs(b.x) < 3.2 && b.y < wallY - 0.1 && b.s > 0.35).map((b, q) => <mesh key={'b' + q} position={[p.go0[0] + b.x, b.y, wz - 0.355]} receiveShadow><boxGeometry args={[0.76, 0.3, 0.03]} /><meshStandardMaterial color={b.s > 0.7 ? '#9c917f' : '#857a69'} roughness={1} /></mesh>)}
           {[-3, -2, -1, 1, 2, 3].map((q) => <mesh key={'c' + q} position={[p.go0[0] + q * 0.95, wallY + 0.2, wz - 0.1]} castShadow receiveShadow><boxGeometry args={[0.6, 0.42, 0.4]} /><meshStandardMaterial color="#988d7b" roughness={1} /></mesh>)}
         </group>}
       </group>; })()}
+    {laid && <group position={laid.at.toArray()} rotation={[0, laid.ry, 0]}>{DISHES.map((q, j) => { const s = laid.over ? Math.max(0, laid.over.s - 0.06) : 0, h = laid.at.y, vy = 2.4 + 1.6 * rnd(j * 3 + 1), T1 = (vy + Math.sqrt(vy * vy + 19.6 * h)) / 9.8, u = Math.min(s, T1), slide = 0.12 * sm((s - T1) / 0.3), gone = s >= T1 && q.kind !== 'jug', vx = (rnd(j + 5) - 0.5) * 1.6, vz = 1.1 + 1.5 * rnd(j * 7 + 2);
+      const pos = [q.x + vx * (u + slide), vy * u - 4.9 * u * u + (s >= T1 ? 0.1 : 0), q.z + vz * (u + slide)] as [number, number, number], spin = Math.min(1, s / T1);
+      return <group key={'d' + j}>{gone ? <Shards at={[pos[0], -h, pos[2]]} s={s - T1} col={q.col} seed={j * 5 + 3} n={8} v={0.6} /> : <group position={pos} rotation={[spin * 1.75, s > 0 ? j : 0, spin * (j % 2 ? 0.5 : -0.6)]}>
+        {q.kind === 'jug' ? <><mesh position={[0, 0.1, 0]} castShadow><sphereGeometry args={[0.095, 14, 10]} /><meshStandardMaterial color={q.col} roughness={0.7} /></mesh><mesh position={[0, 0.21, 0]} castShadow><cylinderGeometry args={[0.05, 0.045, 0.08, 12]} /><meshStandardMaterial color={q.col} roughness={0.7} /></mesh></>
+          : <><mesh position={[0, 0.035, 0]} castShadow><cylinderGeometry args={q.kind === 'cup' ? [0.045, 0.032, 0.08, 12] : [0.11, 0.055, 0.07, 14]} /><meshStandardMaterial color={q.col} roughness={0.6} /></mesh>{q.food && s === 0 && <mesh position={[0, 0.065, 0]} scale={[1, 0.55, 1]}><sphereGeometry args={[0.085, 12, 8]} /><meshStandardMaterial color={q.food} roughness={0.9} /></mesh>}</>}
+      </group>}</group>; })}</group>}
     {broken.map(({p, L, n: nm}, j) => { const q = where(P, 0, L.off), b = p.act._base ?? [0, 0], c1 = Math.cos(q.ry), s1 = Math.sin(q.ry), x0 = b[0] * k, z0 = (b[1] + L.to) * k, s = t - L.on, col = PROPS[nm].make()[0][1], at0 = [q.x + x0 * c1 + z0 * s1, q.y, q.z - x0 * s1 + z0 * c1];
       return <group key={'bk' + j} position={at0 as any} rotation={[0, q.ry, 0]}>
         {nm !== 'vase' && <mesh position={[0.05, 0.012, 0.08]} rotation={[-Math.PI / 2, 0, 0]} scale={[0.34 * sm(s / 0.3), 0.24 * sm(s / 0.3), 1]}><circleGeometry args={[1, 18]} /><meshStandardMaterial color="#4a3020" transparent opacity={0.45} roughness={0.3} /></mesh>}
@@ -825,7 +891,7 @@ export const ArmyScene: React.FC<SceneProps> = ({f, dur, params}) => {
         {place?.three?.length > 0 && <Place3d kinds={place.three} R={RA} f={f} flag={P.flag ?? leaders[0]?._costume?.robe ?? P.color ?? '#8e2b2b'} haze={S.hor} />}
         <Merry P={P} t={t} R={RA} />
         {armies.map((A, i) => <Army key={i} A={A} t={t} />)}
-        {armies.map((A, i) => (A.n === 1 && A.acts?.some((a: any) => MO[a.do]?.seat || MO[a.do]?.hits || MO[a.do]?.blade || MO[a.do]?.drop || MO[a.arms]?.drop || a.steps) ? <Things key={'t' + i} A={A} t={t} /> : null))}
+        {armies.map((A, i) => (A.n === 1 && A.acts?.some((a: any) => MO[a.do]?.seat || MO[a.do]?.hits || MO[a.do]?.blade || MO[a.do]?.drop || MO[a.arms]?.drop || a.steps || propOf(a) === 'feast') ? <Things key={'t' + i} A={A} t={t} /> : null))}
         {P._probe && <Probe t={t} />}
         <Particles f={f} n={260} box={[-R * 1.3, 0, -R * 1.3, R * 1.3, 2.4, R * 1.3]} vel={[0.02, 0.003, 0.004]} color={S.fog} size={0.35} opacity={0.22} />
       </ThreeCanvas>

@@ -50,27 +50,121 @@ def piggyback(m, src):
         lower(g, .08, S)
         lean(g, UP, 0, 24)
         lean(g, [3, LOOK], 2, -44)                           # looks where he goes
+        f = ridden(S, g)
         side, up = v3(1, 0, 0), unit(g[2] - g[0])
         fw = unit(np.cross(side, up))
-        f = S.copy()
-        f[0] = g[0] + up * .2 - fw * .37 + Y * .06 - side * .05
-        d = unit(up * .15 + Y - side * .34)                  # his head over the other's right shoulder
-        f[1], f[2] = f[0] + d * M.dist(S, 0, 1), f[0] + d * (M.dist(S, 0, 1) + M.dist(S, 1, 2))
-        hd = unit(Y + Z * .22 - side * .3)
-        f[3], f[LOOK] = f[2] + hd * M.dist(S, 2, 3), f[2] + hd * .12 + unit(Z - Y * .22) * .22
-        for s, e, h, k in ARMS:                              # round the neck of the other
-            f[s] = f[2] + side * k * abs(S[s][0]) + d * (S[s][1] - S[2][1])
-            f[e], f[h] = reach(f[s], g[2] + side * k * .07 - up * .2 + fw * .27, M.dist(S, s, e), M.dist(S, e, h), side * k - Y * .5)
-            hand(g, S, k < 0, g[0] + side * k * .33 + up * .14 + fw * .02, side * k * .7 - fw)
-        for hp, kn, an, to, k in LEGS:                       # round his waist
-            f[hp] = f[0] + side * k * abs(S[hp][0]) + d * (S[hp][1] - S[0][1])
-            f[kn], f[an] = reach(f[hp], g[0] + side * k * .36 - Y * .24 + Z * .2, M.dist(S, hp, kn), M.dist(S, kn, an), Z + side * k * .5 + Y * .4)
-            f[to] = f[an] + unit(v3(0, -.6, .8)) * M.dist(S, an, to)
+        for right, k in ((True, -1), (False, 1)):
+            hand(g, S, right, g[0] + side * k * .33 + up * .14 + fw * .02, side * k * .7 - fw)
         for j in (3, LOOK):                                  # who makes room for it
             g[j] += side * .07
         A.append(f)
         B.append(g)
     return [{"loop": True, "stride": r["stride"], "frames": np.array(x), "aboard": x is A} for x in (A, B)]
+
+
+def ridden(S, g):
+    """Who hangs on the back of g."""
+    side, up = v3(1, 0, 0), unit(g[2] - g[0])
+    fw = unit(np.cross(side, up))
+    f = S.copy()
+    f[0] = g[0] + up * .2 - fw * .37 + Y * .06 - side * .05
+    d = unit(up * .15 + Y - side * .34)                  # his head over the other's right shoulder
+    f[1], f[2] = f[0] + d * M.dist(S, 0, 1), f[0] + d * (M.dist(S, 0, 1) + M.dist(S, 1, 2))
+    hd = unit(Y + Z * .22 - side * .3)
+    f[3], f[LOOK] = f[2] + hd * M.dist(S, 2, 3), f[2] + hd * .12 + unit(Z - Y * .22) * .22
+    for s, e, h, k in ARMS:                              # round the neck of the other
+        f[s] = f[2] + side * k * abs(S[s][0]) + d * (S[s][1] - S[2][1])
+        f[e], f[h] = reach(f[s], g[2] + side * k * .07 - up * .2 + fw * .27, M.dist(S, s, e), M.dist(S, e, h), side * k - Y * .5)
+    for hp, kn, an, to, k in LEGS:                       # round his waist
+        f[hp] = f[0] + side * k * abs(S[hp][0]) + d * (S[hp][1] - S[0][1])
+        f[kn], f[an] = reach(f[hp], g[0] + side * k * .36 - Y * .24 + Z * .2, M.dist(S, hp, kn), M.dist(S, kn, an), Z + side * k * .5 + Y * .4)
+        f[to] = f[an] + unit(v3(0, -.6, .8)) * M.dist(S, an, to)
+    return f
+
+
+TREE = ((0, 1), (1, 2), (2, 3), (2, LOOK), (2, RSH), (RSH, REL), (REL, RHA), (2, LSH), (LSH, LEL), (LEL, LHA), (0, RHP), (0, LHP))
+
+
+def between(p, q, w, S):
+    """From one pose to another with the bones as long as they are: the body and arms turn, the feet go straight there."""
+    f = p.copy()
+    f[0] = p[0] * (1 - w) + q[0] * w
+    for a, b in TREE:
+        d = (p[b] - p[a]) * (1 - w) + (q[b] - q[a]) * w
+        f[b] = f[a] + d / max(1e-6, np.linalg.norm(d)) * (np.linalg.norm(p[b] - p[a]) * (1 - w) + np.linalg.norm(q[b] - q[a]) * w)
+    for hp, kn, an, to, _ in LEGS:
+        at, k = p[an] * (1 - w) + q[an] * w, p[kn] * (1 - w) + q[kn] * w
+        f[kn], f[an] = reach(f[hp], at, M.dist(S, hp, kn), M.dist(S, kn, an), k - (f[hp] + at) / 2 + Z * .05)
+        d = (p[to] - p[an]) * (1 - w) + (q[to] - q[an]) * w
+        f[to] = f[an] + unit(d) * M.dist(S, an, to)
+    return f
+
+
+def piggyback_up(m, src):
+    """背上去: they stand face to face; the second one turns round and goes down, the first one leans on their back, up they get. It ends as piggyback begins.
+    down = true: the same backwards."""
+    S = M._stander(src)
+    b0 = piggyback(m, src)[1]["frames"][0].copy()
+    for hp, kn, an, to, _ in LEGS:                           # stands still: the feet under the hips (Army.tsx does the same when they stop)
+        for j in (kn, an, to):
+            b0[j] = v3(b0[0][0] + S[j][0] - S[0][0], S[j][1], b0[0][2] + S[j][2] - S[0][2])
+        b0[kn], b0[an] = reach(b0[hp], b0[an].copy(), M.dist(S, hp, kn), M.dist(S, kn, an), v3(0, .1, 1))
+    hang = dict(rh=(.24, -.5, .12), lh=(.24, -.5, .12))
+    carrier = M.choreo.perform([
+        dict(t=0, hip=(0, 0, .98), yaw=180, lean=2, twist=0, R=(.14, 0), L=(-.14, 0), **hang),
+        dict(t=.15),
+        dict(t=.75, yaw=0, R=(-.15, .02), L=(.15, -.02)),
+        dict(t=1.2, hip=(0, .04, .6), lean=40, R=(-.17, .16), L=(.17, -.1), rh=(.3, -.5, -.16), lh=(.3, -.5, -.16), nod=-26),
+        dict(t=3.1)], S, reach)[:, :19]
+    rider = M.choreo.perform([
+        dict(t=0, hip=(0, -1.1, .98), yaw=0, lean=2, twist=0, R=(-.14, -1.1), L=(.14, -1.1), **hang),
+        dict(t=.8),
+        dict(t=1.25, hip=(0, -.66, .94), lean=20, R=(-.16, -.72), L=(.16, -.66), rh=(.16, -.02, .46), lh=(.16, -.02, .46)),
+        dict(t=3.1)], S, reach)[:, :19]
+    A, B = [], []
+    for i, (a, b) in enumerate(zip(rider, carrier)):
+        t = i / M.FPS
+        g = between(b, b0, ease((t - 1.9) / .8), S)
+        w = ease((t - 1.3) / .5)
+        if w > 0:                                            # holds the other one's legs
+            for right, k in ((True, -1), (False, 1)):
+                h, up = g.copy(), unit(g[2] - g[0])
+                fw = unit(np.cross(v3(1, 0, 0), up))
+                hand(h, S, right, g[0] + v3(k * .33, 0, 0) + up * .14 + fw * .02, v3(k * .7, 0, 0) - fw)
+                s, e, x, _ = ARMS[0 if right else 1]
+                v = g[x] * (1 - w) + h[x] * w
+                hand(g, S, right, v, v3(k * .7, 0, 0) - fw)
+        f = between(a, ridden(S, g), w, S)
+        if 0 < w < 1:                                        # a little hop
+            f += Y * .1 * np.sin(np.pi * w)
+        A.append(f)
+        B.append(g * [-1, 1, -1])                            # (seen from the second one, who stands turned round)
+    A, B = np.array(A), np.array(B)
+    return [{"loop": False, "stride": 0.0, "frames": x[::-1] if m.get("down") else x} for x in (A, B)]
+
+
+def climb_over(m, src):
+    """翻过墙头: from the last rung over the edge, until they stand on the wall. Seen from where they stand in the end; over = [how far up, how far ahead]."""
+    S = M._stander(src)
+    c, rise, far = S[0][1] / .985, 1.645, 1.22               # the wall is so much higher than the feet on the ladder
+    first = ladder(m, src)["frames"][0]
+    on = lambda d, y: (d, AWAY - .13 + y * SLOPE, y)   # noqa: E731  a foot on the ladder
+    F = M.choreo.perform([
+        dict(t=0, hip=(0, 0, 1.0 / c), yaw=0, lean=9, twist=0, R=on(-.13, 0), L=on(.13, .36), rp=(-.2, 1.44, .6), lp=(.2, 1.8, .66), nod=-16),
+        dict(t=.5, hip=(0, .06, 1.3 / c), lean=14, R=on(-.13, .72), rp=(-.24, rise + .06, .84), lp=(.24, rise + .06, .84)),
+        dict(t=1.0, hip=(0, .26, 1.85 / c), lean=42, L=on(.13, 1.08), nod=-30),
+        dict(t=1.5, hip=(0, .6, 2.2 / c), lean=48, R=(-.18, .98, rise), rp=(-.26, rise + .06, 1.05), lp=(.26, rise + .06, 1.05)),
+        dict(t=2.0, hip=(0, .98, 2.42 / c), lean=34, L=(.16, 1.3, rise), rh=(.34, -.3, .3), lh=(.34, -.3, .3), nod=-14),
+        dict(t=2.6, hip=(0, far, (rise + S[0][1]) / c), lean=0, R=(-.13, far, rise), L=(.13, far, rise), rh=(.24, -.5, .12), lh=(.24, -.5, .12), nod=0),
+        dict(t=2.8)], S, reach)[:, :19]
+    out = []
+    for i, f in enumerate(F):
+        f = between(first, f, ease(i / 9), S)
+        for hp, kn, an, to, d in LEGS:                       # flat on the wall
+            w = ease((f[an][1] - rise + .06) / .1) if f[an][2] > .75 else 0
+            f[to] = f[an] + unit((f[to] - f[an]) * (1 - w) + v3(d * .02, -.06, .16) * w) * M.dist(S, an, to)
+        out.append(f - [0, rise, far])
+    return {"loop": False, "stride": 0.0, "over": [rise, far], "frames": np.array(out)}
 
 
 def stretcher(m, src, far=1.72):

@@ -9,6 +9,7 @@
 #             "poses": key poses in poses.toml (two = true: for two people);  "support": a recorded walk of two, the arms and the back set by hand
 #             "piggyback" | "stretcher" (three = true) | "stairs" | "ladder": pipeline/loads.py, a recorded walk with the feet and hands put where they belong
 #   drop      the thing in the right hand flies off: at = seconds, secs = how long it flies, to = how far in front it lands; vase, cup and bowl break
+#   tip       the table goes over: {at, secs};   tied = goes straight on from the motion before it (off the ladder, off the back)
 #   work      where the table stands: [height, how far in front];  impact = the moment (seconds) it is struck;  give = when the thing changes hands
 #   cast      two solo clips put opposite each other, `gap` leg lengths apart, `secs` long; hits = when they meet (seconds)
 #   group     where it stands in the catalogue (the workbench, skills/.../acting.md)
@@ -1584,3 +1585,52 @@ dim = "3d"
 group = "走跑"
 hands = true
 loop = true
+
+[piggyback-up]
+zh = "背上去"
+en = "Take somebody on the back"
+made = "piggyback_up"
+two = true
+dim = "3d"
+group = "双人"
+hands = true
+once = true
+exact = true
+tied = true
+
+[piggyback-down]
+zh = "从背上放下"
+en = "Let somebody down from the back"
+made = "piggyback_up"
+down = true
+two = true
+dim = "3d"
+group = "双人"
+hands = true
+once = true
+exact = true
+tied = true
+
+[climb-over]
+zh = "翻过墙头"
+en = "Climb over the top of the wall"
+made = "climb_over"
+dim = "3d"
+group = "走跑"
+hands = true
+once = true
+exact = true
+tied = true
+
+[flip-table]
+zh = "掀桌子"
+en = "Overturn the table"
+made = "poses"
+dim = "3d"
+group = "情绪"
+once = true
+hands = true
+exact = true
+prop = "feast"
+work = [0.95, 0.68]
+tip = {at = 0.64, secs = 0.62}

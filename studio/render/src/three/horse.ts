@@ -22,6 +22,10 @@ const loft = (rings: Ring[], n = 14, sq = 0.82) => {
   for (let r = 0; r + 1 < rings.length; r++) for (let i = 0; i < n; i++) { const a = r * n + i, b = r * n + ((i + 1) % n); idx.push(a, a + n, b, b, a + n, b + n); }
   const last = (rings.length - 1) * n;
   for (let i = 1; i + 1 < n; i++) idx.push(0, i, i + 1, last, last + i + 1, last + i);
+  // the outside is the outside whichever way the rings run (the shadow is cast by the back faces, else the lit side is speckled)
+  let vol = 0; const P = (i: number) => new THREE.Vector3(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
+  for (let i = 0; i < idx.length; i += 3) vol += P(idx[i]).dot(P(idx[i + 1]).cross(P(idx[i + 2])));
+  if (vol < 0) for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]];
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 };
 /** The head, measured on photographs of horses: a wedge, not a tube. s runs down the straight line of forehead and nose (0 poll .. 1 lips); [s, front, back, half width] in
@@ -50,7 +54,9 @@ export const gaitFor = (v: number): Gait => (v < 1.9 ? 'walk' : v < 4 ? 'trot' :
 export const horseParts = (coat: string): Record<string, THREE.BufferGeometry> => {
   const [c, d] = COATS[coat] ?? COATS.bay, sph = (r: number) => new THREE.SphereGeometry(r, 16, 11), cyl = (a: number, b: number, h: number, n = 10) => new THREE.CylinderGeometry(a, b, h, n), box = (x: number, y: number, z: number) => new THREE.BoxGeometry(x, y, z), lt = '#5a2f1c';
   const cloth = new THREE.CylinderGeometry(0.395, 0.395, 0.8, 18, 1, true, Math.PI - 1.75, 3.5), hem = new THREE.CylinderGeometry(0.398, 0.398, 0.85, 18, 1, true, Math.PI - 1.8, 3.6);
-  const body: Prt[] = [[sph(1), c, [0, 1.06, 0], undefined, [0.37, 0.375, 0.88]], [sph(1), c, [0, 1.1, 0.6], undefined, [0.345, 0.39, 0.39]], [sph(1), c, [0, 1.11, -0.62], undefined, [0.385, 0.39, 0.43]],
+  // the trunk: high at the withers and the croup, a little hollow between, deep behind the forelegs, tucked up at the flank
+  const trunk: Ring[] = [{A: [1.26, 1.0], B: [0.94, 0.92], w: 0.15}, {A: [1.4, 0.87], B: [0.78, 0.81], w: 0.265}, {A: [1.49, 0.64], B: [0.69, 0.6], w: 0.335}, {A: [1.438, 0.42], B: [0.665, 0.38], w: 0.362}, {A: [1.43, 0.05], B: [0.68, 0.05], w: 0.372}, {A: [1.43, -0.28], B: [0.73, -0.28], w: 0.372}, {A: [1.435, -0.46], B: [0.77, -0.44], w: 0.372}, {A: [1.475, -0.62], B: [0.8, -0.55], w: 0.375}, {A: [1.46, -0.84], B: [0.88, -0.78], w: 0.335}, {A: [1.33, -1.04], B: [0.99, -0.96], w: 0.2}];
+  const body: Prt[] = [[loft(trunk, 18, 1), c, [0, 0, 0]],
     [hem, '#d9b45a', [0, 1.06, -0.02], [Math.PI / 2, 0, 0]], [cloth, '#8e2b2b', [0, 1.063, -0.02], [Math.PI / 2, 0, 0], [1.012, 1, 1.012]],
     [box(0.38, 0.08, 0.54), lt, [0, 1.45, 0]], [box(0.32, 0.15, 0.07), lt, [0, 1.5, 0.27], [-0.2, 0, 0]], [box(0.38, 0.15, 0.07), lt, [0, 1.5, -0.28], [0.25, 0, 0]]];
   // deep and flat, narrow behind the cheek, broad at the shoulders; the mane lies over the crest
@@ -65,8 +71,9 @@ export const horseParts = (coat: string): Record<string, THREE.BufferGeometry> =
     ...[-1, 1].flatMap((x) => [[new THREE.ConeGeometry(0.052, 0.2, 7), c, [x * 0.092, POLL[0] + 0.1, POLL[1] - 0.03], [0.05, 0, -x * 0.16], [1, 1, 0.75]], [sph(0.034), '#141214', at(x * 0.166, 0.27, -0.12), [-hang, 0, 0], [0.6, 1.15, 0.9]],
       [sph(0.022), '#141214', at(x * 0.094, 0.9, -0.075), [-hang, 0, 0], [0.7, 1.3, 1]], [box(0.02, 0.1, 0.012), tone(c, 0.42), at(x * 0.101, 0.885, -0.21), [-hang, 0, 0]], [loft([0.12, 0.28, 0.41, 0.54, 0.62, 0.74].map((s) => thin(x, s)), 6), lt, [0, 0, 0]]] as Prt[])];
   const tail: Prt[] = [[cyl(0.055, 0.035, 0.2, 7), d, [0, -0.02, -0.06], [0.7, 0, 0]], [sph(1), d, [0, -0.38, -0.13], [0.08, 0, 0], [0.075, 0.36, 0.085]], [new THREE.ConeGeometry(0.06, 0.24, 7), d, [0, -0.74, -0.15], [Math.PI, 0, 0]]];
-  const leg = (r0: number, r1: number, col: string) => { const g = cyl(r1, r0, 1, 8); g.translate(0, 0.5, 0); return propGeometry([[g, col, [0, 0, 0]]]); };
-  return {'h-body': propGeometry(body), 'h-neck': propGeometry(neck), 'h-head': propGeometry(head), 'h-tail': propGeometry(tail).scale(1.35, 1.2, 1.3), 'h-thigh': leg(0.18, 0.088, c), 'h-shin': leg(0.08, 0.062, tone(c, 0.62)), 'h-hoof': propGeometry([[cyl(0.074, 0.098, 0.1, 10), '#2a2322', [0, 0.045, 0.015]]])};
+  // a leg from joint to joint, 1 long: [how far down, half as deep, half as wide]
+  const leg = (q: number[][], col: string) => propGeometry([[loft(q.map(([y, dz, w]) => ({A: [y, dz], B: [y, -dz], w})), 10, 0.95), col, [0, 0, 0]]]);
+  return {'h-body': propGeometry(body), 'h-neck': propGeometry(neck), 'h-head': propGeometry(head), 'h-tail': propGeometry(tail).scale(1.35, 1.2, 1.3), 'h-thigh': leg([[-0.12, 0.13, 0.1], [0, 0.215, 0.135], [0.3, 0.18, 0.12], [0.65, 0.115, 0.092], [0.9, 0.088, 0.08], [1.04, 0.08, 0.074]], c), 'h-shin': leg([[-0.06, 0.066, 0.062], [0.05, 0.085, 0.076], [0.22, 0.062, 0.056], [0.68, 0.052, 0.048], [0.86, 0.07, 0.062], [1.02, 0.062, 0.058]], tone(c, 0.62)), 'h-hoof': propGeometry([[cyl(0.074, 0.098, 0.1, 10), '#2a2322', [0, 0.045, 0.015]]])};
 };
 
 export type HorsePose = {body: THREE.Matrix4; neck: THREE.Matrix4; tail: THREE.Matrix4; legs: [THREE.Vector3, THREE.Vector3, THREE.Vector3][]};
@@ -97,4 +104,30 @@ export const horsePose = (gait: Gait, phase: number, on: number, t: number, rear
     return [a, k, e] as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
   });
   return {body, neck, tail, legs};
+};
+
+// ---------------- getting on, getting off, being thrown ----------------
+/** where the rider is on the way: hips, feet, hands in metres, seen from the horse (+x its left); yaw 0 = looks where the horse looks; nod: the head, on from the back */
+export type RiderKey = {t: number; hip: number[]; yaw: number; lean: number; nod?: number; rf: number[]; lf: number[]; rh: number[]; lh: number[]; fall?: boolean};
+export const BESIDE = 0.86;                     // so far to its left somebody stands who is about to get on
+const HOLD = {lh: [0.1, 1.6, 0.36], rh: [0.12, 1.58, -0.3]};
+/** they jump up, lie across the saddle, and swing the right leg over the croup (backwards: they get off) */
+export const MOUNTING: RiderKey[] = [
+  {t: 0.45, hip: [0.74, 0.8, 0], yaw: -90, lean: 12, lf: [0.8, 0.08, 0.14], rf: [0.82, 0.08, -0.14], ...HOLD},
+  {t: 0.75, hip: [0.78, 0.66, 0], yaw: -90, lean: 20, nod: -20, lf: [0.8, 0.08, 0.14], rf: [0.82, 0.08, -0.14], ...HOLD},
+  {t: 1.15, hip: [0.52, 1.36, 0], yaw: -86, lean: 38, nod: -30, lf: [0.66, 0.66, 0.1], rf: [0.86, 0.72, -0.2], ...HOLD},
+  {t: 1.6, hip: [0.26, 1.72, -0.04], yaw: -40, lean: 42, nod: -30, lf: [0.52, 1.06, 0.1], rf: [0.16, 1.72, -0.72], lh: HOLD.lh, rh: [-0.08, 1.58, 0.34]},
+  {t: 2.0, hip: [0.04, 1.64, 0], yaw: -4, lean: 16, nod: -10, lf: [0.48, 0.97, 0.08], rf: [-0.56, 1.3, -0.16], lh: HOLD.lh, rh: [-0.08, 1.58, 0.34]},
+];
+export const MOUNT = 2.4;
+export const THROWN: RiderKey[] = [
+  {t: 0.62, hip: [0.3, 1.86, -0.62], yaw: 0, lean: -48, nod: 20, rf: [0.12, 1.9, 0.0], lf: [0.62, 1.75, 0.05], rh: [-0.35, 2.5, -0.9], lh: [0.95, 2.45, -0.85]},
+  {t: 1.02, hip: [0.86, 0.3, -1.1], yaw: 14, lean: -84, nod: 30, rf: [0.72, 0.85, -0.5], lf: [1.16, 0.78, -0.42], rh: [0.3, 0.5, -1.7], lh: [1.5, 0.5, -1.5], fall: true},
+  {t: 1.18, hip: [0.9, 0.2, -1.14], yaw: 14, lean: -86, nod: 24, rf: [0.78, 0.4, -0.52], lf: [1.24, 0.45, -0.46], rh: [0.3, 0.12, -1.72], lh: [1.55, 0.12, -1.5]},
+  {t: 1.5, hip: [0.9, 0.17, -1.14], yaw: 14, lean: -87, nod: 18, rf: [0.84, 0.09, -0.46], lf: [1.32, 0.09, -0.48], rh: [0.3, 0.09, -1.68], lh: [1.55, 0.09, -1.46]},
+];
+export const riderAt = (K: RiderKey[], t: number): RiderKey => {
+  let i = 0; while (i < K.length - 2 && K[i + 1].t < t) i++;
+  const a = K[i], b = K[i + 1], u = Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t))), w = b.fall ? u : sm(u), m = (x: number, y: number) => x + (y - x) * w, v = (x: number[], y: number[]) => x.map((q, k) => (b.fall && k === 1 ? q + (y[k] - q) * u * u : m(q, y[k])));
+  return {t, hip: v(a.hip, b.hip), yaw: m(a.yaw, b.yaw), lean: m(a.lean, b.lean), nod: m(a.nod ?? 0, b.nod ?? 0), rf: v(a.rf, b.rf), lf: v(a.lf, b.lf), rh: v(a.rh, b.rh), lh: v(a.lh, b.lh)};
 };

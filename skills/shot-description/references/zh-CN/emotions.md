@@ -31,7 +31,7 @@
 | 扶起来 | `help-up` | 坐着的在前 |
 | 搀着走 | `support` | 受伤的在前 |
 | 递、接 | `hand-over` | 递的在前 |
-| 背人 | `piggyback` | 背上的在前 |
+| 背人 | `piggyback-up` 背上 → `piggyback` 走 → `piggyback-down` 放下 | 背上的在前 |
 | 抬担架 | `stretcher` | 三个人：躺着的、前面抬的、后面抬的 |
 | 拥抱 | `hug` | 主动抱的在前；反过来写 `swap = true` |
 | 和好、谈成 | `talk` → `handshake`、`share-drink` | 都可以 |
@@ -50,20 +50,19 @@
 
 ## 只动头
 
-`head` 加在任何动作上：`nod` 点头（答应、听懂）、`shake` 摇头（不听、绝望）、`down` 低头（认错、难过）、`up` 抬头、`left` / `right` 转头看。和表情一起用，比换一个大动作更像真人。拍桌子用 `slam`，是「重」的怒，`smash` 摔罐更重。`shrug` 耸肩是无所谓、没办法。
+`head` 加在任何动作上：`nod` 点头（答应、听懂）、`shake` 摇头（不听、绝望）、`down` 低头（认错、难过）、`up` 抬头、`left` / `right` 转头看。和表情一起用，比换一个大动作更像真人。拍桌子用 `slam`，是「重」的怒，`smash` 摔罐更重，`flip-table` 掀桌子最重。`shrug` 耸肩是无所谓、没办法。
 
 ## 骑马、上下
 
-骑马 `mount = "horse"`，勒马扬蹄 `horse = "rear"`；上楼 `stairs-up`、下楼 `stairs-down`、爬梯 `ladder`，都写 `steps`。写法在 [动作怎么搭](../../../animation-studio/references/zh-CN/acting.md)。
+骑马 `mount = "horse"`，勒马扬蹄 `horse = "rear"`，上马 `mount`、下马 `dismount`、落马 `fall`；上楼 `stairs-up`、下楼 `stairs-down`、爬梯 `ladder`，都写 `steps`；翻过墙头 `climb-over` 接在 `ladder` 后面。写法在 [动作怎么搭](../../../animation-studio/references/zh-CN/acting.md)。
 
 ## 还缺的，和拿什么顶
 
 | 描述里写了 | 现在没有 | 先用 |
 |---|---|---|
 | 捂脸、抹泪 | 单独的捂脸 | `cry` |
-| 掀桌子、砸烂家具 | 都没有 | `smash` 摔罐，或 `slam` 拍桌 |
-| 上马、下马、落马 | 过程没有 | 前一镜站在马边，切到已经骑着；落马切到 `fall` |
-| 把人背上、放下 | 过程没有 | 切镜头 |
-| 翻过墙头 | 没有 | 爬到顶就切，下一镜人在城墙上 |
+| 落马以后爬起来 | 同一镜里没有 | 切镜头，下一镜写 `rise` |
+| 把人抬上担架、放下 | 过程没有 | 切镜头 |
+| 从墙上摔下来、翻墙下去 | 没有 | 切镜头，下一镜人在地上 `fall` |
 
 用了顶替，就在回复里说一句「这里用了什么代替」，并把缺的动作记进交接文档，等着补。
