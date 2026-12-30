@@ -1634,3 +1634,41 @@ exact = true
 prop = "feast"
 work = [0.95, 0.68]
 tip = {at = 0.64, secs = 0.62}
+
+[stretcher-up]
+zh = "抬起担架"
+en = "Lift the stretcher"
+made = "stretcher_up"
+dim = "3d"
+group = "双人"
+hands = true
+once = true
+exact = true
+tied = true
+three = true
+prop = "stretcher"
+
+[stretcher-down]
+zh = "放下担架"
+en = "Set the stretcher down"
+made = "stretcher_up"
+dim = "3d"
+group = "双人"
+hands = true
+once = true
+exact = true
+tied = true
+three = true
+prop = "stretcher"
+down = true
+
+[fall-off]
+zh = "从梯子上摔下来"
+en = "Fall off the ladder"
+made = "fall_off"
+dim = "3d"
+group = "走跑"
+hands = true
+once = true
+exact = true
+tied = true

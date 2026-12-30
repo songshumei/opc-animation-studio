@@ -167,7 +167,7 @@ def climb_over(m, src):
     return {"loop": False, "stride": 0.0, "over": [rise, far], "frames": np.array(out)}
 
 
-def stretcher(m, src, far=1.72):
+def stretcher(m, src, far=1.98):
     """抬担架: [who lies on it, the bearer in front, the bearer behind], from the middle of the stretcher."""
     S, r = M._stander(src), walk(src)
     Q = r["frames"]
@@ -193,6 +193,61 @@ def stretcher(m, src, far=1.72):
             f[to] = f[an] + unit(v3(k * .25, .9, .3)) * M.dist(S, an, to)
         A.append(f)
     return [{"loop": True, "stride": r["stride"], "frames": np.array(x), "aboard": x is A} for x in (A, front, back)]
+
+
+def stretcher_up(m, src, down=.74):
+    """抬起来: the stretcher lies on the ground, both bearers squat, take the poles and get up. It ends as stretcher begins. down = true: backwards."""
+    S = M._stander(src)
+    a0, b0, c0 = (x["frames"][0].copy() for x in stretcher(m, src))
+    for g in (b0, c0):                                       # stands still: the feet under the hips (Army.tsx does the same when they stop)
+        for hp, kn, an, to, _ in LEGS:
+            for j in (kn, an, to):
+                g[j] = v3(g[0][0] + S[j][0] - S[0][0], S[j][1], g[0][2] + S[j][2] - S[0][2])
+            g[kn], g[an] = reach(g[hp], g[an].copy(), M.dist(S, hp, kn), M.dist(S, kn, an), v3(0, .1, 1))
+    out = [[], [], []]
+    for i in range(int(2.6 * M.FPS) + 1):
+        t = i / M.FPS
+        up = ease((t - 1.05) / 1.2)
+        low, grip = ease(t / .85) * (1 - up), ease((t - .2) / .6)
+        dy = down * (1 - up)
+        for n, g0 in ((1, b0), (2, c0)):
+            g = g0.copy()
+            lower(g, .66 * low, S)
+            lean(g, UP, 0, 46 * low)
+            lean(g, [3, LOOK], 2, -30 * low)
+            for right, k in ((True, -1), (False, 1)):
+                s = g[RSH if right else LSH]
+                hand(g, S, right, (s + v3(k * .1, -.6, .06)) * (1 - grip) + v3(k * .3, .93 - dy, g0[0][2] + .03) * grip, v3(k * .5, 0, -1))
+            out[n].append(g * [-1, 1, -1] if n == 1 else g)   # (seen from the first bearer, who stands turned round)
+        f = a0 - [0, dy, 0]
+        s, e, h, k = ARMS[0]
+        f[e], f[h] = reach(f[s], v3(f[h][0], max(f[h][1], .06), f[h][2]), M.dist(S, s, e), M.dist(S, e, h), v3(k, .6, .2))
+        out[0].append(f)
+    return [{"loop": False, "stride": 0.0, "frames": np.array(x[::-1] if m.get("down") else x)} for x in out]
+
+
+def fall_off(m, src):
+    """从梯子上摔下来: loses hold, over backwards, flat on the back. plunge = from when to when they are in the air (Army.tsx lets them drop as far as the
+    ladder was high). It ends as get-up begins."""
+    S = M._stander(src)
+    first, lie = ladder(m, src)["frames"][0], M.free({"clip": "140_08", "from": .8, "to": 5.8}, src)["frames"][0] + [0, 0, -1.15]
+    t0, t1, out = .3, .92, []
+    for i in range(int(1.7 * M.FPS) + 1):
+        t = i / M.FPS
+        w = .12 * ease(t / t0) + .88 * np.clip((t - t0) / (t1 - t0), 0, 1) ** 1.25
+        f, air = between(first, lie, w, S), np.sin(np.pi * np.clip((t - .1) / (t1 - .06), 0, 1))
+        for s, e, h, k in ARMS:                              # grabs at the air
+            at = f[s] + v3(k * (.3 + .1 * np.sin(t * 17 + k)), .32 + .14 * np.sin(t * 15 + 2 * k), .34)
+            f[e], f[h] = reach(f[s], f[h] * (1 - air) + at * air, M.dist(S, s, e), M.dist(S, e, h), v3(k, -.3, -.3))
+        for hp, kn, an, to, k in LEGS:                       # the feet fly up
+            toe = f[to] - f[an]
+            f[kn], f[an] = reach(f[hp], f[an] + v3(k * .06, .5 + .12 * k, .1) * air ** 1.5, M.dist(S, hp, kn), M.dist(S, kn, an), v3(0, 1, .6))
+            f[to] = f[an] + unit(toe + v3(0, .12, 0) * air) * M.dist(S, an, to)
+        late = t - t1
+        if late > 0:                                         # knocked up a little once more
+            f = f + Y * .05 * abs(np.sin(late * 13)) * np.exp(-late * 9)
+        out.append(f)
+    return {"loop": False, "stride": 0.0, "plunge": [t0, t1], "frames": np.array(out)}
 
 
 def tread(p, odd, on=.65):

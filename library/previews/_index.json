@@ -12,13 +12,14 @@
  "costumes/warring-general": "9857dfcfe3be",
  "costumes/warring-officer": "c7d4599b42ef",
  "costumes/warring-soldier": "611341b8ac45",
- "places/battlefield": "285af93a8a95",
- "places/city-gate": "985659aebb3a",
- "places/command-tent": "233eecc90aee",
- "places/market": "b56132826763",
- "places/modern-street": "bac8c5ea9406",
- "places/study": "09e825685196",
- "places/warring-camp": "f0760177315b",
- "places/warring-court": "b09e6fb8a802",
- "places/wilds": "c7bef8429f9a"
+ "places/battlefield": "07a349128f51",
+ "places/city-gate": "67f8f435b811",
+ "places/command-tent": "e8e087f60a73",
+ "places/market": "65a44f010e26",
+ "places/modern-street": "ea9d315a8d89",
+ "places/old-street": "d8bc876bd378",
+ "places/study": "f60f340e647d",
+ "places/warring-camp": "4708d44d2a84",
+ "places/warring-court": "151e90c27f9b",
+ "places/wilds": "45004ad56e54"
 }

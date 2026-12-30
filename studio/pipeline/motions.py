@@ -630,7 +630,7 @@ def main():
     for k, m in defs.items():
         if k in army:
             continue
-        if m.get("made") in ("support", "piggyback", "piggyback_up", "stretcher", "stairs", "ladder", "climb_over"):
+        if m.get("made") in ("support", "piggyback", "piggyback_up", "stretcher", "stairs", "ladder", "climb_over", "stretcher_up", "fall_off"):
             r = support(m, src) if m["made"] == "support" else getattr(loads, m["made"])(m, src)
             for s, x in zip(people(m), r if isinstance(r, list) else [r]):
                 army[k + s] = x

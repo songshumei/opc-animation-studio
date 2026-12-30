@@ -44,7 +44,7 @@ ON_OFF = {"mount": 2.4, "dismount": 2.4, "fall": 1.6}   # gets on, gets off, is 
 HORSE = ("walk", "trot", "gallop", "rear", *ON_OFF)   # what the horse does (horse.ts); without it what goes with the speed
 COATS = ("bay", "chestnut", "black", "white", "dun", "grey")
 HEAD = ("nod", "shake", "down", "up", "left", "right")   # the head on its own (Army.tsx HEADS)
-HELD = ("sit", "kneel", "think", "lie-down", "fall", "collapse", "face-plant", "slip", "slam", "smash")   # written again in the next act: they stay so, they do not sit down twice
+HELD = ("sit", "fall-off", "kneel", "think", "lie-down", "fall", "collapse", "face-plant", "slip", "slam", "smash")   # written again in the next act: they stay so, they do not sit down twice
 FIXED = ("_look", "_costume", "_wide", "scarf", "skin", "color")
 
 
@@ -243,7 +243,7 @@ def _climbs(x, who, alone=True):
         up = bool(g) and "rise" in M.get(g, {})
         h = a.get("horse")
         if x.get("mount") and h in ON_OFF:
-            if h == "mount" and any(b.get("horse") in ("mount", "dismount", "fall") for b in A[:n]) and on == 0:
+            if h == "mount" and any(b.get("horse") in ON_OFF for b in A[:n]) and on in (0, 3):
                 raise RuntimeError(f"{who}：一个镜头里只能上一次马；下马以后再上，另开一个镜头")
             if on != (h != "mount"):
                 raise RuntimeError(f"{who}：{'已经在马上了' if on == 1 else '已经不在马上了'}，不能写 horse = \"{h}\"")
@@ -257,8 +257,11 @@ def _climbs(x, who, alone=True):
             a["_on"] = on
             if h:
                 raise RuntimeError(f"{who} 不在马上，不能写 horse = \"{h}\"；先写一段 horse = \"mount\" 上马")
-            if on == 2 and (a.get("go") or g or do != "stand" or a.get("arms")):
-                raise RuntimeError(f"{who} 摔在地上了，这个镜头里只能躺着（可以换 face、head）；要爬起来，另开一个镜头写 do = \"rise\"")
+            if on == 2 and do == "get-up" and not (a.get("go") or g or a.get("arms")):
+                on = a["_on"] = 3   # up again, where they fell
+                a["_up"] = True
+            elif on == 2 and (a.get("go") or g or do != "stand" or a.get("arms")):
+                raise RuntimeError(f"{who} 摔在地上了：接着躺（只换 face、head），或者写 do = \"get-up\" 爬起来，再做别的")
         elif x.get("mount"):
             if g:
                 raise RuntimeError(f"{who} 骑着马，不能写 gait；马怎么走写 horse = \"walk / trot / gallop\"，或者只写 go 和 move，按快慢自己选")
@@ -284,8 +287,18 @@ def _climbs(x, who, alone=True):
             if rungs % 2:
                 a["mirror"] = True   # the other foot is up
             g = None
+        elif do == "fall-off":
+            if not (n and A[n - 1].get("do") == "fall-off"):   # (written again: still lies there)
+                if last != "ladder" or not alone or rungs <= 0:
+                    raise RuntimeError(f"{who}：「fall-off」要接在往上爬的 gait = \"ladder\" 后面，写在 leaders 里")
+                a["_tied"] = True
+                if rungs % 2:
+                    a["mirror"] = True
+            g = None
+        elif n and A[n - 1].get("do") == "fall-off" and do != "get-up":
+            raise RuntimeError(f"{who} 摔在地上了：下一段写 do = \"fall-off\" 接着躺，或者 do = \"get-up\" 爬起来")
         elif last == "ladder" and g != "ladder":
-            raise RuntimeError(f"{who}：人还在梯子上，下一段只能继续写 gait = \"ladder\"（不写 steps 就是停在上面），或者 do = \"climb-over\" 翻过墙头；要做别的，另开一个镜头")
+            raise RuntimeError(f"{who}：人还在梯子上，下一段只能继续写 gait = \"ladder\"（不写 steps 就是停在上面），或者 do = \"climb-over\" 翻过墙头、do = \"fall-off\" 摔下来；要做别的，另开一个镜头")
         rungs = rungs + a.get("steps", 0) if g == "ladder" else 0
         last = g
 
@@ -304,10 +317,24 @@ def _trio(d):
     """Three people with a stretcher: the one who lies on it, the bearer in front, the bearer behind."""
     M, who, way = moves3(), d["who"], [0, 1]
     A, one = [[], [], []], lambda v, k: v[k] if isinstance(v, list) else v
+    does = [a.get("do") for a in d.get("acts", [])]
     for n, a in enumerate(d.get("acts", [])):
         if not isinstance(a.get("do"), str) or a["do"] + ".c" not in M:
             raise RuntimeError(f"三个人的 duos 只能做：{'、'.join(k[:-2] for k in M if k.endswith('.c'))}")
         g = a.get("go") or [0, 0]
+        if a["do"] != "stretcher":   # up or down
+            was, nxt = (does[n - 1] if n else None), (does[n + 1] if n + 1 < len(does) else None)
+            if any(g):
+                raise RuntimeError(f"「{a['do']}」在原地做，不写 go")
+            if a["do"] == "stretcher-up" and (was is not None or nxt not in (None, "stretcher")):
+                raise RuntimeError("「stretcher-up」放在第一段，后面只能接 stretcher")
+            if a["do"] == "stretcher-down" and (was not in (None, "stretcher") or nxt is not None):
+                raise RuntimeError("「stretcher-down」放在最后一段，前面只能是 stretcher")
+            for k in range(3):
+                A[k].append({**{f: one(a[f], k) for f in ("face", "head") if a.get(f) and one(a[f], k)}, "do": f"{a['do']}.{'abc'[k]}", "_tied": True, "secs": a.get("secs", 4)})
+            continue
+        if any(g) and {"stretcher-up", "stretcher-down"} & set(does) and (g[0] or g[1] < 0):
+            raise RuntimeError("有抬起、放下担架的镜头，go 只能写 [0, 几米]；要往别处走，用 turn 转整组人")
         way = g if any(g) else way
         if n and d["acts"][n - 1].get("go") and any(g):
             raise RuntimeError(f"「{a['do']}」走完以后只能停在原地；要接着走，把两段合成一段")
@@ -469,10 +496,10 @@ def _acting(p):
             if x.get("acts"):
                 x = {**x, "acts": [dict(a) for a in x["acts"]]}
             for a in x.get("acts", []):
-                if not str(a.get("do", "")).endswith((".a", ".b")) and not a.get("_pace"):
+                if not str(a.get("do", "")).endswith((".a", ".b", ".c")) and not a.get("_pace"):
                     _go_together(a, x.get("asset") or x.get("costume") or k)
             _climbs(x, x.get("asset") or x.get("costume") or k, k == "leaders" and not any("_base" in a for a in x.get("acts", [])))
-            L.append({**x, "acts": _stand(x["acts"])} if x.get("acts") and not any("_base" in a or str(a.get("do", "")).endswith((".a", ".b")) for a in x["acts"]) else x)
+            L.append({**x, "acts": _stand(x["acts"])} if x.get("acts") and not any("_base" in a or str(a.get("do", "")).endswith((".a", ".b", ".c")) for a in x["acts"]) else x)
         if L:
             out[k] = L
     return out
@@ -518,6 +545,12 @@ def _inside(p, notes):
             for x, z in way:
                 if z < -lane + 0.3:
                     say(n, f"走进摊子里了（{x:.1f}, {z:.1f}）：往里到 {-lane + 0.3:.1f}")
+    elif "lanes" in three:
+        edge = -max(4.8, 2.4 - min(z for _, z in first)) + 1.6
+        for n, way in at:
+            for x, z in way:
+                if z < edge:
+                    say(n, f"走进路边的沟里了（{x:.1f}, {z:.1f}）：往里到 {edge:.1f}")
 
 
 def apply(params, template, notes, seen, scene=""):
@@ -602,7 +635,23 @@ def render(ids):
 
 
 def _stamp(kind, k):
-    return hashlib.sha1(json.dumps(lib(kind)[k], ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12]
+    v = lib(kind)[k]
+    return hashlib.sha1((json.dumps(v, ensure_ascii=False, sort_keys=True) + ("3d" if v.get("three") else "")).encode()).hexdigest()[:12]
+
+
+def _portrait(k):
+    """A place for the gallery: in 3D as the shots show it, two people of the time in it for the size of things."""
+    v = lib("places")[k]
+    era = (v.get("era") or "").split()
+    who = [c for c, x in lib("costumes").items() if x["era"] in era][:2] or ["warring-commoner"]
+    who = (who * 2)[:2]
+    if not v.get("three"):
+        return "actor", {"place": k, "zoom": [1, 1], "actors": [{"costume": who[0], "acts": [{"do": "stand", "secs": 9}]}]}
+    room = v.get("room")
+    pos, look, fov, z = ([1.3, 1.9, room[1] * 0.4 + 1.2], [0, room[2] * 0.33, -2.5], 52, -0.6) if room else ([2.6, 2.2, 8.5], [0, 2.1, -3], 46, 0.4)
+    cam = {"pos": pos, "look": look, "fov": fov}
+    return "army3d", {"place": k, "leaders": [{"costume": c, "x": s * 0.8, "z": z, "turn": -s * 50, "acts": [{"do": "stand", "secs": 9}]} for c, s in zip(who, (-1, 1))],
+                      "cams": [{"t": 0, **cam}, {"t": 1, **cam}]}
 
 
 def previews(every=False):
@@ -615,14 +664,13 @@ def previews(every=False):
         return []
     tmp, jobs = Path(tempfile.mkdtemp(prefix="previews-")), []
     for kind, k in todo:
+        tpl = "actor"
         if kind == "costumes":
             par = {"mood": "day", "zoom": [2.1, 2.1], "rise": 205, "lead": 0, "actors": [{"costume": k, "acts": [{"do": "stand", "secs": 9}]}]}
-        else:   # somebody of the time stands there, for the size of things
-            era = lib("places")[k].get("era")
-            who = next((c for c, v in lib("costumes").items() if v["era"] == era), None) or "warring-commoner"
-            par = {"place": k, "zoom": [1, 1], "actors": [{"costume": who, "acts": [{"do": "stand", "secs": 9}]}]}
+        else:
+            tpl, par = _portrait(k)
         jobs.append({"id": f"{kind}-{k}", "out": str(tmp / f"{kind}-{k}.png"), "at": 0.5, "scale": 0.5,
-                     "spec": {"id": f"pv-{k}", "template": "actor", "dur": 60, "transition": "cut", "camera": {}, "overlays": [], "params": apply(par, "actor", [], {})}})
+                     "spec": {"id": f"pv-{k}", "template": tpl, "dur": 60, "transition": "cut", "camera": {}, "overlays": [], "params": apply(par, tpl, [], {})}})
     (tmp / "jobs.json").write_text(json.dumps(jobs, ensure_ascii=False), encoding="utf-8")
     subprocess.run([NODE, "scripts/render-shots.mjs", str(tmp / "jobs.json"), "--stills"], cwd=RENDER, env=node_env(), check=True, stdout=subprocess.DEVNULL)
     for kind, k in todo:

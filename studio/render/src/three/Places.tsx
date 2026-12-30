@@ -116,6 +116,27 @@ const modernGeo = (v: number) => { const c = ['#c9b8a4', '#a9b4bd', '#c98f72', '
   for (let i = 0; i < 8; i++) o.push([box(0.95, 0.05, 1.3), i % 2 ? '#f4ecdd' : a, [-3.33 + i * 0.95, 2.86, 0.68], [0.32, 0, 0]]);
   for (let y = 5; y < H - 1.2; y += 2.4) for (const x of [-2.7, 0, 2.7]) o.push([box(1.5, 1.4, 0.06), '#e8e2d8', [x, y, 0.03]], [box(1.3, 1.2, 0.08), (x + y * 3) % 2 > 1 ? '#5f7d8c' : '#7d9aa6', [x, y, 0.04]], [box(1.6, 0.1, 0.3), '#8a857e', [x, y - 0.75, 0.12]]);
   return P(o); };
+/** a yard on an old street: a rammed-earth wall with tiles on top, a gate with its own roof, the house behind. 10 wide, the wall at z = 0, the street before it */
+const yardGeo = (v: number) => {
+  const wall = ['#b8976c', '#d9cbb2', '#ab8a62'][v], TILE = '#5a5661', RIDGE = '#3f3c46', gx = [0, 1.6, -1.4][v], gw = 2, o: Col[] = [], L = -5 - (gx - gw / 2 - 0.2), Rr = 5 - (gx + gw / 2 + 0.2);
+  for (const [len, x] of [[-L, -5 - L / 2], [Rr, 5 - Rr / 2]]) { o.push([box(len, 2.3, 0.42), wall, [x, 1.15, 0]], [box(len + 0.02, 0.35, 0.5), '#8f8373', [x, 0.17, 0]], [hip(len + 0.1, 1.0, 0.34, len), TILE, [x, 2.3, 0]], [box(len, 0.1, 0.16), RIDGE, [x, 2.64, 0]]);
+    if (v !== 1) for (let y = 0.6; y < 2.2; y += 0.32) o.push([box(len, 0.022, 0.43), '#957550', [x, y, 0]]); }
+  for (const s of [-1, 1]) o.push([box(0.26, 2.9, 0.5), '#6e4030', [gx + s * (gw / 2 + 0.07), 1.45, 0]], [box(0.34, 0.3, 0.7), '#8f8b84', [gx + s * (gw / 2 + 0.07), 0.15, 0.1]]);
+  o.push([box(gw + 0.9, 0.3, 0.5), '#5e3628', [gx, 2.72, 0]], [hip(gw + 2.3, 2.7, 0.95, gw + 0.5), TILE, [gx, 2.92, 0]], [box(gw + 2.2, 0.09, 2.6), '#45424c', [gx, 2.92, 0]], [box(gw + 0.6, 0.18, 0.22), RIDGE, [gx, 3.9, 0]], [box(gw + 0.5, 0.16, 1.5), '#a59c8f', [gx, 0.08, 0.75]]);
+  if (v === 2) o.push(...[-1, 1].map((s): Col => [box(0.95, 2.5, 0.07), '#7a3a2a', [gx + s * (gw / 2 - 0.1), 1.35, -0.5], [0, s * 1.35, 0]]), [box(gw, 2.6, 0.05), '#6b5a48', [gx, 1.3, -2.6]]);   // stands open: the screen wall inside
+  else o.push(...[-1, 1].flatMap((s): Col[] => [[box(gw / 2 - 0.02, 2.5, 0.09), '#6b3226', [gx + s * gw / 4, 1.32, -0.05]], [new THREE.TorusGeometry(0.075, 0.014, 5, 14), '#b08a48', [gx + s * 0.22, 1.3, 0.02]], [box(gw / 2 - 0.1, 0.09, 0.03), '#4a221a', [gx + s * gw / 4, 2.1, 0.0]], [box(gw / 2 - 0.1, 0.09, 0.03), '#4a221a', [gx + s * gw / 4, 0.6, 0.0]]]));
+  const hx = [-0.6, 0.4, 0.8][v], hw = [7.6, 6.6, 8.2][v];
+  o.push([box(hw, 3.1, 4.4), '#cdb896', [hx, 1.55, -7]], [box(hw + 0.05, 0.3, 0.1), '#6b4632', [hx, 2.95, -4.78]], ...[-0.5, -0.17, 0.17, 0.5].map((u): Col => [box(0.2, 3.1, 0.12), '#7d3a2c', [hx + u * hw * 0.98, 1.55, -4.76]]), [hip(hw + 1.6, 6.4, 2.1, hw * 0.66), TILE, [hx, 3.1, -7]], [box(hw + 1.5, 0.1, 6.3), '#45424c', [hx, 3.1, -7]], [box(hw * 0.68, 0.24, 0.28), RIDGE, [hx, 5.24, -7]]);
+  return P(o);
+};
+const oldTree = () => P([[cyl(0.13, 0.24, 2.7, 8), '#6b5140', [0, 1.35, 0], [0, 0, 0.05]], [cyl(0.06, 0.11, 1.5, 6), '#6b5140', [0.42, 3.0, 0.1], [0.1, 0, -0.75]], [cyl(0.06, 0.1, 1.4, 6), '#6b5140', [-0.45, 3.0, -0.1], [0, 0, 0.8]], [new THREE.IcosahedronGeometry(1.45, 1), '#7d9a58', [0, 4.35, 0], [0, 0, 0], [1.1, 0.8, 1.1]], [new THREE.IcosahedronGeometry(1.05, 1), '#8aa864', [1.1, 3.75, 0.3], [0, 0, 0], [1, 0.75, 1]], [new THREE.IcosahedronGeometry(1.0, 1), '#6f8c4e', [-1.1, 3.8, -0.2], [0, 0, 0], [1, 0.75, 1]], [new THREE.IcosahedronGeometry(0.8, 1), '#94b06c', [0.2, 4.1, 1.0], [0, 0, 0], [1, 0.7, 1]]]);
+const wellGeo = () => { const o: Col[] = [[box(1.9, 0.12, 1.9), '#9a9186', [0, 0.06, 0]], [cyl(0.36, 0.36, 0.02, 14), '#1d2226', [0, 0.45, 0]]];
+  for (const s of [-1, 1]) { o.push([box(1.1, 0.55, 0.16), '#a89f92', [0, 0.38, s * 0.47]], [box(0.16, 0.55, 1.1), '#b3aa9c', [s * 0.47, 0.38, 0]], [cyl(0.05, 0.06, 2.0, 7), '#6b4632', [s * 0.72, 1.1, 0]]); }
+  o.push([cyl(0.09, 0.09, 1.2, 10), '#8a5a30', [0, 1.75, 0], [0, 0, Math.PI / 2]], [cyl(0.03, 0.03, 1.6, 6), '#5a3a20', [0, 1.75, 0], [0, 0, Math.PI / 2]], [cyl(0.01, 0.01, 0.95, 5), '#d9c79a', [0.1, 1.27, 0.09]], [cyl(0.14, 0.11, 0.24, 10), '#7a5236', [0.1, 0.72, 0.09]], [box(0.05, 0.4, 0.05), '#5a3a20', [0.84, 1.6, 0]]); return P(o); };
+/** a cart with two wheels, shafts on the ground */
+const cartGeo = () => { const W = '#8a6242', K = '#5a3a28', o: Col[] = [[box(1.7, 0.09, 1.15), W, [0, 0.86, 0], [0, 0, 0.14]], ...[-1, 1].flatMap((s): Col[] => [[box(1.7, 0.36, 0.05), W, [0, 1.06, s * 0.55], [0, 0, 0.14]], [cyl(0.035, 0.045, 2.9, 7), K, [-1.55, 0.5, s * 0.42], [0, 0, Math.PI / 2 - 0.36 + 0.02]]]), [cyl(0.05, 0.05, 1.6, 8), K, [0.05, 0.7, 0], [Math.PI / 2, 0, 0]]];
+  for (const s of [-1, 1]) { o.push([new THREE.TorusGeometry(0.64, 0.05, 6, 26), K, [0.05, 0.7, s * 0.74]], [cyl(0.11, 0.11, 0.2, 10), K, [0.05, 0.7, s * 0.74], [Math.PI / 2, 0, 0]]); for (let i = 0; i < 8; i++) o.push([box(0.04, 1.26, 0.04), W, [0.05, 0.7, s * 0.74], [0, 0, i * Math.PI / 8]]); }
+  for (const [x, z, r, y] of [[0.35, 0.2, 0.24, 1.2], [0.4, -0.25, 0.22, 1.2], [-0.15, 0, 0.25, 1.12]]) o.push([new THREE.SphereGeometry(r, 9, 7), '#c9b083', [x, y, z], [0, 0, 0.2], [1.15, 0.85, 1]]); return P(o); };
 const carGeo = (c: string) => { const cab = box(2.2, 0.62, 1.5), p = cab.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setX(i, p.getX(i) * 0.72); cab.computeVertexNormals(); const win = cab.clone(); win.scale(0.93, 0.8, 1.02);
   const o: Col[] = [[box(4.2, 0.62, 1.72), c, [0, 0.66, 0]], [box(3.9, 0.2, 1.74), '#2b2d33', [0, 0.38, 0]], [cab, c, [-0.15, 1.27, 0]], [win, '#35505e', [-0.15, 1.27, 0]], [box(0.09, 0.62, 1.55), c, [-0.15, 1.27, 0]], [box(0.05, 0.16, 1.3), '#fff3c8', [2.1, 0.75, 0]], [box(0.05, 0.14, 1.4), '#c0392b', [-2.1, 0.78, 0]]];
   for (const x of [-1.3, 1.3]) for (const z of [-0.8, 0.8]) o.push([cyl(0.35, 0.35, 0.24, 14), '#1f2024', [x, 0.35, z], [Math.PI / 2, 0, 0]], [cyl(0.18, 0.18, 0.26, 10), '#b9bdc2', [x, 0.35, z], [Math.PI / 2, 0, 0]]); return P(o); };
@@ -212,10 +233,11 @@ export const RoomParts: React.FC<{kinds: string[]; room: Room; f: number; flag: 
 
 /** a street runs left and right behind the people, another row of houses stands behind the camera. lane = how far the front of the stalls is from the middle */
 export const StreetParts: React.FC<{kinds: string[]; e: Ext; f: number}> = ({kinds, e, f}) => {
-  const has = (k: string) => kinds.includes(k), old = has('shops'), now = has('blocks');
+  const has = (k: string) => kinds.includes(k), old = has('shops'), now = has('blocks'), yards = has('lanes'), side = Math.max(4.8, -e.z0 + 2.4), over = Math.max(11, e.z1 + 6);
   const lane = Math.max(3.4, -e.z0 + 1.4), near = Math.max(11.5, e.z1 + 6);
   const G = useMemo(() => ({shops: old ? [0, 1, 2].map(shopGeo) : [], stalls: old ? [0, 1, 2].map(stallGeo) : [], signs: old ? ['#a8452e', '#3f6f7a', '#c08a34'].map(signGeo) : [], tower: old ? towerGeo() : null, blocks: now ? [0, 1, 2, 3].map(modernGeo) : [], cars: now ? ['#c8503f', '#e8e4da', '#3f6f8a', '#e0a63c'].map(carGeo) : [], tree: now ? treeGeo() : null, post: now ? postGeo() : null,
-    far: now ? P([[box(9, 1, 9), '#9fb0bc', [0, 0.5, 0]]]) : null}), [old, now]);
+    yard: yards ? [0, 1, 2].map(yardGeo) : [], oldtree: yards ? oldTree() : null, well: yards ? wellGeo() : null, cart: yards ? cartGeo() : null, plank: yards ? P([[box(2.2, 0.07, 1.15), '#8a6a4a', [0, 0.045, 0]]]) : null,
+    far: now ? P([[box(9, 1, 9), '#9fb0bc', [0, 0.5, 0]]]) : null}), [old, now, yards]);
   const at = useMemo(() => {
     const row = <T,>(n: number, make: (i: number) => T) => Array.from({length: 2 * n + 1}, (_, i) => make(i - n)), pick = (L: (It & {v: number})[], v: number) => L.filter((x) => x.v === v), mod = (a: number, b: number) => ((a % b) + b) % b, r = rng(9);
     const zs = -lane - 5.2, houses = row(7, (i) => i).flatMap((i) => [...(i === 1 ? [] : [{x: i * 6.7 - 1.6, z: zs, v: mod(i * 2, 3)}]), {x: i * 6.7 + 1.4, z: near + 2.6, ry: Math.PI, v: mod(i + 1, 3)}, ...(Math.abs(i - 1) > 1 ? [{x: i * 6.7 - 3.4, z: zs - 9.5, v: mod(i, 3)}] : [])]).concat([[-1, 0.4], [1, 10.4]].flatMap(([s, x]) => [{x, z: zs - 7.6, ry: -s * Math.PI / 2, v: 1}, {x: x + s * 0.4, z: zs - 14.6, ry: -s * Math.PI / 2, v: 0}]));   // a side street at i = 1: the tower stands at its end
@@ -224,8 +246,11 @@ export const StreetParts: React.FC<{kinds: string[]; e: Ext; f: number}> = ({kin
     const curb = -Math.max(3, -e.z0 + 1.2), far = curb - 7.6 - 3, blocks = row(8, (i) => i).flatMap((i) => [{x: i * 8.3 + 1.5, z: far, v: mod(i * 3 + 1, 4)}, {x: i * 8.3, z: near + 2.5, ry: Math.PI, v: mod(i, 4)}]);
     const trees = row(6, (i) => ({x: i * 9 + 5, z: far + 2, s: 0.95 + r() * 0.2})), posts = row(4, (i) => ({x: i * 15 - 4.6, z: curb + 0.45}));
     const sky = Array.from({length: 34}, (_, i) => ({x: (i - 17) * 13 + r() * 6, z: far - 34 - r() * 60, h: 14 + r() * 30}));
-    return {houses, stalls, signs, blocks, trees, posts, sky, curb, far, pick};
-  }, [lane, near, e.z0]);
+    // yards: walls on both sides, a lane between two of them; before each gate a plank over the ditch
+    const gate = [0, 1.6, -1.4], yard = row(8, (i) => i).flatMap((i) => { const x = i * 10 + (i > 0 ? 2.6 : 0) - 1, v = mod(i * 2, 3); return [{x, z: -side, v}, {x: x - 3, z: over, ry: Math.PI, v: mod(i + 1, 3)}, {x, z: -side - 17, v: mod(i + 2, 3)}]; });
+    const planks = yard.filter((b) => b.z > -side - 1).map((b) => ({x: b.x + (b.ry ? -1 : 1) * gate[b.v], z: b.ry ? over - 1.2 : -side + 1.2})), oldtrees = row(8, (i) => i).flatMap((i) => [{x: i * 10 + 4.8 + r(), z: -side + 2.05, ry: r() * 6, s: 0.9 + r() * 0.3}, {x: i * 10 - 2 + r(), z: over - 2.1, ry: r() * 6, s: 0.9 + r() * 0.3}, {x: i * 10 + 1 + r() * 3, z: -side - 3.2, ry: r() * 6, s: 0.8 + r() * 0.3}]).filter((b) => b.z < 0 || Math.abs(b.x) > 6);   // (no tree right before the camera)
+    return {yard, planks, oldtrees, houses, stalls, signs, blocks, trees, posts, sky, curb, far, pick};
+  }, [lane, near, side, over, e.z0]);
   const lane3 = now ? at.curb - 3.8 : 0, L = 90;
   return <group>
     {old && <><mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, (near - lane - 2.6) / 2]} receiveShadow><planeGeometry args={[110, near + lane + 2.6]} /><meshStandardMaterial color="#bfa57e" roughness={1} /></mesh>
@@ -233,6 +258,14 @@ export const StreetParts: React.FC<{kinds: string[]; e: Ext; f: number}> = ({kin
       <Inst geo={G.tower!} items={[{x: 5.4, z: -lane - 21}]} /></>}
     {has('stalls') && G.stalls.map((g, v) => <Inst key={v} geo={g} items={at.pick(at.stalls, v)} />)}
     {has('signs') && G.signs.map((g, v) => <Inst key={v} geo={g} items={at.pick(at.signs, v).map((b, i) => ({...b, ry: Math.sin(f * 0.05 + i * 2 + v) * 0.08}))} />)}
+    {yards && <>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, (over - side) / 2]} receiveShadow><planeGeometry args={[190, over + side]} /><meshStandardMaterial color="#c2a97f" roughness={1} /></mesh>
+      {[-side + 1.2, over - 1.2].map((z) => <React.Fragment key={z}><mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, z]}><planeGeometry args={[190, 0.62]} /><meshStandardMaterial color="#5b4a38" roughness={1} /></mesh>{[-0.36, 0.36].map((d) => <mesh key={d} position={[0, 0.03, z + d]} receiveShadow><boxGeometry args={[190, 0.07, 0.11]} /><meshStandardMaterial color="#a08c70" roughness={1} /></mesh>)}</React.Fragment>)}
+      {[-1.1, 0.9].map((d) => <mesh key={'r' + d} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.016, 1.6 + d]} receiveShadow><planeGeometry args={[190, 0.3]} /><meshStandardMaterial color="#ae946b" roughness={1} /></mesh>)}
+      {G.yard.map((g, v) => <Inst key={v} geo={g} items={at.pick(at.yard, v)} />)}
+      <Inst geo={G.plank!} items={at.planks} /><Inst geo={G.oldtree!} items={at.oldtrees} />
+      {has('well') && <Inst geo={G.well!} items={[{x: -6.2, z: -side + 2.9, ry: 0.15}]} />}
+      {has('cart') && <Inst geo={G.cart!} items={[{x: 5.6, z: -side + 3.0, ry: 0.25}]} />}</>}
     {now && <>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]} receiveShadow><planeGeometry args={[260, 200]} /><meshStandardMaterial color="#b9b6ae" roughness={1} /></mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, lane3]} receiveShadow><planeGeometry args={[260, 7.6]} /><meshStandardMaterial color="#565a60" roughness={1} /></mesh>

@@ -50,7 +50,14 @@ climbs("已经在马上", {"mount": "horse", "acts": [{"horse": "mount"}, {"hors
 climbs("只能上一次", {"mount": "horse", "acts": [{"horse": "dismount"}, {"horse": "mount"}]})
 climbs("不在马上", {"mount": "horse", "acts": [{"horse": "dismount"}, {"horse": "rear"}]})
 climbs("至少要", {"mount": "horse", "acts": [{"horse": "mount", "secs": 1}]})
-climbs("躺着", {"mount": "horse", "acts": [{"horse": "fall"}, {"do": "bow"}]})
+climbs("get-up", {"mount": "horse", "acts": [{"horse": "fall"}, {"do": "bow"}]})
+up = {"mount": "horse", "acts": [{"horse": "fall"}, {}, {"do": "get-up", "secs": 5}, {"do": "stand"}, {"go": [1, 0], "gait": "limp"}]}
+climbs("", up)
+assert [a.get("_on") for a in up["acts"]] == [2, 2, 3, 3, 3] and up["acts"][2]["_up"], "up again where they fell"
+climbs("只能上一次", {"mount": "horse", "acts": [{"horse": "fall"}, {"do": "get-up"}, {"horse": "mount"}]})
+climbs("", {"acts": [{"gait": "ladder", "steps": 5}, {"do": "fall-off"}, {"do": "fall-off"}, {"do": "get-up"}, {"do": "bow"}]})
+climbs("往上爬", {"acts": [{"gait": "ladder"}, {"do": "fall-off"}]})
+climbs("摔在地上", {"acts": [{"gait": "ladder", "steps": 5}, {"do": "fall-off"}, {"do": "bow"}]})
 climbs("", {"acts": [{"gait": "ladder", "steps": 5}, {"do": "climb-over"}, {"do": "cheer"}]})
 climbs("climb-over", {"acts": [{"do": "climb-over"}]})
 L = cards._duo({"who": WHO, "acts": [{"do": "piggyback-up", "secs": 3.1}, {"do": "piggyback", "go": [0, 3], "secs": 5}, {"do": "piggyback-down", "secs": 3.1}, {"do": "talk"}]}, 0)
@@ -79,6 +86,19 @@ assert not placed("战国·朝堂", {"acts": [{"go": [0, 12]}]}), "out by the do
 assert "台上的案" in placed("战国·朝堂", {"x": 0, "z": -5.5})
 assert "书案" in placed("汉·书房", {"x": 0.2, "z": 0, "turn": 180, "acts": [{"go": [0, 2.8]}]})
 assert "摊子" in placed("古代·市集", {"turn": 180, "acts": [{"go": [0, 5]}]})
+assert "沟里" in placed("古代·街巷", {"turn": 180, "acts": [{"go": [0, 4]}]})
+assert not placed("古代·街巷", {"z": -0.6, "turn": 90, "acts": [{"go": [0, 9]}]})
 assert not placed("现代·街道", {"turn": 180, "acts": [{"go": [0, 5]}]})
 print("✔ rooms and streets")
+three = lambda *acts: cards._duo({"who": [*WHO, {"costume": "c"}], "acts": [dict(a) for a in acts]}, 0)   # noqa: E731
+L = three({"do": "stretcher-up", "secs": 2.8}, {"do": "stretcher", "go": [0, 2], "secs": 4}, {"do": "stretcher-down", "secs": 2.8})
+assert [x["acts"][0]["do"] for x in L] == ["stretcher-up.a", "stretcher-up.b", "stretcher-up.c"] and all(x["acts"][2]["_tied"] for x in L)
+for word, acts in (("第一段", [{"do": "stretcher", "go": [0, 2]}, {"do": "stretcher-up"}]), ("最后一段", [{"do": "stretcher-down"}, {"do": "stretcher"}]), ("turn", [{"do": "stretcher-up"}, {"do": "stretcher", "go": [2, 0]}])):
+    try:
+        three(*acts)
+    except RuntimeError as e:
+        assert word in str(e), e
+        print(f"✔ refused: {word}")
+    else:
+        raise AssertionError(f"not refused: {word}")
 print("all passed")

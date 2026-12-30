@@ -130,6 +130,21 @@ three = ["mountains", "shops", "stalls", "signs"]
 source = "市中列肆摆摊见汉代市井画像砖"
 guess = "棚子、幌子和货物的样子；幌子上不写字"
 
+[old-street]
+zh = "古代·街巷"
+en = "Old residential street"
+era = "汉 唐"
+sky = "dawn"
+sky3 = "day"
+ground = ["#b49a74", "#6b573f"]
+layers = [
+  {kind = "house", depth = 0.5, every = 640, s = 0.95},
+  {kind = "roundtree", depth = 0.72, every = 620, s = 1.1},
+]
+three = ["mountains", "lanes", "well", "cart"]
+source = "夯土院墙临街、路边有排水沟、坊内大街宽约十一米：唐长安布政坊发掘"
+guess = "院门、屋顶、街树、水井和车的样子与位置；墙高没有查到实测数"
+
 [study]
 zh = "汉·书房"
 en = "Han study"

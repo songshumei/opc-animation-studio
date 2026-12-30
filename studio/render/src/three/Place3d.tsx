@@ -65,7 +65,7 @@ export const Place3d: React.FC<{kinds: string[]; R: number; f: number; flag: str
   const mc = useMemo(() => new THREE.Color(haze).multiplyScalar(0.7), [haze]);
   if (room) return <RoomParts kinds={kinds} room={room} f={f} flag={flag} colors={colors} open={open} />;
   return <group>
-    {(has('shops') || has('blocks')) && <StreetParts kinds={kinds} e={e} f={f} />}
+    {(has('shops') || has('blocks') || has('lanes')) && <StreetParts kinds={kinds} e={e} f={f} />}
     {has('mountains') && at.mts.map((m, i) => <mesh key={i} position={[m.x, m.y!, m.z]} rotation={[0, m.ry!, 0]} scale={[m.w, m.h, m.w]} geometry={G.mt}><meshBasicMaterial color={mc} fog={false} /></mesh>)}
     {has('palisade') && <Instances geo={G.fence} items={at.fence} />}
     {has('towers') && <Instances geo={G.tower} items={at.tw} />}
