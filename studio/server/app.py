@@ -41,6 +41,9 @@ async def require_login(request: Request, call_next):
     r = await call_next(request)
     if path == "/" and (tok := request.cookies.get(COOKIE)):   # each visit: the login lasts on from here
         _keep(r, request, tok)
+    # only for who is logged in: a proxy in front (Cloudflare keeps pictures and videos by itself) must not store it
+    cc = r.headers.get("cache-control", "").replace("public, ", "")
+    r.headers["Cache-Control"] = f"private, {cc}" if cc else "private"
     return r
 
 
@@ -76,7 +79,7 @@ def login_page():
 
 @app.post("/api/login")
 def api_login(request: Request, body: dict = Body(...)):
-    ip = request.client.host if request.client else "?"
+    ip = auth.address(request)
     tok = auth.login(str(body.get("name", "")), str(body.get("password", ""))[:200], ip)
     if not tok:
         wait = auth.locked(ip)
@@ -109,7 +112,7 @@ def change_password(request: Request, body: dict = Body(...)):
     if len(new) < 10:
         raise HTTPException(400, "新密码至少 10 位")
     auth.set_password(u["name"], new)  # also signs out every session of this user
-    tok = auth.login(u["name"], new, request.client.host if request.client else "?")
+    tok = auth.login(u["name"], new, auth.address(request))
     r = JSONResponse({"ok": True})
     _keep(r, request, tok)
     return r

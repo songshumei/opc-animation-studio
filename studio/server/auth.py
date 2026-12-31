@@ -35,6 +35,25 @@ _fails: dict[str, list[float]] = {}
 _NOBODY = hash_pw(secrets.token_hex(8))   # an unknown name takes as long as a wrong password
 
 
+# Cloudflare's own addresses (https://www.cloudflare.com/ips/, 2026-12-31): only from these is the visitor's address believed
+CLOUDFLARE = [ipaddress.ip_network(n) for n in (
+    "173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 "
+    "188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 "
+    "2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32").split()]
+
+
+def address(request) -> str:
+    """Where a visitor really comes from, also with Cloudflare in front."""
+    ip = request.client.host if request.client else "?"
+    try:
+        a = ipaddress.ip_address(ip)
+        if any(a in n for n in CLOUDFLARE if n.version == a.version):
+            return str(ipaddress.ip_address(request.headers.get("cf-connecting-ip", ip)))
+    except ValueError:
+        pass
+    return ip
+
+
 def _net(ip: str) -> str:
     """The address wrong passwords are counted for (IPv6: the whole /64, one customer has all of it)."""
     try:
