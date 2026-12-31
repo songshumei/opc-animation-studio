@@ -124,7 +124,9 @@ fi
 # 2. the code: a git clone, so running this again updates it
 if [ -d "$DIR/.git" ]; then
   say "2/4 更新代码"
-  git -C "$DIR" pull --ff-only || die "更新失败：$DIR 里的程序文件被改动过？"
+  # in two steps, so that a network fault is not blamed on changed files
+  git -C "$DIR" fetch origin || die "连不上 GitHub（网络，或者 git 设置的代理没有打开）。程序文件没有动过，好了再运行一次更新"
+  git -C "$DIR" merge --ff-only '@{u}' || die "更新失败：$DIR 里的程序文件被改动过？"
 else
   [ -e "$DIR" ] && [ -n "$(ls -A "$DIR" 2>/dev/null | grep -v '^\.tools$')" ] && die "$DIR 已经存在而且不是空的。再运行一次安装，换一个文件夹"
   say "2/4 下载 Animation Studio → $DIR"

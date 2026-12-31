@@ -144,7 +144,14 @@ function Run-Python { $rest = @($py | Select-Object -Skip 1) + $args; & $py[0] @
 # 2. the code: a git clone, so running this again updates it
 if (Test-Path (Join-Path $Dir '.git')) {
   Say '2/4 更新代码'
-  git -C $Dir pull --ff-only
+  # in two steps, so that a network fault is not blamed on changed files
+  git -C $Dir fetch origin
+  if ($LASTEXITCODE) {
+    $proxy = $env:HTTPS_PROXY; if (-not $proxy) { $proxy = git -C $Dir config --get-urlmatch http.proxy $GitUrl }
+    if ($proxy) { Die "连不上 GitHub。git 设置了代理 ${proxy}：先打开代理软件，再运行一次更新" }
+    Die '连不上 GitHub（网络？）。程序文件没有动过，网络好了再运行一次更新'
+  }
+  git -C $Dir merge --ff-only '@{u}'
   if ($LASTEXITCODE) { Die "更新失败：$Dir 里的程序文件被改动过？" }
 } else {
   if ((Test-Path $Dir) -and (Get-ChildItem -Force $Dir | Where-Object { $_.Name -ne '.tools' })) { Die "$Dir 已经存在而且不是空的。再运行一次安装，换一个文件夹" }
