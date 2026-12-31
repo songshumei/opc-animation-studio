@@ -229,7 +229,21 @@ export function jobLabel(j: Job) {
 export function Jobs() {
   const s = useStore();
   // two blocks (2026-12-15, 用户：排队的和已经完成的分开): running + waiting on top, finished (done / failed / cancelled) below, foldable
-  const active = s.jobs.filter((j) => j.state === 'running' || j.state === 'queued');
+  const running = s.jobs.filter((j) => j.state === 'running');
+  // the waiting ones, top to bottom as they will run. A move shows at once; the server's list takes over when it comes
+  const [moved, setMoved] = useState<{jobs: Job[]; ids: number[]} | null>(null);
+  const [drag, setDrag] = useState<{id: number; at: number} | null>(null);   // at: the gap it would drop into (0 = top)
+  let queued = s.jobs.filter((j) => j.state === 'queued');
+  if (moved?.jobs === s.jobs) queued = moved.ids.map((id) => queued.find((j) => j.id === id)!).filter(Boolean);
+  const active = [...running, ...queued];
+  const place = (id: number, at: number) => {
+    const from = queued.findIndex((j) => j.id === id);
+    if (from < 0 || at === from || at === from + 1) return;
+    const ids = queued.map((j) => j.id).filter((x) => x !== id);
+    ids.splice(at > from ? at - 1 : at, 0, id);
+    setMoved({jobs: s.jobs, ids});
+    api.post(`/api/jobs/${id}/move`, {after: ids[ids.indexOf(id) - 1] ?? null}).catch((e) => (setMoved(null), errToast(e)));
+  };
   const finished = s.jobs.filter((j) => j.state !== 'running' && j.state !== 'queued');
   const [foldDone, setFoldDone] = useState(() => localStorage.getItem('jobs-fold-done') === '1');
   const fold = () => setFoldDone((v) => (localStorage.setItem('jobs-fold-done', v ? '0' : '1'), !v));
@@ -239,18 +253,34 @@ export function Jobs() {
       <div className="view-body">
         <div className="job-group">{tx('进行中 / 排队')}{active.length ? `（${active.length}）` : ''}</div>
         {active.length === 0 && <div className="dim" style={{padding: '4px 20px 8px'}}>{tx('没有正在进行或排队的任务')}</div>}
-        {active.map(jobCard)}
+        {running.map((j) => jobCard(j))}
+        <div onDragLeave={(ev) => { if (drag && !ev.currentTarget.contains(ev.relatedTarget as globalThis.Node)) setDrag({...drag, at: -1}); }}>
+          {queued.map((j, i) => (
+            <div key={j.id} draggable={queued.length > 1}
+              className={`job-slot ${queued.length > 1 ? 'can' : ''} ${drag?.id === j.id ? 'dragging' : ''} ${drag?.at === i ? 'before' : ''} ${drag?.at === i + 1 && i === queued.length - 1 ? 'after' : ''}`}
+              onDragStart={(ev) => { ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', String(j.id)); setDrag({id: j.id, at: -1}); }}
+              onDragOver={(ev) => {
+                if (!drag) return;
+                ev.preventDefault();
+                const b = ev.currentTarget.getBoundingClientRect(), at = ev.clientY < b.top + b.height / 2 ? i : i + 1;
+                if (at !== drag.at) setDrag({...drag, at});
+              }}
+              onDrop={(ev) => { ev.preventDefault(); if (drag && drag.at >= 0) place(drag.id, drag.at); setDrag(null); }}
+              onDragEnd={() => setDrag(null)}>
+              {jobCard(j, queued.length > 1 ? {up: i > 0 ? () => place(j.id, i - 1) : undefined, down: i < queued.length - 1 ? () => place(j.id, i + 2) : undefined} : undefined)}
+            </div>))}
+        </div>
         <div className="job-group clickable" onClick={fold} title={tx('点一下折叠 / 展开')}>
           <i className={`codicon codicon-chevron-${foldDone ? 'right' : 'down'}`} />{tx('已完成')}{finished.length ? `（${finished.length}）` : ''}
         </div>
         {!foldDone && finished.length === 0 && <div className="dim" style={{padding: '4px 20px 8px'}}>{tx('还没有完成的任务')}</div>}
-        {!foldDone && finished.map(jobCard)}
+        {!foldDone && finished.map((j) => jobCard(j))}
       </div>
     </section>
   );
 }
 
-function jobCard(j: Job) {
+function jobCard(j: Job, move?: {up?: () => void; down?: () => void}) {
           const prog = jobProg(j);
           return (
             <div className="job" key={j.id}>
@@ -258,7 +288,10 @@ function jobCard(j: Job) {
                 <i className={`codicon ${j.state === 'running' ? 'codicon-loading codicon-modifier-spin' : j.state === 'queued' ? 'codicon-clock' : j.state === 'done' ? 'codicon-pass' : j.state === 'failed' ? 'codicon-error' : 'codicon-circle-slash'}`}
                   style={{color: j.state === 'failed' ? 'var(--err)' : j.state === 'done' ? 'var(--ok)' : undefined}} />
                 <span className="label">{jobLabel(j)}</span>
-                {j.state === 'queued' && <button className="icon-btn" title={tx('下一个就做它')} onClick={() => api.post(`/api/jobs/${j.id}/bump`).catch(errToast)}><i className="codicon codicon-arrow-up" /></button>}
+                {move && <>
+                  <button className="icon-btn" disabled={!move.up} title={tx('往上挪一个（也可以拖动）')} onClick={move.up}><i className="codicon codicon-arrow-up" /></button>
+                  <button className="icon-btn" disabled={!move.down} title={tx('往下挪一个（也可以拖动）')} onClick={move.down}><i className="codicon codicon-arrow-down" /></button>
+                </>}
                 {(j.state === 'queued' || j.state === 'running') && <button className="icon-btn" title={tx('取消')} onClick={() => api.post(`/api/jobs/${j.id}/cancel`).catch(errToast)}><i className="codicon codicon-close" /></button>}
               </div>
               <div className="sub">

@@ -899,10 +899,12 @@ def api_cancel(jid: int, request: Request):
     return {"ok": jobs.cancel(jid)}
 
 
-@app.post("/api/jobs/{jid}/bump")
-def api_bump(jid: int, request: Request):
+@app.post("/api/jobs/{jid}/move")
+def api_move(jid: int, request: Request, body: dict = Body(...)):
+    """after = the waiting job it goes behind (null: first)."""
     actor(request)
-    jobs.bump(jid)
+    after = body.get("after")
+    jobs.move(jid, int(after) if after else None)
     return {"ok": True}
 
 

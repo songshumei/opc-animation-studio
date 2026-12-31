@@ -32,6 +32,10 @@ _wake = threading.Event()
 
 # ---------------- queue ----------------
 
+# the order waiting jobs run in, and the list shows them in (until 2026-12-31 the list showed equal priorities backwards)
+ORDER = "priority, COALESCE(ord, id), id"
+
+
 def enqueue(kind, project, episode, args=None, actor="系统", priority=None):
     args = args or {}
     # don't stack identical work: merge shot lists into a queued job of the same kind
@@ -54,8 +58,8 @@ def enqueue(kind, project, episode, args=None, actor="系统", priority=None):
 
 
 def list_jobs(limit=40):
-    rows = db.q("SELECT * FROM jobs ORDER BY CASE state WHEN 'running' THEN 0 WHEN 'queued' THEN 1 ELSE 2 END, "
-                "CASE WHEN state='queued' THEN priority ELSE 0 END, id DESC LIMIT ?", limit)
+    rows = db.q("SELECT * FROM jobs WHERE state='running'") + db.q(f"SELECT * FROM jobs WHERE state='queued' ORDER BY {ORDER}")
+    rows += db.q("SELECT * FROM jobs WHERE state NOT IN ('running', 'queued') ORDER BY COALESCE(finished, created) DESC, id DESC LIMIT ?", limit)
     for r in rows:
         r["args"] = json.loads(r["args"] or "{}")
         r["progress"] = json.loads(r["progress"]) if r["progress"] else None
@@ -76,9 +80,23 @@ def cancel(jid):
     return True
 
 
-def bump(jid):
-    """Run this job next."""
-    db.run("UPDATE jobs SET priority=0 WHERE id=? AND state='queued'", jid)
+_move_lock = threading.Lock()
+
+
+def move(jid, after=None):
+    """Put a waiting job right behind another waiting one; after=None, or one that is no longer waiting: first.
+    It takes its new neighbour's priority, so any job can stand anywhere; jobs added later still go to their usual place."""
+    with _move_lock:
+        rest = [r for r in db.q(f"SELECT id, priority, COALESCE(ord, id) AS ord FROM jobs WHERE state='queued' ORDER BY {ORDER}") if r["id"] != jid]
+        k = next((i for i, r in enumerate(rest) if r["id"] == after), None)
+        if rest:
+            a = rest[0] if k is None else rest[k]
+            if k is None:
+                o = a["ord"] - 1
+            else:
+                n = rest[k + 1] if k + 1 < len(rest) else None
+                o = (a["ord"] + n["ord"]) / 2 if n and n["priority"] == a["priority"] else a["ord"] + 0.5
+            db.run("UPDATE jobs SET priority=?, ord=? WHERE id=? AND state='queued'", a["priority"], o, jid)
     hub.publish({"type": "jobs"})
 
 
@@ -383,7 +401,7 @@ def _run(job):
 def worker():
     db.run("UPDATE jobs SET state='failed', error='服务重启时中断' WHERE state='running'")
     while True:
-        job = db.one("SELECT * FROM jobs WHERE state='queued' ORDER BY priority, id LIMIT 1")
+        job = db.one("SELECT * FROM jobs WHERE state='queued' ORDER BY " + ORDER + " LIMIT 1")
         if not job:
             _wake.wait(5)
             _wake.clear()

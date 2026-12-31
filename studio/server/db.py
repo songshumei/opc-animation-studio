@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user TEXT NOT NULL,
 CREATE TABLE IF NOT EXISTS jobs (
   id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, project TEXT, episode TEXT, args TEXT,
   priority INTEGER NOT NULL DEFAULT 50, state TEXT NOT NULL DEFAULT 'queued',  -- queued | running | done | failed | cancelled
-  actor TEXT, created REAL NOT NULL, started REAL, finished REAL, progress TEXT, error TEXT);
+  actor TEXT, created REAL NOT NULL, started REAL, finished REAL, progress TEXT, error TEXT,
+  ord REAL);   -- place among jobs of the same priority (none: the id), see jobs.move
 CREATE TABLE IF NOT EXISTS ops (
   id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL NOT NULL, actor TEXT NOT NULL, via TEXT NOT NULL,
   op TEXT NOT NULL, target TEXT, detail TEXT, commit_sha TEXT);
@@ -39,6 +40,8 @@ def conn():
             if not _ready:
                 c.execute("PRAGMA journal_mode=WAL")
                 c.executescript(SCHEMA)
+                if "ord" not in {r["name"] for r in c.execute("PRAGMA table_info(jobs)")}:   # a database from before 2026-12-31
+                    c.execute("ALTER TABLE jobs ADD COLUMN ord REAL")
                 _ready = True
         _local.c = c
     return c
