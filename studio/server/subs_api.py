@@ -1,7 +1,7 @@
 """字幕文件 (YouTube CC): .srt per language, timed from the narration (the same timeline the video uses).
 
   GET /api/episodes/<p>/<e>/subtitles            -> {count, missing: {en: [line ids without a translation]}, nosub_url, nosub_time}
-  GET /api/episodes/<p>/<e>/subtitles.srt?lang=zh|en
+  GET /api/episodes/<p>/<e>/subtitles.srt?lang=zh|en[&seg=02]   seg: that segment's own file, timed from the start of its video
 The series' own language comes from the line text (【】 marks dropped); the other one from the line's translation
 field (`en` in a Chinese series, `zh` in an English one). Long lines are cut into several cues
 (at punctuation, time shared by length), so each cue stays within two short lines on screen.
@@ -89,21 +89,29 @@ def _ts(fr):
     return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
 
 
-def _intro(P):
+def _intro(P, seg=None):
     """Frames of cover at the start of the exported video (YouTube 版 first, the subtitled one otherwise)."""
     for ns in (True, False):
-        f = names.find(P.proj, P.ep, names.key(None, getattr(P, "version", None), ns))
+        f = names.find(P.proj, P.ep, names.key(seg, getattr(P, "version", None), ns))
         if f and (n := names.intro(f)) is not None:
             return n
-    return build.INTRO_FRAMES if build.cover_image(P) else 0
+    return build.INTRO_FRAMES if (seg and build.seg_cover_image(P, seg)) or build.cover_image(P) else 0
 
 
-def _cues(p, e, lang, version=None):
+def _cues(p, e, lang, version=None, seg=None):
     P = build.plan(p, e, version=version)   # an English version has its own timing
     main = _main(p)
-    off = _intro(P)
+    off, end = _intro(P, seg), None
+    if seg:   # the segment's video starts at its first shot
+        shots = build.seg_shots(P, seg)
+        if not shots:
+            return []
+        end = off + shots[-1]["_from"] + shots[-1]["_dur"] - shots[0]["_from"]
+        off -= shots[0]["_from"]
     cues = []
     for l in _lines(p, e):
+        if seg and str(l.get("seg")) != seg:
+            continue
         tm = P.timing.get(l["id"])
         if not tm:
             continue
@@ -120,7 +128,7 @@ def _cues(p, e, lang, version=None):
             d = (b - a) * k / sum(w)
             cues.append((round(t), round(t + d), _wrap_en(x) if lang == "en" else x))
             t += d
-    return cues
+    return [(a, min(b, end), x) for a, b, x in cues if a < end] if seg else cues
 
 
 @router.get("/api/episodes/{p}/{e}/subtitles")
@@ -159,15 +167,18 @@ def version_info(p: str, e: str, v: str):
 
 
 @router.get("/api/episodes/{p}/{e}/subtitles.srt")
-def subs_srt(p: str, e: str, lang: str = "zh", version: str | None = None):
+def subs_srt(p: str, e: str, lang: str = "zh", version: str | None = None, seg: str | None = None):
     if lang not in LIMIT or version not in (None, "en"):
         raise HTTPException(400, "只有 zh（中文）和 en（英文）")
     if version:
         lang = version
-    cues = _cues(p, e, lang, version)
+    _lines(p, e)
+    if seg and seg not in dict(names.segments(p, e)):
+        raise HTTPException(404, "没有这一段")
+    cues = _cues(p, e, lang, version, seg)
     if not cues:
         raise HTTPException(400, "没有可以导出的字幕" + ("" if lang == _main(p) else "（还没有英文译文）" if lang == "en" else "（还没有中文译文）"))
     body = "\n".join(f"{i}\n{_ts(a)} --> {_ts(b)}\n{t}\n" for i, (a, b, t) in enumerate(cues, 1))
-    name = names.name(p, e, "中文字幕" if lang == "zh" else "英文字幕", "srt")
+    name = names.name(p, e, "中文字幕" if lang == "zh" else "英文字幕", "srt", seg)
     return Response(("﻿" if lang == "zh" else "") + body, media_type="application/x-subrip; charset=utf-8",
                     headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"})

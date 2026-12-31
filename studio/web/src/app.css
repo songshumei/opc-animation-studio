@@ -285,7 +285,7 @@ video { width: 100%; background: #000; display: block; }
 .modal h3 { margin: 0 0 12px; font-size: 14px; }
 .modal label { display: block; margin: 10px 0 4px; color: var(--fg-muted); font-size: 12px; }
 .modal .text { width: 100%; }
-.modal .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.modal .btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 
 /* project page */
 .project-page { max-width: 980px; padding: 16px 24px 48px; }

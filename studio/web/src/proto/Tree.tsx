@@ -520,9 +520,9 @@ async function exportSeg(p: string, e: Episode, g: Segment) {
   const shots = (e.st?.shots ?? []).filter((s) => lineSeg.get(s.line) === g.id);
   const todo = shots.filter((s) => s.full !== 'fresh').length;
   let files: Record<string, Exported> = {};
-  let cov: any = null;
+  let cov: any = null, sub: any = null;
   try {
-    [files, cov] = await Promise.all([api.get(`${base}/exports`).then((r: any) => r.files), api.get(`${base}/cover`).catch(() => null)]);
+    [files, cov, sub] = await Promise.all([api.get(`${base}/exports`).then((r: any) => r.files), api.get(`${base}/cover`).catch(() => null), api.get(`${base}/subtitles`).catch(() => null)]);
   } catch (err) { return errToast(err); }
   const a = files[`seg-${g.id}`], b = files[`seg-${g.id}-nosub`];
   // the 抖音 segment covers (made by the cover editor; the export opens on the 横版 one)
@@ -530,6 +530,9 @@ async function exportSeg(p: string, e: Episode, g: Segment) {
   const ci = cov?.seg_images?.[g.id] ?? {}, ch: string | null = ci.dh ?? null, cvv: string | null = ci.v ?? null;
   const dl = (u: string) => u.replace(/\?.*$/, '') + '?download=1';
   const secs = Math.round((g.to - g.from) / 30);
+  // the segment's own .srt, timed from the start of its video; English only when every line of it is translated
+  const zhSub = sub?.count > 0 && sub.main !== 'en' && shots.length > 0;
+  const enSub = sub?.count > 0 && shots.length > 0 && !(sub.missing?.en ?? []).some((id: string) => lineSeg.get(id) === g.id);
   const v = await choose(tx('导出第 {0} 段', g.id), tx('「{0}」：{1} 个镜头，约 {2} 分 {3} 秒。\n', g.title, shots.length, Math.floor(secs / 60), secs % 60) +
     tx('· 正式版（带中文字幕）：{0}{1}\n', todo ? `要渲染 ${todo} 个镜头` : '镜头都是最新的，只需拼接', a ? `；上次导出 ${a.time}（${a.mb} MB）` : '') +
     tx('· YouTube 版（不带字幕）：镜头要另外渲染一遍{0}\n', b ? `；上次导出 ${b.time}（${b.mb} MB）` : '') +
@@ -540,12 +543,15 @@ async function exportSeg(p: string, e: Episode, g: Segment) {
      ...(cvv ? [{label: tx('下载封面（竖）'), value: 'dl-cv', kind: 'secondary' as const}] : []),
      ...(a ? [{label: tx('下载正式版'), value: 'dl-a', kind: 'secondary' as const}] : []),
      ...(b ? [{label: tx('下载无字幕版'), value: 'dl-b', kind: 'secondary' as const}] : []),
+     ...(zhSub ? [{label: tx('下载中文字幕'), value: 'srt-zh', kind: 'secondary' as const}] : []),
+     ...(enSub ? [{label: tx('下载英文字幕'), value: 'srt-en', kind: 'secondary' as const}] : []),
      {label: tx('导出无字幕版'), value: 'nosub', kind: 'secondary'},
      {label: tx('导出正式版'), value: 'full'}]);
   if (v === 'dl-ch' && ch) location.href = dl(ch);
   else if (v === 'dl-cv' && cvv) location.href = dl(cvv);
   else if (v === 'dl-a') saveAs(a.url, a.name);
   else if (v === 'dl-b') saveAs(b.url, b.name);
+  else if (v === 'srt-zh' || v === 'srt-en') location.href = `${base}/subtitles.srt?lang=${v.slice(4)}&seg=${encodeURIComponent(g.id)}`;
   else if (v === 'full' || v === 'nosub') {
     const speed = await renderSpeed(tx('导出第 {0} 段', g.id));
     if (!speed) return;
