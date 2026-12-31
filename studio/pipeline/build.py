@@ -828,6 +828,8 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
         fades = (s.get("transition") or "") if isinstance(s.get("transition"), str) else (s.get("transition") or {}).get("kind", "")
         if fades in ("fade", "flash") and fades == P_last_tr:
             notes.append(f"连着两镜都用 {fades}，切换时会一闪一闪；同一段里用 cut，换时间换地点用 dissolve")
+        if fades in ("leak", "flash"):   # 2026-12-31 用户：转场看起来整个一闪
+            notes.append(f"转场 {fades} 会让整个画面亮一下，看着像闪屏；换时间换地点用 dissolve，除非剧情就要这一闪")
         P_last_tr = fades
         if prev_pic and fxlib.needs_prev(s.get("transition")):
             spec["prev"] = prev_pic   # drawn frozen on its last frame under the transition; part of the fingerprint
