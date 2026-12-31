@@ -38,6 +38,7 @@ from paths import NODE, RENDER, node_env  # noqa: E402
 FPS = build.FPS
 FONT = RENDER / "public" / "fonts" / "NotoSansSC.ttf"
 NEAR = {2: 6.0, 3: 6.8, 5: 8.0}   # so many people in the picture: the camera at least so many metres from the nearest (at fov 32). Big heads fill the picture soon
+TALL = 0.46       # and a person fills at most this much of it, one alone too (2026-12-31, 用户：站着的镜头太近)
 SMALL = 0.28      # a person who acts is at least this much of the picture's height
 HIP, NCK, RHA, LHA, RAN, LAN = 0, 2, 6, 9, 12, 16
 
@@ -132,6 +133,8 @@ def picture_faults(beats, looks, people):
             p = max(inside, key=lambda q: q["r"])
             ys = [q[1] for q in p["at"]] + [p["head"][1] - p["r"]]
             tall = max(ys) - min(ys)
+            if tall > TALL and not b.get("close"):
+                out.append(f"第 {i} 拍：镜头太近，{n} 占了画面高的 {tall * 100:.0f}%（最多 {TALL * 100:.0f}%）：机位退远；故意拍近景就写 close = true")
             if min(ys) < -0.02:
                 out.append(f"第 {i} 拍：{n} 的头顶或手伸出画面上边")
             hands = [q for q in (p["at"][RHA], p["at"][LHA]) if not (0 <= q[0] <= 1)]

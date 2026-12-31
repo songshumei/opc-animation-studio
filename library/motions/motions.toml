@@ -1477,6 +1477,18 @@ prop = "desk"
 work = [0.95, 0.68]
 impact = 0.78
 
+[write-desk]
+zh = "伏案写字"
+en = "Write at a desk"
+made = "poses"
+dim = "3d"
+group = "吃喝起居"
+arms = true
+hands = true
+exact = true
+prop = "paper"
+work = [0.95, 0.62]
+
 [hand-over]
 zh = "双手递接东西"
 en = "Hand something over"

@@ -287,6 +287,10 @@ const PROPS: Record<string, PropDef> = {
   baby: {how: 'arms', make: () => [[new THREE.CapsuleGeometry(0.11, 0.24, 4, 10), '#e7a1a8', [0, 0.05, 0.05], [0, 0, Math.PI / 2]], [new THREE.SphereGeometry(0.095, 12, 9), '#fbf6ee', [0.24, 0.1, 0.06]], [new THREE.SphereGeometry(0.1, 12, 7, 0, Math.PI * 2, 0, Math.PI / 2), '#e7a1a8', [0.255, 0.11, 0.05], [0, 0, -0.9]]]},
   board: {how: 'table', make: () => [...PR.table(1.1, 0.55), [PR.box(0.5, 0.04, 0.32), '#d9b27a', [0, 0.02, 0]], [PR.cyl(0.035, 0.035, 0.24), '#6fae4f', [0.08, 0.075, 0], [0, 0, 1.57]], [PR.cyl(0.03, 0.03, 0.16), '#e8803a', [-0.14, 0.07, 0.05], [0, 0.5, 1.57]]]},
   dough: {how: 'table', make: () => [...PR.table(1.1, 0.55), [new THREE.SphereGeometry(0.16, 14, 9), '#f3e6c8', [0, 0.05, 0], undefined, [1.25, 0.5, 1]]]},
+  // paper, an ink stone, a pile of books; the brush in the hand comes with it
+  paper: {how: 'table', make: () => [...PR.table(1.35, 0.66), [PR.box(0.52, 0.012, 0.36), '#fbf4e2', [-0.06, 0.008, 0]], ...[0, 1, 2, 3, 4].map((i) => [PR.box(0.012, 0.004, 0.1 + 0.05 * ((i * 7) % 4)), '#2a2420', [0.14 - i * 0.05, 0.017, 0.02 * ((i * 3) % 3)]] as Prt),
+    [PR.box(0.16, 0.035, 0.12), '#2b2a30', [-0.5, 0.018, 0.1]], ...[0, 1, 2, 3].map((i) => [PR.box(0.26, 0.05, 0.34), i % 2 ? '#3f5f86' : '#8a4a3a', [0.48, 0.026 + i * 0.052, 0.04], [0, 0.06 * i, 0]] as Prt)]},
+  pen: {how: 'fore', make: () => [[PR.cyl(0.012, 0.012, 0.32), WOOD, [0, -0.02, 0]], [new THREE.ConeGeometry(0.022, 0.08, 8), '#1c1a20', [0, 0.17, 0]]]},
   qin: {how: 'table', make: () => [...PR.table(1.3, 0.42), [PR.box(1.15, 0.06, 0.2), '#3a241a', [0, 0.05, 0]], ...[-2, -1, 0, 1, 2].map((i) => [PR.box(1.1, 0.004, 0.004), '#f1e3b8', [0, 0.084, i * 0.03]] as Prt)]},
   drum: {how: 'table', make: () => [[PR.cyl(0.34, 0.34, 0.42, 18), '#b23a2c', [0, -0.22, 0]], [PR.cyl(0.35, 0.35, 0.02, 18), '#f1e6cf', [0, 0, 0]], [PR.cyl(0.355, 0.355, 0.04, 18), '#d9b45a', [0, -0.05, 0]], ...[0, 1, 2].map((i) => [PR.box(0.05, 0.9, 0.05), DARKW, [Math.sin(i * 2.09) * 0.27, -0.72, Math.cos(i * 2.09) * 0.27]] as Prt)]},
   desk: {how: 'table', make: () => [...PR.table(1.25, 0.6), [PR.cyl(0.045, 0.045, 0.34), '#c9a35a', [0.36, 0.045, -0.02], [0, 0.35, Math.PI / 2]], [PR.box(0.3, 0.012, 0.2), '#dcbf7c', [0.3, 0.008, 0.12], [0, 0.2, 0]], [PR.cyl(0.05, 0.036, 0.09), '#8a5a3a', [-0.44, 0.045, -0.08]]]},
@@ -415,7 +419,7 @@ const Army: React.FC<{A: any; t: number; y?: number; items?: Man[]}> = ({A, t, y
   // name -> [geometry, count, colour, double sided]
   const C: Costume | undefined = A._costume, K: Look | undefined = A._look, sword = A.weapon === 'sword';
   const T = A._tone, fest = !!C && !!(T || A._big), big3 = !!C && !!A._big, FK: Look | undefined = K ?? (fest ? {brow: 5.5} : undefined);   // FK: whoever has a face
-  const props = useMemo(() => [...new Set(plan.map((p) => propOf(p.act)).filter((n) => n && PROPS[n]))] as string[], [plan]);
+  const props = useMemo(() => [...new Set(plan.flatMap((p) => [propOf(p.act), propOf(p.act) === 'paper' ? 'pen' : '']).filter((n) => n && PROPS[n]))] as string[], [plan]);
   const shotsMax = useMemo(() => Math.min(6, plan.reduce((n, p) => { const m = MO[bowOf(p.act)]; return n + (m?.release ? Math.ceil(((p.secs - (p.act.arms ? 0 : p.move)) * (p.act.speed ?? 1)) / (m.frames.length / 30)) : 0); }, 0)), [plan]);
   const hitsOf = useMemo(() => plan.flatMap((p) => (p.act.arrow === undefined ? [] : [p.act.arrow].flat()).map((h: any) => ({from: 0, rise: 8, ...(typeof h === 'number' ? {} : h), t: p.t0 + (typeof h === 'number' ? h : h.at ?? 0.1)}))), [plan]);
   const DRAPED = !!C && C.len >= 0.3, SOFT = useMemo<any>(() => (DRAPED && !A.mount && N <= 40 ? {skirt: tubeGeo(N, RINGS, ROUND), sleeve: tubeGeo(2 * N, SRINGS, SROUND), tasset: C!.armor?.skirt ? tubeGeo(N, RINGS, ROUND) : null, over: C!.apron || C!.sash || C!.jade ? tubeGeo(N, RINGS, ROUND) : null, map: {}} : null), [DRAPED, !!A.mount, N, !!C?.armor?.skirt]);
@@ -762,7 +766,7 @@ dv.lerp(at(TIP, new THREE.Vector3()).sub(q).normalize(), act.arms ? 1 : wIn * (1
         }
          for (const nm of ['blade', 'hilt']) placed(nm, q, dv, side); }
       for (const n of props) {   // only while they do it
-        const how = PROPS[n].how, nm = 'prop-' + n, r = at(RHA, new THREE.Vector3()), l = at(LHA, new THREE.Vector3()), walk = go > 0.5, w0 = MO[walk ? act.gait ?? '' : MO[act.arms ?? '']?.prop ? act.arms! : name], on = propOf(act) === n && (walk ? !!w0?.prop || !!act.arms : wIn > 0.6 || (B && propOf(B.act) === n));
+        const how = PROPS[n].how, nm = 'prop-' + n, r = at(RHA, new THREE.Vector3()), l = at(LHA, new THREE.Vector3()), walk = go > 0.5, w0 = MO[walk ? act.gait ?? '' : MO[act.arms ?? '']?.prop ? act.arms! : name], on = (propOf(act) === n || (n === 'pen' && act.arms === 'write-desk')) && (walk ? !!w0?.prop || !!act.arms : wIn > 0.6 || (B && propOf(B.act) === n));
         const give = MO[name].give, mine = how === 'under' ? /\.a$/.test(walk || act._pace ? act.gait ?? '' : name) : !give || (name.endsWith('.a') ? s * (act.speed ?? 1) - step < give : s * (act.speed ?? 1) - step >= give);   // it changes hands
         const DP = plan.map((x, k) => ({x, k, L: propOf(x.act) === n ? landing(x) : null})).filter((q) => q.L && t >= q.L.off).pop();   // thrown down: it flies, it breaks (Things) or lies there from then on
         if (DP && (DP.k === p.k || act._since !== undefined || !on)) {

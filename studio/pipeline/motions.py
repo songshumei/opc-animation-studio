@@ -595,7 +595,7 @@ both = lambda m: "pair" in m or "cast" in m or m.get("made") == "duel" or m.get(
 
 DOC = STUDIO.parent / "skills" / "animation-studio" / "references" / "zh-CN" / "acting.md"
 PROP = {"axe": "斧", "hoe": "锄", "broom": "扫帚", "oar": "桨", "sapling": "树苗", "hammer": "锤", "saw": "锯", "brush": "毛笔", "rod": "鱼竿", "needle": "布", "cup": "杯",
-        "bowl": "碗", "baby": "襁褓", "board": "砧板和桌", "dough": "面团和桌", "qin": "琴和桌", "drum": "鼓", "crate": "箱子", "bow": "弓箭", "desk": "桌子", "scroll": "竹简", "vase": "陶罐", "feast": "摆着碗碟的桌子", "stretcher": "担架"}
+        "bowl": "碗", "baby": "襁褓", "board": "砧板和桌", "dough": "面团和桌", "qin": "琴和桌", "drum": "鼓", "crate": "箱子", "bow": "弓箭", "paper": "纸笔和案", "desk": "桌子", "scroll": "竹简", "vase": "陶罐", "feast": "摆着碗碟的桌子", "stretcher": "担架"}
 
 
 def catalogue(defs, army):
