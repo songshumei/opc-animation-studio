@@ -28,6 +28,8 @@ from fastapi.responses import FileResponse, Response
 from . import hub, wb, workspace
 from .config import MEDIA, PUBLIC, STUDIO, episode_dir
 
+import names  # noqa: E402  (studio/pipeline)
+
 router = APIRouter()
 FIELDS = {"title": "主标题", "subtitle": "副标题", "badge": "角标", "prompt_bg": "背景提示词", "prompt_fg": "内容提示词",
           "prompt_h": "横屏提示词", "prompt_v": "竖屏提示词", "negative": "负面提示词", "notes": "备注"}
@@ -84,38 +86,7 @@ def _img(d, k):
     return next((f for f in sorted((d / "cover").glob(f"{k}.*")) if f.suffix[1:] in EXTS.values()), None)
 
 
-_CN = "零一二三四五六七八九"
-
-
-def cn_num(n: int) -> str:
-    """1 -> 一, 10 -> 十, 12 -> 十二, 20 -> 二十, 21 -> 二十一 (up to 99)."""
-    if n < 10:
-        return _CN[n]
-    t, u = divmod(n, 10)
-    return ("" if t == 1 else _CN[t]) + "十" + (_CN[u] if u else "")
-
-
-def _segs_of(p, e) -> list[tuple[str, str]]:
-    """(id, title) of the episode's segments that have lines, in the script's order."""
-    raw = tomllib.loads((episode_dir(p, e) / "script.toml").read_text(encoding="utf-8"))
-    used = {str(l.get("seg")) for l in raw.get("line", []) if l.get("seg") is not None}
-    return [(str(k), str(t)) for k, t in (raw.get("segments") or {}).items() if str(k) in used]
-
-
-def numbering(p, e) -> dict:
-    """The numbers on the covers (user 2026-12-17): an episode is numbered in Chinese (一、二 …) only when the series has
-    more than one; segments in Arabic numbers, counted on through the whole series (ep02's first follows ep01's last)."""
-    eps = wb._episodes(p)
-    n0 = 0
-    for x in eps:
-        if x == e:
-            break
-        try:
-            n0 += len(_segs_of(p, x))
-        except (OSError, ValueError):
-            pass
-    return {"ep": cn_num(eps.index(e) + 1) if len(eps) > 1 and e in eps else None,
-            "segs": [{"id": k, "n": n0 + i + 1, "title": t} for i, (k, t) in enumerate(_segs_of(p, e))]}
+numbering = names.numbering   # the numbers on the covers and in the file names
 
 
 def seg_image(d, sid, k):
@@ -346,8 +317,7 @@ def seg_cover_file(p: str, e: str, sid: str, k: str, download: int = 0):
     g = seg_image(d, sid, k) if k in SEG_KINDS and sid.isalnum() else None
     if not g:
         raise HTTPException(404, "没有这张分段封面")
-    n = next((x["n"] for x in numbering(p, e)["segs"] if x["id"] == sid), sid)
-    name = f"{p}-{e}-第{n}段封面-{KINDS[k][0]}{g.suffix}"
+    name = names.name(p, e, f"{KINDS[k][0]}封面", g.suffix, sid)
     return FileResponse(g, headers={"Cache-Control": "no-cache"}, filename=name if download else None,
                         content_disposition_type="attachment" if download else "inline")
 
@@ -388,7 +358,7 @@ def cover_file(p: str, e: str, k: str, download: int = 0):
     g = _img(d, k) if k in KINDS or k in SOURCES or k == "fg-src" else None
     if not g:
         raise HTTPException(404, "没有这张图")
-    name = f"{p}-{e}-封面-{KINDS[k][0] if k in KINDS else SOURCES.get(k, '内容图原图')}{g.suffix}"
+    name = names.name(p, e, f"{KINDS[k][0]}封面" if k in KINDS else SOURCES.get(k, "内容图原图"), g.suffix)
     if download and k in KINDS:   # a finished cover always downloads as .jpg (the platforms take JPG; YouTube ≤ 2 MB)
         name = name.rsplit(".", 1)[0] + ".jpg"
         if g.suffix.lower() not in (".jpg", ".jpeg"):

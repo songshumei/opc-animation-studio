@@ -416,11 +416,15 @@ async function exportVersion(p: string, e: Episode, v: string) {
   }
 }
 
+type Exported = {name: string; url: string; time: string; mb: number};
+/** Save a finished video under its own name (a plain link would play it in the tab). */
+const saveAs = (url: string, name: string) => { const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
+
 /** Everything already exported for an episode, newest first, with download / watch links. Refreshes when a job ends. */
 function ExportList({p, e}: {p: string; e: Episode}) {
   const s = useStore();
   const base = `/api/episodes/${encodeURIComponent(p)}/${encodeURIComponent(e.id)}`;
-  const [files, setFiles] = useState<Record<string, {url: string; time: string; mb: number}> | null>(null);
+  const [files, setFiles] = useState<Record<string, Exported> | null>(null);
   const [subs, setSubs] = useState<{count: number; main?: string} | null>(null);
   const ended = s.jobs.filter((j) => j.kind === 'export' && j.project === p && j.episode === e.id && j.state === 'done').length;
   useEffect(() => {
@@ -428,7 +432,7 @@ function ExportList({p, e}: {p: string; e: Episode}) {
     api.get(`${base}/subtitles`).then(setSubs).catch(() => setSubs(null));
   }, [base, ended]);
   const name = (f: string) => {
-    const m = f.match(/^(ep|seg-(\w+))(-en)?(-nosub)?\.mp4$/);
+    const m = f.match(/^(ep|seg-(\w+?))(-en)?(-nosub)?$/);
     if (!m) return f;
     const g = m[2] && e.segments.find((x) => x.id === m[2]);
     return `${m[2] ? tx('第 {0} 段{1}', m[2], g ? `「${g.title}」` : '') : tx('整集')}${m[3] ? tx(' · 英文版') : ''} · ${m[4] ? tx('YouTube 无字幕版') : tx('正式版（带字幕）')}`;
@@ -443,8 +447,8 @@ function ExportList({p, e}: {p: string; e: Episode}) {
         <div className="pw-set-row" key={f}>
           <span className="pw-fk"><a className="pw-dl-name" href={x.url} target="_blank" rel="noreferrer" title={tx('在新标签页里播放')}>{name(f)}</a></span>
           <div className="pw-set-v" style={{display: 'flex', gap: 12, alignItems: 'center'}}>
-            <span className="dim">{f} · {x.mb} MB · {x.time}</span>
-            <a className="btn secondary" href={x.url} download={`${p}-${e.id}-${f}`}><i className="codicon codicon-cloud-download" /> {tx('下载')}</a>
+            <span className="dim">{x.name} · {x.mb} MB · {x.time}</span>
+            <a className="btn secondary" href={x.url} download={x.name}><i className="codicon codicon-cloud-download" /> {tx('下载')}</a>
           </div>
         </div>
       ))}
@@ -457,7 +461,7 @@ function ExportList({p, e}: {p: string; e: Episode}) {
           </div>
         </div>
       )}
-      {files?.["ep.mp4"] && <QcPanel p={p} e={e} base={base} />}
+      {files?.ep && <QcPanel p={p} e={e} base={base} />}
     </div>
   );
 }
@@ -509,18 +513,18 @@ function QcPanel({p, e, base}: {p: string; e: Episode; base: string}) {
   );
 }
 
-/** Export one segment: only its shots are rendered, then cut into exports/<p>/<e>/seg-<id>[-nosub].mp4. */
+/** Export one segment: only its shots are rendered, then joined to one file in exports/<p>/<e>/ (names: pipeline/names.py). */
 async function exportSeg(p: string, e: Episode, g: Segment) {
   const base = `/api/episodes/${encodeURIComponent(p)}/${encodeURIComponent(e.id)}`;
   const lineSeg = new Map(e.scenes.flatMap((sc) => sc.lines.map((l) => [l.id, sc.seg] as [string, string])));
   const shots = (e.st?.shots ?? []).filter((s) => lineSeg.get(s.line) === g.id);
   const todo = shots.filter((s) => s.full !== 'fresh').length;
-  let files: Record<string, {url: string; time: string; mb: number}> = {};
+  let files: Record<string, Exported> = {};
   let cov: any = null;
   try {
     [files, cov] = await Promise.all([api.get(`${base}/exports`).then((r: any) => r.files), api.get(`${base}/cover`).catch(() => null)]);
   } catch (err) { return errToast(err); }
-  const a = files[`seg-${g.id}.mp4`], b = files[`seg-${g.id}-nosub.mp4`];
+  const a = files[`seg-${g.id}`], b = files[`seg-${g.id}-nosub`];
   // the 抖音 segment covers (made by the cover editor; the export opens on the 横版 one)
   const num = cov?.numbers?.segs?.find((x: any) => x.id === g.id)?.n;
   const ci = cov?.seg_images?.[g.id] ?? {}, ch: string | null = ci.dh ?? null, cvv: string | null = ci.v ?? null;
@@ -530,7 +534,7 @@ async function exportSeg(p: string, e: Episode, g: Segment) {
     tx('· 正式版（带中文字幕）：{0}{1}\n', todo ? `要渲染 ${todo} 个镜头` : '镜头都是最新的，只需拼接', a ? `；上次导出 ${a.time}（${a.mb} MB）` : '') +
     tx('· YouTube 版（不带字幕）：镜头要另外渲染一遍{0}\n', b ? `；上次导出 ${b.time}（${b.mb} MB）` : '') +
     (num ? tx('· 抖音封面（印章 {0}）：{1}\n', num, ch || cvv ? [ch && tx('横版'), cvv && tx('竖版')].filter(Boolean).join(tx('、')) + tx(' 已生成；视频开头用横版') : tx('还没生成，在封面编辑器里导出抖音横版、竖版时一起生成')) : '') +
-    tx('只渲染这一段的镜头，CPU 上每段也要一段时间，进度在右下角状态栏和左边的任务队列。导出的文件在 exports 文件夹：seg-{0}.mp4 / seg-{1}-nosub.mp4。', g.id, g.id),
+    tx('只渲染这一段的镜头，CPU 上每段也要一段时间，进度在右下角状态栏和左边的任务队列。导出的文件在 exports 文件夹，名字和封面一样按「系列名-第几段-版本」来。'),
     [{label: tx('关闭'), value: '', kind: 'secondary'},
      ...(ch ? [{label: tx('下载封面（横）'), value: 'dl-ch', kind: 'secondary' as const}] : []),
      ...(cvv ? [{label: tx('下载封面（竖）'), value: 'dl-cv', kind: 'secondary' as const}] : []),
@@ -540,8 +544,8 @@ async function exportSeg(p: string, e: Episode, g: Segment) {
      {label: tx('导出正式版'), value: 'full'}]);
   if (v === 'dl-ch' && ch) location.href = dl(ch);
   else if (v === 'dl-cv' && cvv) location.href = dl(cvv);
-  else if (v === 'dl-a') location.href = a.url;
-  else if (v === 'dl-b') location.href = b.url;
+  else if (v === 'dl-a') saveAs(a.url, a.name);
+  else if (v === 'dl-b') saveAs(b.url, b.name);
   else if (v === 'full' || v === 'nosub') {
     const speed = await renderSpeed(tx('导出第 {0} 段', g.id));
     if (!speed) return;
@@ -562,13 +566,13 @@ async function youtubeEp(p: string, e: Episode) {
   const enMain = info.main === 'en';   // an English series: its own text is the English subtitle
   const v = await choose(tx('YouTube 版'), tx('YouTube 上发一条视频，字幕用 CC：\n') +
     (enMain ? tx('· 英文字幕 .srt（{0} 条）\n', info.count) : tx('· 中文字幕 .srt（{0} 条）\n· 英文字幕 .srt{1}\n', info.count, miss.length ? `（还有 ${miss.length} 句没译：${miss.slice(0, 8).join('、')}${miss.length > 8 ? '…' : ''}，先补上再下载）` : '（齐了）')) +
-    tx(enMain ? '· 不带字幕的视频：{0}。导出要把每个镜头再渲染一遍（对话气泡和大字提问保留），CPU 上要很久。' : '· 不带中文字幕的视频：{0}。导出要把每个镜头再渲染一遍（对话气泡和大字提问保留），CPU 上要很久。', info.nosub_url ? '已经导出过（' + info.nosub_time + '），在 exports 文件夹 ep-nosub.mp4' : '还没导出'),
+    tx(enMain ? '· 不带字幕的视频：{0}。导出要把每个镜头再渲染一遍（对话气泡和大字提问保留），CPU 上要很久。' : '· 不带中文字幕的视频：{0}。导出要把每个镜头再渲染一遍（对话气泡和大字提问保留），CPU 上要很久。', info.nosub_url ? '已经导出过（' + info.nosub_time + '），在 exports 文件夹：' + info.nosub_name : '还没导出'),
     [{label: tx('关闭'), value: '', kind: 'secondary'}, ...(enMain ? [] : [{label: tx('下载中文字幕'), value: 'zh', kind: 'secondary' as const}]),
      ...(miss.length && !enMain ? [] : [{label: tx('下载英文字幕'), value: 'en', kind: 'secondary' as const}]),
      ...(info.nosub_url ? [{label: tx('下载无字幕视频'), value: 'dl', kind: 'secondary' as const}] : []),
      {label: info.nosub_url ? tx('重新导出无字幕视频') : tx('导出无字幕视频'), value: 'export'}]);
   if (v === 'zh' || v === 'en') location.href = `${base}/subtitles.srt?lang=${v}`;
-  else if (v === 'dl') location.href = info.nosub_url;
+  else if (v === 'dl') saveAs(info.nosub_url, info.nosub_name);
   else if (v === 'export') {
     const speed = await renderSpeed(tx('YouTube 版'));
     if (!speed) return;

@@ -8,6 +8,7 @@ field (`en` in a Chinese series, `zh` in an English one). Long lines are cut int
 """
 import re
 import time
+from urllib.parse import quote
 try:
     import tomllib
 except ModuleNotFoundError:   # Python 3.10
@@ -21,7 +22,7 @@ from .config import episode_dir
 
 import build  # noqa: E402  (studio/pipeline)
 import project as projcfg  # noqa: E402
-from paths import episode_export  # noqa: E402
+import names  # noqa: E402
 
 router = APIRouter()
 FPS = 30
@@ -90,11 +91,10 @@ def _ts(fr):
 
 def _intro(P):
     """Frames of cover at the start of the exported video (YouTube 版 first, the subtitled one otherwise)."""
-    d = episode_export(P.proj, P.ep)
-    v = f"-{P.version}" if getattr(P, "version", None) else ""
-    for n in (f"ep{v}-nosub.intro", f"ep{v}.intro"):
-        if (d / n).exists():
-            return int((d / n).read_text(encoding="utf-8").strip() or 0)
+    for ns in (True, False):
+        f = names.find(P.proj, P.ep, names.key(None, getattr(P, "version", None), ns))
+        if f and (n := names.intro(f)) is not None:
+            return n
     return build.INTRO_FRAMES if build.cover_image(P) else 0
 
 
@@ -126,22 +126,22 @@ def _cues(p, e, lang, version=None):
 @router.get("/api/episodes/{p}/{e}/subtitles")
 def subs_info(p: str, e: str):
     ls = _lines(p, e)
-    f = episode_export(p, e) / "ep-nosub.mp4"
+    f = names.find(p, e, "ep-nosub")
     main = _main(p)
     return {"count": len(ls), "main": main, "missing": {"en": [l["id"] for l in ls if not l.get("en", "").strip()]} if main == "zh" else {},
-            "nosub_url": f"/files/exports/{p}/{e}/ep-nosub.mp4" if f.exists() else None,
-            "nosub_time": time.strftime("%m-%d %H:%M", time.localtime(f.stat().st_mtime)) if f.exists() else None}
+            "nosub_url": f"/files/exports/{p}/{e}/{quote(f.name)}" if f else None,
+            "nosub_name": names.video_name(p, e, "ep-nosub"),
+            "nosub_time": time.strftime("%m-%d %H:%M", time.localtime(f.stat().st_mtime)) if f else None}
 
 
 @router.get("/api/episodes/{p}/{e}/exports")
 def exports(p: str, e: str):
-    """Finished videos of the episode: ep.mp4, ep-nosub.mp4, seg-03.mp4, seg-03-nosub.mp4 …"""
+    """Finished videos of the episode by key (ep, ep-nosub, seg-03, seg-03-nosub …); name = what it is saved as."""
     _lines(p, e)
-    d = episode_export(p, e)
     out = {}
-    for f in sorted(d.glob("*.mp4")) if d.exists() else []:
+    for k, f in names.exported(p, e).items():
         st = f.stat()
-        out[f.name] = {"url": f"/files/exports/{p}/{e}/{f.name}", "time": time.strftime("%m-%d %H:%M", time.localtime(st.st_mtime)), "mb": round(st.st_size / 1048576, 1)}
+        out[k] = {"name": names.video_name(p, e, k), "url": f"/files/exports/{p}/{e}/{quote(f.name)}", "time": time.strftime("%m-%d %H:%M", time.localtime(st.st_mtime)), "mb": round(st.st_size / 1048576, 1)}
     return {"files": out}
 
 
@@ -153,9 +153,9 @@ def version_info(p: str, e: str, v: str):
     script, shots = build.load(episode_dir(p, e))
     _, _, no_line, no_text = build.language_version(p, script, shots, v)
     f = build.screen_table_path(p, v)
-    exp = episode_export(p, e) / f"ep-{v}.mp4"
+    exp = names.find(p, e, f"ep-{v}")
     return {"missing_lines": no_line, "missing_text": no_text, "table": workspace.rel(f) if f.exists() else None,
-            "table_path": f"projects/{p}/screen.{v}.toml", "exported": exp.exists()}
+            "table_path": f"projects/{p}/screen.{v}.toml", "exported": bool(exp)}
 
 
 @router.get("/api/episodes/{p}/{e}/subtitles.srt")
@@ -168,6 +168,6 @@ def subs_srt(p: str, e: str, lang: str = "zh", version: str | None = None):
     if not cues:
         raise HTTPException(400, "没有可以导出的字幕" + ("" if lang == _main(p) else "（还没有英文译文）" if lang == "en" else "（还没有中文译文）"))
     body = "\n".join(f"{i}\n{_ts(a)} --> {_ts(b)}\n{t}\n" for i, (a, b, t) in enumerate(cues, 1))
-    name = f"{p}-{e}{'-' + version if version else ''}.{ 'zh-Hans' if lang == 'zh' else 'en'}.srt"
+    name = names.name(p, e, "中文字幕" if lang == "zh" else "英文字幕", "srt")
     return Response(("﻿" if lang == "zh" else "") + body, media_type="application/x-subrip; charset=utf-8",
-                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{name}"})
+                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"})

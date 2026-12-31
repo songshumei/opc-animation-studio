@@ -8,13 +8,13 @@
   python3 studio/pipeline/build.py zhou/ep01 --draft         # draft: 720p, 15 fps, 3D scenes as plain blocks -> cache/projects/zhou/ep01/ep-draft.mp4
                                                               # (check camera, cuts, timing and text fast; render the real thing once settled)
   python3 studio/pipeline/build.py zhou/ep01 --restamp       # mark existing clips as current without rendering
-  python3 studio/pipeline/build.py zhou/ep01 --seg 03        # one segment only: render its shots, write exports/.../seg-03.mp4
-  python3 studio/pipeline/build.py zhou/ep01 --no-subs       # YouTube 版: no narration subtitles burnt in (captions go up as .srt) -> exports/.../ep-nosub.mp4
+  python3 studio/pipeline/build.py zhou/ep01 --seg 03        # one segment only: render its shots, write exports/.../<series>-第3段-正式版.mp4
+  python3 studio/pipeline/build.py zhou/ep01 --no-subs       # YouTube 版: no narration subtitles burnt in (captions go up as .srt) -> exports/.../<series>-整集-无字幕版.mp4
 
 Layout of workspace/projects/<p>/episodes/<e>/:
   script.toml          narration lines, segments, questions, global image style
   shots/<id>.toml      one file per shot: image prompt, template, camera, overlays, sfx
-Outputs: clips/voice in cache/projects/<p>/<e>/, the finished video in exports/<p>/<e>/ep.mp4.
+Outputs: clips/voice in cache/projects/<p>/<e>/, the finished video in exports/<p>/<e>/ (names: names.py).
 
 Caching: every shot gets a fingerprint (its own file + its narration timing + the renderer source code it uses).
 2D shots depend on src/ minus src/three/; a 3D shot depends on that plus src/three/kit.tsx and its own scene file,
@@ -35,6 +35,7 @@ except ModuleNotFoundError:   # Python 3.10
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+import names  # noqa: E402
 from paths import (FFMPEG, LIBRARY, MEDIA, NODE, PROJECTS, PUBLIC, RENDER, ROOT, node_env, render_env,  # noqa: E402
                    episode_cache, episode_dir, episode_export, parse_episode)
 from voice import FPS, LINE_GAP, SEG_GAP, TAIL, make_sfx, tts, words_of  # noqa: E402
@@ -1345,7 +1346,7 @@ def preview_audio(P, key=None):
 
 def assemble(P, seg=None):
     """Concatenate every clip and mix narration, sound effects and music. Returns the output path or None.
-    seg: only that segment -> exports/<p>/<e>/seg-<seg>[-nosub].mp4 (its own narration, sfx and the music from that point)."""
+    seg: only that segment -> its own file in exports/<p>/<e>/, named by names.py (its own narration, sfx and the music from that point)."""
     shots, out = (seg_shots(P, seg) if seg else P.shots), P.out
     if not shots or any(not s["_clip"].exists() for s in shots):
         return None
@@ -1365,8 +1366,8 @@ def assemble(P, seg=None):
         final = out / "ep-draft.mp4"
     else:
         episode_export(P.proj, P.ep).mkdir(parents=True, exist_ok=True)
-        ns = (f"-{P.version}" if getattr(P, "version", None) else "") + ("-nosub" if getattr(P, "nosub", False) else "")
-        final = episode_export(P.proj, P.ep) / (f"seg-{seg}{ns}.mp4" if seg else f"ep{ns}.mp4")
+        fkey = names.key(seg, getattr(P, "version", None), getattr(P, "nosub", False))
+        final = episode_export(P.proj, P.ep) / names.video_name(P.proj, P.ep, fkey)
     if P.meta.get("progress_bar") and not seg and not getattr(P, "nosub", False):
         # 进度条 (系列设置): laid over the whole episode after the cover; the picture is encoded once more for it.
         # Only the subtitled version: the 无字幕版 (YouTube) never gets it (user 2026-12-16; YouTube has its own bar and chapters)
@@ -1385,7 +1386,7 @@ def assemble(P, seg=None):
     else:
         subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", str(video), "-i", str(audio), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "copy", "-shortest", str(final)], check=True)
     if not P.draft:   # how many cover frames this file starts with: the .srt files shift by it
-        final.with_suffix(".intro").write_text(str(pre), encoding="utf-8")
+        names.record(P.proj, P.ep, fkey, final, pre)
     return final
 
 

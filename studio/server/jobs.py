@@ -15,11 +15,13 @@ import re
 import threading
 import time
 import traceback
+from urllib.parse import quote
 
 from . import db, hub, workspace
 from .config import CACHE, EXPORTS, PUBLIC, VAR, episode_cache
 
 import build  # studio/pipeline/build.py (on sys.path via config)
+import names  # studio/pipeline/names.py
 
 
 PRIORITY = {"refresh": 10, "draft": 20, "assemble": 30, "full": 40, "qc": 50, "export": 60}
@@ -86,7 +88,7 @@ def _url(p):
     p = p.resolve()
     for root, prefix in ((CACHE, "/files/cache"), (EXPORTS, "/files/exports"), (PUBLIC, "/rp")):
         if root in p.parents:
-            return f"{prefix}/{p.relative_to(root)}" + (f"?v={int(p.stat().st_mtime)}" if p.exists() else "")
+            return f"{prefix}/{quote(p.relative_to(root).as_posix())}" + (f"?v={int(p.stat().st_mtime)}" if p.exists() else "")
     return None
 
 
@@ -146,7 +148,7 @@ def _make_status(P, rendering=None):
                       "audio": _url(tm["audio"]) if tm["audio"] else None, "text": tm["line"].get("text", ""),
                       "seg": tm["line"].get("seg")})
     ep_draft = P.out / "ep-draft.mp4"
-    ep_full = EXPORTS / P.proj / P.ep / "ep.mp4"
+    ep_full = names.find(P.proj, P.ep, "ep")
     return {
         "project": P.proj, "episode": P.ep, "total": P.total, "fps": 30, "shots": shots, "lines": lines,
         "missing_lines": P.missing_lines,
@@ -163,7 +165,7 @@ def _make_status(P, rendering=None):
         "cover": ({"url": f"/api/episodes/{P.proj}/{P.ep}/cover/h?v={ci.stat().st_mtime_ns}", "frames": build.INTRO_FRAMES}
                   if (ci := build.cover_image(P)) else None),
         "ep_draft_url": _url(ep_draft) if ep_draft.exists() else None,
-        "ep_full_url": _url(ep_full) if ep_full.exists() else None,
+        "ep_full_url": _url(ep_full) if ep_full else None,
         "updated": time.time(),
     }
 
@@ -350,9 +352,9 @@ def _run(job):
             raise RuntimeError("还有镜头没渲染，不能拼接")
         _refresh(p, e, auto_draft=False)
     elif kind == "export":
-        ns = bool(args.get("nosub"))  # YouTube 版: no burnt-in narration subtitles -> exports/<p>/<e>/ep-nosub.mp4
-        seg = args.get("seg")         # one segment only -> exports/<p>/<e>/seg-<seg>[-nosub].mp4
-        ver = args.get("version")     # a language version (en) -> exports/<p>/<e>/ep-en.mp4, its own caches
+        ns = bool(args.get("nosub"))  # YouTube 版: no burnt-in narration subtitles (file names: pipeline/names.py)
+        seg = args.get("seg")         # one segment only
+        ver = args.get("version")     # a language version (en) with its own caches
         P = build.plan(p, e, draft=False, nosub=ns, version=ver)
         if P.missing_lines and not seg:
             raise RuntimeError("这些旁白还没有镜头：" + "、".join(P.missing_lines))

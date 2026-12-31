@@ -10,7 +10,7 @@ import time
 from . import workspace
 from .config import episode_cache
 
-from paths import episode_export  # noqa: E402  (studio/pipeline)
+import names  # noqa: E402  (studio/pipeline)
 from fastapi import APIRouter
 
 router = APIRouter()
@@ -24,7 +24,7 @@ def qc_result(p: str, e: str):
     if not f.exists():
         return {"results": None}
     d = json.loads(f.read_text(encoding="utf-8"))
-    v = episode_export(p, e) / "ep.mp4"
+    v = names.find(p, e, "ep")
     t = f.stat().st_mtime
     return {"results": d["results"], "style": d.get("style"), "time": time.strftime("%m-%d %H:%M", time.localtime(t)),
-            "stale": v.exists() and v.stat().st_mtime > t}
+            "stale": bool(v) and v.stat().st_mtime > t}

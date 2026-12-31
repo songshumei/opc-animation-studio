@@ -17,11 +17,12 @@ process.on('exit', () => fs.rmSync(serveUrl, {recursive: true, force: true}));
 const chromiumOptions = {gl: process.env.REMOTION_GL || 'swangle'};
 const concurrency = Math.max(1, Number(process.env.RENDER_CONCURRENCY) || 2);
 // several shots at once (RENDER_PARALLEL), each with `concurrency` frames at once: one browser, a tab per frame
+const extra = Number(process.env.RENDER_EXTRA) || 0;   // so many of them get one frame more (7 = 3 + 2 + 2)
 const parallel = Math.max(1, Math.min(jobs.length, Number(process.env.RENDER_PARALLEL) || 1));
 if (!stills && process.env.RENDER_PLAN) console.log(`渲染：${process.env.RENDER_PLAN}`);
 const browser = await openBrowser('chrome', {chromiumOptions});
 let next = 0, done = 0;
-async function one(j) {
+async function one(j, concurrency) {
   const t0 = Date.now();
   const inputProps = {spec: j.spec};
   const composition = await selectComposition({serveUrl, id: 'shot', inputProps, puppeteerInstance: browser, chromiumOptions});
@@ -41,7 +42,7 @@ async function one(j) {
   done += 1;
   console.log(`  [${done}/${jobs.length}] ${j.id} ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 }
-await Promise.all(Array.from({length: parallel}, async () => {
-  while (next < jobs.length) await one(jobs[next++]);
+await Promise.all(Array.from({length: parallel}, async (_, i) => {
+  while (next < jobs.length) await one(jobs[next++], concurrency + (i < extra ? 1 : 0));
 }));
 await browser.close({silent: true});

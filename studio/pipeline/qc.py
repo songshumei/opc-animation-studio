@@ -1,6 +1,6 @@
 """成片质检（B 类通用验收里能自动查的部分）。不渲染、不调模型，只读计划和已导出的 MP4。
 
-  python3 studio/pipeline/qc.py zhou/ep01              计划检查 + 成片检查（exports/<p>/<e>/ep.mp4）
+  python3 studio/pipeline/qc.py zhou/ep01              计划检查 + 成片检查（exports/<p>/<e>/ 里的整集正式版）
   python3 studio/pipeline/qc.py zhou/ep01 --plan-only  只查计划（渲染前就能跑）
   python3 studio/pipeline/qc.py zhou/ep01 --video X.mp4
 
@@ -24,7 +24,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build  # noqa: E402
 import fxlib  # noqa: E402
-from paths import FFMPEG, NODE, PUBLIC, RENDER, ROOT, episode_cache, episode_export, low_priority, node_env  # noqa: E402
+import names  # noqa: E402
+from paths import FFMPEG, NODE, PUBLIC, RENDER, ROOT, episode_cache, low_priority, node_env  # noqa: E402
 
 FPS = 30
 STYLES = ROOT / "styles"
@@ -371,11 +372,10 @@ def video_checks(P, cfg, video):
     def add(level, rule, msg, shot=None, at=None):
         out.append({"level": level, "rule": rule, "msg": msg, "shot": shot, "at": at})
 
-    if not video.is_file():
-        add("fail", "成片", f"找不到 {video}")
+    if not video or not video.is_file():
+        add("fail", "成片", f"找不到 {video or '整集正式版，先导出'}")
         return out
-    intro_f = video.with_suffix(".intro")
-    pre = int(intro_f.read_text(encoding="utf-8")) / FPS if intro_f.is_file() else 0
+    pre = (names.intro(video) or 0) / FPS
     dur, has_v, has_a = probe(video)
     want = P.total / FPS + pre
     same = abs(dur - want) < 0.5
@@ -450,11 +450,10 @@ def video_checks(P, cfg, video):
 
 def delivery_checks(P):
     out = []
-    ex = episode_export(P.proj, P.ep)
-    ep, ns = ex / "ep.mp4", ex / "ep-nosub.mp4"
+    ep, ns = names.find(P.proj, P.ep, "ep"), names.find(P.proj, P.ep, "ep-nosub")
     out.append({"level": "ok" if build.cover_image(P) else "warn", "rule": "封面", "msg": "有横版封面" if build.cover_image(P) else "没有上传横版封面（cover/h.*）"})
-    out.append({"level": "ok" if ns.is_file() else "warn", "rule": "无字幕版", "msg": "有 ep-nosub.mp4" if ns.is_file() else "还没导出无字幕版（YouTube 用）"})
-    if ep.is_file() and ns.is_file() and ns.stat().st_mtime < ep.stat().st_mtime - 60:
+    out.append({"level": "ok" if ns else "warn", "rule": "无字幕版", "msg": f"有 {ns.name}" if ns else "还没导出无字幕版（YouTube 用）"})
+    if ep and ns and ns.stat().st_mtime < ep.stat().st_mtime - 60:
         out.append({"level": "warn", "rule": "无字幕版", "msg": "无字幕版比正片旧，可能没跟上最新改动"})
     return out
 
@@ -475,7 +474,7 @@ def run(proj, ep, video=None, plan_only=False):
     cfg = style_cfg(style)
     res = plan_checks(P, cfg)
     if not plan_only:
-        res += video_checks(P, cfg, Path(video) if video else episode_export(proj, ep) / "ep.mp4")
+        res += video_checks(P, cfg, Path(video) if video else names.find(proj, ep, "ep"))
         res += delivery_checks(P)
     out = episode_cache(proj, ep)
     (out / "qc.json").write_text(json.dumps({"style": style, "cfg": cfg, "results": res}, ensure_ascii=False, indent=1), encoding="utf-8")
