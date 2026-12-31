@@ -565,26 +565,31 @@ def plan(proj, epname, draft=False, allow_gen=False, restamp=False, only=None, n
                 end = round(beats.snap(bm, end / FPS, BEAT_WINDOW, lo, hi) * FPS)
             g["_from"], g["_dur"] = cur, end - cur
             cur = end
-    # a line without shots of its own continues the shot before it (below): only lines before the first shot have no picture
-    first = next((k for k, l in enumerate(lines) if l["id"] in by_line), len(lines))
-    P.missing_lines = [l["id"] for l in lines[:first]]
+    P.missing_lines = []   # lines without a picture: before the first shot, or in a segment before its first shot
     carried = _earlier_questions(proj, epname)
     # a line without shots of its own continues the shot before it (one shot may carry several lines;
-    # 2026-12-07: before this, those lines were black in the preview)
-    last = None
+    # 2026-12-07: before this, those lines were black in the preview) — inside its segment only: segments are exported on
+    # their own (2026-12-31: with segments 2-4 still unmade, the last shot of segment 1 ran on for six minutes)
+    last = seg_now = None
     for l in lines:
+        if l.get("seg") != seg_now:
+            seg_now = l.get("seg")
+            if l["id"] not in by_line:
+                last = None
         if l["id"] in by_line:
             if last is not None and "_c0" in by_line[l["id"]][0]:   # carry: the shot before runs on to where this line's own shots start
                 last["_dur"] = by_line[l["id"]][0]["_from"] - last["_from"]
             last = by_line[l["id"]][-1]
         elif last is not None:
             last["_dur"] = timing[l["id"]]["to"] - last["_from"]
-    if shots:
+        else:
+            P.missing_lines.append(l["id"])
+    if shots and last is not None:
         shots[-1]["_dur"] += total - (shots[-1]["_from"] + shots[-1]["_dur"])  # tail
     # beat sync: a line's first shot starts at its early cut (in the pause, on a beat); the shot before ends there
     for k in range(1, len(shots)):
         tm = timing[shots[k]["line"]]
-        if "cut" in tm and shots[k]["_from"] == tm["from"] and shots[k - 1]["_dur"] - (tm["from"] - tm["cut"]) >= BEAT_MIN_SHOT:
+        if "cut" in tm and shots[k]["_from"] == tm["from"] == shots[k - 1]["_from"] + shots[k - 1]["_dur"] and shots[k - 1]["_dur"] - (tm["from"] - tm["cut"]) >= BEAT_MIN_SHOT:
             dlt = tm["from"] - tm["cut"]
             shots[k]["_from"] -= dlt
             shots[k]["_dur"] += dlt
@@ -1200,6 +1205,15 @@ def louder(mix, audio):
 SR = 48000   # the mix's sample rate
 
 
+SEG_FADE = 1.5   # seconds: how long the music fades at the end of an exported segment (as at the end of the episode)
+
+
+def missing_in(P, seg=None):
+    """The lines without a picture that keep this export (the episode, or one segment) from being finished."""
+    segof = {l["id"]: l.get("seg") for l in P.script.get("line", [])}
+    return [i for i in P.missing_lines if not seg or segof.get(i) == seg]
+
+
 def mix_events(P, t0, t1, pre):
     """Everything that sounds in frames [t0, t1) of the export: narration, sound effects and music pieces, as plain data
     (seconds; pre = cover frames in front: narration and sfx start after the cover, the first music piece under it).
@@ -1222,8 +1236,8 @@ def mix_events(P, t0, t1, pre):
         ss, delay = ss - under, delay - under
         d = (b - a) / FPS + under
         ev.append({"file": str(c["path"]), "at": delay, "music": True, "vol": float(c["gain"]), "ss": ss, "d": d,
-                   # a segment cut out of a clip has no cross-fade at its edges
-                   "fi": fi if a == c["_from"] else 0.05, "fo": fo if b == c["_to"] else 0.05,
+                   # a segment cut out of a clip has no cross-fade at its edges; the music goes out softly at its end
+                   "fi": fi if a == c["_from"] else 0.05, "fo": fo if b == c["_to"] else min(d / 2, SEG_FADE),
                    # 重击: a dip in the 0.2 s before each hit, back up over 0.15 s after it (times in this piece's clock)
                    "dips": [[(fr - a) / FPS + under, dep] for fr, dep in getattr(P, "ducks", []) if a <= fr < b]})
     return ev, (t1 - t0 + pre) / FPS
@@ -1348,7 +1362,7 @@ def assemble(P, seg=None):
     """Concatenate every clip and mix narration, sound effects and music. Returns the output path or None.
     seg: only that segment -> its own file in exports/<p>/<e>/, named by names.py (its own narration, sfx and the music from that point)."""
     shots, out = (seg_shots(P, seg) if seg else P.shots), P.out
-    if not shots or any(not s["_clip"].exists() for s in shots):
+    if not shots or missing_in(P, seg) or any(not s["_clip"].exists() for s in shots):
         return None
     t0, t1 = (shots[0]["_from"], shots[-1]["_from"] + shots[-1]["_dur"]) if seg else (0, P.total)
     tag = ("-draft" if P.draft else "-nosub" if getattr(P, "nosub", False) else "") + (f"-seg{seg}" if seg else "")
@@ -1403,10 +1417,10 @@ def main():
              version=version)
     if version and (P.version_missing_lines or P.version_missing_text):
         print(f"⚠ {version} 版：{len(P.version_missing_lines)} 句没有译文，{len(P.version_missing_text)} 条画面文字不在对照表 screen.{version}.toml 里")
-    if P.missing_lines:
+    if miss := missing_in(P, seg):
         if not stills:  # a stills check of some shots doesn't need the whole episode covered
-            sys.exit(f"✘ 这些旁白没有镜头：{', '.join(P.missing_lines)}")
-        print(f"⚠ {len(P.missing_lines)} 句旁白还没有镜头（出静帧不受影响）")
+            sys.exit(f"✘ 这些旁白没有镜头：{', '.join(miss)}")
+        print(f"⚠ {len(miss)} 句旁白还没有镜头（出静帧不受影响）")
     st = P.script.get("style", {})
     print(f"{'镜头':<8}{'时长':<7}{'模板':<22}{'画面':<8}{'提示词':<11}{'渲染':<8}备注")
     for s in P.shots:

@@ -356,8 +356,8 @@ def _run(job):
         seg = args.get("seg")         # one segment only
         ver = args.get("version")     # a language version (en) with its own caches
         P = build.plan(p, e, draft=False, nosub=ns, version=ver)
-        if P.missing_lines and not seg:
-            raise RuntimeError("这些旁白还没有镜头：" + "、".join(P.missing_lines))
+        if miss := build.missing_in(P, seg):
+            raise RuntimeError(f"{len(miss)} 句旁白还没有镜头：" + "、".join(miss[:20]) + (" …" if len(miss) > 20 else ""))
         if ver and P.version_missing_lines:
             raise RuntimeError(f"这些旁白还没有英文译文：" + "、".join(P.version_missing_lines[:20]))
         scope = build.seg_shots(P, seg) if seg else P.shots
