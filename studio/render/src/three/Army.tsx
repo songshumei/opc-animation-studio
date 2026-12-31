@@ -65,7 +65,7 @@
  *   decor   "lanterns": strings of red lanterns behind them;   confetti = seconds when it starts to rain
  */
 import React, {useLayoutEffect, useMemo, useRef} from 'react';
-import {AbsoluteFill, useVideoConfig} from 'remotion';
+import {AbsoluteFill, useRemotionEnvironment, useVideoConfig} from 'remotion';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {SceneProps, useDraft} from '../theme';
@@ -416,6 +416,9 @@ export const Troop: React.FC<{men?: any; color: string; items: Man[]; t: number;
   return items.length ? <group scale={s}><Army A={A} t={t} items={items.map((m) => ({...m, x: m.x / s, y: (m.y ?? 0) / s, z: m.z / s, v: (m.v ?? 1.3 * s) / s}))} /></group> : null;
 };
 
+/** In the preview only (A._far): a troop far from the camera in a great host. Its cloth is stiff, what nobody can see from there is
+ *  left out, and only the big parts throw a shadow. The export draws everybody whole. */
+const FINE = ['beltline', 'hook', 'rim', 'boss', 'collar2', 'blush', 'glint', 'teeth', 'tongue', 'tear', 'arc', 'white'], CASTS = new Set(['torso', 'skirt', 'headK', 'hatK', 'head', 'hat', 'plate', 'limbU', 'limbL', 'armU', 'armL', 'spear', 'shield', 'cloth']);
 const Army: React.FC<{A: any; t: number; y?: number; items?: Man[]}> = ({A, t, y: Y0 = 0, items}) => {
   const plan = useMemo(() => planOf(A), [JSON.stringify(A)]);
   const N = plan[0].slots.length;
@@ -427,7 +430,7 @@ const Army: React.FC<{A: any; t: number; y?: number; items?: Man[]}> = ({A, t, y
   const props = useMemo(() => [...new Set(plan.flatMap((p) => [propOf(p.act), propOf(p.act) === 'paper' ? 'pen' : '']).filter((n) => n && PROPS[n]))] as string[], [plan]);
   const shotsMax = useMemo(() => Math.min(6, plan.reduce((n, p) => { const m = MO[bowOf(p.act)]; return n + (m?.release ? Math.ceil(((p.secs - (p.act.arms ? 0 : p.move)) * (p.act.speed ?? 1)) / (m.frames.length / 30)) : 0); }, 0)), [plan]);
   const hitsOf = useMemo(() => plan.flatMap((p) => (p.act.arrow === undefined ? [] : [p.act.arrow].flat()).map((h: any) => ({from: 0, rise: 8, ...(typeof h === 'number' ? {} : h), t: p.t0 + (typeof h === 'number' ? h : h.at ?? 0.1)}))), [plan]);
-  const DRAPED = !!C && C.len >= 0.3, SOFT = useMemo<any>(() => (DRAPED && !A.mount && N <= 40 ? {skirt: tubeGeo(N, RINGS, ROUND), sleeve: tubeGeo(2 * N, SRINGS, SROUND), tasset: C!.armor?.skirt ? tubeGeo(N, RINGS, ROUND) : null, over: C!.apron || C!.sash || C!.jade ? tubeGeo(N, RINGS, ROUND) : null, map: {}} : null), [DRAPED, !!A.mount, N, !!C?.armor?.skirt]);
+  const DRAPED = !!C && C.len >= 0.3, SOFT = useMemo<any>(() => (DRAPED && !A.mount && !A._far && N <= 40 ? {skirt: tubeGeo(N, RINGS, ROUND), sleeve: tubeGeo(2 * N, SRINGS, SROUND), tasset: C!.armor?.skirt ? tubeGeo(N, RINGS, ROUND) : null, over: C!.apron || C!.sash || C!.jade ? tubeGeo(N, RINGS, ROUND) : null, map: {}} : null), [DRAPED, !!A.mount, N, !!C?.armor?.skirt]);
   const defs = useMemo(() => {
     const c = new THREE.Color(color), dark = c.clone().multiplyScalar(0.55), W = '#f6f1ea';
     if (C) {
@@ -506,13 +509,14 @@ const Army: React.FC<{A: any; t: number; y?: number; items?: Man[]}> = ({A, t, y
       if (shotsMax) o.shaft = [ARROW(), N * shotsMax, '#ffffff', false, V];
       if (hitsOf.length) o.stuck = [ARROW(), hitsOf.length * N, '#ffffff', false, V];
       if (A.carry === 'bowl') o.bowl = [propGeometry([[new THREE.CylinderGeometry(0.17, 0.08, 0.12, 14), '#f4efe4', [0, 0.05, 0]], [new THREE.CylinderGeometry(0.174, 0.172, 0.025, 14), '#3f6fa8', [0, 0.1, 0]], [new THREE.SphereGeometry(0.15, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), '#fffdf6', [0, 0.1, 0], undefined, [1, 0.6, 1]]]), N, '#ffffff', false, V];
+      if (A._far) for (const k of FINE) delete o[k];
       for (const n of props) { o['prop-' + n] = [propGeometry(PROPS[n].make()), N, '#ffffff', true, V]; if (n === 'bow') { const st = new THREE.CylinderGeometry(0.004, 0.004, 1, 4); st.translate(0, 0.5, 0); o.string = [st, 2 * N, '#f4efe4']; o.arrow = [ARROW(), N, '#ffffff', false, V]; } }
       return o as any as Record<string, [THREE.BufferGeometry, number, any, boolean?, any?]>;
     }
     return {torso: [G.torso, N, c], skirt: [G.skirt, N, dark, true], head: [G.head, N, W], helmet: [G.helmet, N, '#4a4650'], crest: [G.crest, N, c], eyes: [G.eyes, N, '#1c1a20'], limbU: [G.limbU, 2 * N, dark], limbL: [G.limbL, 2 * N, '#3a3238'],
       arm: [G.arm, 4 * N, W], hand: [G.hand, 2 * N, W], foot: [G.foot, 2 * N, '#2a2428'], spear: [G.spear, N, '#7a5230'], tip: [G.tip, N, '#e4e8ee'], plume: [G.plume, N, c], shield: [G.shield, N, dark, true], boss: [G.boss, N, '#d9b45a'],
       pole: [G.pole, N, '#5a3a22'], cloth: [G.cloth, N, c, true]} as Record<string, [THREE.BufferGeometry, number, any, boolean?, any?]>;
-  }, [G, N, color, JSON.stringify([C, K, A._wide, sword, T, big3, A.carry, A.badge, props]), shotsMax, hitsOf]);
+  }, [G, N, color, JSON.stringify([C, K, A._wide, sword, T, big3, A.carry, A.badge, props, A._far]), shotsMax, hitsOf]);
   if (A.mount && !defs['h-body']) { for (const [k, g] of Object.entries(horseParts(A.coat ?? 'bay'))) defs[k] = [g, /thigh|shin|hoof/.test(k) ? 4 * N : N, '#ffffff', false, {vertex: true}]; const rein = new THREE.CylinderGeometry(0.009, 0.009, 1, 4); rein.translate(0, 0.5, 0); defs['h-rein'] = [rein, 2 * N, '#3a2015']; }
   const mats = useMemo(() => Object.fromEntries(Object.entries(defs).map(([k, d]) => [k, new THREE.MeshStandardMaterial({color: d[2], roughness: k === 'tip' || k === 'boss' ? 0.35 : 0.85, metalness: k === 'tip' || k === 'boss' || k === 'blade' ? 0.5 : 0, map: d[4]?.map ?? null, vertexColors: !!d[4]?.vertex, side: d[3] ? THREE.DoubleSide : THREE.FrontSide})])), [defs]);
   const softs = useMemo(() => (SOFT ? ['skirt', 'sleeve', 'tasset', 'over'].filter((k) => SOFT[k]).map((k) => ({k, geo: SOFT[k] as THREE.BufferGeometry, mat: new THREE.MeshStandardMaterial({map: SOFT.map[k], roughness: 0.88, side: THREE.DoubleSide, alphaTest: k === 'over' ? 0.5 : 0})})) : []), [defs]);
@@ -846,7 +850,7 @@ dv.lerp(at(TIP, new THREE.Vector3()).sub(q).normalize(), act.arms ? 1 : wIn * (1
     if (SOFT) { smooth(SOFT.skirt, RINGS, ROUND); smooth(SOFT.sleeve, SRINGS, SROUND); if (SOFT.tasset) smooth(SOFT.tasset, RINGS, ROUND); if (SOFT.over) smooth(SOFT.over, RINGS, ROUND); }
   });
   return <group position={[A.x ?? 0, Y0, A.z ?? 0]} rotation={[0, ((A.turn ?? 0) * Math.PI) / 180, 0]}>
-    {Object.entries(defs).map(([k, d]) => <instancedMesh key={k} ref={(r) => { refs.current[k] = r; }} args={[d[0], mats[k], d[1]]} frustumCulled={false} castShadow receiveShadow />)}
+    {Object.entries(defs).map(([k, d]) => <instancedMesh key={k} ref={(r) => { refs.current[k] = r; }} args={[d[0], mats[k], d[1]]} frustumCulled={false} castShadow={!A._far || CASTS.has(k)} receiveShadow />)}
     {softs.map((s) => <mesh key={'soft-' + s.k} geometry={s.geo} material={s.mat} frustumCulled={false} castShadow receiveShadow />)}
   </group>;
 };
@@ -1161,7 +1165,13 @@ export const ArmyScene: React.FC<SceneProps> = ({f, dur, params}) => {
   const room = useMemo(() => roomOf(place, e), [place, e]), keys: CamKey[] = P.cams ?? CAMS[P.view] ?? CAMS.front;
   const lift = (A: any, k: number) => { if (!room?.dais || plans[k][0].slots.length > 1) return 0; const q = where(plans[k], 0, t), b = plans[k][q.k].act._base ?? [0, 0], u = LEG * bigOf(A, 0), a = ((A.turn ?? 0) * Math.PI) / 180, x = q.x + b[0] * u, z = q.z + b[1] * u; return floorAt(room, (A.x ?? 0) + x * Math.cos(a) + z * Math.sin(a), (A.z ?? 0) - x * Math.sin(a) + z * Math.cos(a)); };
   const earth = useEarthTex((P._tone?.sky ? null : place?.ground3) ?? S.ground, false, 5, [150, 150]);
-  const box = R * 1.35;
+  const {isRendering} = useRemotionEnvironment(), box = R * 1.35;
+  const far = useMemo(() => {
+    const n = plans.map((p) => p[0].slots.length);
+    if (isRendering || n.reduce((a, b) => a + b, 0) < 100) return [];
+    return armies.map((A, k) => n[k] >= 12 && !A.mount && Math.min(...plans[k].flatMap((p) => p.slots.map((s) => { const a = ((A.turn ?? 0) * Math.PI) / 180, x = (A.x ?? 0) + s.x * Math.cos(a) + s.z * Math.sin(a), z = (A.z ?? 0) - s.x * Math.sin(a) + s.z * Math.cos(a);
+      return Math.min(...keys.map((q) => Math.hypot(q.pos[0] - x, q.pos[1] - 1, q.pos[2] - z))); }))) > 8);
+  }, [plans, keys, isRendering]);
   return (
     <AbsoluteFill style={{background: S.fog}}>
       <ThreeCanvas dpr={dpr()} width={width} height={height} camera={{fov: 42, near: 0.1, far: 900}} gl={{antialias: true}} shadows={!P.light}>
@@ -1180,7 +1190,7 @@ export const ArmyScene: React.FC<SceneProps> = ({f, dur, params}) => {
         {(P.arrows ?? []).map((a: any, i: number) => <Rain key={'a' + i} a={a} t={t} seed={i * 131} near={(s) => armies.flatMap((A, k) => { const q = ((A.turn ?? 0) * Math.PI) / 180, c = Math.cos(q), s1 = Math.sin(q); return plans[k][0].slots.map((_, j) => { const w = where(plans[k], j, s); return [(A.x ?? 0) + w.x * c + w.z * s1, (A.z ?? 0) - w.x * s1 + w.z * c]; }); })} />)}
         {P.ruin && <Ruin r={P.ruin} t={t} f={f} />}
         {P.dust > 0 && <Particles f={f} n={Math.round(420 * P.dust)} box={[-R * 1.1, 0, -R * 1.1, R * 1.1, 1.7, R * 1.1]} vel={[0.03, 0.012, 0.02]} color="#cbb391" size={2.2} opacity={0.3} seed={77} />}
-        {armies.map((A, i) => (A.card ? <CardOf key={i} c={A.card} x={A.x ?? 0} z={A.z ?? 0} t={t}><Army A={A} t={t} y={lift(A, i)} /></CardOf> : <Army key={i} A={A} t={t} y={lift(A, i)} />))}
+        {armies.map((A, i) => (A.card ? <CardOf key={i} c={A.card} x={A.x ?? 0} z={A.z ?? 0} t={t}><Army A={A} t={t} y={lift(A, i)} /></CardOf> : <Army key={i} A={far[i] ? {...A, _far: true} : A} t={t} y={lift(A, i)} />))}
         {armies.map((A, i) => (A.n === 1 && A.acts?.some((a: any) => MO[a.do]?.seat || MO[a.do]?.hits || MO[a.do]?.blade || MO[a.do]?.drop || MO[a.arms]?.drop || A.on || a.steps || worksAt(a) || propOf(a) === 'feast') ? <Things key={'t' + i} A={A} t={t} y={lift(A, i)} /> : null))}
         {P._probe && <Probe t={t} />}
         <Particles f={f} n={260} box={[-R * 1.3, 0, -R * 1.3, R * 1.3, 2.4, R * 1.3]} vel={[0.02, 0.003, 0.004]} color={S.fog} size={0.35} opacity={0.22} />

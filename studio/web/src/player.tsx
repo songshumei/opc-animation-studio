@@ -1,9 +1,10 @@
 // Live preview in the browser: the same React components the server renders, drawn by this computer's GPU.
 import {STEP} from './step';
-import React, {useMemo} from 'react';
+import React, {useEffect, useLayoutEffect, useMemo, useRef} from 'react';
 import {Player} from '@remotion/player';
-import {AbsoluteFill, Html5Audio, Img, Sequence, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Html5Audio, Img, Sequence, useBufferState, useCurrentFrame, useVideoConfig} from 'remotion';
 import {ShotView} from '@render/shot';
+import {live3d} from '@render/three/kit';
 import {ProgressBar, type ProgressSeg} from '@render/progress';
 import type {EpStatus, MusicClip, ShotStatus} from './api';
 import {tx} from './i18n';
@@ -82,10 +83,34 @@ const Bar: React.FC<{segs: ProgressSeg[]; total: number; off: number; unit: numb
   return fr < 0 ? null : <ProgressBar segs={segs} total={total} f={fr} W={width} H={height} />;
 };
 
+/** At the start, and after a jump, the player waits until every 3D shot that is mounted is built: building the next ones while the
+ *  first one plays made the opening stutter (2026-12-31). At most 10 s. */
+const Gate: React.FC = () => {
+  const f = useCurrentFrame(), {delayPlayback} = useBufferState(), last = useRef(-1e6), free = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
+    const d = f - last.current; last.current = f; live3d.frameAt = performance.now();
+    if ((d >= -2 && d < 45) || free.current) return;
+    const h = delayPlayback(), t0 = performance.now();
+    const timer = setInterval(() => { const s = performance.now() - t0; if ((s > 150 && !live3d.waiting.size) || s > 10000) free.current?.(); }, 50);
+    free.current = () => { clearInterval(timer); h.unblock(); free.current = null; };
+  }, [f]);
+  useEffect(() => () => free.current?.(), []);
+  return null;
+};
+/** One shot's picture. It is worked out again when its own frame or its data changes, not whenever the player around it is: the shots
+ *  waiting for their turn were all calculated and drawn at every frame (2026-12-31). */
+const Shot = React.memo<{spec: any; blocks: boolean}>(({spec, blocks}) => {
+  const s = useMemo(() => (blocks ? {...spec, draft: true} : spec), [spec, blocks]);
+  return <ShotGuard id={spec.id}><ShotView spec={s} /></ShotGuard>;
+});
+const FIRST = {n: 5, frames: 300};   // the 3D shots of the first ten seconds are built before the start
+
 const EpisodeComp: React.FC<{shots: ShotStatus[]; clips: Clip[]; blocks: boolean; cover?: {url: string; frames: number} | null;
   bar?: {segs: ProgressSeg[]; total: number; off: number} | null}> = ({shots, clips, blocks, cover, bar}) => {
+  const first = useMemo(() => new Set(shots.filter((s) => s.from < FIRST.frames && is3d(s.spec)).slice(0, FIRST.n).map((s) => s.id)), [shots]);
   return (
     <AbsoluteFill style={{background: '#000'}}>
+      <Gate />
       {cover && <Sequence from={0} durationInFrames={Math.max(1, K(cover.frames))} name="封面">
         <Img src={cover.url} style={{width: '100%', height: '100%', objectFit: 'cover'}} />
       </Sequence>}
@@ -93,8 +118,8 @@ const EpisodeComp: React.FC<{shots: ShotStatus[]; clips: Clip[]; blocks: boolean
         // premount: a shot is mounted (hidden) before its turn, so a 3D scene has its canvas and textures ready when it
         // shows; otherwise the first frames show the bare backdrop (2-35 -> 2-36 flashed sky blue, 2026-12-14)
         <Sequence key={s.id} from={K(s.from)} durationInFrames={Math.max(1, K(s.from + s.dur) - K(s.from))} name={s.id}
-          premountFor={s.from > 0 ? K(is3d(s.spec) ? 90 : 15) : undefined}>
-          <ShotGuard id={s.id}><ShotView spec={blocks ? {...s.spec, draft: true} : s.spec} /></ShotGuard>
+          premountFor={s.from > 0 ? K(first.has(s.id) ? Math.max(90, s.from) : is3d(s.spec) ? 90 : 15) : undefined}>
+          <Shot spec={s.spec} blocks={blocks} />
         </Sequence>
       ))}
       {bar && <Bar segs={bar.segs} total={bar.total} off={bar.off} unit={STEP} />}

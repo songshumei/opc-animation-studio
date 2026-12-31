@@ -1082,17 +1082,38 @@ function StageLight({preset, box = 80, dir}: {preset: LightPreset; box?: number;
  * of them shared the graphics card (stutter, 2026-12-31). The shaders are compiled aside first, so that a new shot does not hold
  * up the page. The export does not come here: it draws frame by frame by itself.
  */
+/** The preview's 3D pictures: waiting = still being built; frameAt = when the player last showed a new frame (web/src/player.tsx). */
+export const live3d = {waiting: new Set<object>(), frameAt: 0};
+/**
+ * A shot that is over gives its WebGL context back, and the page stands still until the graphics card is done with it: at every
+ * cut (stutter in a dense opening, 2026-12-31). So the old ones are kept, small and empty, and given back one at a time once the
+ * player rests; while it plays, only the oldest when there are more than KEEP (a browser allows about 16 in all).
+ */
+const KEEP = 5, old3d: (() => void)[] = [];
+let sweeper: ReturnType<typeof setInterval> | null = null, seen = 0, still = 0;
+const retire = (lose: () => void) => {
+  old3d.push(lose);
+  sweeper ??= setInterval(() => {
+    still = live3d.frameAt === seen ? still + 1 : 0; seen = live3d.frameAt;   // (rounds, not time: a page that hangs is not at rest)
+    if (old3d.length > KEEP || still >= 8) old3d.shift()?.();
+    if (!old3d.length && sweeper) { clearInterval(sweeper); sweeper = null; }
+  }, 250);
+};
+
 const Redraw: React.FC<{done: () => void}> = ({done}) => {
   const {gl, scene, camera, advance} = useThree(), ready = useRef(false);
   useCurrentFrame();
   const draw = () => { if (ready.current) advance(performance.now()); };
-  useEffect(draw);   // after every change: a new frame, or an edit while paused
+  const shown = () => (gl.domElement as any).checkVisibility?.({opacityProperty: true, visibilityProperty: true}) !== false;
+  useEffect(() => { if (shown()) draw(); });   // after every change: a new frame, or an edit while paused; not while it waits for its turn
   useEffect(() => {
     let on = true; gl.debug.checkShaderErrors = false;   // (asking for errors waits for the compiler)
-    const go = () => { if (on && !ready.current) { ready.current = true; draw(); done(); } };
+    const me = {}, lose = gl.forceContextLoss.bind(gl); live3d.waiting.add(me);
+    gl.forceContextLoss = () => retire(lose);
+    const go = () => { live3d.waiting.delete(me); if (on && !ready.current) { ready.current = true; draw(); done(); } };
     gl.compileAsync(scene, camera).then(go, go);
     const L = [setTimeout(go, 5000), ...[600, 1500, 3000].map((ms) => setTimeout(draw, ms))];   // pictures and fonts that arrive late
-    return () => { on = false; L.forEach(clearTimeout); };
+    return () => { on = false; live3d.waiting.delete(me); L.forEach(clearTimeout); };
   }, []);
   return null;
 };

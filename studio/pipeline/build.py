@@ -93,7 +93,15 @@ def _adopt(clip, stamp, fp, fp_old) -> bool:
 
 # Renderer changes that leave every exported frame as it was: the code's new hash -> the one it counts as, so nothing is rendered again.
 # An entry stops mattering by itself at the next change.
-SAME_PICTURE = {"6d87a5c6cd8a": "4bc735f9c0dd"}   # 2026-12-30 shot.tsx: a 3D scene keeps its canvas when a transition ends (preview only)
+SAME_PICTURE = {
+    "6d87a5c6cd8a": "4bc735f9c0dd",   # 2026-12-30 shot.tsx: a 3D scene keeps its canvas when a transition ends (preview only)
+    # 2026-12-31 three/kit.tsx and three/Army.tsx: the preview draws only the shot that is seen (one entry per 3D scene)
+    "168bc66893a2": "341c7b063b37", "1e33c8f7f228": "dedbf2e30801", "44bfd1582e7b": "2e14b9918db3", "4535d6430172": "ccbdf870cdae",
+    "5daa5beb8c07": "2b7f195fbeb7", "63e5a95551c9": "bc36903acbb5", "70edcd9a2732": "495143c6d977", "813249caf7de": "ffa9d4a2de5b",
+    "846fb74d35b9": "c703585b656e", "8f875911533d": "82240bbd0993", "af0a62e015a2": "2219242e6a0d", "b50cb1bb1ed9": "d689b2893157",
+    "cf0f3a25483d": "bcc083f45698", "cf2d63bb4a2a": "7d14f91c7e54", "d2965dda3c31": "430263eb5d80", "d3b7795ee932": "2ae28ced0530",
+    "ea1864663089": "21f01fd52889", "fa53910c13b7": "202471d3d385",
+}
 
 
 def code_hashes():
@@ -109,7 +117,8 @@ def code_hashes():
     per = {}
     for tpl, comp in re.findall(r"^\s*(\w+): (\w+),?\s*(?://.*)?$", scenes, re.M):   # a line may end in a // comment
         if comp in comp_file:
-            per[tpl] = base + _hash_files([three / "kit.tsx", comp_file[comp]])
+            own = _hash_files([three / "kit.tsx", comp_file[comp]])
+            per[tpl] = base + SAME_PICTURE.get(own, own)
     per["actor"] = base + _hash_files([src / "actor-motions.json"])   # the baked motion library
     if "army3d" in per:
         per["army3d"] += _hash_files([three / "army-motions.json", three / "Place3d.tsx"])
