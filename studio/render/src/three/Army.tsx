@@ -38,7 +38,7 @@
  *   costume "战国·士兵甲" (in an army too: library/costumes.toml)     place "战国·军营" (library/places.toml)
  *   arrow   in an act: seconds into it when an arrow hits them in the chest; or {at = 0.1, from = 20, rise = 10}: from their left, coming down (degrees); or a list. It stays in them.
  *   reach   with do = "shoot" | "shoot-high": how many metres on the arrow comes down (24 / 60); aim = height there, metres (0)
- *   badge   "魏" or {text = "魏", color = "#2f6fb3"} on a leader, a person of a duo or an army: a card on a ribbon before the chest; badge_off = 3.2: seconds when it is taken off
+ *   badge   "魏" or {text = "魏", color = "#2f6fb3"} on a leader, a person of a duo or an army: a card on a ribbon before the chest; badge_off = 3.2: seconds when it is torn off and thrown on the ground
  *   flags   [{text = "魏", color = "#2f6fb3", x, z, h = 4.4, turn = 0}]: banners with a character on them, waving
  *   rain    true, or {at = 2, dark = 0.7}: it rains from then on, and gets darker
  *   arrows  [{at = 1, secs = 1.5, n = 60, x = 0, z = 0, w = 8, d = 5, from = 0}]: a rain of arrows on so wide and deep a patch, coming from there (degrees, 0 = from the camera side)
@@ -396,14 +396,14 @@ const useParts = () => useMemo(() => {
     limbU: cyl(0.075, 0.09, 6), limbL: cyl(0.062, 0.075, 6), arm: cyl(0.052, 0.062, 6), hand: new THREE.SphereGeometry(0.07, 7, 5), foot, spear, tip, plume, shield, boss, pole, cloth};
 }, []);
 
-/** men placed one by one, for other scenes: where each stands now; go = he is marching the way he faces; gone = not there (any more) */
-export type Man = {x: number; y?: number; z: number; ry?: number; s?: number; go?: boolean; gone?: boolean};
+/** men placed one by one, for other scenes: where each stands now; go = he is marching the way he faces, v metres a second (1.3; fast enough and he runs); gone = not there (any more) */
+export type Man = {x: number; y?: number; z: number; ry?: number; s?: number; go?: boolean; v?: number; gone?: boolean};
 /** The same soldiers in another 3D scene (a town under siege, a battlefield from above). men = params._men from pipeline/cards.py: {costume, tone, faces}; mood = plain | fierce | happy | sad */
 export const Troop: React.FC<{men?: any; color: string; items: Man[]; t: number; mood?: string; acts?: any[]; spears?: boolean; far?: boolean}> = ({men, color, items, t, mood = 'plain', acts, spears = true, far}) => {
   const s = items[0]?.s ?? 1, fill = (v: any): any => (v === '%mark' ? color : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fill(x)])) : v);
   const dress = (c: any) => { const o = fill(c); if (far && o.armor) o.armor = {...o.armor, color: tone(color, 0.8)}; return o; };   // far = seen from high up: the armour too in the colour of their side
   const A = useMemo(() => ({n: items.length, color, shields: false, spears, acts: acts ?? [{form: 'line', do: 'stand', secs: 1e4}], face: men?.faces?.[mood], ...(men?.costume && {_costume: dress(men.costume), _big: true, _tone: men.tone})}), [items.length, color, mood, JSON.stringify([men, acts]), spears, far]);
-  return items.length ? <group scale={s}><Army A={A} t={t} items={items.map((m) => ({...m, x: m.x / s, y: (m.y ?? 0) / s, z: m.z / s}))} /></group> : null;
+  return items.length ? <group scale={s}><Army A={A} t={t} items={items.map((m) => ({...m, x: m.x / s, y: (m.y ?? 0) / s, z: m.z / s, v: (m.v ?? 1.3 * s) / s}))} /></group> : null;
 };
 
 const Army: React.FC<{A: any; t: number; y?: number; items?: Man[]}> = ({A, t, y: Y0 = 0, items}) => {
@@ -524,7 +524,7 @@ const Army: React.FC<{A: any; t: number; y?: number; items?: Man[]}> = ({A, t, y
     const zero = new THREE.Matrix4().makeScale(0, 0, 0);
     for (let i = 0; i < N; i++) {
       const e = 1 / 15, p = where(plan, i, t), p0 = where(plan, i, Math.max(0, t - e)), p1 = where(plan, i, t + e), it = items?.[i];
-      if (it) for (const [q, d] of [[p, 0], [p0, -1], [p1, 1]] as const) { q.x = it.x + (it.go ? Math.sin(it.ry ?? 0) * 1.3 * e * d : 0); q.z = it.z + (it.go ? Math.cos(it.ry ?? 0) * 1.3 * e * d : 0); q.y = it.gone ? -999 : it.y ?? 0; q.ry = it.ry ?? 0; }
+      if (it) for (const [q, d] of [[p, 0], [p0, -1], [p1, 1]] as const) { q.x = it.x + (it.go ? Math.sin(it.ry ?? 0) * (it.v ?? 1.3) * e * d : 0); q.z = it.z + (it.go ? Math.cos(it.ry ?? 0) * (it.v ?? 1.3) * e * d : 0); q.y = it.gone ? -999 : it.y ?? 0; q.ry = it.ry ?? 0; }
       if (p0.k !== p.k && MO[plan[p.k].act.do ?? '']?.over) Object.assign(p0, p); if (p1.k !== p.k && MO[plan[p1.k].act.do ?? '']?.over) Object.assign(p1, p);
       const vx = p1.x - p0.x, vz = p1.z - p0.z, sp = Math.hypot(vx, vz) / (t < e ? e + t : 2 * e);
       const P = plan[p.k], act = P.act, riding = !!A.mount && act._on !== 0 && act._on !== 3, s = t - P.t0 - (riding ? 0 : P.move);   // (a rider does it while the horse runs)
@@ -567,7 +567,7 @@ const Army: React.FC<{A: any; t: number; y?: number; items?: Man[]}> = ({A, t, y
         }
       }
       if (go > 0) {
-        const w = walked[i], m = Math.min(w.length - 2, t * 15), dist = it ? t * 1.3 : w[Math.floor(m)] + (w[Math.floor(m) + 1] - w[Math.floor(m)]) * (m % 1);
+        const w = walked[i], m = Math.min(w.length - 2, t * 15), dist = it ? t * (it.v ?? 1.3) : w[Math.floor(m)] + (w[Math.floor(m) + 1] - w[Math.floor(m)]) * (m % 1);
         sample(gait, climb ? up * gait.frames.length : (dist / (gait.stride * LEG)) * gait.frames.length + jit * 12, KW); if (ample !== 1 && !act._pace && !climb) amplify(KW, ample); if (act.mirror) flip(KW);
         if (act._pace && walks < 1 && act.gait!.startsWith('piggyback')) { sample(gait, 0, TMP); for (let j = 0; j < NJ; j++) KW[j] += (TMP[j] - KW[j]) * (1 - walks); }   // stands still always the same way: they may be put down from there
         if (act.arms && MO[act.arms]) { play(act.arms, Math.max(0, t - P.t0) * (act.speed ?? 1) + jit, i, TMP); if (act.mirror) flip(TMP); graft(KW, TMP); }
@@ -707,7 +707,10 @@ const Army: React.FC<{A: any; t: number; y?: number; items?: Man[]}> = ({A, t, y
           for (const d of [1, -1]) placed('disc', h0.clone().addScaledVector(tr, 0.58).addScaledVector(FC, d * 0.226 * (A._wide ?? 1)), up1, FC.clone().multiplyScalar(d));
           for (const d of [1, -1]) placed('bow', h0.clone().addScaledVector(tr, 0.6).addScaledVector(FC, d * 0.245), up1, FC.clone().multiplyScalar(d));
         }
-        if (A.badge) { const off = A.badge_off != null && t >= A.badge_off, lean1 = up1.clone().addScaledVector(FC, 0.12); for (const nm of ['badge', 'badge2']) { if (off) put(nm, zero); else placed(nm, h0.clone().addScaledVector(tr, 0.42).addScaledVector(FC, (C.armor ? 0.262 : 0.236) * (A._wide ?? 1) * (big3 ? 1.12 : 1)), lean1, FC); } }
+        if (A.badge) { const off = A.badge_off != null && t >= A.badge_off, lean1 = up1.clone().addScaledVector(FC, 0.12); for (const nm of ['badge', 'badge2']) { if (off) {   // torn off and thrown down before him; it stays there
+          const s1 = Math.min(0.62, t - A.badge_off), q = where(plan, i, A.badge_off), c0 = Math.sin(q.ry), c1 = Math.cos(q.ry), lie = sm(s1 / 0.62), y1 = Math.max(0.03, 0.95 + 1.6 * s1 - 5 * s1 * s1), r1 = 0.3 + 1.3 * s1, spin = (1 - lie) * 9;
+          placed(nm, new THREE.Vector3(q.x + c0 * r1 + 0.12 * c1, q.y + y1, q.z + c1 * r1), new THREE.Vector3(-c0 * lie + Math.sin(spin) * 0.6, 1 - lie, -c1 * lie), new THREE.Vector3(c0 * (1 - lie), lie + 0.001, c1 * (1 - lie)));
+        } else placed(nm, h0.clone().addScaledVector(tr, 0.42).addScaledVector(FC, (C.armor ? 0.262 : 0.236) * (A._wide ?? 1) * (big3 ? 1.12 : 1)), lean1, FC); } }
         if (SOFT) {
           const q = (j: number) => at(j, new THREE.Vector3()), k1 = 0.022 / (2 / 15), blow = new THREE.Vector3(-vx * k1 * 2 + 0.006 * Math.sin(t * 1.7 + i), 0, -vz * k1 * 2 + 0.006 * Math.cos(t * 1.3 + i * 2)); if (blow.length() > 0.09) blow.setLength(0.09);
           const LG = {hip: h0, up: up1, fw: FH, r: [q(RHP), q(RKN), q(RAN)], l: [q(LHP), q(LKN), q(LAN)]}, W1 = (A._wide ?? 1) * (big3 ? 1.12 : 1);

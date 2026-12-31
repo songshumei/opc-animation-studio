@@ -36,7 +36,7 @@ except ModuleNotFoundError:   # Python 3.10
 STYLE = "actor"
 TEMPLATES = ("actor", "army3d", "floodcity3d", "jinyang3d")
 MEN = {"floodcity3d": "战国·士兵甲", "jinyang3d": "战国·士兵甲"}   # scenes with soldiers of their own: what they wear (params.men = another costume)
-MOODS = {"plain": "平静", "fierce": "怒", "happy": "喜", "sad": "哀"}
+MOODS = {"plain": "平静", "fierce": "怒", "happy": "喜", "sad": "哀", "scared": "惧"}
 STYLE_INFO = {"name": "会演戏的小人（引擎画，不花钱）", "engine": "actor", "figure": "", "scene": ""}
 PREVIEWS = PUBLIC_LIBRARY / "previews"   # pictures for the picker: costumes/<id>.jpg, places/<id>.jpg, _index.json (what they were drawn from)
 TONE = ("face", "act", "grin", "blush", "sat", "light", "sky")   # what a tone sets, and a scene or shot may fine-tune
@@ -588,6 +588,8 @@ def apply(params, template, notes, seen, scene=""):
     if template in MEN:   # "%mark": the renderer puts in the colour of each side
         p["_men"] = {"costume": costume(p.pop("men", MEN[template]), "%mark")[1], "tone": tone(p.pop("tone", "平实")),
                      "faces": {k: {a: b for a, b in pick(lib("faces"), v, "表情")[1].items() if a != "zh"} for k, v in MOODS.items()}}
+        if template == "floodcity3d" and p.get("view") == "inside":   # the people in the street
+            p["_folk"] = {**p["_men"], "costume": costume("战国·平民", "%mark")[1]}
         return p
     if p.get("place"):
         p["_place"] = {k: v for k, v in pick(lib("places"), p["place"], "布景")[1].items() if k not in ("en", "era", "source", "guess")}
