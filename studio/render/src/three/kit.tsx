@@ -2,11 +2,11 @@
  * 3D 场景公共组件：随机数、镜头关键帧、发光贴片、程序纹理、纸艺低多边形人物（单个 / 成千上万的实例）。
  * 所有动画都只由帧号决定，渲染结果可复现。
  */
-import React, {useLayoutEffect, useMemo, useRef} from 'react';
+import React, {useEffect, useLayoutEffect, useMemo, useRef} from 'react';
 import {Easing} from 'remotion';
 import * as THREE from 'three';
 import {useLoader, useThree} from '@react-three/fiber';
-import {staticFile, useVideoConfig} from 'remotion';
+import {staticFile, useBufferState, useCurrentFrame, useRemotionEnvironment, useVideoConfig} from 'remotion';
 import {StageExtras, stageAnchors} from './stage';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -1076,17 +1076,52 @@ function StageLight({preset, box = 80, dir}: {preset: LightPreset; box?: number;
   );
 }
 
+/**
+ * The browser preview draws a picture when the frame changes, and only then. @remotion/three leaves the loop running there: every
+ * canvas was drawn again at each refresh of the screen, also the hidden ones of the next shots and when paused, and two or three
+ * of them shared the graphics card (stutter, 2026-12-31). The shaders are compiled aside first, so that a new shot does not hold
+ * up the page. The export does not come here: it draws frame by frame by itself.
+ */
+const Redraw: React.FC<{done: () => void}> = ({done}) => {
+  const {gl, scene, camera, advance} = useThree(), ready = useRef(false);
+  useCurrentFrame();
+  const draw = () => { if (ready.current) advance(performance.now()); };
+  useEffect(draw);   // after every change: a new frame, or an edit while paused
+  useEffect(() => {
+    let on = true; gl.debug.checkShaderErrors = false;   // (asking for errors waits for the compiler)
+    const go = () => { if (on && !ready.current) { ready.current = true; draw(); done(); } };
+    gl.compileAsync(scene, camera).then(go, go);
+    const L = [setTimeout(go, 5000), ...[600, 1500, 3000].map((ms) => setTimeout(draw, ms))];   // pictures and fonts that arrive late
+    return () => { on = false; L.forEach(clearTimeout); };
+  }, []);
+  return null;
+};
+
+/** Its turn has come and the picture is not ready yet (a slow computer): the player waits, instead of showing an empty backdrop. */
+const Hold: React.FC<{ready: React.MutableRefObject<(() => void) | null>}> = ({ready}) => {
+  const {delayPlayback} = useBufferState(), el = useRef<HTMLElement>(null), s = useRef<{ok: boolean; held: {unblock: () => void} | null}>({ok: false, held: null}).current;
+  const free = () => { s.held?.unblock(); s.held = null; };
+  useCurrentFrame(); ready.current = () => { s.ok = true; free(); };
+  useLayoutEffect(() => { if (!s.ok && !s.held && (el.current as any)?.checkVisibility?.({opacityProperty: true, visibilityProperty: true})) { s.held = delayPlayback(); setTimeout(() => ready.current?.(), 8000); } });
+  useEffect(() => free, []);
+  return <i ref={el} />;
+};
+
 /** @remotion/three's ThreeCanvas, plus the shot's light preset (if any). */
 export const ThreeCanvas: React.FC<React.ComponentProps<typeof RThreeCanvas>> = ({children, ...rest}) => {
-  const {light, box, dir, walk, plan, planScale, t} = React.useContext(LightCtx);
+  const {light, box, dir, walk, plan, planScale, t} = React.useContext(LightCtx), {isRendering} = useRemotionEnvironment(), draft = useDraft(), ready = useRef<(() => void) | null>(null);
   const preset = light ? LIGHTS[light] : undefined;
   const extras = (walk?.length || plan?.length) ? <StageExtras walk={walk} plan={plan} planScale={planScale} t={t ?? 0} /> : null;
-  if (!preset) return <RThreeCanvas {...rest}>{children}{extras}</RThreeCanvas>;
-  return (
-    <RThreeCanvas {...rest} shadows>
+  // the preview: never finer than the picture itself (a Windows screen at 150 % drew more than twice the pixels)
+  const live = isRendering ? {} : {frameloop: 'never' as const, dpr: draft ? 0.8 : 1}, redraw = isRendering ? null : <Redraw done={() => ready.current?.()} />, hold = isRendering ? null : <Hold ready={ready} />;
+  if (!preset) return <>{hold}<RThreeCanvas {...rest} {...live}>{children}{extras}{redraw}</RThreeCanvas></>;
+  return (<>
+    {hold}
+    <RThreeCanvas {...rest} {...live} shadows>
       {children}
       {extras}
       <StageLight preset={preset} box={box} dir={dir} />
+      {redraw}
     </RThreeCanvas>
-  );
+  </>);
 };

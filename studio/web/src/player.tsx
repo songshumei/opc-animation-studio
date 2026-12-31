@@ -74,6 +74,7 @@ const ShotComp: React.FC<{spec: any; clips: Clip[]; blocks: boolean}> = ({spec, 
 
 /** A three.js shot (template xxx3d), or one whose transition draws a three.js shot before it. */
 const is3d = (spec: any) => /3d$/.test(spec?.template ?? '') || /3d$/.test(spec?.prev?.template ?? '');
+// (a hidden 3D shot is drawn once and then waits: see Redraw in render/src/three/kit.tsx)
 
 /** 进度条 over the episode: off = episode frame of the composition's frame 0 (the cover's frames count negative). */
 const Bar: React.FC<{segs: ProgressSeg[]; total: number; off: number; unit: number}> = ({segs, total, off, unit}) => {
@@ -92,7 +93,7 @@ const EpisodeComp: React.FC<{shots: ShotStatus[]; clips: Clip[]; blocks: boolean
         // premount: a shot is mounted (hidden) before its turn, so a 3D scene has its canvas and textures ready when it
         // shows; otherwise the first frames show the bare backdrop (2-35 -> 2-36 flashed sky blue, 2026-12-14)
         <Sequence key={s.id} from={K(s.from)} durationInFrames={Math.max(1, K(s.from + s.dur) - K(s.from))} name={s.id}
-          premountFor={s.from > 0 ? K(is3d(s.spec) ? 60 : 15) : undefined}>
+          premountFor={s.from > 0 ? K(is3d(s.spec) ? 90 : 15) : undefined}>
           <ShotGuard id={s.id}><ShotView spec={blocks ? {...s.spec, draft: true} : s.spec} /></ShotGuard>
         </Sequence>
       ))}
