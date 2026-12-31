@@ -13,6 +13,7 @@
  *       do    what they do once there: stand | guard | lunge | block | kneel | bow (repeats till the act ends)
  *       arms  another motion for the upper body only: {do = "sit", arms = "wave"}, {go = [0, 6], arms = "cry"} (walks and weeps).
  *             Which go together: library/motions/motions.toml (arms / legs), checked when the shot is built
+ *       from = 0.8: the motion is that many seconds in when the act begins (at a hard cut they are cheering already);
  *       speed 1.5: faster;  size = 0.6 .. 1.3: how large the upper body moves;  mirror = true: left and right swapped
  *             The same posture in the next act (sit, kneel, fallen) goes on; they do not sit down twice.
  *             An act flows on from the pose the last one ended in, and from where a fall or a fight left the person.
@@ -150,7 +151,7 @@ function assign(from: Slot[], to: Slot[]): number[] {
   return map;
 }
 
-type Act = {arrow?: any; reach?: number; aim?: number; work?: boolean; _up?: boolean; form?: string; do?: string; secs?: number; move?: number; gait?: string; wave?: number; spin?: number; go?: number[]; face?: any; faceAt?: number; at?: number; arms?: string; prop?: string; speed?: number; size?: number; mirror?: boolean; _base?: number[]; _step?: number; _stay?: boolean; _pace?: number[]; head?: string; _since?: number; steps?: number; wall?: boolean; horse?: string; _on?: number; _tied?: boolean};
+type Act = {from?: number; arrow?: any; reach?: number; aim?: number; work?: boolean; _up?: boolean; form?: string; do?: string; secs?: number; move?: number; gait?: string; wave?: number; spin?: number; go?: number[]; face?: any; faceAt?: number; at?: number; arms?: string; prop?: string; speed?: number; size?: number; mirror?: boolean; _base?: number[]; _step?: number; _stay?: boolean; _pace?: number[]; head?: string; _since?: number; steps?: number; wall?: boolean; horse?: string; _on?: number; _tied?: boolean};
 type Plan = {t0: number; act: Act; slots: Slot[]; from: Slot[] | null; move: number; secs: number; spin0: number; go0: number[]; up: number; up0: number; cyc: number; cyc0: number}[];
 /** how large somebody is */
 const bigOf = (A: any, i: number) => (A._look ? A.s ?? 1.04 : 0.96 + rnd(i + 40) * 0.09);
@@ -248,7 +249,7 @@ const grand = (act: Act, k: number) => { const n = act.do ?? 'stand', one = (x: 
 /** what an act does with the body: the motion, the other upper body, larger or smaller, mirrored; where the person stands */
 const pose = (act: Act, own: number, i: number, out: Float32Array, ample = 1) => {
   const s = own * (act.speed ?? 1);
-  play(MO[act.do ?? 'stand'] ? act.do ?? 'stand' : 'stand', s + (act._since ?? 0), i, out);   // (_since: sits already, and now does something with the arms)
+  play(MO[act.do ?? 'stand'] ? act.do ?? 'stand' : 'stand', s + (act._since ?? 0) + (act.from ?? 0), i, out);   // (_since: sits already, and now does something with the arms)
   if (act.arms && MO[act.arms]) { play(act.arms, s, i, TMP); graft(out, TMP); }
   const size = act.size ?? grand(act, ample);
   if (size !== 1) amplify(out, size);
