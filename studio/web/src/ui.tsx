@@ -87,7 +87,7 @@ export function Dialog() {
   return (
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && close(null)}>
       <form className="modal" onSubmit={(e) => (e.preventDefault(), dlg!.choices ? close({choice: dlg!.choices.find((c) => c.kind !== 'secondary')?.value ?? ''}) : close(vals))}
-        onKeyDown={(e) => e.key === 'Escape' && close(null)} tabIndex={-1} ref={(el) => { if (el && dlg?.choices && !el.contains(document.activeElement)) el.querySelector<HTMLButtonElement>('.btns .btn:last-child')?.focus(); }}>
+        onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), close(null))} tabIndex={-1} ref={(el) => { if (el && dlg?.choices && !el.contains(document.activeElement)) el.querySelector<HTMLButtonElement>('.btns .btn:last-child')?.focus(); }}>
         <h3>{dlg.title}</h3>
         {dlg.text && <div className="modal-text">{dlg.text}</div>}
         {dlg.fields.map((f, i) => (
