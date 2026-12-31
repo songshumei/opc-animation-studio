@@ -28,3 +28,5 @@ drops = {type = "list", group = "镜头", zh = "从天上掉下来的东西：[{
 say_x = {type = "number", group = "镜头", zh = "说话的人在画面的哪里（0–1920）：气泡的尖角指向那里", en = "Where the speaker is on the picture (0-1920)"}
 leaders = {type = "list", group = "人物", zh = "有角色卡的关键人物：[{asset, look, x, z, turn, weapon = \"sword\", acts}]；do = \"command\" 举剑，at 秒落下", en = "People with a character card"}
 duos = {type = "list", group = "人物", zh = "两个人一起演：[{who = [{asset 或 costume}, {…}], x, z, turn, acts = [{do, secs, face = [甲, 乙]}]}]。do：quarrel 争吵/pull 拉扯/comfort 跪下安慰/shoulder 扶肩/shelter 挡在身前/help-up 拉起来/talk 交谈/handshake 握手/duel 比剑/spar 拆招，或各做各的 [甲的, 乙的]", en = "Two people who act together: who, x, z, turn, acts (do = quarrel, pull, comfort, shoulder, shelter, help-up, talk, handshake, duel, spar)"}
+ruin = {type = "text", group = "镜头", zh = "会塌的城墙：{at = 几秒塌, z = -14, w = 12, h = 5.6, text = \"魏\"}", en = "A city wall that comes down at a second"}
+dust = {type = "number", group = "镜头", zh = "扬起的尘土，1 = 冲锋那么多", en = "Dust over the ground, 1 = a charge"}

@@ -41,6 +41,11 @@
  *   reach   with do = "shoot" | "shoot-high": how many metres on the arrow comes down (24 / 60); aim = height there, metres (0)
  *   badge   "魏" or {text = "魏", color = "#2f6fb3"} on a leader, a person of a duo or an army: a card on a ribbon before the chest; badge_off = 3.2: seconds when it is torn off and thrown on the ground
  *   flags   [{text = "魏", color = "#2f6fb3", x, z, h = 4.4, turn = 0}]: banners with a character on them, waving
+ *           rise = 0.4: it lies on the ground and is raised at that second; fall = 1.2: it falls over then; go = [x, z], move = 2, from = 0: it is carried that far, as an army goes
+ *   card    {at = 0.1, off = 1.4, text = "吴起", back = "楚", color, back_color, dir = 1} on a leader: a big playing card behind them. Dealt at `at` seconds;
+ *           at `off` it turns over (the person is gone, `back` is on it), stays `hold` seconds (0.35) and flies away to that side
+ *   ruin    {at = 3, x = 0, z = -14, w = 12, h = 5.6, text = "魏", color}: a city wall behind them; the middle, w metres wide, with its gate tower comes down at `at` seconds
+ *   shake   3.2 or [1, 3.2]: seconds when the camera shakes;   dust = 1: dust over the ground (a charge), 0.5 = half as much
  *   rain    true, or {at = 2, dark = 0.7}: it rains from then on, and gets darker
  *   arrows  [{at = 1, secs = 1.5, n = 60, x = 0, z = 0, w = 8, d = 5, from = 0}]: a rain of arrows on so wide and deep a patch, coming from there (degrees, 0 = from the camera side)
  *   view    "front" | "drill" | "reveal" | "top" | "orbit": the camera; or cams = [{t, pos, look, fov}]
@@ -758,8 +763,9 @@ const Army: React.FC<{A: any; t: number; y?: number; items?: Man[]}> = ({A, t, y
       // the spear: upright at rest, levelled at the enemy in a fight
       const lv = fight * (name === 'block' ? 0.5 : 0.94), dir = new THREE.Vector3(0, 1, 0).multiplyScalar(1 - lv).addScaledVector(F, lv).normalize(), side = new THREE.Vector3(cr, 0, -sr);
       const q = a.clone();
-      if (spear) { const M = dir.clone(); for (const nm of ['spear', 'tip', 'plume']) placed(nm, q, M, side); } else for (const nm of ['spear', 'tip', 'plume']) put(nm, zero);
-      if (shield) { at(LHA, b); b.addScaledVector(F, 0.09); for (const nm of ['shield', 'boss']) placed(nm, b.clone(), UP, F); } else for (const nm of ['shield', 'boss']) put(nm, zero);
+      const lay = name === 'fall' || name === 'collapse' || name === 'slip' ? sm((0.85 - spine.clone().normalize().y) / 0.6) : 0;   // who falls down lets the spear and the shield go down too
+      if (spear) { const M = dir.clone().multiplyScalar(1 - lay).addScaledVector(side, lay * (0.5 + 0.5 * rnd(i + 3)) * (rnd(i) < 0.5 ? 1 : -1)).addScaledVector(F, -lay * (rnd(i + 8) - 0.2)); M.y += 0.02; M.normalize(); if (lay > 0) q.y += (0.07 - q.y) * lay; for (const nm of ['spear', 'tip', 'plume']) placed(nm, q, M, side); } else for (const nm of ['spear', 'tip', 'plume']) put(nm, zero);
+      if (shield) { at(LHA, b); b.addScaledVector(F, 0.09); if (lay > 0) b.y += (0.3 * rnd(i + 12) + 0.06 - b.y) * lay; const u1 = UP.clone().multiplyScalar(1 - lay).addScaledVector(F, -lay), f1 = F.clone().multiplyScalar(1 - lay).addScaledVector(UP, lay); for (const nm of ['shield', 'boss']) placed(nm, b.clone(), u1, f1); } else for (const nm of ['shield', 'boss']) put(nm, zero);
       if (sword && (propOf(act) || rungs)) { put('blade', zero); put('hilt', zero); } else if (sword) { const up = new THREE.Vector3(0, 1, 0), rest = new THREE.Vector3(0, -0.75, 0).addScaledVector(F, 0.65), dv = rest.lerp(up, cmd).lerp(F.clone().addScaledVector(up, 0.12), fall).normalize();
         if (MO[name].blade || MO[act.arms ?? '']?.blade) {   // the form says where it points
 dv.lerp(at(TIP, new THREE.Vector3()).sub(q).normalize(), act.arms ? 1 : wIn * (1 - go)).normalize();
@@ -925,12 +931,60 @@ const Banner: React.FC<{b: any; t: number; seed: number}> = ({b, t, seed}) => {
     for (let i = 0; i < p.count; i++) { const x = base[i * 3], y = base[i * 3 + 1], u = (x + w / 2) / w, v = 0.5 - y / l; p.setZ(i, (0.05 + 0.13 * u) * (0.35 + v) * Math.sin(t * 2.6 + seed * 1.7 - u * 2.8 - v * 1.5)); }
     p.needsUpdate = true; geo.computeVertexNormals();
   });
-  return <group position={[b.x ?? 0, b.y ?? 0, b.z ?? 0]} rotation={[0, ((b.turn ?? 0) * Math.PI) / 180, 0]}>
+  const q = b.rise == null ? 1 : clamp01((t - b.rise) / 0.55) - 1, up = b.rise == null ? 1 : 1 + 2.3 * q * q * q + 1.3 * q * q, gone = b.go ? sm((t - (b.from ?? 0)) / (b.move ?? 4)) : 0;
+  return <group position={[(b.x ?? 0) + (b.go?.[0] ?? 0) * gone, b.y ?? 0, (b.z ?? 0) + (b.go?.[1] ?? 0) * gone]} rotation={[-1.5 * (1 - up) - 1.5 * (b.fall == null ? 0 : clamp01((t - b.fall) / 0.6) ** 2), ((b.turn ?? 0) * Math.PI) / 180, 0]}>
     <mesh position={[0, h / 2, 0]} castShadow><cylinderGeometry args={[0.035, 0.045, h, 8]} /><meshStandardMaterial color="#5a3a22" roughness={0.9} /></mesh>
     <mesh position={[0, h + 0.05, 0]} castShadow><coneGeometry args={[0.07, 0.2, 8]} /><meshStandardMaterial color="#d9b45a" roughness={0.5} metalness={0.3} /></mesh>
     <mesh position={[w / 2 + 0.03, h - 0.14, 0]} rotation={[0, 0, Math.PI / 2]} castShadow><cylinderGeometry args={[0.022, 0.022, w + 0.16, 6]} /><meshStandardMaterial color="#5a3a22" roughness={0.9} /></mesh>
     <mesh geometry={geo} position={[w / 2 + 0.05, h - 0.16 - l / 2, 0]} castShadow><meshStandardMaterial map={map} side={THREE.DoubleSide} roughness={0.9} /></mesh>
   </group>;
+};
+/** a playing card behind a person: dealt in from above, turned over, thrown away (the person goes with it) */
+const cardTex = (text: string, color: string, back: boolean) => {
+  const w = 380, h = 600, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!, F = '"Noto Serif SC", "Noto Serif CJK SC", serif';
+  g.fillStyle = '#f7edd2'; g.fillRect(0, 0, w, h); g.fillStyle = color; g.fillRect(16, 16, w - 32, h - 32);
+  const q = g.createRadialGradient(w / 2, h * 0.55, 20, w / 2, h * 0.55, h * 0.6); q.addColorStop(0, 'rgba(255,240,200,.5)'); q.addColorStop(1, 'rgba(0,0,0,.28)'); g.fillStyle = q; g.fillRect(16, 16, w - 32, h - 32);
+  g.strokeStyle = '#e6b84a'; g.lineWidth = 7; g.strokeRect(29, 29, w - 58, h - 58); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  const L = [...text], px = back ? Math.min(270, 330 / L.length) : Math.min(104, 290 / L.length); g.font = `900 ${px}px ${F}`; g.lineWidth = px * 0.14; g.strokeStyle = 'rgba(30,18,10,.85)'; g.fillStyle = back ? '#fff3d6' : '#ffdf7e';
+  L.forEach((s, i) => { const x = w / 2 + (i - (L.length - 1) / 2) * px * 1.08, y = back ? h * 0.5 : 92; g.strokeText(s, x, y); g.fillText(s, x, y); });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+};
+const CardOf: React.FC<{c: any; x: number; z: number; t: number; children: React.ReactNode}> = ({c, x, z, t, children}) => {
+  const W = 1.9, H = 3, front = useMemo(() => cardTex(c.text ?? '', c.color ?? '#2f6fb3', false), [c.text, c.color]), back = useMemo(() => cardTex(c.back ?? '', c.back_color ?? '#26262e', true), [c.back, c.back_color]);
+  const s = t - (c.at ?? 0), o = c.off == null ? -1 : t - c.off, fly = clamp01((o - 0.32 - (c.hold ?? 0.35)) / 0.45), dir = c.dir ?? 1;
+  if (s < 0 || fly >= 1) return null;
+  const inn = (1 - clamp01(s / 0.26)) ** 2, turn = sm(o / 0.32);
+  return <group position={[x + dir * 5 * fly * fly, inn * 6 + 7 * fly * fly, z + 1.5 * fly * fly]} rotation={[0, Math.PI * (turn - inn * 0.9), -dir * 0.9 * fly]}>
+    <group position={[-x, 0, -z]} visible={turn < 0.5}>{children}</group>
+    <group position={[0, H / 2 + 0.03, -0.42]}>
+      <mesh castShadow><boxGeometry args={[W, H, 0.05]} /><meshStandardMaterial color="#d9b45a" roughness={0.6} /></mesh>
+      <mesh position={[0, 0, 0.028]}><planeGeometry args={[W, H]} /><meshBasicMaterial map={front} /></mesh>
+      <mesh position={[0, 0, -0.028]} rotation={[0, Math.PI, 0]}><planeGeometry args={[W, H]} /><meshBasicMaterial map={back} /></mesh>
+    </group>
+  </group>;
+};
+/** a city wall whose middle comes down, with the gate tower on it */
+const Ruin: React.FC<{r: any; t: number; f: number}> = ({r, t, f}) => {
+  const h = r.h ?? 5.6, w = r.w ?? 12, x0 = r.x ?? 0, z0 = r.z ?? -14, s = t - (r.at ?? 1e9), BW = 1.15, BH = 0.7, D = 2.4, ref = useRef<THREE.InstancedMesh>(null);
+  const B = useMemo(() => { const L: {x: number; y: number; r: number[]; mid: boolean; top: boolean}[] = [], rows = Math.round(h / BH), n = 24; let k = 0;
+    for (let j = 0; j <= rows; j++) for (let i = -n; i <= n; i++) { if (j === rows && i % 2) continue; const x = i * BW + (j % 2 && j < rows ? BW / 2 : 0); L.push({x, y: (j + 0.5) * BH, r: [0, 1, 2, 3, 4].map((q) => rnd(++k * 1.7 + q)), mid: Math.abs(x) < w / 2, top: j === rows}); }
+    return L; }, [h, w]);
+  const tower = useMemo(() => { const P: Prt[] = [[new THREE.BoxGeometry(7, 2.4, 2.4), '#a8412f', [0, 1.2, 0]], [new THREE.BoxGeometry(7.8, 0.3, 3.2), '#5a4030', [0, 2.5, 0]], [new THREE.ConeGeometry(Math.SQRT1_2, 1.9, 4).rotateY(Math.PI / 4).scale(9.4, 1, 4.6), '#3a3f4a', [0, 3.6, 0]]]; for (const x of [-3, -1, 1, 3]) P.push([new THREE.BoxGeometry(0.28, 2.4, 0.28), '#6b2a22', [x, 1.2, 1.25]]); return propGeometry(P); }, []);
+  useLayoutEffect(() => {
+    const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
+    B.forEach((b, i) => {
+      const a = b.mid ? Math.max(0, s - 0.3 * (Math.abs(b.x) / (w / 2)) - 0.12 * b.r[0]) : 0, u = Math.min(a, 1.15), y = Math.max(0.3 + 0.9 * b.r[1] * (1 - Math.abs(b.x) / w), b.y + (b.r[2] * 2.5) * a - 4.9 * a * a), jit = b.mid && s > -0.45 && s < 0 ? 0.05 * Math.sin(t * 70 + i * 2) : 0;
+      M.compose(new THREE.Vector3(x0 + b.x + jit + (b.r[3] - 0.5) * 4 * u, y, z0 + (0.5 + 3.4 * b.r[4]) * u), q.setFromEuler(e.set(3 * (b.r[2] - 0.3) * u, 2 * (b.r[1] - 0.5) * u, 3 * (b.r[3] - 0.5) * u)), new THREE.Vector3(BW - 0.02, b.top ? 0.6 : BH - 0.02, a > 0.05 ? D * 0.55 : D));
+      ref.current!.setMatrixAt(i, M); ref.current!.setColorAt(i, c.set('#a89678').multiplyScalar(0.86 + 0.24 * b.r[0]));
+    });
+    ref.current!.instanceMatrix.needsUpdate = true; if (ref.current!.instanceColor) ref.current!.instanceColor.needsUpdate = true;
+  });
+  const a = Math.max(0, s), k = clamp01(a / 1.8);
+  return <>
+    <instancedMesh ref={ref} args={[undefined, undefined, B.length]} frustumCulled={false} castShadow receiveShadow><boxGeometry args={[1, 1, 1]} /><meshStandardMaterial roughness={1} /></instancedMesh>
+    {<group position={[x0 + 0.6 * Math.min(a, 1.1), Math.max(0.7, h + 0.3 * a - 4.2 * a * a), z0 + 1.3 * Math.min(a, 1.1)]} rotation={[Math.min(0.34, 0.5 * a * a), 0, -Math.min(0.36, 0.42 * a * a)]}><mesh geometry={tower} castShadow><meshStandardMaterial vertexColors roughness={0.9} /></mesh>{r.text && <Banner b={{text: r.text, color: r.color, x: -0.6, y: 4.2, h: 3.4, w: 1.5, l: 2.2}} t={t} seed={3} />}</group>}
+    {s > 0 && k < 1 && <Particles f={f} n={420} box={[x0 - w * 0.6 - 3 * k, 0, z0 - 1, x0 + w * 0.6 + 3 * k, 1.5 + (h + 2) * Math.sin(Math.min(1, k * 1.5) * Math.PI / 2), z0 + 2 + 5 * k]} vel={[0.02, 0.04, 0.05]} color="#cdb78f" size={2.6} opacity={0.6 * (1 - k)} seed={27} />}
+  </>;
 };
 /** rain: long thin drops, slanting, and small rings where they hit the ground */
 const Wet: React.FC<{t: number; at: number; R: number}> = ({t, at, R}) => {
@@ -1113,7 +1167,7 @@ export const ArmyScene: React.FC<SceneProps> = ({f, dur, params}) => {
       <ThreeCanvas dpr={dpr()} width={width} height={height} camera={{fov: 42, near: 0.1, far: 900}} gl={{antialias: true}} shadows={!P.light}>
         <fog attach="fog" args={[S.fog, R * 3, R * 12]} />
         <SkyDome top={S.top} horizon={S.hor} warm={S.warm} warmDir={S.dir} />
-        <Rig cam={P._cam} sf={f} sd={dur} keys={keys} t={u} f={f} />
+        <Rig cam={P._cam} sf={f} sd={dur} keys={keys} t={u} f={f} shake={[P.shake ?? []].flat().reduce((a: number, q: number) => a + (t >= q && t < q + 1.2 ? 0.22 * Math.exp(-3.2 * (t - q)) : 0), 0)} />
         <ambientLight intensity={S.amb} />
         <hemisphereLight args={['#dfe8ff', S.ground, 0.7]} />
         <directionalLight position={[S.dir[0] * box * 2, S.dir[1] * box * 2, S.dir[2] * box * 2]} intensity={S.power} color={S.sun} castShadow shadow-mapSize={[sh, sh]} shadow-bias={-0.0006} shadow-normalBias={0.03}
@@ -1124,7 +1178,9 @@ export const ArmyScene: React.FC<SceneProps> = ({f, dur, params}) => {
         {(P.flags ?? []).map((b: any, i: number) => <Banner key={'b' + i} b={b} t={t} seed={i} />)}
         {wetAt !== null && t > wetAt && <Wet t={t} at={wetAt} R={Math.min(R, 14)} />}
         {(P.arrows ?? []).map((a: any, i: number) => <Rain key={'a' + i} a={a} t={t} seed={i * 131} near={(s) => armies.flatMap((A, k) => { const q = ((A.turn ?? 0) * Math.PI) / 180, c = Math.cos(q), s1 = Math.sin(q); return plans[k][0].slots.map((_, j) => { const w = where(plans[k], j, s); return [(A.x ?? 0) + w.x * c + w.z * s1, (A.z ?? 0) - w.x * s1 + w.z * c]; }); })} />)}
-        {armies.map((A, i) => <Army key={i} A={A} t={t} y={lift(A, i)} />)}
+        {P.ruin && <Ruin r={P.ruin} t={t} f={f} />}
+        {P.dust > 0 && <Particles f={f} n={Math.round(420 * P.dust)} box={[-R * 1.1, 0, -R * 1.1, R * 1.1, 1.7, R * 1.1]} vel={[0.03, 0.012, 0.02]} color="#cbb391" size={2.2} opacity={0.3} seed={77} />}
+        {armies.map((A, i) => (A.card ? <CardOf key={i} c={A.card} x={A.x ?? 0} z={A.z ?? 0} t={t}><Army A={A} t={t} y={lift(A, i)} /></CardOf> : <Army key={i} A={A} t={t} y={lift(A, i)} />))}
         {armies.map((A, i) => (A.n === 1 && A.acts?.some((a: any) => MO[a.do]?.seat || MO[a.do]?.hits || MO[a.do]?.blade || MO[a.do]?.drop || MO[a.arms]?.drop || A.on || a.steps || worksAt(a) || propOf(a) === 'feast') ? <Things key={'t' + i} A={A} t={t} y={lift(A, i)} /> : null))}
         {P._probe && <Probe t={t} />}
         <Particles f={f} n={260} box={[-R * 1.3, 0, -R * 1.3, R * 1.3, 2.4, R * 1.3]} vel={[0.02, 0.003, 0.004]} color={S.fog} size={0.35} opacity={0.22} />

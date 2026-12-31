@@ -32,6 +32,9 @@ SFX = {
     "crackle": "aevalsrc='0.9*(2*random(0)-1)*gt(random(1),0.9985)':d=2.0,highpass=f=1500,afade=t=out:st=1.2:d=0.8",             # 噼啪
     "crash": "aevalsrc='0.7*(2*random(0)-1)*exp(-9*t)+0.6*sin(2*PI*(70+60*exp(-25*t))*t)*exp(-8*t)':d=1.3,bandpass=f=1500:width_type=h:w=2600",  # 木门碎裂
     "rumble": "anoisesrc=d=3.0:c=brown:a=1.0,lowpass=f=260,afade=t=in:d=0.15,afade=t=out:st=1.4:d=1.6,volume=1.6",              # 城墙崩塌
+    # 2026-12-31 a charge: one stroke of a war drum; two seconds of galloping horses (three beats to a stride)
+    "drum": "aevalsrc='0.95*sin(2*PI*(62+46*exp(-26*t))*t)*exp(-4.2*t)+0.3*sin(2*PI*131*t)*exp(-9*t)+0.22*(2*random(0)-1)*exp(-70*t)':d=1.2,lowpass=f=1800",
+    "gallop": "aevalsrc='(0.6*sin(2*PI*88*t)+0.5*(2*random(0)-1))*(exp(-38*mod(t,0.42))+0.8*gte(mod(t,0.42),0.11)*exp(-38*(mod(t,0.42)-0.11))+0.9*gte(mod(t,0.42),0.21)*exp(-34*(mod(t,0.42)-0.21)))+0.3*(2*random(1)-1)*(0.5+0.5*sin(2*PI*7.3*t))*0.4':d=2.2,lowpass=f=900,afade=t=in:d=0.1,afade=t=out:st=1.6:d=0.6",
     "tear": "anoisesrc=d=0.9:c=white:a=0.6,bandpass=f=3200:width_type=h:w=2500,tremolo=f=38:d=0.8,afade=t=in:d=0.05,afade=t=out:st=0.6:d=0.3",  # 撕纸
 }
 
