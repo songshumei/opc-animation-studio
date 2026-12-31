@@ -511,7 +511,7 @@ def start(args):
     h, p = host_port()
     if answering(0.5):
         die(f"端口 {p} 已经被别的程序占用了：在 local.env 里把 STUDIO_PORT 改成别的数字（比如 8687）")
-    cmd = [str(VPY), "-m", "uvicorn", "server.app:app", "--host", h, "--port", p, "--proxy-headers"]
+    cmd = [str(VPY), "-m", "server.run"]
     kw = {}
     if WINDOWS:   # no console window, keeps running after this window closes
         kw["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS | subprocess.CREATE_NO_WINDOW

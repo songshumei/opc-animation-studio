@@ -38,7 +38,14 @@ async def require_login(request: Request, call_next):
             return JSONResponse({"error": "请先登录"}, status_code=401)
         return RedirectResponse("/login")
     request.state.user = user
-    return await call_next(request)
+    r = await call_next(request)
+    if path == "/" and (tok := request.cookies.get(COOKIE)):   # each visit: the login lasts on from here
+        _keep(r, request, tok)
+    return r
+
+
+def _keep(r, request, tok):
+    r.set_cookie(COOKIE, tok, httponly=True, samesite="lax", secure=request.url.scheme == "https", max_age=auth.SESSION_DAYS * 86400)
 
 
 def _block_opt(k, v):
@@ -69,12 +76,13 @@ def login_page():
 
 @app.post("/api/login")
 def api_login(request: Request, body: dict = Body(...)):
-    tok = auth.login(body.get("name", ""), body.get("password", ""), request.client.host if request.client else "?")
+    ip = request.client.host if request.client else "?"
+    tok = auth.login(str(body.get("name", "")), str(body.get("password", ""))[:200], ip)
     if not tok:
-        raise HTTPException(401, "用户名或密码不对（多次失败会暂时锁定）")
+        wait = auth.locked(ip)
+        raise HTTPException(429 if wait else 401, f"密码错的次数太多，{wait} 分钟后再试 · Too many attempts, try again in {wait} min" if wait else "用户名或密码不对 · Wrong name or password")
     r = JSONResponse({"ok": True})
-    secure = request.url.scheme == "https"
-    r.set_cookie(COOKIE, tok, httponly=True, samesite="lax", secure=secure, max_age=auth.SESSION_DAYS * 86400)
+    _keep(r, request, tok)
     return r
 
 
@@ -103,7 +111,7 @@ def change_password(request: Request, body: dict = Body(...)):
     auth.set_password(u["name"], new)  # also signs out every session of this user
     tok = auth.login(u["name"], new, request.client.host if request.client else "?")
     r = JSONResponse({"ok": True})
-    r.set_cookie(COOKIE, tok, max_age=30 * 86400, httponly=True, samesite="lax", secure=request.url.scheme == "https")
+    _keep(r, request, tok)
     return r
 
 

@@ -46,6 +46,7 @@ Both installers set up everything themselves and open the browser when done. No 
 - Update: run the install command again (on Windows you can also double-click `studio\tools\update-studio.bat`). Your content in `workspace/` is never touched.
 - Installed earlier and want the example project: copy `demo/demo-zhou` from the install folder into `workspace/projects/`.
 - To open it from other computers on your network: set `STUDIO_HOST` in `local.env` to this computer's LAN address; login is then required (create accounts with `studio/tools/set-password.sh`; on Windows run `.venv\Scripts\python studio\tools\studio.py set-password <name>` in the install folder).
+- To open it from the internet: set `STUDIO_PUBLIC_PORT` and `STUDIO_PUBLIC_HOST` in `local.env` (see `local.env.example`) and open that port in the firewall. It is https, login is always required, and a browser stays logged in for 400 days after its last visit. Without a certificate of your own the browser warns once.
 - Keys for image generation and AI polishing go in `.env` in the install folder; everything else works without them.
 - On first start Windows Firewall may ask whether Python may use the network: click "Cancel" if you only use it on this computer, "Allow" for your LAN.
 

@@ -5,6 +5,7 @@
 import getpass
 import hashlib
 import hmac
+import ipaddress
 import secrets
 import sys
 import time
@@ -12,7 +13,8 @@ import time
 from . import db
 
 ITER = 240_000
-SESSION_DAYS = 30
+SESSION_DAYS = 400   # who comes back within this time stays logged in (the cookie is renewed on each visit; 400 days is the most a browser keeps one)
+TRIES, LOCK = 6, 900  # so many wrong passwords from one address, then it waits so many seconds
 
 
 def hash_pw(pw: str) -> str:
@@ -30,17 +32,36 @@ def check_pw(pw: str, stored: str) -> bool:
 
 
 _fails: dict[str, list[float]] = {}
+_NOBODY = hash_pw(secrets.token_hex(8))   # an unknown name takes as long as a wrong password
+
+
+def _net(ip: str) -> str:
+    """The address wrong passwords are counted for (IPv6: the whole /64, one customer has all of it)."""
+    try:
+        a = ipaddress.ip_address(ip)
+        return str(ipaddress.ip_network(f"{ip}/64", strict=False)) if a.version == 6 else ip
+    except ValueError:
+        return ip
+
+
+def locked(ip: str) -> int:
+    """Minutes until this address may try again (0 = now)."""
+    now, L = time.time(), _fails.get(_net(ip), [])
+    recent = [t for t in L if now - t < LOCK]
+    return int((recent[-TRIES] + LOCK - now) // 60) + 1 if len(recent) >= TRIES else 0
 
 
 def login(name: str, pw: str, ip: str) -> str | None:
     """Returns a session token. Throttles repeated failures per IP."""
     now = time.time()
-    recent = [t for t in _fails.get(ip, []) if now - t < 300]
-    if len(recent) >= 8:
+    if locked(ip):
         return None
+    ip = _net(ip)
     u = db.one("SELECT * FROM users WHERE name=?", name)
-    if not u or not check_pw(pw, u["pw_hash"]):
-        _fails[ip] = recent + [now]
+    if not check_pw(pw, u["pw_hash"] if u else _NOBODY) or not u:
+        for k in [k for k, v in list(_fails.items()) if now - v[-1] > LOCK]:
+            _fails.pop(k, None)
+        _fails[ip] = [t for t in _fails.get(ip, []) if now - t < LOCK] + [now]
         return None
     _fails.pop(ip, None)
     tok = secrets.token_urlsafe(32)
@@ -84,8 +105,8 @@ if __name__ == "__main__":
         name = sys.argv[2]
         role = sys.argv[sys.argv.index("--role") + 1] if "--role" in sys.argv else None
         pw = getpass.getpass(f"{name} 的新密码：")
-        if len(pw) < 8 or pw != getpass.getpass("再输一次："):
-            sys.exit("✘ 两次不一致，或少于 8 位")
+        if len(pw) < 10 or pw != getpass.getpass("再输一次："):
+            sys.exit("✘ 两次不一致，或少于 10 位")
         set_password(name, pw, role)
         print(f"✔ 已设置 {name} 的密码")
     else:

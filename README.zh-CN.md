@@ -44,6 +44,7 @@ curl -fsSL https://raw.githubusercontent.com/songshumei/opc-animation-studio/mai
 - 更新：再运行一次安装命令（Windows 也可以双击 `studio\tools\update-studio.bat`）。你的内容在 `workspace/`，不会被动到。
 - 以前装过、想要示例项目：把安装文件夹里的 `demo/demo-zhou` 复制到 `workspace/projects/` 下面。
 - 想让局域网里别的电脑也能打开：把 `local.env` 里的 `STUDIO_HOST` 改成本机的局域网地址，这时需要登录（`studio/tools/set-password.sh` 建账号；Windows 在安装文件夹里运行 `.venv\Scripts\python studio\tools\studio.py set-password 名字`）。
+- 想让外网也能打开：在 `local.env` 里写 `STUDIO_PUBLIC_PORT` 和 `STUDIO_PUBLIC_HOST`（见 `local.env.example`），并在防火墙放行这个端口。走 https，必须登录，登录后 400 天内来过就不用再登录。没有正式证书时，浏览器第一次会提醒。
 - 生图、AI 润色的 key 写在安装文件夹里的 `.env`，不填也能用其余全部功能。
 - Windows 第一次启动时，防火墙可能问要不要让 Python 联网：只在本机用就点「取消」，局域网要用就点「允许」。
 
