@@ -49,7 +49,9 @@
  *   rain    true, or {at = 2, dark = 0.7}: it rains from then on, and gets darker
  *   arrows  [{at = 1, secs = 1.5, n = 60, x = 0, z = 0, w = 8, d = 5, from = 0}]: a rain of arrows on so wide and deep a patch, coming from there (degrees, 0 = from the camera side)
  *   view    "front" | "drill" | "reveal" | "top" | "orbit": the camera; or cams = [{t, pos, look, fov}]
- *   sky     "dawn" | "dusk" | "day" | "bright"
+ *   sky     "dawn" | "dusk" | "day" | "bright" | "night"
+ *   things  [{kind = "stove" | "tree" | "bed" | "cart" | "chest" | "tally" | "notice" | "desk" | "jars" | "water" | "mound" | "glow" | "badge", x, z, …}]: what stands there besides people (Items.tsx)
+ *   y       on a leader: metres above the ground (on a bed: 0.4)
  *   tone    "喜庆" | "严肃" | "平实" | "悲壮" (library/tones.toml; arrives here as _tone): how strongly faces move, cheeks, how bright the
  *           clothes are, the sky. With a tone every soldier has a face (acts carry face = "喜" for an army too). Needs a costume.
  *   heads   "big" | "real" (_big): one choice for the whole film, project.toml [defaults]
@@ -73,6 +75,7 @@ import {useThree} from '@react-three/fiber';
 import {CamKey, clamp01, dpr, Particles, propGeometry, Rig, SkyDome, ThreeCanvas, useEarthTex} from './kit';
 import {Costume, Feel, feelAt, Look, tone} from '../wardrobe';
 import {Ext, floorAt, roomOf} from './Places';
+import {Items} from './Items';
 import {Place3d} from './Place3d';
 import {BESIDE, Gait, gaitFor, horseParts, horsePose, joint, leanOf, MOUNT, MOUNTING, MOUTH, riderAt, SEAT, SIZE, strideOf, THROWN} from './horse';
 import {hangTex, lapels, RINGS, ROUND, robeTex, skirt, sleeve, sleeveTex, smooth, SRINGS, SROUND, still, trunk, tubeGeo} from './drape';
@@ -283,6 +286,7 @@ const PROPS: Record<string, PropDef> = {
   oar: {how: 'two', make: () => [[PR.cyl(0.018, 0.022, 1.5), WOOD, [0, 0.3, 0]], [PR.box(0.17, 0.42, 0.03), WOOD, [0, 1.2, 0]]]},
   sapling: {how: 'arms', make: () => [[PR.cyl(0.016, 0.026, 0.8), DARKW, [0, -0.08, 0.26]], [new THREE.SphereGeometry(0.17, 9, 7), '#5f9a4a', [0, 0.36, 0.3]], [new THREE.SphereGeometry(0.12, 9, 7), '#74b05a', [0.1, 0.5, 0.34]], [new THREE.SphereGeometry(0.13, 9, 7), '#6b4a30', [0, -0.5, 0.26], undefined, [1, 0.8, 1]]]},
   hammer: {how: 'fore', make: () => [[PR.cyl(0.02, 0.022, 0.46), WOOD, [0, 0.17, 0]], [PR.box(0.11, 0.11, 0.25), IRON, [0, 0.4, 0]]]},
+  torch: {how: 'cup', make: () => [[PR.cyl(0.024, 0.018, 0.7), DARKW, [0, 0.12, 0.03]], [PR.cyl(0.06, 0.04, 0.15), '#3a2418', [0, 0.5, 0.03]], [new THREE.SphereGeometry(0.1, 10, 8), '#ff8a2a', [0, 0.62, 0.03], undefined, [1, 1.15, 1]], [new THREE.ConeGeometry(0.095, 0.3, 9), '#ff9a30', [0, 0.82, 0.03]], [new THREE.SphereGeometry(0.06, 9, 7), '#ffec9a', [0, 0.63, 0.09], undefined, [1, 1.3, 1]]]},
   saw: {how: 'fore', make: () => [[PR.box(0.035, 0.12, 0.06), DARKW, [0, 0.02, 0]], [PR.box(0.012, 0.6, 0.11), IRON, [0, 0.36, 0]]]},
   brush: {how: 'fore', make: () => [[PR.cyl(0.016, 0.016, 0.42), WOOD, [0, 0.12, 0]], [new THREE.ConeGeometry(0.032, 0.12, 8), '#1c1a20', [0, 0.38, 0]]]},
   rod: {how: 'fore', make: () => [[PR.cyl(0.008, 0.02, 2.3), '#b98d4a', [0, 1.0, 0]], [PR.cyl(0.004, 0.004, 1.3, 4), '#f4efe4', [0, 1.72, 0.45], [1.0, 0, 0]]]},
@@ -1105,6 +1109,7 @@ const SKY: Record<string, {top: string; hor: string; warm: string; ground: strin
   room: {top: '#3a2a22', hor: '#4a362a', warm: '#6a4a36', ground: '#a07c58', sun: '#fff0d2', fog: '#8a6a50', dir: [-0.6, 1, 0.75], power: 2.3, amb: 0.78},
   tent: {top: '#3a2a22', hor: '#4a362a', warm: '#6a4a36', ground: '#a07c58', sun: '#ffe0b0', fog: '#80604a', dir: [0.5, 1, 0.8], power: 1.9, amb: 0.7},
   day: {top: '#5f9bd8', hor: '#dfeaf2', warm: '#ffffff', ground: '#c2a878', sun: '#ffffff', fog: '#dfe6ea', dir: [0.4, 1, 0.45], power: 2.4, amb: 0.6},
+  night: {top: '#0d1428', hor: '#2c3a5c', warm: '#4a5a86', ground: '#54585f', sun: '#a9bfee', fog: '#1d2740', dir: [-0.5, 0.9, 0.5], power: 1.25, amb: 0.3},
 };
 
 /** things that fall from the sky, lanterns, confetti */
@@ -1179,7 +1184,7 @@ export const ArmyScene: React.FC<SceneProps> = ({f, dur, params}) => {
         <SkyDome top={S.top} horizon={S.hor} warm={S.warm} warmDir={S.dir} />
         <Rig cam={P._cam} sf={f} sd={dur} keys={keys} t={u} f={f} shake={[P.shake ?? []].flat().reduce((a: number, q: number) => a + (t >= q && t < q + 1.2 ? 0.22 * Math.exp(-3.2 * (t - q)) : 0), 0)} />
         <ambientLight intensity={S.amb} />
-        <hemisphereLight args={['#dfe8ff', S.ground, 0.7]} />
+        <hemisphereLight args={['#dfe8ff', S.ground, P.sky === 'night' ? 0.3 : 0.7]} />
         <directionalLight position={[S.dir[0] * box * 2, S.dir[1] * box * 2, S.dir[2] * box * 2]} intensity={S.power} color={S.sun} castShadow shadow-mapSize={[sh, sh]} shadow-bias={-0.0006} shadow-normalBias={0.03}
           shadow-camera-left={-box} shadow-camera-right={box} shadow-camera-top={box} shadow-camera-bottom={-box} shadow-camera-near={0.5} shadow-camera-far={box * 6} />
         {!room && <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow><circleGeometry args={[Math.max(380, R * 10), 48]} /><meshStandardMaterial map={earth} roughness={1} /></mesh>}
@@ -1188,10 +1193,11 @@ export const ArmyScene: React.FC<SceneProps> = ({f, dur, params}) => {
         {(P.flags ?? []).map((b: any, i: number) => <Banner key={'b' + i} b={b} t={t} seed={i} />)}
         {wetAt !== null && t > wetAt && <Wet t={t} at={wetAt} R={Math.min(R, 14)} />}
         {(P.arrows ?? []).map((a: any, i: number) => <Rain key={'a' + i} a={a} t={t} seed={i * 131} near={(s) => armies.flatMap((A, k) => { const q = ((A.turn ?? 0) * Math.PI) / 180, c = Math.cos(q), s1 = Math.sin(q); return plans[k][0].slots.map((_, j) => { const w = where(plans[k], j, s); return [(A.x ?? 0) + w.x * c + w.z * s1, (A.z ?? 0) - w.x * s1 + w.z * c]; }); })} />)}
+        {P.things?.length > 0 && <Items L={P.things} t={t} />}
         {P.ruin && <Ruin r={P.ruin} t={t} f={f} />}
         {P.dust > 0 && <Particles f={f} n={Math.round(420 * P.dust)} box={[-R * 1.1, 0, -R * 1.1, R * 1.1, 1.7, R * 1.1]} vel={[0.03, 0.012, 0.02]} color="#cbb391" size={2.2} opacity={0.3} seed={77} />}
-        {armies.map((A, i) => (A.card ? <CardOf key={i} c={A.card} x={A.x ?? 0} z={A.z ?? 0} t={t}><Army A={A} t={t} y={lift(A, i)} /></CardOf> : <Army key={i} A={far[i] ? {...A, _far: true} : A} t={t} y={lift(A, i)} />))}
-        {armies.map((A, i) => (A.n === 1 && A.acts?.some((a: any) => MO[a.do]?.seat || MO[a.do]?.hits || MO[a.do]?.blade || MO[a.do]?.drop || MO[a.arms]?.drop || A.on || a.steps || worksAt(a) || propOf(a) === 'feast') ? <Things key={'t' + i} A={A} t={t} y={lift(A, i)} /> : null))}
+        {armies.map((A, i) => (A.card ? <CardOf key={i} c={A.card} x={A.x ?? 0} z={A.z ?? 0} t={t}><Army A={A} t={t} y={(A.y ?? 0) + lift(A, i)} /></CardOf> : <Army key={i} A={far[i] ? {...A, _far: true} : A} t={t} y={(A.y ?? 0) + lift(A, i)} />))}
+        {armies.map((A, i) => (A.n === 1 && A.acts?.some((a: any) => MO[a.do]?.seat || MO[a.do]?.hits || MO[a.do]?.blade || MO[a.do]?.drop || MO[a.arms]?.drop || A.on || a.steps || worksAt(a) || propOf(a) === 'feast') ? <Things key={'t' + i} A={A} t={t} y={(A.y ?? 0) + lift(A, i)} /> : null))}
         {P._probe && <Probe t={t} />}
         <Particles f={f} n={260} box={[-R * 1.3, 0, -R * 1.3, R * 1.3, 2.4, R * 1.3]} vel={[0.02, 0.003, 0.004]} color={S.fog} size={0.35} opacity={0.22} />
       </ThreeCanvas>

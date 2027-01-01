@@ -580,6 +580,9 @@ def _inside(p, notes):
                     say(n, f"走进路边的沟里了（{x:.1f}, {z:.1f}）：往里到 {edge:.1f}")
 
 
+THINGS = {"stove", "tree", "bed", "cart", "chest", "tally", "notice", "desk", "jars", "water", "mound", "glow", "badge"}   # render/src/three/Items.tsx
+
+
 def apply(params, template, notes, seen, scene=""):
     """Names -> data. `seen` is kept by the caller through the episode; `scene` = the script's scene id of the shot."""
     if template not in TEMPLATES:
@@ -596,6 +599,9 @@ def apply(params, template, notes, seen, scene=""):
         if template == "army3d" and not p["_place"].get("three"):
             notes.append(f"布景「{p['_place'].get('zh')}」还没有三维的样子，这里只会是空地")
     if template == "army3d":
+        for x in p.get("things") or []:
+            if x.get("kind") not in THINGS:
+                raise RuntimeError(f"things：没有「{x.get('kind')}」这种东西。有：{'、'.join(sorted(THINGS))}")
         for x in p.get("armies") or [p]:
             late = [a["do"] for a in x.get("acts", []) if a.get("wave") and a.get("do") in DRILL]
             if late:

@@ -101,6 +101,7 @@ SAME_PICTURE = {
     "846fb74d35b9": "c703585b656e", "8f875911533d": "82240bbd0993", "af0a62e015a2": "2219242e6a0d", "b50cb1bb1ed9": "d689b2893157",
     "cf0f3a25483d": "bcc083f45698", "cf2d63bb4a2a": "7d14f91c7e54", "d2965dda3c31": "430263eb5d80", "d3b7795ee932": "2ae28ced0530",
     "ea1864663089": "21f01fd52889", "fa53910c13b7": "202471d3d385",
+    "53ab1176e544": "341c7b063b37",   # 2027-01-01 three/Army.tsx + Items.tsx: things, night, torch; a shot without them is drawn as before
 }
 
 
@@ -117,7 +118,7 @@ def code_hashes():
     per = {}
     for tpl, comp in re.findall(r"^\s*(\w+): (\w+),?\s*(?://.*)?$", scenes, re.M):   # a line may end in a // comment
         if comp in comp_file:
-            own = _hash_files([three / "kit.tsx", comp_file[comp]])
+            own = _hash_files([three / "kit.tsx", comp_file[comp], *([three / "Items.tsx"] if tpl == "army3d" else [])])
             per[tpl] = base + SAME_PICTURE.get(own, own)
     per["actor"] = base + _hash_files([src / "actor-motions.json"])   # the baked motion library
     if "army3d" in per:

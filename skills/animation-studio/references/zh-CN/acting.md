@@ -371,6 +371,10 @@ duos = [{who = [{asset = "秦岳", look = "战场"}, {asset = "韩青"}], x = 0,
   要动就加：`rise = 0.1` 那一刻从地上竖起来，`fall = 1.2` 倒下去，`go = [0, 8], move = 3.2` 跟着军队走（和军队写一样的数）。
 - 王牌：人物上写 `card = {text = "吴起", color = "#2f6fb3", at = 0.02, back = "楚", back_color = "#b98a2e", off = 1.2, dir = -1}`。`at` 秒拍下来，`off` 秒翻面（人不见了，牌背写 `back`），再往 `dir` 那边飞走。一排最多四张，隔 2.2 米；适合讲「手里有哪些人、后来都去了哪」。
 - 塌城：`ruin = {at = 2.95, text = "魏", color = "#2f6fb3"}`，人身后一段城墙连城楼在那一秒塌下来；人站在 `z = -1` 附近，别退到 -8 以后。要大水吞城用 `floodcity3d`。
+- 场景里的东西：`things = [{kind = "…", x, z, turn, s, on, off}]`，坐标和人一样用米。行军灶 `stove`（`n`、`cols`、`lit = [[0, 40], [3, 20]]` 到第几秒剩几口）、刻字的大树 `tree`（`text`，`at` = 第几秒被照亮）、床 `bed`（人躺或坐在上面写 `y = 0.4`；睡着的人 `do = "lie-down", from = 9, cut = true`）、篷车 `cart`（`go`、`move`、`at`，前面放一个骑马的人拉）、金箱 `chest`、兵符 `tally`（`at` = 合上的那一秒；只要一件写 `gap = 0, at = 99`）、榜文 `notice`、写着名字的空工位 `desk`、酒坛 `jars`、水面 `water`（`from`、`to` 高度，`at`、`secs`；给 `w`、`d` 就只是一条河）、土堤 `mound`、火光 `glow`、大工牌 `badge`（`flat = true` 平躺，`to` 漂走或沉下去）。全部写法见 `Items.tsx` 开头。
+- 夜戏：`sky = "night"`，人要看得清就在旁边放一个 `glow`；举火把写 `arms = "wave", prop = "torch", speed = 0.5`。
+- 关键一刻别用 `salute`：它是深鞠躬，那一秒只看得见帽子。要看脸就点头（`head = "nod"`）或挥手。一开场就坐着的人写 `do = "sit", from = 1.7`，否则先演一遍坐下。两个人拥抱、扶肩时两颗大头会挤在一起，改成隔一步打招呼更清楚。
+- 书上的原话才用 `quote`（它会盖「证」字章）；替人物说的白话用 `tag` 或气泡。
 - 冲锋：`dust = 1` 扬尘，`shake = [0.3]` 那一秒镜头震；声音有 `drum`（战鼓一下）、`gallop`（马蹄两秒）。倒下的兵（`fall`、`collapse`）矛和盾会一起落地；一排排倒写 `wave = 0.2`。
 - 没有旁白的几秒：在稿子里加一句 `speak = false, hold = 1.4, text = ""`，镜头挂在它上面。
 - 下雨：`rain = {at = 1.4}` 从第几秒开始下，天跟着暗；一直在下写 `at = -5`；`dark` 是天暗到多少。
