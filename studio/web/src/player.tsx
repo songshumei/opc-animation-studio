@@ -38,12 +38,29 @@ class ShotGuard extends React.Component<{id: string; children: React.ReactNode},
 // from: frame in 30-fps units, relative to the composition start; len: how long it plays (frames), so its <audio> tag is let go
 // afterwards (an unbounded Sequence stays mounted, and an episode's narration + sound effects passed the 32 shared tags)
 // trim: frames of the file to skip at its start; gainAt: volume by frame (relative to the composition), for music fades
-type Clip = {url: string; from: number; volume?: number; len?: number; trim?: number; gainAt?: (f: number) => number; loose?: boolean};   // loose: the one long mix, may drift 1.5 s before it is re-synced
+type Clip = {url: string; from: number; volume?: number; len?: number; trim?: number; gainAt?: (f: number) => number; loose?: boolean};   // loose: the one long mix, see MixAudio
 
 // blocks: 3D as plain blocks, as in the server draft. Frame numbers in specs stay in 30-fps units.
 const K = (f: number) => Math.round(f / STEP);
 
-const AudioClips: React.FC<{clips: Clip[]; blocks: boolean}> = ({clips, blocks}) => {
+/** The one long mix, kept on the picture's time. Remotion only jumps when the two are far apart (1.5 s here, so that it does not stutter),
+ *  and a sound that started late stayed late: the subtitles went before the words were over (2026-12-31). So: a jump when it is off by
+ *  more than FAR, at most one in two seconds; less than that is caught up by playing a little faster or slower, which nobody hears. */
+const FAR = 0.3;
+const MixAudio: React.FC<{url: string; volume: number | ((f: number) => number); trim: number; rate: number}> = ({url, volume, trim, rate}) => {
+  const f = useCurrentFrame(), {fps} = useVideoConfig(), ref = useRef<HTMLAudioElement>(null), jumped = useRef(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || el.paused || el.seeking || el.readyState < 3) return;
+    const off = el.currentTime - (f + trim) / fps, now = performance.now();
+    if (Math.abs(off) > FAR && now - jumped.current > 2000) { jumped.current = now; el.currentTime = (f + trim) / fps + 0.05; return; }
+    const r = Math.abs(off) < 0.03 ? 1 : 1 - Math.max(-0.08, Math.min(0.08, off * 0.5)), want = rate * r;   // rate: the speed chosen in the workbench
+    if (Math.abs(el.playbackRate - want) > 0.004) el.playbackRate = want;
+  }, [f, trim, fps, rate]);
+  return <Html5Audio ref={ref} src={url} volume={volume} trimBefore={trim || undefined} acceptableTimeShiftInSeconds={1.5} />;
+};
+
+const AudioClips: React.FC<{clips: Clip[]; blocks: boolean; rate?: number}> = ({clips, blocks, rate = 1}) => {
   const unit = STEP;
   return (
     <>
@@ -57,8 +74,8 @@ const AudioClips: React.FC<{clips: Clip[]; blocks: boolean}> = ({clips, blocks})
           <Sequence key={i} from={K(start)} durationInFrames={len ? Math.max(1, K(len)) : undefined} premountFor={c.from > 0 ? K(60) : undefined} style={{pointerEvents: 'none'}}>
             {/* premount: the <audio> loads 2 s early; pauseWhenBuffering: if it still isn't ready, the player waits instead of
                 skipping ahead (which cut off the first words of every freshly voiced line) */}
-            <Html5Audio src={c.url} volume={vol} trimBefore={skip ? K(skip) : undefined} pauseWhenBuffering={c.from > 0}
-              acceptableTimeShiftInSeconds={c.loose ? 1.5 : undefined} />
+            {c.loose ? <MixAudio url={c.url} volume={vol} trim={K(skip)} rate={rate} />
+              : <Html5Audio src={c.url} volume={vol} trimBefore={skip ? K(skip) : undefined} pauseWhenBuffering={c.from > 0} />}
           </Sequence>
         );
       })}
@@ -106,7 +123,7 @@ const Shot = React.memo<{spec: any; blocks: boolean}>(({spec, blocks}) => {
 const FIRST = {n: 5, frames: 300};   // the 3D shots of the first ten seconds are built before the start
 
 const EpisodeComp: React.FC<{shots: ShotStatus[]; clips: Clip[]; blocks: boolean; cover?: {url: string; frames: number} | null;
-  bar?: {segs: ProgressSeg[]; total: number; off: number} | null}> = ({shots, clips, blocks, cover, bar}) => {
+  bar?: {segs: ProgressSeg[]; total: number; off: number} | null; rate?: number}> = ({shots, clips, blocks, cover, bar, rate}) => {
   const first = useMemo(() => new Set(shots.filter((s) => s.from < FIRST.frames && is3d(s.spec)).slice(0, FIRST.n).map((s) => s.id)), [shots]);
   return (
     <AbsoluteFill style={{background: '#000'}}>
@@ -123,7 +140,7 @@ const EpisodeComp: React.FC<{shots: ShotStatus[]; clips: Clip[]; blocks: boolean
         </Sequence>
       ))}
       {bar && <Bar segs={bar.segs} total={bar.total} off={bar.off} unit={STEP} />}
-      <AudioClips clips={clips} blocks={blocks} />
+      <AudioClips clips={clips} blocks={blocks} rate={rate} />
     </AbsoluteFill>
   );
 };
@@ -220,7 +237,7 @@ export const EpisodePlayer: React.FC<{st: EpStatus; blocks: boolean; playerRef?:
     return c.map((x) => ({...x, from: x.from + intro}));
   }, [st, from, len, intro]);
   const bar = useMemo(() => (st.progress?.segs?.length ? {segs: st.progress.segs, total: st.total, off: from - intro} : null), [st.progress, st.total, from, intro]);
-  const inputProps = useMemo(() => ({shots: shots2, clips, blocks, cover, bar}), [shots2, clips, blocks, cover, bar]);
+  const inputProps = useMemo(() => ({shots: shots2, clips, blocks, cover, bar, rate}), [shots2, clips, blocks, cover, bar, rate]);
   const introK = K(intro);
   const setRef = (r: any) => {
     if (!playerRef) return;
