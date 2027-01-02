@@ -421,7 +421,7 @@ def worker():
             db.run("UPDATE jobs SET state='done', finished=? WHERE id=?", time.time(), job["id"])
             if logged:
                 job_log(job["id"], f"完成，用时 {time.time() - t0:.0f} 秒")
-        except Exception as ex:  # noqa: BLE001
+        except (Exception, SystemExit) as ex:  # noqa: BLE001   (build.py leaves with sys.exit on a broken shot file: that ended this thread, and every job after it waited for ever)
             if logged:
                 job_log(job["id"], f"{'取消' if _current['cancel'] else '失败'}，用时 {time.time() - t0:.0f} 秒：{ex}\n{traceback.format_exc()[-3000:]}")
             state = "cancelled" if _current["cancel"] else "failed"
