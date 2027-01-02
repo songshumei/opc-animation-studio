@@ -49,4 +49,9 @@ pv = (pathlib.Path(__file__).resolve().parents[2] / "web" / "src" / "player.tsx"
 n = len(re.findall(r"draft: blocks", pv))
 assert n == 2 and "draft: true" not in pv and len(re.findall(r"draft: blocks, step: STEP", pv)) == n, "player.tsx: a shot is drawn without step: STEP"
 print("✔ 预览里每个镜头的时钟和播放器一致")
+# hopping and clapping for joy is counted, whoever does it and with the whole body or only the arms (2027-01-02)
+import qc
+man = lambda **a: {"id": "x", "_spec": {"template": "army3d", "params": {"leaders": [{"acts": [a]}]}}}
+assert len(qc.glee_shots([man(do="cheer"), man(do="sit", arms="cheer"), man(do=["bow", "jump"]), man(do="bow"), man(do="stand", arms="wave")])) == 3
+print("✔ 蹦跳拍手的镜头数得对")
 print("全部通过")

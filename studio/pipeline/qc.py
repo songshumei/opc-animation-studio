@@ -131,6 +131,16 @@ def cavalry_shots(shots):
             and any(go(a) for a in s["_spec"]["params"].get("armies") or [])]
 
 
+GLEE = {"cheer", "jump", "overjoyed", "chicken", "squat-dance"}
+
+
+def glee_shots(shots):
+    """Shots where somebody hops, claps or dances for joy."""
+    did = lambda a: [v for k in ("do", "arms") for v in (a.get(k) if isinstance(a.get(k), list) else [a.get(k)])]
+    return [s["id"] for s in shots if s["_spec"]["template"] == "army3d"
+            and any(v in GLEE for k in ("leaders", "armies", "duos") for x in s["_spec"]["params"].get(k) or [] for a in x.get("acts") or [] for v in did(a))]
+
+
 # ---------------------------------------------------------------- 计划检查（渲染前）
 def plan_checks(P, cfg):
     out = []
@@ -150,6 +160,9 @@ def plan_checks(P, cfg):
     fights, rides = battles_without_map(P), cavalry_shots(shots)
     for lid, text in fights:
         add("warn", "战役地图", f"{lid}「{text}」讲打仗，前后都没有地图：加一镜 hexmap（marks），没时间就贴 minimap")
+    glee = glee_shots(shots)   # 一热闹就让人蹦跳拍手，看几次就腻（2027-01-02）
+    if len(glee) > 3:
+        add("warn", "欢呼过多", f"蹦跳、拍手、跳舞用了 {len(glee)} 镜（最多 3 镜）：{'、'.join(glee)}。换成有剧情的反应：鞠躬、挥手、追着跑、跪迎、抹泪、偷笑、伸懒腰")
     if len(rides) > 3:
         add("warn", "骑马带队", f"主将骑马、大军跟着跑用了 {len(rides)} 次（最多 3 次）：{'、'.join(rides)}。换成地图、站着看、城门、溃兵")
 
