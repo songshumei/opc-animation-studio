@@ -25,6 +25,7 @@ export type ShotSpec = {
   subtitles?: {text: string; from: number; to: number; who?: string; ask?: boolean; idiom?: string; idiom_src?: string; say_x?: number; hit?: string; nobar?: boolean; marks?: [number, number][]}[]; // every line the shot carries (its own + lines without shots after it)
   hud?: HudState;
   draft?: boolean; // 15 fps, 720p, block-out 3D (see build.py --draft)
+  step?: number;   // episode frames (30 fps) per composition frame, when it is not what draft says (the browser preview: web/src/step.ts)
   beats?: {heavy: number[]; accents: number[]}; // 对拍 (beat sync): shot-local frames of the music's heavy hits and accents (keywords pop on accents)
   sub?: {font?: string; size?: number};          // 字幕字体、字号 (系列设置): absent = 黑体 44
   wm?: {text: string; a?: number};              // 隐藏水印 (系列设置 defaults.watermark)
@@ -136,7 +137,8 @@ const PrevPicture: React.FC<{p: NonNullable<ShotSpec['prev']>}> = ({p}) => {
 };
 
 export const ShotView: React.FC<{spec: ShotSpec}> = ({spec}) => {
-  const f = useCurrentFrame() * (spec.draft ? 2 : 1); // frames stay in 30-fps units
+  const step = spec.step ?? (spec.draft ? 2 : 1);
+  const f = useCurrentFrame() * step; // frames stay in 30-fps units
   const tr = normTransition(spec.transition);
   const trLen = Math.min(tr.p.len ?? TRANSITIONS[tr.kind].len, Math.max(1, spec.dur - 1));
   const Scene = SCENES[spec.template];
@@ -180,7 +182,7 @@ export const ShotView: React.FC<{spec: ShotSpec}> = ({spec}) => {
         <AbsoluteFill style={{filter: frozen ? 'saturate(.2) sepia(.3) contrast(1.1)' : undefined}}>
           <AbsoluteFill style={push !== 1 || sh.x || sh.y ? {transform: `translate(${sh.x.toFixed(1)}px, ${sh.y.toFixed(1)}px) scale(${push})`} : undefined}>
           <Camera cam={spec.camera ?? {}} f={frozen ? 0 : f} dur={spec.dur} cover={spec.template === 'stick'}>
-            {frozen ? <Freeze frame={spec.draft ? Math.floor(spec.freeze! / 2) : spec.freeze!}>{scene}</Freeze> : scene}
+            {frozen ? <Freeze frame={Math.floor(spec.freeze! / step)}>{scene}</Freeze> : scene}
           </Camera>
           </AbsoluteFill>
         </AbsoluteFill>

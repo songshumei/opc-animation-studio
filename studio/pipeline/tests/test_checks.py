@@ -43,4 +43,10 @@ for rule, fn in cases.items():
     f, *_ = fails(damaged(fn))
     assert rule in f, f"damaging for '{rule}' was not caught (failed: {f})"
     print(f"✔ 能抓到：{rule}")
+# the preview tells every shot its clock (2027-01-02: without it the block look ran shots at twice the speed, subtitles gone halfway)
+import pathlib, re
+pv = (pathlib.Path(__file__).resolve().parents[2] / "web" / "src" / "player.tsx").read_text(encoding="utf-8")
+n = len(re.findall(r"draft: blocks", pv))
+assert n == 2 and "draft: true" not in pv and len(re.findall(r"draft: blocks, step: STEP", pv)) == n, "player.tsx: a shot is drawn without step: STEP"
+print("✔ 预览里每个镜头的时钟和播放器一致")
 print("全部通过")

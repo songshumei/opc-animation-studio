@@ -85,7 +85,7 @@ const AudioClips: React.FC<{clips: Clip[]; blocks: boolean; rate?: number}> = ({
 
 const ShotComp: React.FC<{spec: any; clips: Clip[]; blocks: boolean}> = ({spec, clips, blocks}) => (
   <AbsoluteFill>
-    <ShotGuard id={spec.id}><ShotView spec={blocks ? {...spec, draft: true} : spec} /></ShotGuard>
+    <ShotGuard id={spec.id}><ShotView spec={{...spec, draft: blocks, step: STEP}} /></ShotGuard>
     <AudioClips clips={clips} blocks={blocks} />
   </AbsoluteFill>
 );
@@ -117,7 +117,7 @@ const Gate: React.FC = () => {
 /** One shot's picture. It is worked out again when its own frame or its data changes, not whenever the player around it is: the shots
  *  waiting for their turn were all calculated and drawn at every frame (2026-12-31). */
 const Shot = React.memo<{spec: any; blocks: boolean}>(({spec, blocks}) => {
-  const s = useMemo(() => (blocks ? {...spec, draft: true} : spec), [spec, blocks]);
+  const s = useMemo(() => ({...spec, draft: blocks, step: STEP}), [spec, blocks])   // step: a shot's clock is the player's, whatever the look (2027-01-02: with blocks on it ran twice as fast, and the words were gone halfway);
   return <ShotGuard id={spec.id}><ShotView spec={s} /></ShotGuard>;
 });
 const FIRST = {n: 5, frames: 300};   // the 3D shots of the first ten seconds are built before the start
