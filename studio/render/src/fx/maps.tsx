@@ -2,11 +2,13 @@
 // a 火柴人 mapboard / paper background, and read on the real-geography map too.
 //   route      行军路线 — a dashed line draws itself through the stops, a marker rides along, each stop pops its name
 //   regions    逐块染色 — territories (cartoon blobs / hexes) fill with colour one by one: fiefs, conquests, spheres
+//   minimap    小地图 — the territory map round one place, in a corner: where this happens
 //   timelapse  时间流逝 — a tear-off calendar flips through the years while the sun and moon cross and the frame goes dark and light
 // Catalog: library/effects/overlays.toml (pipeline/fxlib.py --check). Props as in texts.tsx: o = fields, f = frames since `at`.
 import React, {useId} from 'react';
 import {Easing, spring} from 'remotion';
 import {FONT, FPS, SERIF} from '../theme';
+import {HexMapView} from '../hexmap';
 
 type P = {o: any; f: number; dur: number; start: number};
 const INK = '#2b2b33';
@@ -200,4 +202,20 @@ const Timelapse: React.FC<P> = ({o, f}) => {
   </>;
 };
 
-export const MAPS: Record<string, React.FC<P>> = {route: Route, regions: Regions, timelapse: Timelapse};
+/** 小地图: where this happens, in a corner of the picture: the territory map (hexmap.tsx) round one place. */
+const MiniMap: React.FC<P> = ({o, f, dur, start}) => {
+  const id = useId().replace(/[^A-Za-z0-9]/g, ''), w = o.w ?? 500, h = o.h ?? 340, x = o.x ?? 1920 - w - 56, y = o.y ?? 56, k = pop(f, 15);
+  const {map, year, view, place, color, note, kind = 'battle', marks, routes, colors, side} = o, left = Math.max(1, dur - start);
+  const params = {map: map ?? 'zhou', years: [year ?? -350], view: {c: [view[0], view[1]], w: view[2]}, year: false, colors: colors && Object.fromEntries(colors), routes, marks: marks ?? [{pos: place, text: o.text, note, kind, color, side, t: 8 / left, size: 0.8}]};
+  return (
+    <svg viewBox="0 0 1920 1080" width="100%" height="100%" style={{position: 'absolute', inset: 0}}>
+      <g transform={`translate(${x + w / 2} ${y + h / 2}) scale(${0.6 + 0.4 * k}) translate(${-x - w / 2} ${-y - h / 2})`} opacity={cl(f / 5)}>
+        <defs><clipPath id={id}><rect x={x} y={y} width={w} height={h} rx={18} /></clipPath></defs>
+        <rect x={x - 7} y={y - 7} width={w + 14} height={h + 14} rx={24} fill="#fff8e6" stroke={INK} strokeWidth={5} />
+        <g clipPath={`url(#${id})`}><HexMapView f={f} dur={left} params={params} x={x} y={y} w={w} h={h} /></g>
+      </g>
+    </svg>
+  );
+};
+
+export const MAPS: Record<string, React.FC<P>> = {route: Route, regions: Regions, timelapse: Timelapse, minimap: MiniMap};

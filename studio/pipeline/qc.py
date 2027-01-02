@@ -102,6 +102,35 @@ def walk_layers(layers):
         yield from walk_layers(L.get("children"))
 
 
+FIGHT = re.compile(r"之战|大败|围攻|围住|打退|拿下.*城|连拿|救下|赶回.*关")
+
+
+def _has_map(spec):
+    return spec["template"] in ("hexmap", "map", "geo") or any(o.get("type") == "minimap" for o in spec["overlays"]) \
+        or any(isinstance(p, dict) and p.get("kind") == "mapboard" for p in spec["params"].get("props") or [])
+
+
+def battles_without_map(P):
+    """[(line id, text)]: narration about a battle with no map in its scene or beside it. Only in
+    an episode told with 3D people (army3d): the flat ones show their battles in their own way."""
+    if not any(s["_spec"]["template"] == "army3d" for s in P.shots):
+        return []
+    ids = list(P.timing)
+    seen = {s["line"] for s in P.shots if _has_map(s["_spec"])}
+    scenes = {P.timing[k]["line"]["scene"] for k in seen if P.timing[k]["line"].get("scene")}
+    return [(k, P.timing[k]["line"]["text"]) for i, k in enumerate(ids)
+            if FIGHT.search(P.timing[k]["line"].get("text", "")) and not re.search(r"之战早|之战晚", P.timing[k]["line"]["text"])
+            and not seen & set(ids[max(0, i - 1):i + 2]) and P.timing[k]["line"].get("scene") not in scenes]
+
+
+def cavalry_shots(shots):
+    """Shots where a leader on horseback moves with an army that moves too."""
+    go = lambda x: any(a.get("go") for a in x.get("acts") or [])
+    return [s["id"] for s in shots if s["_spec"]["template"] == "army3d"
+            and any(x.get("mount") and go(x) for x in s["_spec"]["params"].get("leaders") or [])
+            and any(go(a) for a in s["_spec"]["params"].get("armies") or [])]
+
+
 # ---------------------------------------------------------------- 计划检查（渲染前）
 def plan_checks(P, cfg):
     out = []
@@ -116,6 +145,13 @@ def plan_checks(P, cfg):
             add("fail", "单镜时长", f"{d:.1f} 秒，超过本画风上限 {cfg['shot_max']} 秒", sid)
         if not long:
             add("ok", "单镜时长", f"全部 ≤ {cfg['shot_max']} 秒")
+
+    # 历史片：打仗的句子要看得见在哪打；主将骑马领着大军跑，用多了就是同一个镜头（2027-01-02）
+    fights, rides = battles_without_map(P), cavalry_shots(shots)
+    for lid, text in fights:
+        add("warn", "战役地图", f"{lid}「{text}」讲打仗，前后都没有地图：加一镜 hexmap（marks），没时间就贴 minimap")
+    if len(rides) > 3:
+        add("warn", "骑马带队", f"主将骑马、大军跟着跑用了 {len(rides)} 次（最多 3 次）：{'、'.join(rides)}。换成地图、站着看、城门、溃兵")
 
     # 字形覆盖
     miss_any = False

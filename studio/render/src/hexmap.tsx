@@ -27,6 +27,14 @@ import {FONT, SERIF, SceneProps, lerp} from './theme';
  *           a path runs through every point; points are places of the map or [lon, lat]; linear = true: drawn at a steady speed
  *   tags    [{state = "楚", text = "王", at = 0.2}]  a gold badge pops onto the state's name (称王)
  *   fit     "all"               one still view holding every state of every year shown (no push-in)
+ *   colors  {"魏" = "#2f6fb3"}  a state in the film's own colour; the land gets a light tint of it, so arrows and marks stand out
+ *   paint   [{pos = [109.9, 35.3], r = 0.8, to = "魏", t = 0.4, len = 0.25}]  the land within r degrees takes the colour of a state,
+ *           spreading from its middle (the border data is too coarse for a few towns). t below 0: so from the first frame
+ *   routes  … who = "魏"        a banner with this word rides at the head of the arrow; halt = true: it stops dead, a bar across its way
+ *   marks   [{pos = "桂陵", kind = "battle", t = 0.6, text?, note?, side = "r", color?, size = 1, off?}]   where it happened. pos = a place or
+ *           [lon, lat]; kind: battle (crossed swords, the map jolts) | city (a walled town) | taken (a town that falls: the flag of `color`
+ *           goes up) | dot; side = where the name stands (l r t b); note = a small second line; off = when it goes (0..1)
+ *   title   "桂陵之战"           a plate at the top left, with `when` under it ("前 353 年")
  */
 
 type Snap = {year: number; own: string; labels: Record<string, [number, number, number, number]>};
@@ -57,6 +65,47 @@ const INK = '#2b2b33';
 const DIRS = [0, 60, 120, 180, 240, 300].map((a) => (a * Math.PI) / 180);
 const ease = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const cl = (v: number) => Math.max(0, Math.min(1, v));
+const tint = (c: string, k: number) => '#' + [1, 3, 5].map((i) => Math.round(lerp(parseInt(c.slice(i, i + 2), 16), [239, 227, 196][(i - 1) / 2], k)).toString(16).padStart(2, '0')).join('');
+
+/** A banner on its pole, standing at (0, 0); u = units per screen pixel. */
+const Banner: React.FC<{text: string; color: string; f: number; u: number; k?: number}> = ({text, color, f, u, k = 1}) => {
+  const w = Math.sin(f / 4) * 5;
+  return (
+    <g transform={`scale(${u * k})`}>
+      <ellipse cx={0} cy={2} rx={18} ry={6} fill="rgba(0,0,0,.25)" />
+      <line x1={0} y1={0} x2={0} y2={-128} stroke={INK} strokeWidth={8} strokeLinecap="round" />
+      <path d={`M0,-126 Q40,${-136 + w} 84,-120 L84,-58 Q40,${-74 + w} 0,-62z`} fill={color} stroke="#fff" strokeWidth={5} strokeLinejoin="round" />
+      <text x={42} y={-79} textAnchor="middle" fontFamily={SERIF} fontWeight={900} fontSize={44} fill="#fff">{text}</text>
+    </g>
+  );
+};
+
+/** A mark on the map: drawn in screen pixels around (0, 0), t = frames since it appeared. */
+const Mark: React.FC<{m: any; t: number; f: number}> = ({m, t, f}) => {
+  const z = m.size ?? 1, sc = bounce(t, true) * z, kind = m.kind ?? 'dot', red = '#c8332b';
+  const text = m.text ?? (typeof m.pos === 'string' ? m.pos : ''), fs = (kind === 'battle' ? 62 : 44) * z, ns = 30 * z;
+  const r = (kind === 'battle' ? 62 : kind === 'dot' ? 18 : 40) * z, side = m.side ?? 'r';
+  const tw = [...text].length * fs, pad = 16 * z, h = fs * 1.3 + (m.note ? ns * 1.35 : 0), bw = Math.max(tw, [...(m.note ?? '')].length * ns * 0.95) + pad * 2;
+  const bx = side === 'r' ? r + 10 : side === 'l' ? -r - 10 - bw : -bw / 2, by = side === 't' ? -r - 10 - h : side === 'b' ? r + 10 : -h / 2;
+  const star = Array.from({length: 20}, (_, i) => { const a = (Math.PI * i) / 10, q = i % 2 ? 44 : 66 + 7 * Math.sin(i * 2.3); return `${(q * Math.sin(a)).toFixed(1)},${(-q * Math.cos(a)).toFixed(1)}`; }).join(' ');
+  const sword = <g><path d="M-4,-40 L0,-48 L4,-40 L4,18 L-4,18z" fill="#fff" stroke={INK} strokeWidth={3} strokeLinejoin="round" /><path d="M-13,18 H13 V24 H-13z M-4,24 H4 V38 H-4z" fill="#f2c443" stroke={INK} strokeWidth={3} /></g>;
+  return (
+    <g>
+      {kind === 'battle' && [0, 1].map((i) => { const k = ((t + i * 22) % 44) / 44; return <circle key={i} r={(60 + 80 * k) * z} fill="none" stroke={red} strokeWidth={7 * (1 - k) * z} opacity={t > 4 ? 0.75 * (1 - k) : 0} />; })}
+      <g transform={`scale(${sc})`}>
+        {kind === 'battle' ? <g><polygon points={star} fill={red} stroke="#fff" strokeWidth={6} strokeLinejoin="round" /><g transform="rotate(42)">{sword}</g><g transform="rotate(-42)">{sword}</g></g>
+          : kind === 'dot' ? <circle r={13} fill="#fff" stroke={INK} strokeWidth={6} />
+          : <g><path d="M-36,22 V-14 H-24 V-4 H-12 V-14 H12 V-4 H24 V-14 H36 V22z" fill="#d9b27a" stroke={INK} strokeWidth={5} strokeLinejoin="round" /><path d="M-9,22 V8 Q0,-2 9,8 V22z" fill={INK} />
+            {kind === 'taken' && <g transform="translate(0 -12)"><Banner text={m.flag ?? '秦'} color={m.color ?? INK} f={f} u={0.62} /></g>}</g>}
+      </g>
+      {text && <g opacity={cl((t - 2) / 5)}>
+        <rect x={bx} y={by} width={bw} height={h} rx={12 * z} fill={kind === 'battle' ? red : 'rgba(255,250,236,.95)'} stroke={kind === 'battle' ? '#fff' : INK} strokeWidth={4 * z} />
+        <text x={bx + bw / 2} y={by + fs * 1.0} textAnchor="middle" fontFamily={SERIF} fontWeight={900} fontSize={fs} fill={kind === 'battle' ? '#fff' : INK}>{text}</text>
+        {m.note && <text x={bx + bw / 2} y={by + fs * 1.22 + ns * 0.95} textAnchor="middle" fontFamily={FONT} fontWeight={800} fontSize={ns} fill={kind === 'battle' ? '#ffe3c8' : '#6b5a40'}>{m.note}</text>}
+      </g>}
+    </g>
+  );
+};
 /** A pop: grows in from 0.55 with an overshoot (reveal), or a bump up and back (highlight). t = frames since it. */
 const bounce = (t: number, grow: boolean) =>
   grow ? 1 - 0.45 * Math.exp(-t / 5) * Math.cos(t / 2.4) : 1 + 0.22 * Math.exp(-t / 6) * Math.sin(t / 2.4);
@@ -180,6 +229,9 @@ export const HexMapView: React.FC<{f: number; dur: number; params: any; x: numbe
   const R = d.R;
   const P = (pt: any): [number, number] | null => (typeof pt === 'string' ? d.places[pt] ?? null : Array.isArray(pt) ? lonlat(d, pt) : null);
 
+  const hit = (params.marks ?? []).filter((m: any) => m.kind === 'battle').map((m: any) => f0 - (m.t ?? 0) * dur0).find((t: number) => t >= 0 && t < 14);
+  const jolt = hit === undefined ? [0, 0] : [Math.sin(hit * 2.6) * 16 * s * Math.exp(-hit / 4), Math.cos(hit * 3.1) * 11 * s * Math.exp(-hit / 4)];
+
   // static layers: one path per owner (cells not flipping right now)
   const moving = new Map<number, number>();                // cell -> its own progress 0..1
   if (step > 0 && kFlip < 1) {
@@ -189,7 +241,8 @@ export const HexMapView: React.FC<{f: number; dur: number; params: any; x: numbe
   const groups = g.groups(B, moving);                      // cells that do not change are the same in A and B
   // neighbours without a colour of their own: a shade darker than open land, so the states in the story stand out
   const blank = (o: string) => !o || hidden(o) || (d.states[g.idx(o)].minor && !params.minor);
-  const colorOf = (o: string) => (o === '' || hidden(o) ? LAND : d.states[g.idx(o)].minor && !params.minor ? '#e2d3ae' : d.states[g.idx(o)].color);
+  const own2 = (o: string): string | undefined => params.colors?.[d.states[g.idx(o)].zh];
+  const colorOf = (o: string) => (o === '' || hidden(o) ? LAND : d.states[g.idx(o)].minor && !params.minor ? '#e2d3ae' : own2(o) ? tint(own2(o)!, 0.42) : params.colors ? tint(d.states[g.idx(o)].color, 0.68) : d.states[g.idx(o)].color);
 
   // show / pop / reveal: per state (Chinese name), on the shot's clock
   const pops: Record<string, number> = {};
@@ -246,7 +299,7 @@ export const HexMapView: React.FC<{f: number; dur: number; params: any; x: numbe
   return (
     <g>
       <rect x={X} y={Y} width={VW} height={VH} fill={SEA} />
-      <svg x={X} y={Y} width={VW} height={VH} viewBox={`${vb.x} ${vb.y} ${vb.w} ${(vb.w * VH) / VW}`} preserveAspectRatio="xMidYMid slice">
+      <svg x={X} y={Y} width={VW} height={VH} viewBox={`${vb.x + jolt[0]} ${vb.y + jolt[1]} ${vb.w} ${(vb.w * VH) / VW}`} preserveAspectRatio="xMidYMid slice">
         <defs>
           <filter id="hx-shadow" x="-5%" y="-5%" width="110%" height="110%">
             <feDropShadow dx={0} dy={6 * s} stdDeviation={5 * s} floodColor="#1d3a48" floodOpacity={0.35} />
@@ -283,6 +336,17 @@ export const HexMapView: React.FC<{f: number; dur: number; params: any; x: numbe
               <path d={g.hexPath(0, 0, R * 0.97)} opacity={d.land && blank(t < 0.5 ? from : to) ? 0 : 1} fill={colorOf(t < 0.5 ? from : to)} stroke={t >= 0.5 && t < 1 ? '#fff' : 'none'} strokeWidth={R * 0.12 * (1 - t)} />
             </g>
           );
+        })}
+        {(params.paint ?? []).map((q: any, qi: number) => {
+          const p = P(q.pos), k = cl((f0 - (q.t ?? 0) * dur0) / Math.max(1, (q.len ?? 0.25) * dur0)), rr = (q.r ?? 0.8) * d.K;
+          if (!p || k <= 0) return null;
+          const c = params.colors?.[q.to], col = c ? tint(c, 0.3) : d.states.find((x) => x.zh === q.to)?.color ?? q.to;
+          return <g key={`p${qi}`}>{d.cells.map(([x, y], i) => {
+            const e = Math.hypot(x - p[0], y - p[1]) / rr;
+            if (e > 1 || !own(B, i)) return null;
+            const z = ease(cl((k - e * 0.6) / 0.4));
+            return z > 0 ? <path key={i} d={g.hexPath(x, y, R * 1.0 * z)} fill={col} stroke="#fff" strokeWidth={R * 0.1} strokeLinejoin="round" /> : null;
+          })}</g>;
         })}
         {(params.places ?? []).map((name: string) => {
           const p = d.places[name];
@@ -328,8 +392,14 @@ export const HexMapView: React.FC<{f: number; dur: number; params: any; x: numbe
               <path d={dd} fill="none" stroke="#fff" strokeWidth={16 * w} strokeLinecap="round" strokeLinejoin="round" />
               <path d={dd} fill="none" stroke={col} strokeWidth={9 * w} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={`${22 * w} ${14 * w}`} />
               <path d={`M${18 * w},0 L${-14 * w},${-14 * w} L${-8 * w},0 L${-14 * w},${14 * w}z`} transform={`translate(${ex} ${ey}) rotate(${ang})`} fill={col} stroke="#fff" strokeWidth={3 * w} />
+              {r.halt && k0 >= 1 && <g transform={`translate(${ex} ${ey}) rotate(${ang})`}><line x1={34 * w} y1={-46 * w} x2={34 * w} y2={46 * w} stroke="#fff" strokeWidth={24 * w} strokeLinecap="round" /><line x1={34 * w} y1={-46 * w} x2={34 * w} y2={46 * w} stroke="#c8332b" strokeWidth={14 * w} strokeLinecap="round" /></g>}
+              {r.who && <g transform={`translate(${ex} ${ey})`}><Banner text={r.who} color={col} f={f0} u={s} k={r.w ?? 1} /></g>}
             </g>
           );
+        })}
+        {(params.marks ?? []).map((m: any, mi: number) => {
+          const p = P(m.pos), t = f0 - (m.t ?? 0) * dur0;
+          return p && t >= 0 && f0 < (m.off ?? 2) * dur0 ? <g key={mi} transform={`translate(${p[0]} ${p[1]}) scale(${s})`}><Mark m={m} t={t} f={f0} /></g> : null;
         })}
         {(params.tags ?? []).map((t: any, ti: number) => {
           // a badge on a state's name (称王: 「王」), popping in at `at`
@@ -351,6 +421,17 @@ export const HexMapView: React.FC<{f: number; dur: number; params: any; x: numbe
           );
         })}
       </svg>
+      {params.title && (() => {
+        const t = String(params.title), w2 = Math.max([...t].length * 76, [...String(params.when ?? '')].length * 34) + 72, h2 = params.when ? 166 : 116, k = cl(f0 / 7);
+        return (
+          <g transform={`translate(${X + 70 * u - 60 * (1 - ease(k))} ${Y + 62 * u}) scale(${u})`} opacity={k}>
+            <rect width={w2} height={h2} rx={14} fill="rgba(255,250,236,.96)" stroke={INK} strokeWidth={5} />
+            <rect x={0} y={0} width={16} height={h2} rx={6} fill="#c8332b" />
+            <text x={w2 / 2 + 6} y={84} textAnchor="middle" fontFamily={SERIF} fontWeight={900} fontSize={72} fill={INK}>{t}</text>
+            {params.when && <text x={w2 / 2 + 6} y={138} textAnchor="middle" fontFamily={FONT} fontWeight={800} fontSize={36} fill="#8a5a2a">{params.when}</text>}
+          </g>
+        );
+      })()}
       {params.year !== false && (
         <g transform={`translate(${right ? X + VW - 110 * u - yearW : X + 110 * u} ${Y + VH - 64 * u}) scale(${pop})`}>
           <rect x={0} y={-yearH} width={yearW} height={yearH} rx={14 * u} fill="rgba(255,250,236,.94)" stroke={INK} strokeWidth={4 * u} />

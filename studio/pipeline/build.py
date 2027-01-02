@@ -95,6 +95,7 @@ def _adopt(clip, stamp, fp, fp_old) -> bool:
 # An entry stops mattering by itself at the next change.
 SAME_PICTURE = {
     "6d87a5c6cd8a": "4bc735f9c0dd",   # 2026-12-30 shot.tsx: a 3D scene keeps its canvas when a transition ends (preview only)
+    "cfbe0cd06e6b": "944e190d3c95",   # 2027-01-02 hexmap.tsx, fx/maps.tsx: marks, paint, colors, title, minimap; a map without them is drawn as before
     "e337e0915604": "944e190d3c95",   # 2027-01-02 shot.tsx: spec.step, the preview's clock (never set in an export)
     # 2026-12-31 three/kit.tsx and three/Army.tsx: the preview draws only the shot that is seen (one entry per 3D scene)
     "168bc66893a2": "341c7b063b37", "1e33c8f7f228": "dedbf2e30801", "44bfd1582e7b": "2e14b9918db3", "4535d6430172": "ccbdf870cdae",

@@ -103,6 +103,41 @@ size = {type = "number", default = 46, min = 20, max = 120, zh = "字号", en = 
 rotate = {type = "number", default = 0, zh = "旋转角度", en = "Rotation (degrees)"}
 strike_at = {type = "number", min = 0, max = 1, zh = "什么时候被红叉划掉（镜头的几分之几）", en = "When the red X crosses it out (fraction of the shot)"}
 
+[minimap]
+zh = "小地图"
+en = "Corner map"
+what_zh = "画面角上弹出一小块疆域图，在出事的地点落下交战标记和地名"
+what_en = "A piece of the territory map pops into a corner, with a battle mark and the name where it happens"
+use_zh = "旁白提到战役或地名，又没有时间切全屏地图；故事换了地方"
+use_en = "The narration names a battle or a town and there is no time for a full map; the story moves"
+avoid_zh = "上一镜刚用过全屏地图；盖住人脸"
+avoid_en = "Right after a full-screen map; over a face"
+example = '''
+[[overlays]]
+type = "minimap"
+place = "邯郸"
+year = -257
+at = 0.1
+view = [114.4, 35.9, 5]
+'''
+source = "user request 2027-01-02"
+[minimap.params]
+place = {type = "text", required = true, zh = "地点：疆域图里的地名（library/geo/hexmap/zhou.toml）", en = "A place of the territory map"}
+text = {type = "text", zh = "写出来的名字（默认就是地名）", en = "The name shown (default: the place)"}
+note = {type = "text", zh = "名字下面的小字，如今地名", en = "Small second line, such as the modern name"}
+year = {type = "number", default = -350, zh = "哪一年的疆域（公元前用负数）", en = "Borders of which year (BC negative)"}
+view = {type = "list", required = true, zh = "看哪里：[经度, 纬度, 宽几度]", en = "[lon, lat, degrees wide]"}
+kind = {type = "enum", values = ["battle", "city", "taken", "dot"], default = "battle", zh = "标记：battle 交战 / city 城 / taken 被攻下 / dot 圆点", en = "Mark"}
+color = {type = "color", zh = "taken 的旗色", en = "Flag colour of taken"}
+side = {type = "enum", values = ["l", "r", "t", "b"], default = "r", zh = "名字在标记的哪边", en = "Side of the name"}
+colors = {type = "list", zh = "各国颜色 [[\"魏\", \"#2f6fb3\"], …]", en = "Colours of the states"}
+routes = {type = "list", zh = "行军箭头，同疆域图的 routes", en = "Arrows, as in the territory map"}
+map = {type = "text", default = "zhou", zh = "哪张图：zhou / qinhan", en = "zhou or qinhan"}
+x = {type = "number", default = 1364, zh = "左边", en = "Left edge"}
+y = {type = "number", default = 56, zh = "顶边", en = "Top edge"}
+w = {type = "number", default = 500, zh = "宽", en = "Width"}
+h = {type = "number", default = 340, zh = "高", en = "Height"}
+
 [ties]
 zh = "关系网"
 en = "Relationship web"
