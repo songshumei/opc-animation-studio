@@ -47,7 +47,8 @@
  *   ruin    {at = 3, x = 0, z = -14, w = 12, h = 5.6, text = "魏", color}: a city wall behind them; the middle, w metres wide, with its gate tower comes down at `at` seconds
  *   shake   3.2 or [1, 3.2]: seconds when the camera shakes;   dust = 1: dust over the ground (a charge), 0.5 = half as much
  *   rain    true, or {at = 2, dark = 0.7}: it rains from then on, and gets darker
- *   arrows  [{at = 1, secs = 1.5, n = 60, x = 0, z = 0, w = 8, d = 5, from = 0}]: a rain of arrows on so wide and deep a patch, coming from there (degrees, 0 = from the camera side)
+ *   arrows  [{at = 1, secs = 1.5, n = 60, x = 0, z = 0, w = 8, d = 5, from = 0}]: a rain of arrows on so wide and deep a patch, coming from there (degrees, 0 = from the camera side);
+ *           into = {r = 0.5, low = 0.6, high = 3.2, spread = 60}: not on the ground but into a trunk or post that stands at x, z
  *   view    "front" | "drill" | "reveal" | "top" | "orbit": the camera; or cams = [{t, pos, look, fov}]
  *   sky     "dawn" | "dusk" | "day" | "bright" | "night"
  *   things  [{kind = "stove" | "tree" | "bed" | "cart" | "chest" | "tally" | "notice" | "desk" | "jars" | "water" | "mound" | "glow" | "badge", x, z, …}]: what stands there besides people (Items.tsx)
@@ -1014,9 +1015,13 @@ const Rain: React.FC<{a: any; t: number; seed: number; near: (t: number) => numb
   const n = Math.min(400, a.n ?? 60), ref = useRef<THREE.InstancedMesh>(null), geo = useMemo(ARROW, []);
   const L = useMemo(() => Array.from({length: n}, (_, i) => {
     const r = (k: number) => rnd(i * 5 + k + seed), at = (a.at ?? 1) + (a.secs ?? 1.5) * (0.5 + (r(0) + r(9) - 1) * 0.5), x = (a.x ?? 0) + (r(1) - 0.5) * (a.w ?? 8), z = (a.z ?? 0) + (r(2) - 0.5) * (a.d ?? 5), way = (((a.from ?? 0) + (r(3) - 0.5) * 10) * Math.PI) / 180, down = ((48 + 14 * r(4)) * Math.PI) / 180;
+    if (a.into) { // into something upright: nearly level, from all over that side
+      const T = {r: 0.5, low: 0.6, high: 3.2, spread: 60, ...a.into}, w = (((a.from ?? 0) + (r(1) - 0.5) * 2 * T.spread) * Math.PI) / 180, e = ((4 + 16 * r(4)) * Math.PI) / 180;
+      return {at, x: (a.x ?? 0) + T.r * Math.sin(w), y: T.low + (T.high - T.low) * r(2), z: (a.z ?? 0) + T.r * Math.cos(w), dir: new THREE.Vector3(-Math.sin(w) * Math.cos(e), -Math.sin(e), -Math.cos(w) * Math.cos(e)), free: true};
+    }
     const bx = Math.sin(way), bz = Math.cos(way), len = 2.1 / Math.tan(down);   // over the ground, as long as it is lower than a head: nobody may stand there
     const free = near(at).every((q) => { const s = Math.max(0, Math.min(len, (q[0] - x) * bx + (q[1] - z) * bz)); return Math.hypot(q[0] - x - s * bx, q[1] - z - s * bz) > 0.7; });
-    return {at, x, z, dir: new THREE.Vector3(-bx * Math.cos(down), -Math.sin(down), -bz * Math.cos(down)), free};
+    return {at, x, y: 0, z, dir: new THREE.Vector3(-bx * Math.cos(down), -Math.sin(down), -bz * Math.cos(down)), free};
   }), [JSON.stringify(a), seed]);
   useLayoutEffect(() => {
     const M = new THREE.Matrix4(), X = new THREE.Vector3(), Z = new THREE.Vector3();
@@ -1024,7 +1029,7 @@ const Rain: React.FC<{a: any; t: number; seed: number; near: (t: number) => numb
       const left = q.at - t; if (!q.free || left > 1.2) { ref.current!.setMatrixAt(i, M.makeScale(0, 0, 0)); return; }
       const d = q.dir.clone(); if (left < 0) d.x += 0.06 * Math.sin(left * 60) * Math.exp(left * 8);
       X.set(d.z, 0, -d.x).normalize(); Z.crossVectors(X, d).normalize(); X.crossVectors(d, Z);
-      M.makeBasis(X, d, Z).setPosition(q.x - d.x * (0.74 + 26 * Math.max(0, left)), -d.y * (0.74 + 26 * Math.max(0, left)), q.z - d.z * (0.74 + 26 * Math.max(0, left)));
+      M.makeBasis(X, d, Z).setPosition(q.x - d.x * (0.74 + 26 * Math.max(0, left)), q.y - d.y * (0.74 + 26 * Math.max(0, left)), q.z - d.z * (0.74 + 26 * Math.max(0, left)));
       ref.current!.setMatrixAt(i, M);
     });
     ref.current!.instanceMatrix.needsUpdate = true;

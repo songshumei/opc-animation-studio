@@ -103,6 +103,7 @@ SAME_PICTURE = {
     "846fb74d35b9": "c703585b656e", "8f875911533d": "82240bbd0993", "af0a62e015a2": "2219242e6a0d", "b50cb1bb1ed9": "d689b2893157",
     "cf0f3a25483d": "bcc083f45698", "cf2d63bb4a2a": "7d14f91c7e54", "d2965dda3c31": "430263eb5d80", "d3b7795ee932": "2ae28ced0530",
     "ea1864663089": "21f01fd52889", "fa53910c13b7": "202471d3d385",
+    "8e61442186c0": "341c7b063b37",   # 2027-01-02 three/Army.tsx: arrows into a trunk; a rain on the ground falls as before
     "2e18ed990936": "341c7b063b37",   # 2027-01-02 three/Army.tsx: lanterns hang inside a room (no exported shot had them there)
     "53ab1176e544": "341c7b063b37",   # 2027-01-01 three/Army.tsx + Items.tsx: things, night, torch; a shot without them is drawn as before
 }
