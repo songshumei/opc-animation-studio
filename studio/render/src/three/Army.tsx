@@ -1127,7 +1127,14 @@ const Merry: React.FC<{P: any; t: number; R: number}> = ({P, t, R}) => {
     };
   }, []);
   const mat = useMemo(() => new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.75}), []);
-  const lamps = useMemo(() => { const L: number[][] = [], Q: number[][] = [], w = R * 0.62 + 2; for (const z of [-R - 1.5, -R - 5]) { for (let k = -2; k <= 2; k++) Q.push([k * w, z]); for (let k = -2; k < 2; k++) for (let j = 1; j < 6; j++) L.push([(k + j / 6) * w, 5.1 - Math.sin((j / 6) * Math.PI) * 0.9, z]); } return {L, Q}; }, [R]);
+  const room = P._place?.room as number[] | undefined;
+  const lamps = useMemo(() => { const L: number[][] = [], Q: number[][] = [];
+    if (room) { // indoors: two strings under the ceiling, in front of the back wall, no poles
+      const [rw, rd, rh] = room, w = (rw - 1) / 4, k0 = rh < 4 ? 0.55 : 0.85;
+      for (const z of [-rd * 0.6 + 0.7, -rd * 0.6 + 2.4]) for (let k = -2; k < 2; k++) for (let j = 1; j < 5; j++) L.push([(k + j / 5) * w, rh - 0.25 - 0.35 * k0 - Math.sin((j / 5) * Math.PI) * 0.35, z, k0]);
+      return {L, Q};
+    }
+    const w = R * 0.62 + 2; for (const z of [-R - 1.5, -R - 5]) { for (let k = -2; k <= 2; k++) Q.push([k * w, z]); for (let k = -2; k < 2; k++) for (let j = 1; j < 6; j++) L.push([(k + j / 6) * w, 5.1 - Math.sin((j / 6) * Math.PI) * 0.9, z]); } return {L, Q}; }, [R, room?.[0], room?.[1], room?.[2]]);
   const s0 = P.confetti, cols = ['#e5322b', '#f7c531', '#ffffff', '#3f9be8', '#5bbf6a', '#ff8fa3'];
   return <>
     {(P.drops ?? []).map((d: any, i: number) => {
@@ -1138,7 +1145,7 @@ const Merry: React.FC<{P: any; t: number; R: number}> = ({P, t, R}) => {
       return <mesh key={i} geometry={(G as any)[d.kind ?? 'fish'] ?? G.fish} material={mat} position={[x, y, z]} rotation={[0, 0.25, spin]} scale={d.s ?? 1.3} castShadow />;
     })}
     {P.decor === 'lanterns' && lamps.Q.map(([x, z], i) => <mesh key={'q' + i} geometry={G.pole} material={mat} position={[x, 0, z]} castShadow />)}
-    {P.decor === 'lanterns' && lamps.L.map(([x, y, z], i) => <mesh key={'l' + i} geometry={G.lamp} material={mat} position={[x, y, z]} rotation={[0, 0, Math.sin(t * 1.8 + i) * 0.1]} />)}
+    {P.decor === 'lanterns' && lamps.L.map(([x, y, z, k], i) => <mesh key={'l' + i} geometry={G.lamp} material={mat} position={[x, y, z]} scale={k ?? 1} rotation={[0, 0, Math.sin(t * 1.8 + i) * 0.1]} />)}
     {s0 != null && t > s0 && Array.from({length: 150}, (_, i) => { const v = 1.1 + rnd(i) * 0.9, y = 7.5 + rnd(i + 9) * 5 - v * (t - s0); const yy = y < 0 && t - s0 > 7 ? ((y % 8) + 8) % 8 : y; return yy < 0.02 ? null : <mesh key={'c' + i} geometry={G.bit} position={[(rnd(i + 3) - 0.5) * R * 2.6 + Math.sin(t * 2 + i) * 0.3, yy, (rnd(i + 5) - 0.7) * R * 1.6]} rotation={[t * 3 + i, t * 2 + i * 2, i]}><meshStandardMaterial color={cols[i % 6]} side={THREE.DoubleSide} roughness={0.6} /></mesh>; })}
   </>;
 };
